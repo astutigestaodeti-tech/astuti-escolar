@@ -99,6 +99,14 @@ class ConfirmedStudentImportController extends Controller
             throw ValidationException::withMessages(['arquivo' => 'O arquivo deve conter entre 1 e 500 alunos, numa tabela com o cabeçalho "Nome" ou "Aluno". Divida lotes maiores por escola.']);
         }
 
+        // O cadastro civil é obrigatório. Não omitir silenciosamente linhas
+        // inválidas nem permitir que só a confirmação descubra o erro.
+        foreach ($preview->students as $student) {
+            if (! $this->validStudentName($student->name)) {
+                throw ValidationException::withMessages(['arquivo' => 'Nome de aluno inválido em '.($student->sources[0] ?? 'uma linha do arquivo').'. Use de 5 a 180 caracteres, apenas letras, espaços, apóstrofo, ponto e hífen. Corrija o arquivo e reenvie.']);
+            }
+        }
+
         $classNames = [];
         foreach ($classes as $class) {
             $classNames[$class->id] = $class->code;
@@ -841,9 +849,16 @@ class ConfirmedStudentImportController extends Controller
     }
 
     /** @param list<string> $classIds */
+    private function validStudentName(mixed $name): bool
+    {
+        return is_string($name)
+            && mb_strlen($name) >= 5 && mb_strlen($name) <= 180
+            && preg_match("/\A\p{L}[\p{L}\p{M}' .-]*\z/u", $name) === 1;
+    }
+
     private function validateStudent(array $row, array $classIds): void
     {
-        if (! is_string($row['name'] ?? null) || mb_strlen($row['name']) < 5 || mb_strlen($row['name']) > 180
+        if (! $this->validStudentName($row['name'] ?? null)
             || ! in_array($row['class_id'] ?? null, $classIds, true)
             || ! (is_null($row['birth_date'] ?? null) || (is_string($row['birth_date']) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $row['birth_date']) === 1))
             || ! (is_null($row['ra'] ?? null) || (is_string($row['ra']) && preg_match('/\A\d{9,12}-[\dX]\/[A-Z]{2}\z/', $row['ra']) === 1 && isset(BrazilianStates::NAMES[substr($row['ra'], -2)])))) {

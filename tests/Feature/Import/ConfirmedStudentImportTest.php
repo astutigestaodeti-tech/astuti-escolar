@@ -791,6 +791,50 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         $this->assertSame(['Bruna Teste', 'male', null, null], [$brunoSalvo->social_name, $brunoSalvo->sex, $brunoSalvo->race_color, $brunoSalvo->cpf]);
     }
 
+    public function test_importacao_recusa_nome_civil_invalido_na_previa_e_em_lote_antigo(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        foreach (['Ana 123 Fictícia', 'Ana', str_repeat('A', 181)] as $invalid) {
+            $file = $this->planilha([
+                ['Nome', 'Data de nascimento', 'Turma'],
+                ['Ana Clara Fictícia', '01/02/2020', '1A'],
+                [$invalid, '03/04/2020', '1A'],
+            ]);
+            try {
+                $this->from($this->url())->post($this->url().'/previa', [
+                    'arquivo' => new UploadedFile($file, 'nomes.xlsx', null, null, true),
+                    'school_year_id' => $this->yearId,
+                ])->assertRedirect($this->url())->assertSessionHasErrors([
+                    'arquivo' => 'Nome de aluno inválido em Aba Alunos, linha 3. Use de 5 a 180 caracteres, apenas letras, espaços, apóstrofo, ponto e hífen. Corrija o arquivo e reenvie.',
+                ]);
+            } finally {
+                unlink($file);
+            }
+            $this->assertSame([0, 0, 0], $this->contagens());
+        }
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma'],
+            ['Ana Clara Fictícia', '01/02/2020', '1A'],
+            ["João D'Ávila-Silva", '03/04/2020', '1A'],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('nomes-corrigidos.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $payload = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        $payload['rows'][1]['name'] = 'Nome Fictício 123';
+        $oldToken = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $this->post($this->url().'/confirmar', ['lote' => $oldToken, 'confirmados' => $confirmations])->assertSessionHasErrors('lote');
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([2, 2, 1], $this->contagens());
+        $this->assertSame(['Ana Clara Fictícia', "João D'Ávila-Silva"], app(TenantContext::class)->runFor($this->municipioA, fn (): array => Student::query()->orderBy('full_name')->pluck('full_name')->all()));
+    }
+
     public function test_importacao_uf_de_nascimento_isolada_invalida_e_divergente(): void
     {
         $this->criarTurmas(self::ESCOLA_A1, ['1A']);
