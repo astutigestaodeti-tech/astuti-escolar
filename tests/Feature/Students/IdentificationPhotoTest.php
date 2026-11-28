@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToWriteFile;
 use Mockery;
 use RuntimeException;
 use Tests\Support\TwoMunicipalityTestCase;
@@ -221,6 +222,7 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
         $original = $disk->get($first);
         $unavailable = Mockery::mock(Filesystem::class);
         $unavailable->shouldReceive('put')->once()->withArgs(fn (string $path, string $contents): bool => str_starts_with($path, dirname($first).'/') && $path !== $first && $contents !== '')->andReturnFalse();
+        $unavailable->shouldReceive('delete')->once()->withArgs(fn (string $path): bool => str_starts_with($path, dirname($first).'/') && $path !== $first)->andReturnTrue();
         Storage::set('local', $unavailable);
         try {
             $this->post($url, ['foto' => $this->photo(600, 900)])
@@ -239,6 +241,59 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
                 ->where('auditable_id', $guardian->id)->sole()->id);
         });
         $this->get($url)->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+    }
+
+    public function test_escrita_parcial_remove_apenas_arquivo_novo_e_preserva_foto_anterior(): void
+    {
+        $this->user('school_secretary', [self::ESCOLA_A1]);
+        $url = $this->url('responsavel', $this->guardian);
+        $this->post($url, ['foto' => $this->photo()])->assertSessionHas('status', 'Foto adicionada.');
+        [$first, $audit] = $this->inMunicipality(fn (): array => [
+            Guardian::query()->findOrFail($this->guardian)->getAttributes(),
+            AuditLog::query()->where('auditable_type', Guardian::class)->where('auditable_id', $this->guardian)->sole()->getAttributes(),
+        ]);
+        $disk = Storage::disk('local');
+        $original = $disk->get($first['photo_path']);
+
+        foreach ([false, true] as $throws) {
+            $partialPath = null;
+            $unavailable = Mockery::mock(Filesystem::class);
+            $unavailable->shouldReceive('put')->once()->andReturnUsing(function (string $path, string $contents) use ($disk, $first, $throws, &$partialPath): bool {
+                $this->assertNotSame($first['photo_path'], $path);
+                $this->assertStringStartsWith(dirname($first['photo_path']).'/', $path);
+                $partialPath = $path;
+                $disk->put($path, substr($contents, 0, 32));
+                $this->assertTrue($disk->exists($path));
+                if ($throws) {
+                    throw UnableToWriteFile::atLocation($path);
+                }
+
+                return false;
+            });
+            $unavailable->shouldReceive('delete')->once()->andReturnUsing(function (string $path) use ($disk, &$partialPath): bool {
+                $this->assertSame($partialPath, $path);
+
+                return $disk->delete($path);
+            });
+
+            Storage::set('local', $unavailable);
+            try {
+                $this->post($url, ['foto' => $this->photo(600, 900)])
+                    ->assertSessionHasErrors(['foto' => 'Não foi possível armazenar a foto. A foto anterior foi preservada. Tente novamente.']);
+            } finally {
+                Storage::set('local', $disk);
+            }
+
+            $this->assertNotNull($partialPath);
+            $disk->assertMissing($partialPath);
+            $this->assertSame([$first['photo_path']], $disk->allFiles(dirname($first['photo_path'])));
+            $this->assertSame($original, $disk->get($first['photo_path']));
+            $this->inMunicipality(function () use ($first, $audit): void {
+                $this->assertSame($first, Guardian::query()->findOrFail($this->guardian)->getAttributes());
+                $this->assertSame($audit, AuditLog::query()->where('auditable_type', Guardian::class)->where('auditable_id', $this->guardian)->sole()->getAttributes());
+            });
+            $this->get($url)->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        }
     }
 
     public function test_revogar_autorizacao_remove_apenas_sua_foto_privada_apos_validacao(): void
