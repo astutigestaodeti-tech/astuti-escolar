@@ -144,6 +144,74 @@ class StudentExitTest extends TwoMunicipalityTestCase
         $this->assertSame(0, $this->inMunicipality(fn (): int => AuditLog::query()->where('action', 'student_exit.recorded')->count()));
     }
 
+    public function test_revogacao_real_bloqueia_retirada_sem_prejudicar_outro_vinculo(): void
+    {
+        $link = $this->inMunicipality(function (): string {
+            StudentGuardian::query()->create([
+                'id' => (string) Str::uuid(),
+                'student_id' => $this->ids['sem_autorizados'],
+                'guardian_id' => $this->ids['mae'],
+                'relationship' => 'mother',
+                'is_primary_contact' => true,
+            ]);
+
+            return StudentGuardian::query()->where('student_id', $this->ids['aluno'])->where('guardian_id', $this->ids['mae'])->sole()->id;
+        });
+        $studentUrl = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->ids['aluno'];
+        $unlink = $studentUrl.'/responsaveis/'.$link.'/desvincular';
+        $revoke = $studentUrl.'/pessoas-autorizadas/'.$this->ids['vizinha'].'/remover';
+        $reason = ['motivo' => 'Revogação fictícia solicitada à secretaria.'];
+        $exitUrl = $this->url().'/'.$this->ids['aluno'];
+
+        $this->user('teacher', [self::ESCOLA_A1]);
+        $this->get($this->url().'?busca=livia')->assertOk()
+            ->assertSee('Marta Fictícia Mãe')->assertSee('Vera Fictícia Vizinha');
+        $this->post($unlink, $reason)->assertForbidden();
+        $this->post($revoke, $reason)->assertForbidden();
+
+        $this->user('school_secretary', [self::ESCOLA_A1]);
+        $this->travel(16)->minutes();
+        foreach ([$unlink, $revoke] as $target) {
+            $this->postJson($target, $reason)->assertForbidden()
+                ->assertJson(['message' => 'Esta ação exige confirmar o segundo fator novamente.']);
+        }
+        $this->inMunicipality(function () use ($link): void {
+            $this->assertTrue(StudentGuardian::query()->whereKey($link)->exists());
+            $this->assertTrue(StudentPickupAuthorization::query()->whereKey($this->ids['vizinha'])->exists());
+            $this->assertSame(0, AuditLog::query()->where('action', 'deleted')->whereIn('auditable_id', [$link, $this->ids['vizinha']])->count());
+        });
+
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->post($unlink, $reason)->assertRedirect()->assertSessionHas('status');
+        $this->post($revoke, $reason)->assertRedirect()->assertSessionHas('status');
+
+        $teacher = $this->user('teacher', [self::ESCOLA_A1]);
+        $this->get($this->url().'?busca=livia')->assertOk()
+            ->assertDontSee('Marta Fictícia Mãe')->assertDontSee('Vera Fictícia Vizinha');
+        foreach (['guardian:'.$this->ids['mae'], 'authorization:'.$this->ids['vizinha']] as $person) {
+            $this->post($exitUrl, ['pessoa' => $person])
+                ->assertSessionHasErrors(['pessoa' => 'Esta pessoa não está autorizada a buscar o aluno. Não entregue e procure a secretaria.']);
+        }
+        $this->inMunicipality(function () use ($link): void {
+            $this->assertFalse(StudentGuardian::query()->whereKey($link)->exists());
+            $this->assertFalse(StudentPickupAuthorization::query()->whereKey($this->ids['vizinha'])->exists());
+            $this->assertSame(2, AuditLog::query()->where('action', 'deleted')->whereIn('auditable_id', [$link, $this->ids['vizinha']])->count());
+            $this->assertSame(0, StudentExit::query()->count());
+            $this->assertSame(0, AuditLog::query()->where('action', 'student_exit.recorded')->count());
+        });
+
+        // O desvínculo não revoga a autorização decorrente de outro vínculo.
+        $this->get($this->url().'?busca=otavio')->assertOk()->assertSee('Marta Fictícia Mãe');
+        $this->post($this->url().'/'.$this->ids['sem_autorizados'], ['pessoa' => 'guardian:'.$this->ids['mae']])->assertRedirect($this->url());
+        $this->inMunicipality(function () use ($teacher): void {
+            $exit = StudentExit::query()->sole();
+            $this->assertSame($this->ids['sem_autorizados'], $exit->student_id);
+            $this->assertSame($this->ids['mae'], $exit->person_id);
+            $this->assertSame($teacher->id, $exit->recorded_by);
+            $this->assertSame($exit->id, AuditLog::query()->where('action', 'student_exit.recorded')->sole()->auditable_id);
+        });
+    }
+
     public function test_falha_da_auditoria_reverte_registro_de_saida(): void
     {
         $this->user('teacher', [self::ESCOLA_A1]);
