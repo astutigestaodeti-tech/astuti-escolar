@@ -298,12 +298,20 @@ final class StudentSpreadsheetPreview
             }
         }
 
-        if (isset($columns['birthplace'])) {
+        if (isset($columns['birthplace']) || isset($columns['birthplace_state'])) {
             $raw = ImportText::clean($cell('birthplace'));
             $place = ImportText::birthplace($raw);
-            if (isset($columns['birthplace_state']) && $place['state'] === null) {
-                $uf = strtoupper((string) ImportText::clean($cell('birthplace_state')));
-                $place['state'] = isset(BrazilianStates::NAMES[$uf]) ? $uf : null;
+            $ufRaw = ImportText::clean($cell('birthplace_state'));
+            if ($ufRaw !== null) {
+                $uf = strtoupper($ufRaw);
+                if (! isset(BrazilianStates::NAMES[$uf])) {
+                    $student->addIssue(ImportIssue::PENDING, 'censo', 'UF de nascimento inválida na coluna específica; confira na ficha.');
+                } elseif ($place['state'] !== null && $place['state'] !== $uf) {
+                    $place['state'] = null;
+                    $student->addIssue(ImportIssue::PENDING, 'censo', 'UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.');
+                } else {
+                    $place['state'] = $uf;
+                }
             }
             if ($place['city'] !== null) {
                 $census['birthplace_city'] = $place['city'];
