@@ -62,7 +62,15 @@ class IdentificationPhotoFramingTest extends TestCase
     public function test_falha_de_gravacao_nao_devolve_caminho_inexistente(): void
     {
         $disk = \Mockery::mock(FilesystemAdapter::class);
-        $disk->shouldReceive('put')->once()->andReturn(false);
+        $attemptedPath = null;
+        $disk->shouldReceive('put')->once()->andReturnUsing(function (string $path) use (&$attemptedPath): bool {
+            $attemptedPath = $path;
+
+            return false;
+        });
+        $disk->shouldReceive('delete')->once()->withArgs(function (string $path) use (&$attemptedPath): bool {
+            return $path === $attemptedPath && str_starts_with($path, 'fotos/municipio-ficticio/alunos/');
+        })->andReturnTrue();
         Storage::shouldReceive('disk')->with('local')->andReturn($disk);
 
         $this->expectException(ValidationException::class);

@@ -3,9 +3,11 @@
 namespace App\Photos;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 
 /**
  * Foto de identificação: preserva a imagem integral em 360 × 480 px e grava de
@@ -74,9 +76,31 @@ final class IdentificationPhoto
         $jpeg = (string) ob_get_clean();
         imagedestroy($canvas);
 
+        $message = 'Não foi possível armazenar a foto. A foto anterior foi preservada. Tente novamente.';
+        if ($jpeg === '') {
+            throw ValidationException::withMessages(['foto' => $message]);
+        }
+
         $path = 'fotos/'.$folder.'/'.Str::uuid().'.jpg';
-        if ($jpeg === '' || ! Storage::disk(self::DISK)->put($path, $jpeg)) {
-            throw ValidationException::withMessages(['foto' => 'Não foi possível armazenar a foto. A foto anterior foi preservada. Tente novamente.']);
+        $disk = Storage::disk(self::DISK);
+        try {
+            $stored = $disk->put($path, $jpeg);
+        } catch (FilesystemException) {
+            $stored = false;
+        }
+        if (! $stored) {
+            // O disco pode ter criado um arquivo incompleto antes de falhar.
+            // Limpar apenas o novo UUID, nunca a foto anterior.
+            try {
+                $removed = $disk->delete($path);
+            } catch (FilesystemException) {
+                $removed = false;
+            }
+            if (! $removed) {
+                Log::warning('Falha na limpeza de foto de identificação após escrita incompleta.');
+            }
+
+            throw ValidationException::withMessages(['foto' => $message]);
         }
 
         return $path;
