@@ -887,6 +887,42 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_uf_divergente_nao_e_reintroduzida_por_linha_repetida(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Naturalidade', 'UF de nascimento'],
+            ['Ana UF Repetida Fictícia', '01/02/2020', '1A', 'Recife/PE', 'SP'],
+            ['Ana UF Repetida Fictícia', '01/02/2020', '1A', 'Recife', 'PE'],
+            ['Bia UF Repetida Fictícia', '03/04/2020', '1A', 'Recife', 'PE'],
+            ['Bia UF Repetida Fictícia', '03/04/2020', '1A', 'Recife/PE', 'SP'],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('uf-repetida.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        $this->assertCount(2, $rows);
+        foreach ($rows as $row) {
+            $this->assertSame(['birthplace_city' => 'Recife'], $row['census']);
+            $this->assertContains('UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.', array_column($row['pending'], 'message'));
+            $this->assertContains('duplicidade', array_column($row['confirmation'], 'field'));
+        }
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([2, 2, 1], $this->contagens());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            foreach (Student::query()->get() as $student) {
+                $this->assertSame('Recife', $student->birthplace_city);
+                $this->assertNull($student->birthplace_state);
+            }
+        });
+    }
+
     public function test_importacao_le_rg_e_certidao_e_deixa_pendente_o_que_esta_fora_do_padrao(): void
     {
         $this->criarTurmas(self::ESCOLA_A1, ['1A']);

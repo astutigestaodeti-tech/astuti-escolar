@@ -308,6 +308,7 @@ final class StudentSpreadsheetPreview
                     $student->addIssue(ImportIssue::PENDING, 'censo', 'UF de nascimento inválida na coluna específica; confira na ficha.');
                 } elseif ($place['state'] !== null && $place['state'] !== $uf) {
                     $place['state'] = null;
+                    $student->birthplaceStateConflict = true;
                     $student->addIssue(ImportIssue::PENDING, 'censo', 'UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.');
                 } else {
                     $place['state'] = $uf;
@@ -493,6 +494,11 @@ final class StudentSpreadsheetPreview
                             $first->addIssue(ImportIssue::CONFIRM, $field, 'Valores diferentes entre as linhas repetidas: "'.$this->text($first->{$field}).'" e "'.$this->text($other->{$field}).'".');
                         }
                     }
+                }
+                if ($first->birthplaceStateConflict || $other->birthplaceStateConflict) {
+                    $first->birthplaceStateConflict = true;
+                    unset($first->census['birthplace_state']);
+                    $censusConflicts['birthplace_state'] = true;
                 }
                 foreach ($other->census as $field => $value) {
                     if (isset($censusConflicts[$field])) {

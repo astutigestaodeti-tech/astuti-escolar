@@ -848,7 +848,6 @@ class ConfirmedStudentImportController extends Controller
         return $ra;
     }
 
-    /** @param list<string> $classIds */
     private function validStudentName(mixed $name): bool
     {
         return is_string($name)
@@ -856,6 +855,7 @@ class ConfirmedStudentImportController extends Controller
             && preg_match("/\A\p{L}[\p{L}\p{M}' .-]*\z/u", $name) === 1;
     }
 
+    /** @param list<string> $classIds */
     private function validateStudent(array $row, array $classIds): void
     {
         if (! $this->validStudentName($row['name'] ?? null)
