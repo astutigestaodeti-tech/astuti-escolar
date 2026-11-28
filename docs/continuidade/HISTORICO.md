@@ -805,3 +805,12 @@ F08/16.1. Associa mensagens de erro individuais aos campos de criação/edição
 F05/12.2 e F06/13.1. Regressão fictícia: escola ofertante de AEE não herda acesso cadastral; direção com escopo duplo não pode trocar escola na URL sem matrícula ativa; consulta autorizada após 16 minutos, gravação JSON bloqueada por 2FA recente. Preserva atributos e único evento de auditoria. Sem mudança de comportamento, schema, permissões ou dados; CI pendente, sem teste local. Não encerra as matrizes integrais.
 
 Complemento da revisão por eventos: comparação do hash dos atributos completos do evento único antes/depois, para detectar também alterações com mesmo ID sem expor conteúdo nos logs. Novo CI necessário.
+
+
+## 28/11/2026 - Auditoria #256: responsáveis ambíguos no cadastro municipal (proposta)
+
+F03/09.1. A seleção por nome/telefone anteriormente usava o primeiro candidato compatível, mesmo com dois CPFs distintos e ausência de CPF na planilha. Prévia deixa vínculo pendente quando há mais de um candidato e preserva matrícula; confirmação revalida candidatos sob lock e reverte o lote se surgir ambiguidade. CPF exato continua prevalecendo. Testes fictícios de candidatos preexistentes e ambiguidade após prévia. Sem schema, alteração de tela ou ampliação de dados/permissões; CI pendente. Não garante exclusão de candidatos inseridos simultaneamente sem lock comum.
+
+Complemento da revisão por eventos: a prévia combina os CPFs do próprio lote e os candidatos persistidos por nome/telefone, sem depender da ordem, para não repetir rollback em todo reenvio. Regressão com dois grupos, linha sem CPF antes/depois, seis matrículas e quatro vínculos por CPF. Mantém rollback para nova ambiguidade após a prévia. A análise é conservadora e considera inclusive linhas que podem ser ignoradas na confirmação. Novo CI necessário.
+
+Revisão técnica complementar: pendência de responsável ambíguo recebe código próprio e aviso na linha do aluno, além do resumo. Teste confirma HTML e gera dump de dados fictícios para Chromium. Novo CI/QA obrigatórios; não encerra matriz integral.
