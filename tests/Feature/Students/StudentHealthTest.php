@@ -97,6 +97,49 @@ class StudentHealthTest extends TwoMunicipalityTestCase
         }
     }
 
+    public function test_auditoria_da_origem_da_saude_mascara_texto_livre_e_preserva_autoria(): void
+    {
+        $secretary = $this->user('school_secretary', [self::ESCOLA_A1]);
+        $first = 'Origem familiar fictícia alfa';
+        $second = 'Origem familiar fictícia beta';
+        $this->post($this->url(), ['blood_type' => 'O+', 'informed_by' => $first, 'informed_on' => today()->toDateString()])
+            ->assertSessionHas('status', 'Ficha de saúde atualizada.');
+
+        $director = $this->user('school_director', [self::ESCOLA_A1]);
+        $this->post($this->url(), ['blood_type' => 'AB-', 'informed_by' => $second, 'informed_on' => today()->toDateString()])
+            ->assertSessionHas('status', 'Ficha de saúde atualizada.');
+        $this->get($this->url())->assertOk()->assertSee($second);
+
+        $this->inMunicipality(function () use ($secretary, $director, $first, $second): void {
+            $profile = StudentHealthProfile::query()->findOrFail($this->student);
+            $this->assertSame($second, $profile->informed_by);
+            $this->assertSame('AB-', $profile->blood_type);
+            $this->assertSame($director->id, $profile->updated_by);
+
+            $events = AuditLog::query()->where('auditable_type', StudentHealthProfile::class)
+                ->where('auditable_id', $this->student)->get()->keyBy('action');
+            $this->assertCount(2, $events);
+            $created = $events->get('health_profile.created');
+            $updated = $events->get('health_profile.updated');
+            $this->assertSame($secretary->id, $created->user_id);
+            $this->assertSame('school_secretary', $created->role);
+            $this->assertNull($created->before);
+            $this->assertSame($director->id, $updated->user_id);
+            $this->assertSame('school_director', $updated->role);
+            $this->assertNotSame($created->id, $updated->id);
+
+            foreach ([$created->after, $updated->before, $updated->after] as $snapshot) {
+                $this->assertSame($this->student, $snapshot['student_id']);
+                $this->assertSame('[REDACTED]', $snapshot['blood_type']);
+                $this->assertSame('[REDACTED]', $snapshot['informed_by']);
+                $this->assertSame(today()->toDateString(), $snapshot['informed_on']);
+                $json = json_encode($snapshot, JSON_UNESCAPED_UNICODE);
+                $this->assertStringNotContainsString($first, $json);
+                $this->assertStringNotContainsString($second, $json);
+            }
+        });
+    }
+
     public function test_professor_ve_so_alerta_grave_na_ficha_e_na_chamada_e_nao_edita(): void
     {
         $this->user('school_secretary', [self::ESCOLA_A1]);
