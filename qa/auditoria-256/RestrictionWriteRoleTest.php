@@ -207,6 +207,7 @@ class RestrictionWriteRoleTest extends TestCase
                 ->where('action', 'roles.test.verified')->where('user_id', $user->id)->count());
 
             $this->assertSame('astuti_aplicacao', DB::connection('tenant')->selectOne('select current_user as role')->role);
+            app(\App\Audit\AuditActor::class)->enter($user->id);
             $student = \App\Models\Tenant\Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno inteiramente fictício']);
             $id = (string) Str::uuid();
             $db = DB::connection('tenant');
@@ -225,6 +226,7 @@ class RestrictionWriteRoleTest extends TestCase
             $this->assertSame(2, $db->table('audit_logs')->where('auditable_id', $id)->where('user_id', $user->id)->count());
             echo "OK escrita, encerramento e auditoria da restrição pela conta web.\n";
         } finally {
+            app(\App\Audit\AuditActor::class)->leave();
             $context->leave();
             config()->set('database.connections.platform', $platformSettings);
             DB::purge('platform');
