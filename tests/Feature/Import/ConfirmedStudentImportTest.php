@@ -491,7 +491,9 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
             $this->assertSame(1, preg_match('/<tr[^>]*>\s*<td>\s*<strong>Breno Oliveira Fictício<\/strong>.*?<\/tr>/s', $html, $brenoRow));
             $this->assertStringNotContainsString($warning, $brenoRow[0]);
             if ($dump = getenv('ASTUTI_DUMP_TELAS')) {
-                file_put_contents(rtrim($dump, '/').'/importacao_numero_divergente.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
+                $localHtml = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $html);
+                $this->assertStringContainsString('file://'.public_path('css/astuti.css'), $localHtml);
+                file_put_contents(rtrim($dump, '/').'/importacao_numero_divergente.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $localHtml));
             }
             $this->assertSame([0, 0, 0], $this->contagens());
             $rows = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR)['rows'];
