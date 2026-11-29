@@ -1,7 +1,7 @@
-name: Auditoria 256 - concorrência real de fotografias
+name: Auditoria 256 - concorrência e recuperação de fotografias
 on:
   push:
-    branches: [qa/fotos-concorrencia-256]
+    branches: [qa/fotos-recuperacao-256]
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: 8a91aad699f664a547ebe4d5a946a390fb902b79
+          ref: a3b12f95462941fcac76a5568f801534d567f019
           path: app
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
@@ -58,7 +58,7 @@ jobs:
           coverage: none
       - name: Preparar bancos e fixture exclusivamente descartáveis
         run: |
-          test "$(git rev-parse HEAD)" = "8a91aad699f664a547ebe4d5a946a390fb902b79"
+          test "$(git rev-parse HEAD)" = "a3b12f95462941fcac76a5568f801534d567f019"
           for database in astuti_platform_test astuti_tenant_a_test astuti_tenant_b_test; do
             PGPASSWORD=ci_only_user psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U astuti_ci -d postgres -c "CREATE DATABASE $database WITH TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'pt-BR';"
           done
@@ -73,3 +73,29 @@ jobs:
           APP_ENV: testing
           APP_DEBUG: 'false'
         run: php ../harness/qa/auditoria-256/photo-concurrency.php
+      - name: Preparar falha de exclusão e referências protegidas
+        env:
+          APP_ENV: testing
+          APP_DEBUG: 'false'
+        run: php ../harness/qa/auditoria-256/photo-recovery.php prepare
+      - name: Confirmar que falha persistente mantém o registro em novo processo
+        env:
+          APP_ENV: testing
+          APP_DEBUG: 'false'
+        run: php ../harness/qa/auditoria-256/photo-recovery.php unavailable
+      - name: Recuperar pelo comando oficial em processo independente
+        env:
+          APP_ENV: testing
+          APP_DEBUG: 'false'
+        run: |
+          php artisan astuti:fotos-recuperar-exclusoes municipio-a
+          set +e
+          php artisan astuti:fotos-recuperar-exclusoes municipio-a --confirmar=RECUPERAR-EXCLUSOES
+          code=$?
+          set -e
+          test "$code" = 1
+      - name: Conferir arquivos, referências, marcador e idempotência
+        env:
+          APP_ENV: testing
+          APP_DEBUG: 'false'
+        run: php ../harness/qa/auditoria-256/photo-recovery.php verify
