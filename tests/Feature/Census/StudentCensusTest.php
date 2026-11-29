@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Census;
 
+use App\Educacenso\Pendencia;
+use App\Educacenso\Registro30Aluno;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\Guardian;
+use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentCensus;
@@ -169,6 +172,88 @@ class StudentCensusTest extends TwoMunicipalityTestCase
         $this->assertSame(600, $census->residence_country_code);
         $this->assertNull($census->residence_municipality_code);
         $this->assertNull($census->differentiated_location);
+    }
+
+    private function alterarNacionalidade(string $nationality): void
+    {
+        $version = $this->tenant(fn (): string => Student::query()
+            ->selectRaw('xmin::text AS row_token')->findOrFail($this->studentId)->row_token);
+
+        $this->put('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId, [
+            'full_name' => 'Estudante Fictícia Censo',
+            'birth_date' => '2018-03-01',
+            'nationality' => $nationality,
+            'versao' => $version,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame($nationality, $this->tenant(fn () => Student::query()->findOrFail($this->studentId)->nationality));
+    }
+
+    private function conferirPaisDeNacionalidade(string $nationalityCode, string $countryCode, bool $incompatible): void
+    {
+        $this->tenant(function () use ($nationalityCode, $countryCode, $incompatible): void {
+            $student = Student::query()->findOrFail($this->studentId);
+            $census = StudentCensus::query()->findOrFail($this->studentId);
+            $beforeStudent = $student->getAttributes();
+            $beforeCensus = $census->getAttributes();
+            $beforeAuditCount = AuditLog::query()->count();
+
+            $record = Registro30Aluno::para(School::query()->findOrFail(self::ESCOLA_A1), $student, $census, null);
+            $this->assertSame($nationalityCode, $record->valores[14]);
+            $this->assertSame($countryCode, $record->valores[15]);
+
+            $refusals = array_values(array_filter(
+                $record->pendencias,
+                fn (Pendencia $pending): bool => $pending->campo === 15 && $pending->recusa(),
+            ));
+            if ($incompatible) {
+                $this->assertCount(1, $refusals);
+                $this->assertSame('30', $refusals[0]->registro);
+                $this->assertSame('Nacionalidade e país incompatíveis. Revise a nacionalidade na ficha do aluno ou o país nos dados do Censo.', $refusals[0]->mensagem);
+                $this->assertFalse($record->pronto());
+            } else {
+                $this->assertSame([], $refusals);
+            }
+
+            $this->assertSame($beforeStudent, $student->refresh()->getAttributes());
+            $this->assertSame($beforeCensus, $census->refresh()->getAttributes());
+            $this->assertSame($beforeAuditCount, AuditLog::query()->count());
+        });
+    }
+
+    public function test_pais_brasil_confirmado_fica_incompativel_apos_mudar_nacionalidade_para_estrangeira(): void
+    {
+        $this->login('school_secretary', [self::ESCOLA_A1]);
+        $this->put($this->url(), $this->valid())->assertRedirect()->assertSessionHasNoErrors();
+        $this->conferirPaisDeNacionalidade('1', '76', false);
+
+        $this->alterarNacionalidade('estrangeira');
+        $this->conferirPaisDeNacionalidade('3', '76', true);
+
+        $this->put($this->url(), $this->valid(['pais_nacionalidade' => '600']))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->conferirPaisDeNacionalidade('3', '600', false);
+    }
+
+    public function test_pais_estrangeiro_confirmado_fica_incompativel_apos_mudar_para_brasileira_ou_naturalizada(): void
+    {
+        $this->login('school_secretary', [self::ESCOLA_A1]);
+        $this->alterarNacionalidade('estrangeira');
+        $this->put($this->url(), $this->valid(['pais_nacionalidade' => '600']))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->conferirPaisDeNacionalidade('3', '600', false);
+
+        foreach (['brasileira' => '1', 'naturalizada' => '2'] as $nationality => $code) {
+            $this->alterarNacionalidade($nationality);
+            $this->conferirPaisDeNacionalidade($code, '600', true);
+        }
+
+        $this->put($this->url(), $this->valid())->assertRedirect()->assertSessionHasNoErrors();
+        $this->conferirPaisDeNacionalidade('2', '76', false);
+
+        $this->alterarNacionalidade('brasileira');
+        $this->put($this->url(), $this->valid())->assertRedirect()->assertSessionHasNoErrors();
+        $this->conferirPaisDeNacionalidade('1', '76', false);
     }
 
     public function test_professor_outra_escola_e_sem_segundo_fator_nao_acessam(): void
