@@ -10,6 +10,7 @@ use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentGuardian;
 use App\Models\Tenant\StudentPickupAuthorization;
 use App\Models\User;
+use App\Photos\PhotoDeletionRecovery;
 use App\Security\Totp;
 use App\Support\UploadLimit;
 use App\Tenancy\TenantContext;
@@ -249,7 +250,7 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
         } finally {
             Storage::set('local', $disk);
         }
-        $recovery = app(\App\Photos\PhotoDeletionRecovery::class);
+        $recovery = app(PhotoDeletionRecovery::class);
         $this->assertSame([$path], $this->inMunicipality(fn (): array => $recovery->pending()));
         $disk->assertExists($path);
         $this->get($url)->assertNotFound();
