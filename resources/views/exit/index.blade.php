@@ -62,6 +62,7 @@
             $autorizadas = $authorizations->get($aluno->id, collect());
             $principal = $responsaveis->firstWhere('is_primary_contact', true) ?? $responsaveis->first();
             $ultimaSaida = $lastExits->get($aluno->id);
+            $restricaoAtiva = $restrictedStudents->has($aluno->id);
         @endphp
         <section class="folha saida-aluno" aria-labelledby="saida-aluno-{{ $aluno->id }}">
             <div class="saida-aluno-cabecalho">
@@ -76,6 +77,9 @@
                 </div>
             </div>
 
+            @if ($restricaoAtiva)
+                <div class="folha-corpo"><p role="status"><strong>Retirada sob conferência especial.</strong> Encaminhe dúvidas à direção. Não libere pessoas sem autorização confirmada.</p></div>
+            @endif
             @if ($responsaveis->isEmpty() && $autorizadas->isEmpty())
                 <div class="saida-sem-autorizados">
                     <strong>Nenhuma pessoa autorizada cadastrada.</strong>
@@ -92,11 +96,15 @@
                             @if ($vinculo->guardian->rg_number)
                                 <span class="saida-documento">RG: {{ \App\Validation\IdentityDocuments::formatRg($vinculo->guardian->rg_number) }} {{ $vinculo->guardian->rg_state }}</span>
                             @endif
+                            @if ($pickupEligibility[$vinculo->id] ?? false)
                             <form method="POST" action="{{ route('school.exits.store', [...$parametrosEscola, 'aluno' => $aluno->id]) }}">
                                 @csrf
                                 <input type="hidden" name="pessoa" value="guardian:{{ $vinculo->guardian->id }}">
                                 <button class="botao" type="submit">Entregar a {{ \Illuminate\Support\Str::before($vinculo->guardian->full_name, ' ') }}</button>
                             </form>
+                            @else
+                                <span class="etiqueta conferir">Não liberar. Procure a direção.</span>
+                            @endif
                         </li>
                     @endforeach
                     @foreach ($autorizadas as $pessoa)
@@ -108,11 +116,15 @@
                             @if ($pessoa->document)
                                 <span class="saida-documento">Documento: {{ $pessoa->document }}</span>
                             @endif
+                            @if ($pickupEligibility[$pessoa->id] ?? false)
                             <form method="POST" action="{{ route('school.exits.store', [...$parametrosEscola, 'aluno' => $aluno->id]) }}">
                                 @csrf
                                 <input type="hidden" name="pessoa" value="authorization:{{ $pessoa->id }}">
                                 <button class="botao" type="submit">Entregar a {{ \Illuminate\Support\Str::before($pessoa->full_name, ' ') }}</button>
                             </form>
+                            @else
+                                <span class="etiqueta conferir">Não liberar. Procure a direção.</span>
+                            @endif
                         </li>
                     @endforeach
                 </ul>
@@ -121,11 +133,15 @@
             <details class="saida-nao-esta">
                 <summary>A pessoa não está na lista</summary>
                 <p>Não entregue o aluno.
-                    @if ($principal)
+                    @if ($principal && ! $restricaoAtiva)
                         Ligue para o contato principal, {{ $principal->guardian->full_name }}:
                         <a class="numero" href="tel:+55{{ $principal->guardian->phone }}">{{ $principal->guardian->formatted_phone }}</a>.
                     @endif
-                    Se a família autorizar outra pessoa, a secretaria cadastra em "Quem pode buscar", na ficha do aluno.
+                    @if ($restricaoAtiva)
+                        Procure a direção para a conferência de segurança.
+                    @else
+                        Se a família autorizar outra pessoa, a secretaria cadastra em "Quem pode buscar", na ficha do aluno.
+                    @endif
                 </p>
             </details>
         </section>

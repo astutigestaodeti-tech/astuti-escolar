@@ -280,6 +280,55 @@ class StudentExitTest extends TwoMunicipalityTestCase
         $this->assertSame(0, $this->inMunicipality(fn (): int => AuditLog::query()->where('action', 'student_exit.recorded')->count()));
     }
 
+    public function test_gestao_registra_confere_e_encerra_restricao_com_auditoria(): void
+    {
+        $director = $this->user('school_director', [self::ESCOLA_A1]);
+        $base = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->ids['aluno'].'/restricoes-retirada';
+        [$blocked, $allowed] = $this->inMunicipality(function (): array {
+            $link = StudentGuardian::query()->where('student_id', $this->ids['aluno'])->where('guardian_id', $this->ids['mae'])->with('guardian')->sole();
+            $person = StudentPickupAuthorization::query()->findOrFail($this->ids['vizinha']);
+
+            return [app(PickupRestriction::class)->token($this->ids['aluno'], $link), app(PickupRestriction::class)->token($this->ids['aluno'], $person)];
+        });
+        $this->get($base)->assertOk()->assertSee('Registrar impedimento');
+        $this->post($base, ['target' => $blocked])->assertSessionHasErrors('confirmed');
+        $this->post($base, ['target' => $blocked, 'confirmed' => '1'])->assertRedirect($base);
+        $id = $this->inMunicipality(fn (): string => DB::connection('tenant')->table('student_pickup_restrictions')->sole()->id);
+        $this->post($base.'/'.$id.'/conferir', ['target' => $blocked, 'confirmed' => '1'])->assertSessionHasErrors('target');
+        $this->post($base.'/'.$id.'/conferir', ['target' => $allowed, 'confirmed' => '1'])->assertRedirect($base);
+        $this->get($base)->assertOk()->assertSee('Restrição vigente');
+        $this->get($this->url().'?busca=livia')->assertOk()->assertSee('Retirada sob conferência especial')->assertDontSee('Entregar a Marta')->assertSee('Entregar a Vera');
+        $this->get(str_replace('/restricoes-retirada', '', $base))->assertOk()->assertSee('1 pessoa autorizada');
+        $this->user('teacher', [self::ESCOLA_A1]);
+        $this->get($base)->assertForbidden();
+        $this->post($base.'/'.$id.'/encerrar', ['confirmed' => '1'])->assertForbidden();
+        $this->user('school_secretary', [self::ESCOLA_A1]);
+        $this->get($base)->assertForbidden();
+        $this->post($base.'/'.$id.'/encerrar', ['confirmed' => '1'])->assertForbidden();
+        $this->user('school_director', [self::ESCOLA_A2]);
+        $this->get($base)->assertForbidden();
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->travel(16)->minutes();
+        $this->postJson($base.'/'.$id.'/encerrar', ['confirmed' => '1'])->assertForbidden();
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->post($base.'/'.$id.'/limpar-conferencias', ['confirmed' => '1'])->assertRedirect($base);
+        $this->get($this->url().'?busca=livia')->assertOk()->assertDontSee('Entregar a Vera');
+        $this->post($base.'/'.$id.'/encerrar', ['confirmed' => '1'])->assertRedirect($base);
+        $this->get($this->url().'?busca=livia')->assertOk()->assertSee('Entregar a Marta')->assertSee('Entregar a Vera');
+        $this->inMunicipality(function () use ($director, $id): void {
+            $record = DB::connection('tenant')->table('student_pickup_restrictions')->where('id', $id)->sole();
+            $this->assertSame($director->id, $record->closed_by);
+            $this->assertNotNull($record->closed_at);
+            $events = AuditLog::query()->where('auditable_id', $id)->get();
+            $this->assertCount(4, $events);
+            foreach ($events as $event) {
+                $this->assertSame($director->id, $event->user_id);
+                $this->assertArrayNotHasKey('verified_candidates', $event->after);
+                $this->assertArrayNotHasKey('document', $event->after);
+            }
+        });
+    }
+
     public function test_falha_da_auditoria_reverte_registro_de_saida(): void
     {
         $this->user('teacher', [self::ESCOLA_A1]);

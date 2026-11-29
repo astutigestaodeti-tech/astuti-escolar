@@ -4,6 +4,7 @@ namespace App\Students;
 
 use App\Models\Tenant\StudentGuardian;
 use App\Models\Tenant\StudentPickupAuthorization;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -19,12 +20,26 @@ final class PickupRestriction
         if ($connection->transactionLevel() === 0) {
             throw new LogicException('A conferência de retirada exige transação.');
         }
-        if ($candidate->student_id !== $studentId) {
-            return false;
-        }
-
         $restrictions = $connection->table('student_pickup_restrictions')
             ->where('student_id', $studentId)->whereNull('closed_at')->lockForUpdate()->get();
+
+        return $this->allowsIn($studentId, $candidate, $restrictions);
+    }
+
+    /** Leitura para a interface; a gravação sempre refaz a conferência sob lock. */
+    public function activeFor(iterable $studentIds): Collection
+    {
+        return DB::connection('tenant')->table('student_pickup_restrictions')
+            ->whereIn('student_id', collect($studentIds)->all())->whereNull('closed_at')->get()->groupBy('student_id');
+    }
+
+    public function allowsIn(string $studentId, StudentGuardian|StudentPickupAuthorization $candidate, Collection $restrictions): bool
+    {
+        if ($candidate->student_id !== $studentId
+            || ($candidate instanceof StudentGuardian && $candidate->guardian === null)
+            || ($candidate instanceof StudentPickupAuthorization && $candidate->isExpired())) {
+            return false;
+        }
         if ($restrictions->isEmpty()) {
             return true;
         }
@@ -48,6 +63,14 @@ final class PickupRestriction
         return true;
     }
 
+    public function token(string $studentId, StudentGuardian|StudentPickupAuthorization $candidate): string
+    {
+        $type = $candidate instanceof StudentGuardian ? 'guardian' : 'authorization';
+        $id = $candidate instanceof StudentGuardian ? $candidate->guardian_id : $candidate->id;
+
+        return $type.':'.$id.':'.$this->fingerprint($studentId, $candidate);
+    }
+
     /** Identificador de conferência sem duplicar documentos, nomes ou telefones. */
     public function fingerprint(string $studentId, StudentGuardian|StudentPickupAuthorization $candidate): string
     {
@@ -57,8 +80,8 @@ final class PickupRestriction
         }
 
         $identity = $candidate instanceof StudentGuardian
-            ? ['guardian', $candidate->id, $candidate->guardian_id, $candidate->relationship, $candidate->guardian?->only(['full_name', 'cpf', 'rg_number', 'rg_state', 'phone', 'photo_path'])]
-            : ['authorization', $candidate->id, $candidate->only(['full_name', 'relationship', 'document', 'phone', 'expires_at', 'photo_path'])];
+            ? ['guardian', $candidate->id, $candidate->guardian_id, $candidate->relationship, $candidate->is_legal_guardian, $candidate->updated_at, $candidate->guardian?->only(['full_name', 'cpf', 'rg_number', 'rg_state', 'phone', 'photo_path', 'updated_at'])]
+            : ['authorization', $candidate->id, $candidate->only(['full_name', 'relationship', 'document', 'phone', 'expires_at', 'photo_path', 'updated_at'])];
 
         return hash_hmac('sha256', json_encode([$studentId, $identity], JSON_THROW_ON_ERROR), $key);
     }

@@ -1,6 +1,6 @@
 # Restrições de retirada - proposta de implementação (F02/06.2)
 
-Estado: núcleo de prova em rascunho. **Não integrar nem implantar esta unidade isoladamente.**
+Estado: gestão e interface em rascunho. **Não integrar nem implantar esta unidade isoladamente.**
 A migration proposta só poderá ser experimentada nos bancos descartáveis do CI. Não há autorização para aplicar na VPS neste PR.
 
 ## Regra operacional proposta
@@ -26,4 +26,4 @@ Gravações futuras devem serializar no lock do aluno, inclusive encerramento e 
 4. Testar telas com teclado e margens 1440/390; validar transição, backup e implantação controlada, separadamente. Autorizar explicitamente migration antes de qualquer aplicação fora dos bancos descartáveis.
 5. Resolver minimização dos motivos livres de revogação sem perder justificativa necessária à responsabilização. Preservar histórico.
 
-A unidade atual prova o bloqueio no servidor e não oferece ainda o fluxo operacional de gestão ou apresentação. Não executar em homologação nem produção.
+A unidade atual inclui gestão pela direção e gestor municipal, 2FA real recente, auditoria e indicação operacional nas telas. A direção pode cancelar todas as conferências sem encerrar a restrição. Seleção usa token de cadastro para impedir conferência de identidade desatualizada. Alterações de cadastro invalidam a conferência; várias restrições exigem aprovação em cada uma. O encerramento da última restaura a regra legada mediante declaração explícita. A referência administrativa do documento e protocolo de segurança da rede devem ser validados antes de implantação. Ainda faltam CI/QA visual, concorrência das novas gravações, privilégio web específico e autorização da migration. Não executar em homologação nem produção.

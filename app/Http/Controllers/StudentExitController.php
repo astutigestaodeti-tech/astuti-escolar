@@ -50,6 +50,18 @@ class StudentExitController extends Controller
         $authorizations = StudentPickupAuthorization::query()->whereIn('student_id', $ids)
             ->where(fn ($valid) => $valid->whereNull('expires_at')->orWhereDate('expires_at', '>=', today()))
             ->orderBy('full_name')->get()->groupBy('student_id');
+        $restrictionsByStudent = app(PickupRestriction::class)->activeFor($ids);
+        $pickupEligibility = [];
+        foreach ($students as $student) {
+            $active = $restrictionsByStudent->get($student->id, collect());
+            foreach ($guardians->get($student->id, collect()) as $link) {
+                $pickupEligibility[$link->id] = app(PickupRestriction::class)->allowsIn($student->id, $link, $active);
+            }
+            foreach ($authorizations->get($student->id, collect()) as $person) {
+                $pickupEligibility[$person->id] = app(PickupRestriction::class)->allowsIn($student->id, $person, $active);
+            }
+        }
+        $restrictedStudents = $restrictionsByStudent->keys()->flip();
         $lastExits = StudentExit::query()->valid()->whereIn('student_id', $ids)->where('school_id', $school->id)
             ->where('exited_at', '>=', today())->orderByDesc('exited_at')->get()->unique('student_id')->keyBy('student_id');
 
@@ -62,7 +74,7 @@ class StudentExitController extends Controller
 
         $validExitCount = $todayExits->whereNull('cancelled_at')->count();
 
-        return view('exit.index', compact('municipality', 'school', 'search', 'students', 'tooMany', 'guardians', 'authorizations', 'lastExits', 'todayExits', 'undoable', 'validExitCount'));
+        return view('exit.index', compact('municipality', 'school', 'search', 'students', 'tooMany', 'guardians', 'authorizations', 'pickupEligibility', 'restrictedStudents', 'lastExits', 'todayExits', 'undoable', 'validExitCount'));
     }
 
     public function store(Request $request, string $municipio, string $escola, string $aluno): RedirectResponse
