@@ -164,7 +164,9 @@ class StudentPickupAuthorizationTest extends TwoMunicipalityTestCase
 
         $this->verifyTwoFactor($this->userWithRole('teacher', [self::ESCOLA_A1]));
         $this->get($this->showUrl())->assertOk()
-            ->assertSee('Responsáveis (autorizados)')
+            ->assertSee('Responsáveis vinculados')
+            ->assertSee('Responsável autorizado')
+            ->assertDontSee('Não liberar. Procure a direção.')
             ->assertSee('Responsável Família Fictícia')
             ->assertSee('(11) 3333-4444')
             ->assertSee('1 pessoa autorizada')
