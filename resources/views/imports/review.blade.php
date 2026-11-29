@@ -22,6 +22,7 @@
         $laterLabels = [
             'cep' => 'CEP',
             'endereco' => 'informações de endereço ausentes ou incompletas',
+            'numero_endereco_divergente' => 'números de endereço divergentes',
             'transporte' => 'uso de transporte escolar',
             'observacao' => 'observações da escola',
             'censo' => 'dados do Censo fora das opções (sexo, cor/raça, nacionalidade ou naturalidade)',
@@ -148,6 +149,9 @@
                                     @if ($item['address_label'] !== '')
                                         <span class="conf-origem">Endereço do arquivo: {{ $item['address_label'] }}</span>
                                     @endif
+                                    @foreach (array_unique(array_column(array_filter($row['pending'], fn ($issue) => $issue['field'] === 'numero_endereco_divergente'), 'message')) as $message)
+                                        <span class="conf-origem">{{ $message }}</span>
+                                    @endforeach
                                     @if ($item['census_label'] !== '')
                                         <span class="conf-origem">Censo: {{ $item['census_label'] }}</span>
                                     @endif

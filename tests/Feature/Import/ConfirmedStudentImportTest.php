@@ -483,11 +483,22 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         ]);
         try {
             [$token, $indices, $html] = $this->preparar('alunos.xlsx', path: $path);
-            $this->assertStringContainsString('Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.', $html);
+            $warning = 'Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.';
+            $this->assertStringContainsString($warning, $html);
+            $this->assertStringContainsString('números de endereço divergentes (1 aluno)', $html);
+            $this->assertSame(1, preg_match('/<tr[^>]*>\s*<td>\s*<strong>Ana Clara Fictícia<\/strong>.*?<\/tr>/s', $html, $anaRow));
+            $this->assertStringContainsString($warning, $anaRow[0]);
+            $this->assertSame(1, preg_match('/<tr[^>]*>\s*<td>\s*<strong>Breno Oliveira Fictício<\/strong>.*?<\/tr>/s', $html, $brenoRow));
+            $this->assertStringNotContainsString($warning, $brenoRow[0]);
+            if ($dump = getenv('ASTUTI_DUMP_TELAS')) {
+                file_put_contents(rtrim($dump, '/').'/importacao_numero_divergente.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
+            }
             $this->assertSame([0, 0, 0], $this->contagens());
             $rows = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR)['rows'];
             $this->assertNull($rows[0]['address']['address_number']);
+            $this->assertContains('numero_endereco_divergente', array_column($rows[0]['pending'], 'field'));
             $this->assertSame('0', $rows[1]['address']['address_number']);
+            $this->assertNotContains('numero_endereco_divergente', array_column($rows[1]['pending'], 'field'));
 
             $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $indices])
                 ->assertRedirect($this->url());

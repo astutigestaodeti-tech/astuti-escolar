@@ -249,7 +249,7 @@ final class StudentSpreadsheetPreview
         }
         if ($numberConflict) {
             $student->numberConflict = true;
-            $student->addIssue(ImportIssue::PENDING, 'endereco', 'Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.');
+            $student->addIssue(ImportIssue::PENDING, 'numero_endereco_divergente', 'Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.');
         }
         if ($districtConflict) {
             $student->districtConflict = true;
@@ -507,7 +507,7 @@ final class StudentSpreadsheetPreview
 
                             $first->numberConflict = true;
                             $first->number = null;
-                            $first->addIssue(ImportIssue::PENDING, 'endereco', 'Números divergentes entre linhas repetidas. O número não foi importado; confira na ficha.');
+                            $first->addIssue(ImportIssue::PENDING, 'numero_endereco_divergente', 'Números divergentes entre linhas repetidas. O número não foi importado; confira na ficha.');
                         } elseif ($field === 'district') {
                             if (ImportText::key($first->district) === ImportText::key($other->district)) {
                                 continue;
