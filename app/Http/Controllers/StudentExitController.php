@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Audit\AuditTrail;
+use App\Models\Tenant\Guardian;
 use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentExit;
 use App\Models\Tenant\StudentGuardian;
 use App\Models\Tenant\StudentPickupAuthorization;
+use App\Students\PickupRestriction;
 use App\Students\StudentSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +50,18 @@ class StudentExitController extends Controller
         $authorizations = StudentPickupAuthorization::query()->whereIn('student_id', $ids)
             ->where(fn ($valid) => $valid->whereNull('expires_at')->orWhereDate('expires_at', '>=', today()))
             ->orderBy('full_name')->get()->groupBy('student_id');
+        $restrictionsByStudent = app(PickupRestriction::class)->activeFor($ids);
+        $pickupEligibility = [];
+        foreach ($students as $student) {
+            $active = $restrictionsByStudent->get($student->id, collect());
+            foreach ($guardians->get($student->id, collect()) as $link) {
+                $pickupEligibility[$link->id] = app(PickupRestriction::class)->allowsIn($student->id, $link, $active);
+            }
+            foreach ($authorizations->get($student->id, collect()) as $person) {
+                $pickupEligibility[$person->id] = app(PickupRestriction::class)->allowsIn($student->id, $person, $active);
+            }
+        }
+        $restrictedStudents = $restrictionsByStudent->keys()->flip();
         $lastExits = StudentExit::query()->valid()->whereIn('student_id', $ids)->where('school_id', $school->id)
             ->where('exited_at', '>=', today())->orderByDesc('exited_at')->get()->unique('student_id')->keyBy('student_id');
 
@@ -60,7 +74,7 @@ class StudentExitController extends Controller
 
         $validExitCount = $todayExits->whereNull('cancelled_at')->count();
 
-        return view('exit.index', compact('municipality', 'school', 'search', 'students', 'tooMany', 'guardians', 'authorizations', 'lastExits', 'todayExits', 'undoable', 'validExitCount'));
+        return view('exit.index', compact('municipality', 'school', 'search', 'students', 'tooMany', 'guardians', 'authorizations', 'pickupEligibility', 'restrictedStudents', 'lastExits', 'todayExits', 'undoable', 'validExitCount'));
     }
 
     public function store(Request $request, string $municipio, string $escola, string $aluno): RedirectResponse
@@ -83,14 +97,19 @@ class StudentExitController extends Controller
 
             if ($type === 'guardian') {
                 $link = StudentGuardian::query()->where('student_id', $student->id)->where('guardian_id', $id)->with('guardian')->lockForUpdate()->first();
+                if ($link !== null) {
+                    $link->setRelation('guardian', Guardian::query()->lockForUpdate()->find($link->guardian_id));
+                }
+                $candidate = $link;
                 $name = $link?->guardian?->full_name;
                 $relationship = $link === null ? null : (GuardianController::RELATIONSHIPS[$link->relationship] ?? 'Responsável');
             } else {
                 $authorization = StudentPickupAuthorization::query()->where('student_id', $student->id)->lockForUpdate()->find($id);
+                $candidate = $authorization;
                 $name = $authorization !== null && ! $authorization->isExpired() ? $authorization->full_name : null;
                 $relationship = $authorization?->relationship ?: 'Pessoa autorizada';
             }
-            if ($name === null) {
+            if ($name === null || $candidate === null || ! app(PickupRestriction::class)->allows($student->id, $candidate)) {
                 throw ValidationException::withMessages(['pessoa' => 'Esta pessoa não está autorizada a buscar o aluno. Não entregue e procure a secretaria.']);
             }
 

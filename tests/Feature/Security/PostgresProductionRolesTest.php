@@ -99,6 +99,16 @@ class PostgresProductionRolesTest extends TestCase
             $this->assertDenied($appTenant, "DELETE FROM public.{$table} WHERE false");
         }
 
+        // Restrições precisam de leitura, criação e atualização pela conta web,
+        // mas o histórico não pode ser apagado nem sua estrutura alterada.
+        foreach (['SELECT', 'INSERT', 'UPDATE'] as $privilege) {
+            $this->assertSame(1, (int) $appTenant->query("SELECT CASE WHEN has_table_privilege(current_user, 'public.student_pickup_restrictions', '{$privilege}') THEN 1 ELSE 0 END")->fetchColumn());
+        }
+        $appTenant->exec('UPDATE public.student_pickup_restrictions SET verified_candidates = verified_candidates WHERE false');
+        $this->assertDenied($appTenant, 'DELETE FROM public.student_pickup_restrictions WHERE false');
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE public.student_pickup_restrictions');
+        $this->assertDenied($appTenant, 'ALTER TABLE public.student_pickup_restrictions ADD COLUMN violacao integer');
+
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
             $exists = $appPlatform->query("SELECT to_regclass('public.{$table}')")->fetchColumn();

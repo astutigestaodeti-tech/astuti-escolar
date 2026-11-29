@@ -57,6 +57,7 @@ use App\Http\Controllers\StudentCensusController;
 use App\Http\Controllers\StudentExitController;
 use App\Http\Controllers\StudentHealthController;
 use App\Http\Controllers\StudentPickupAuthorizationController;
+use App\Http\Controllers\StudentPickupRestrictionController;
 use App\Http\Controllers\StudentRecordController;
 use App\Http\Controllers\StudentRegistrationPrintController;
 use App\Http\Controllers\StudentReportCardController;
@@ -451,7 +452,19 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/fotos/{tipo}/{id}/remover', [IdentificationPhotoController::class, 'destroy'])
         ->whereUuid('escola')->whereIn('tipo', IdentificationPhotoController::TYPES)->whereUuid('id')->middleware(RequireConfirmedTwoFactor::class)->name('school.photos.destroy');
 
-    // Pessoas adicionais para retirada: responsáveis já autorizados por vínculo familiar.
+    // Restrições independentes do vínculo familiar, com gestão restrita e 2FA recente.
+    Route::get('/escolas/{escola}/alunos/{aluno}/restricoes-retirada', [StudentPickupRestrictionController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.pickup-restrictions.index');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada', [StudentPickupRestrictionController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.store');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada/{restricao}/conferir', [StudentPickupRestrictionController::class, 'verifyCandidate'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('restricao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.verify');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada/{restricao}/limpar-conferencias', [StudentPickupRestrictionController::class, 'clearCandidates'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('restricao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.clear');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada/{restricao}/encerrar', [StudentPickupRestrictionController::class, 'close'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('restricao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.close');
+
+    // Pessoas adicionais para retirada: responsáveis vinculados, ressalvadas restrições.
     Route::get('/escolas/{escola}/alunos/{aluno}/pessoas-autorizadas/nova', [StudentPickupAuthorizationController::class, 'create'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.pickups.create');
     Route::post('/escolas/{escola}/alunos/{aluno}/pessoas-autorizadas', [StudentPickupAuthorizationController::class, 'store'])
