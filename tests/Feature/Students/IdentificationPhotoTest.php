@@ -16,8 +16,10 @@ use App\Tenancy\TenantContext;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToDeleteFile;
 use League\Flysystem\UnableToWriteFile;
 use Mockery;
 use RuntimeException;
@@ -138,6 +140,84 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
 
         $actions = $this->inMunicipality(fn (): array => AuditLog::query()->where('auditable_type', Guardian::class)->orderBy('occurred_at')->pluck('action')->all());
         $this->assertSame(['photo.updated', 'photo.updated', 'photo.removed'], $actions);
+    }
+
+    public function test_falha_transitoria_de_exclusao_na_troca_e_remocao_de_foto(): void
+    {
+        $user = $this->user('school_secretary', [self::ESCOLA_A1]);
+        $url = $this->url('responsavel', $this->guardian);
+        $this->post($url, ['foto' => $this->photo()])->assertSessionHas('status', 'Foto adicionada.');
+        $first = $this->inMunicipality(fn (): string => Guardian::query()->findOrFail($this->guardian)->photo_path);
+        $disk = Storage::disk('local');
+
+        $unavailable = Mockery::mock(Filesystem::class);
+        $unavailable->shouldReceive('put')->once()->andReturnUsing(fn (string $path, string $bytes): bool => $disk->put($path, $bytes));
+        $unavailable->shouldReceive('delete')->once()->with($first)->andReturnFalse()->ordered();
+        $unavailable->shouldReceive('delete')->once()->with($first)->andReturnUsing(fn (string $path): bool => $disk->delete($path))->ordered();
+        Storage::set('local', $unavailable);
+        try {
+            $this->post($url, ['foto' => $this->photo(600, 900)])->assertSessionHas('status', 'Foto atualizada.');
+        } finally {
+            Storage::set('local', $disk);
+        }
+        $second = $this->inMunicipality(fn (): string => Guardian::query()->findOrFail($this->guardian)->photo_path);
+        $this->assertNotSame($first, $second);
+        $disk->assertMissing($first);
+        $this->assertSame([$second], $disk->allFiles(dirname($second)));
+        $this->get($url)->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+
+        $unavailable = Mockery::mock(Filesystem::class);
+        $unavailable->shouldReceive('delete')->once()->with($second)->andThrow(UnableToDeleteFile::atLocation($second))->ordered();
+        $unavailable->shouldReceive('delete')->once()->with($second)->andReturnUsing(fn (string $path): bool => $disk->delete($path))->ordered();
+        Storage::set('local', $unavailable);
+        try {
+            $this->post($url.'/remover')->assertSessionHas('status', 'Foto removida.');
+        } finally {
+            Storage::set('local', $disk);
+        }
+        $disk->assertMissing($second);
+        $this->assertSame([], $disk->allFiles(dirname($second)));
+        $this->get($url)->assertNotFound();
+        $this->inMunicipality(function () use ($user): void {
+            $guardian = Guardian::query()->findOrFail($this->guardian);
+            $this->assertNull($guardian->photo_path);
+            $this->assertNull($guardian->photo_updated_at);
+            $events = AuditLog::query()->where('auditable_type', Guardian::class)->where('auditable_id', $guardian->id)->get();
+            $this->assertCount(3, $events);
+            $this->assertSame(2, $events->where('action', 'photo.updated')->count());
+            $this->assertSame(1, $events->where('action', 'photo.removed')->count());
+            foreach ($events as $event) {
+                $this->assertSame($user->id, $event->user_id);
+                $this->assertArrayNotHasKey('photo_path', $event->after);
+            }
+        });
+    }
+
+    public function test_falha_persistente_de_exclusao_registra_aviso_sem_dados_e_revoga_acesso(): void
+    {
+        $this->user('school_secretary', [self::ESCOLA_A1]);
+        $url = $this->url('responsavel', $this->guardian);
+        $this->post($url, ['foto' => $this->photo()])->assertSessionHas('status', 'Foto adicionada.');
+        $path = $this->inMunicipality(fn (): string => Guardian::query()->findOrFail($this->guardian)->photo_path);
+        $disk = Storage::disk('local');
+        $unavailable = Mockery::mock(Filesystem::class);
+        $unavailable->shouldReceive('delete')->twice()->with($path)->andReturnFalse();
+        Log::spy();
+        Storage::set('local', $unavailable);
+        try {
+            $this->post($url.'/remover')->assertSessionHas('status', 'Foto removida.');
+        } finally {
+            Storage::set('local', $disk);
+        }
+
+        // A falha física persiste, mas a referência e o acesso HTTP são revogados.
+        $disk->assertExists($path);
+        $this->get($url)->assertNotFound();
+        Log::shouldHaveReceived('warning')->once()->with('Falha persistente na exclusão de foto de identificação.');
+        $this->inMunicipality(function (): void {
+            $this->assertNull(Guardian::query()->findOrFail($this->guardian)->photo_path);
+            $this->assertSame(1, AuditLog::query()->where('auditable_id', $this->guardian)->where('action', 'photo.removed')->count());
+        });
     }
 
     public function test_substituicao_do_aluno_rele_foto_atual_e_remove_arquivo_sem_vinculo(): void

@@ -108,9 +108,26 @@ final class IdentificationPhoto
 
     public function delete(?string $path): void
     {
-        if ($path !== null && str_starts_with($path, 'fotos/')) {
-            Storage::disk(self::DISK)->delete($path);
+        if ($path === null || ! str_starts_with($path, 'fotos/')) {
+            return;
         }
+
+        // A referência já foi retirada no banco (ou a gravação foi revertida).
+        // Uma falha transitória de exclusão não deve deixar um arquivo órfão
+        // nem esconder o resultado da transação. Repetir apenas o mesmo caminho.
+        $disk = Storage::disk(self::DISK);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            try {
+                if ($disk->delete($path)) {
+                    return;
+                }
+            } catch (FilesystemException) {
+                // A exclusão é idempotente; tentar novamente uma única vez.
+            }
+        }
+
+        // Não registrar caminho, identificador ou bytes da foto no log.
+        Log::warning('Falha persistente na exclusão de foto de identificação.');
     }
 
     /** Fotos de celular vêm deitadas com a orientação só no EXIF; aqui ficam em pé. */
