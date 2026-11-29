@@ -15,7 +15,7 @@ final class AuditBrowserFixtureTest extends TwoMunicipalityTestCase
         $this->assertSame('astuti_platform_test', getenv('PLATFORM_DB_DATABASE'));
         $this->assertSame('astuti_tenant_a_test', getenv('TENANCY_TEST_DB_A'));
         $user = $this->criarUsuario('secretaria-qa@example.invalid');
-        $this->vincular($user, $this->municipioA, 'school_secretary', [self::ESCOLA_A1]);
+        $this->vincular($user, $this->municipioA, 'school_director', [self::ESCOLA_A1]);
         $user->forceFill(['two_factor_secret' => 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 'two_factor_confirmed_at' => now()])->save();
         $teacher = $this->criarUsuario('professor-qa@example.invalid');
         $this->vincular($teacher, $this->municipioA, 'teacher', [self::ESCOLA_A1]);

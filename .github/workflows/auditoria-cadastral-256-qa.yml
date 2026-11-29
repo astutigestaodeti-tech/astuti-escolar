@@ -1,7 +1,7 @@
-name: Auditoria 256 - concorrência de retirada e revogação
+name: Auditoria 256 - concorrência de restrições de retirada
 on:
   push:
-    branches: [qa/retirada-concorrencia-256]
+    branches: [qa/restricoes-retirada-concorrencia-256]
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: a3b12f95462941fcac76a5568f801534d567f019
+          ref: b9db4cbb7b218d2facc0337e48b59d37a502be11
           path: app
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
@@ -58,7 +58,7 @@ jobs:
           coverage: none
       - name: Preparar bancos e fixture exclusivamente descartáveis
         run: |
-          test "$(git rev-parse HEAD)" = "a3b12f95462941fcac76a5568f801534d567f019"
+          test "$(git rev-parse HEAD)" = "b9db4cbb7b218d2facc0337e48b59d37a502be11"
           for database in astuti_platform_test astuti_tenant_a_test astuti_tenant_b_test; do
             PGPASSWORD=ci_only_user psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U astuti_ci -d postgres -c "CREATE DATABASE $database WITH TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'pt-BR';"
           done
@@ -68,8 +68,8 @@ jobs:
           cp ../harness/qa/auditoria-256/AuditBrowserFixtureTest.php tests/Feature/Students/
           php artisan test --filter=AuditBrowserFixtureTest
           cp ../harness/qa/auditoria-256/tenancy.php config/tenancy.php
-      - name: Revogação e registro de saída em sessões independentes
+      - name: Restrições e registro de saída em sessões independentes
         env:
           APP_ENV: testing
           APP_DEBUG: 'false'
-        run: php ../harness/qa/auditoria-256/exit-concurrency.php
+        run: php ../harness/qa/auditoria-256/restriction-concurrency.php
