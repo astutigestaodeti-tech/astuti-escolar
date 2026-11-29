@@ -226,6 +226,43 @@ class StudentHealthTest extends TwoMunicipalityTestCase
         }
     }
 
+    public function test_remocao_de_alerta_recusa_perfil_escola_e_identificador_de_outro_aluno(): void
+    {
+        $this->user('school_director', [self::ESCOLA_A1]);
+        $this->addAlerts();
+        $alert = $this->inMunicipality(fn (): string => StudentHealthAlert::query()->where('severity', 'critical')->sole()->id);
+        $otherStudent = $this->inMunicipality(function (): string {
+            $class = SchoolClass::query()->findOrFail($this->class);
+            $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Outro Aluno Fictício']);
+            StudentEnrollment::query()->create(['id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A1, 'school_year_id' => $class->school_year_id, 'school_class_id' => $class->id, 'status' => 'active']);
+
+            return $student->id;
+        });
+        $otherUrl = str_replace($this->student, $otherStudent, $this->url());
+        $this->post($otherUrl.'/alertas', ['kind' => 'care', 'severity' => 'attention', 'alert_text' => 'Alerta fictício de outro aluno'])
+            ->assertRedirect($otherUrl);
+
+        $snapshot = fn (): array => $this->inMunicipality(fn (): array => [
+            StudentHealthAlert::query()->orderBy('id')->get()->toJson(),
+            AuditLog::query()->where('auditable_type', StudentHealthAlert::class)->orderBy('id')->get()->toJson(),
+        ]);
+        $before = $snapshot();
+        $payload = ['motivo' => 'Motivo inteiramente fictício de regressão.'];
+        $url = $this->url('/alertas/'.$alert.'/remover');
+
+        $this->postJson($otherUrl.'/alertas/'.$alert.'/remover', $payload)->assertNotFound();
+        $this->assertSame($before, $snapshot());
+
+        $this->user('teacher', [self::ESCOLA_A1]);
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->assertSame($before, $snapshot());
+
+        $this->user('school_director', [self::ESCOLA_A2]);
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->postJson($this->url('/alertas/'.$alert.'/remover', self::ESCOLA_A2), $payload)->assertForbidden();
+        $this->assertSame($before, $snapshot());
+    }
+
     public function test_outra_escola_nao_alcanca_a_ficha_de_saude(): void
     {
         $this->user('school_secretary', [self::ESCOLA_A1]);
