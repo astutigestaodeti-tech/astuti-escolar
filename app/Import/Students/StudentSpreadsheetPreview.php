@@ -187,8 +187,15 @@ final class StudentSpreadsheetPreview
         if (isset($columns['address'])) {
             $address = ImportText::address($cell('address'));
         }
+        $numberConflict = false;
         if (isset($columns['number'])) {
-            $address['number'] = ImportText::clean($cell('number')) ?? $address['number'];
+            $separateNumber = ImportText::clean($cell('number'));
+            if ($separateNumber !== null && $address['number'] === null) {
+                $address['number'] = $separateNumber;
+            } elseif ($separateNumber !== null && ImportText::key($separateNumber) !== ImportText::key($address['number'])) {
+                $address['number'] = null;
+                $numberConflict = true;
+            }
         }
         $districtConflict = false;
         if (isset($columns['residence'])) {
@@ -240,11 +247,15 @@ final class StudentSpreadsheetPreview
         if ($student->usesTransport === null) {
             $student->addIssue(ImportIssue::PENDING, 'transporte', 'A planilha não informa o uso de transporte escolar.');
         }
+        if ($numberConflict) {
+            $student->numberConflict = true;
+            $student->addIssue(ImportIssue::PENDING, 'numero_endereco_divergente', 'Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.');
+        }
         if ($districtConflict) {
             $student->districtConflict = true;
             $student->addIssue(ImportIssue::PENDING, 'endereco', 'Bairros divergentes nas colunas de endereço. O bairro não foi importado; confira na ficha.');
         }
-        if (! $districtConflict && ($student->street === null || $student->number === null || $student->district === null)) {
+        if (! $districtConflict && ! $numberConflict && ($student->street === null || $student->number === null || $student->district === null)) {
             $student->addIssue(ImportIssue::PENDING, 'endereco', 'Endereço incompleto na planilha.');
         }
         if ($postalCode === null) {
@@ -471,6 +482,13 @@ final class StudentSpreadsheetPreview
             $guardianConflict = false;
             foreach ($group as $other) {
                 foreach (['ra', 'classId', 'grade', 'usesTransport', 'street', 'number', 'district', 'postalCode', 'residenceZone'] as $field) {
+                    if ($field === 'number' && ($first->numberConflict || $other->numberConflict)) {
+                        $first->numberConflict = true;
+                        $first->number = null;
+
+                        continue;
+                    }
+
                     if ($field === 'district' && ($first->districtConflict || $other->districtConflict)) {
                         // Divergência em qualquer origem impede usar o bairro de outra linha.
                         $first->districtConflict = true;
@@ -482,7 +500,15 @@ final class StudentSpreadsheetPreview
                     if ($first->{$field} === null) {
                         $first->{$field} = $other->{$field};
                     } elseif ($other->{$field} !== null && $other->{$field} !== $first->{$field}) {
-                        if ($field === 'district') {
+                        if ($field === 'number') {
+                            if (ImportText::key($first->number) === ImportText::key($other->number)) {
+                                continue;
+                            }
+
+                            $first->numberConflict = true;
+                            $first->number = null;
+                            $first->addIssue(ImportIssue::PENDING, 'numero_endereco_divergente', 'Números divergentes entre linhas repetidas. O número não foi importado; confira na ficha.');
+                        } elseif ($field === 'district') {
                             if (ImportText::key($first->district) === ImportText::key($other->district)) {
                                 continue;
                             }
