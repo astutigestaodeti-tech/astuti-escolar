@@ -519,6 +519,40 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         }
     }
 
+    public function test_importacao_de_logradouro_equivalente_preserva_a_grafia_original(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $path = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Logradouro', 'Número', 'Bairro'],
+            ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua São João', '45', 'Centro'],
+            ['Ana Clara Fictícia', '01/02/2018', '1A', 'RUA SAO JOAO', '45', 'Centro'],
+        ]);
+        try {
+            [$token, $indices] = $this->preparar('alunos.xlsx', path: $path);
+            $rows = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR)['rows'];
+            $this->assertCount(1, $rows);
+            $this->assertSame('Rua São João', $rows[0]['address']['address_street']);
+            $fields = array_column($rows[0]['confirmation'], 'field');
+            $this->assertContains('duplicidade', $fields);
+            $this->assertNotContains('street', $fields);
+            $this->assertSame([0, 0, 0], $this->contagens());
+
+            $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $indices])
+                ->assertRedirect($this->url());
+            $this->assertSame([1, 1, 1], $this->contagens());
+
+            app(TenantContext::class)->runFor($this->municipioA, function (): void {
+                $student = Student::query()->where('full_name', 'Ana Clara Fictícia')->sole();
+                $this->assertSame('Rua São João', $student->address_street);
+                $this->assertSame('45', $student->address_number);
+                $this->assertSame('Centro', $student->address_district);
+            });
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function test_reimportacao_so_completa_endereco_vazio_apos_marcacao_individual_e_audita(): void
     {
         $this->criarTurmas(self::ESCOLA_A1, ['1A', '2A', '3A', '4A', '5A']);

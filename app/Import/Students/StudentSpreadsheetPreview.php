@@ -500,6 +500,11 @@ final class StudentSpreadsheetPreview
                     if ($first->{$field} === null) {
                         $first->{$field} = $other->{$field};
                     } elseif ($other->{$field} !== null && $other->{$field} !== $first->{$field}) {
+                        if ($field === 'street' && ImportText::key($first->street) === ImportText::key($other->street)) {
+                            // A chave serve apenas para comparar; preserva o texto da primeira origem.
+                            continue;
+                        }
+
                         if ($field === 'number') {
                             if (ImportText::key($first->number) === ImportText::key($other->number)) {
                                 continue;
