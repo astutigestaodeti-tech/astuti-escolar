@@ -168,6 +168,21 @@ class StudentRegistrationPrintTest extends TwoMunicipalityTestCase
             ->assertSee('Transporte:')->assertDontSee('Turma:');
     }
 
+    public function test_consulta_da_ficha_preserva_numero_zero_no_endereco(): void
+    {
+        $this->signIn();
+        $url = str_replace('/imprimir', '', $this->url());
+        app(TenantContext::class)->runFor($this->municipioA, fn () => Student::query()->findOrFail($this->student)->update(['address_number' => '0']));
+        $this->get($url)->assertOk()->assertSee('Rua Sintética de Teste, 0');
+
+        app(TenantContext::class)->runFor($this->municipioA, fn () => Student::query()->findOrFail($this->student)->update([
+            'address_street' => null, 'address_number' => '0', 'address_complement' => null,
+            'address_district' => null, 'address_city' => null, 'address_state' => null,
+            'postal_code' => null, 'residence_zone' => null,
+        ]));
+        $this->get($url)->assertOk()->assertSee('<dt>Logradouro e número</dt><dd>0</dd>', false);
+    }
+
     public function test_impressao_preserva_numero_zero_e_etapa_individual_da_matricula(): void
     {
         app(TenantContext::class)->runFor($this->municipioA, function (): void {

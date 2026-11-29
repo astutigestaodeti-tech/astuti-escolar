@@ -46,7 +46,7 @@
 
     <div class="ficha-escola">
         @php
-            $logradouro = trim(implode(', ', array_filter([$student->address_street, $student->address_number])));
+            $logradouro = trim(implode(', ', array_filter([$student->address_street, $student->address_number], fn ($value) => $value !== null && $value !== '')));
             $zona = ['urban' => 'Urbana', 'rural' => 'Rural'][$student->residence_zone ?? ''] ?? null;
             $temEndereco = $logradouro !== '' || $student->address_complement || $student->address_district || $student->address_city || $student->address_state || $student->postal_code || $zona;
             $editarEndereco = route('school.students.edit', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]).'#endereco';
