@@ -1,7 +1,7 @@
-name: Auditoria 256 - verificação visual de restrições
+name: Auditoria 256 - verificação visual final, teclado e impressão
 on:
   push:
-    branches: [qa/restricoes-retirada-visual-256]
+    branches: [qa/restricoes-retirada-visual-final-256]
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: dc4e04bb24bf50c023e1e4f9e028bd31613aa147
+          ref: b9db4cbb7b218d2facc0337e48b59d37a502be11
           path: app
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
@@ -58,7 +58,7 @@ jobs:
           coverage: none
       - name: Preparar bancos exclusivamente descartáveis
         run: |
-          test "$(git rev-parse HEAD)" = "dc4e04bb24bf50c023e1e4f9e028bd31613aa147"
+          test "$(git rev-parse HEAD)" = "b9db4cbb7b218d2facc0337e48b59d37a502be11"
           for database in astuti_platform_test astuti_tenant_a_test astuti_tenant_b_test; do
             PGPASSWORD=ci_only_user psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U astuti_ci -d postgres -c "CREATE DATABASE $database WITH TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'pt-BR';"
           done
@@ -75,5 +75,6 @@ jobs:
           cp ../harness/qa/auditoria-256/PickupRestrictionVisualTest.php tests/Feature/Layout/
           mkdir -p /tmp/telas-restricao
           ASTUTI_DUMP_TELAS=/tmp/telas-restricao php artisan test --filter=PickupRestrictionVisualTest
-          test "$(find /tmp/telas-restricao -name '*.html' | wc -l)" -eq 3
+          test "$(find /tmp/telas-restricao -name '*.html' | wc -l)" -eq 4
           /tmp/astuti-browser/bin/python scripts/qualidade/checar-margens.py /tmp/telas-restricao 1440 390
+          /tmp/astuti-browser/bin/python ../harness/qa/auditoria-256/restriction-browser.py /tmp/telas-restricao

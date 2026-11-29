@@ -66,5 +66,10 @@ final class PickupRestrictionVisualTest extends TwoMunicipalityTestCase
             $html = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $response->getContent());
             file_put_contents(rtrim($dump, '/').'/'.$name.'.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
         }
+        $response = $this->post($student.'/imprimir', ['grupos' => ['retirada']])->assertOk()
+            ->assertSee('Vera Fictícia de Teste Visual')->assertDontSee('Marta Fictícia de Teste Visual')
+            ->assertSee('Esta ficha não autoriza a entrega.');
+        $html = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $response->getContent());
+        file_put_contents(rtrim($dump, '/').'/impressao_restrita.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
     }
 }
