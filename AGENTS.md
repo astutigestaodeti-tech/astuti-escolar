@@ -18,6 +18,11 @@
 - Integração só com CI verde no SHA exato, base atualizada e revisão do Claude registrada. Mudança de alto risco (migração destrutiva, autenticação, permissões, auditoria, implantação) exige também a autorização do proprietário quando houver dados reais.
 - Antes de diagnosticar problema relatado por Jefferson, confira no rodapé da tela a versão e o banco em uso.
 - Antes de programar, faça um inventário dos PRs abertos e de suas bases; não altere branches de outras frentes. Use um PR pequeno por objetivo, com CI; só o programador-chefe integra, após as verificações obrigatórias. A implantação segue o agente restrito e a política local, sem execução arbitrária.
+- Prioridades aprovadas pelo proprietário em 29/11/2026:
+  1. A infraestrutura de implantação (agente, Maintenance, Watchdog, releases seladas, aba Agente) fica congelada até haver Prefeitura em produção. Só entra correção de defeito, com o defeito descrito no PR.
+  2. A Fase 2/01 (#256) é encerrada com corte claro: concluir a matriz campo a campo (F07/01.2), homologar em Monte Sereno com dados fictícios e fechar. Lacuna menor encontrada depois do corte vira pendência registrada na issue, não um PR novo.
+  3. Em seguida, a ordem é diário de classe (Fase 2/07, depois o offline da 2/08) e notas e boletins (Fase 2/05). Os rascunhos das Fases 3 e 4 ficam como mapa e não são trabalhados em paralelo.
+  4. Correções miúdas do mesmo tema vão num único PR. Não abrir PR só para comprovar uma correção já integrada: o teste vai junto da correção.
 
 ## Padrão visual dos cartões
 
