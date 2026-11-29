@@ -57,11 +57,11 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
                 'shift' => 'Manhã', 'status' => 'active',
             ]);
             $student = Student::query()->create([
-                'id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício Matriz A1',
+                'id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício Matriz Um',
                 'birth_date' => '2018-03-01', 'nationality' => 'brasileira',
             ]);
             $own = Student::query()->create([
-                'id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício Matriz A2',
+                'id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício Matriz Dois',
                 'birth_date' => '2018-03-02',
             ]);
             $enrollment = StudentEnrollment::query()->create([
@@ -144,6 +144,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
     private function payload(?string $name, array $ids): array
     {
         $reason = 'Motivo exclusivamente fictício de teste';
+
         // Valores plausíveis também para ações que validam antes de verificar
         // o aluno (ex.: saída). A matriz não aceita 422 como recusa de escopo.
         return match ($name) {
@@ -253,7 +254,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
 
         // A ficha também protege a mudança de etapa individual da turma encerrada.
         $this->putJson($studentUrl, [
-            'full_name' => 'Estudante Fictício Matriz A1', 'birth_date' => '2018-03-01',
+            'full_name' => 'Estudante Fictício Matriz Um', 'birth_date' => '2018-03-01',
             'versao' => $ids['student_version'], 'enrollment_id' => $ids['matricula'],
             'versao_matricula' => $ids['enrollment_version'], 'inep_stage_code' => 17,
         ])->assertUnprocessable()->assertJsonValidationErrors('inep_stage_code')
