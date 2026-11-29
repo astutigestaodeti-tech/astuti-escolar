@@ -1,7 +1,7 @@
-name: Auditoria 256 - concorrência de retirada e revogação
+name: Auditoria 256 - ensaio de atualização do banco para restrições
 on:
   push:
-    branches: [qa/retirada-concorrencia-256]
+    branches: [qa/restricoes-retirada-migracao-256]
 permissions:
   contents: read
 jobs:
@@ -68,8 +68,25 @@ jobs:
           cp ../harness/qa/auditoria-256/AuditBrowserFixtureTest.php tests/Feature/Students/
           php artisan test --filter=AuditBrowserFixtureTest
           cp ../harness/qa/auditoria-256/tenancy.php config/tenancy.php
-      - name: Revogação e registro de saída em sessões independentes
+      - name: Cadastrar cenário sintético na versão anterior
         env:
           APP_ENV: testing
           APP_DEBUG: 'false'
-        run: php ../harness/qa/auditoria-256/exit-concurrency.php
+        run: php ../harness/qa/auditoria-256/restriction-upgrade.php seed
+      - uses: actions/checkout@v6
+        with:
+          ref: b9db4cbb7b218d2facc0337e48b59d37a502be11
+          path: app-next
+          persist-credentials: false
+      - name: Ensaio de atualização aditiva e repetibilidade
+        working-directory: app-next
+        env:
+          APP_ENV: testing
+          APP_DEBUG: 'false'
+        run: |
+          test "$(git rev-parse HEAD)" = "b9db4cbb7b218d2facc0337e48b59d37a502be11"
+          composer install --no-interaction --prefer-dist --no-progress
+          cp ../app/.env .env
+          cp ../harness/qa/auditoria-256/tenancy.php config/tenancy.php
+          php ../harness/qa/auditoria-256/restriction-upgrade.php upgrade
+          php ../harness/qa/auditoria-256/restriction-upgrade.php verify
