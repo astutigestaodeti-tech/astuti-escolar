@@ -1,7 +1,7 @@
-name: Auditoria 256 - verificação visual de restrições
+name: Auditoria 256 - regressões finais de restrições
 on:
   push:
-    branches: [qa/restricoes-retirada-visual-256]
+    branches: [qa/restricoes-regressoes-finais-256]
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: dc4e04bb24bf50c023e1e4f9e028bd31613aa147
+          ref: b9db4cbb7b218d2facc0337e48b59d37a502be11
           path: app
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
@@ -58,22 +58,14 @@ jobs:
           coverage: none
       - name: Preparar bancos exclusivamente descartáveis
         run: |
-          test "$(git rev-parse HEAD)" = "dc4e04bb24bf50c023e1e4f9e028bd31613aa147"
+          test "$(git rev-parse HEAD)" = "b9db4cbb7b218d2facc0337e48b59d37a502be11"
           for database in astuti_platform_test astuti_tenant_a_test astuti_tenant_b_test; do
             PGPASSWORD=ci_only_user psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U astuti_ci -d postgres -c "CREATE DATABASE $database WITH TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'pt-BR';"
           done
           composer install --no-interaction --prefer-dist --no-progress
           cp .env.example .env
           php artisan key:generate --force
-      - name: Preparar Chromium
+      - name: Testar restrições múltiplas, escopo, recadastro e rollback
         run: |
-          python3 -m venv /tmp/astuti-browser
-          /tmp/astuti-browser/bin/pip install playwright
-          /tmp/astuti-browser/bin/python -m playwright install --with-deps chromium
-      - name: Conferir telas com restrição real no fixture sintético
-        run: |
-          cp ../harness/qa/auditoria-256/PickupRestrictionVisualTest.php tests/Feature/Layout/
-          mkdir -p /tmp/telas-restricao
-          ASTUTI_DUMP_TELAS=/tmp/telas-restricao php artisan test --filter=PickupRestrictionVisualTest
-          test "$(find /tmp/telas-restricao -name '*.html' | wc -l)" -eq 3
-          /tmp/astuti-browser/bin/python scripts/qualidade/checar-margens.py /tmp/telas-restricao 1440 390
+          cp ../harness/qa/auditoria-256/PickupRestrictionFinalTest.php tests/Feature/Students/
+          php artisan test --filter=PickupRestrictionFinalTest
