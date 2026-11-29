@@ -73,16 +73,16 @@
                         @endif
                     </div>
                 @empty <p>Nenhum responsável cadastrado.</p> @endforelse
-                @if (in_array('emergencia', $groups, true))<p class="ficha-print-nota">Telefones dos responsáveis cadastrados; não constituem lista independente de emergência.</p>@endif
+                @if (in_array('emergencia', $groups, true))<p class="ficha-print-nota">Telefones dos responsáveis cadastrados; não constituem lista independente de emergência nem autorização de retirada.</p>@endif
             </section>
         @endif
         @if (in_array('retirada', $groups, true))
             <section class="ficha-print-grupo">
-                <h3>Pessoas autorizadas para retirada (vigentes)</h3>
+                <h3>Pessoas adicionais liberadas para retirada na geração</h3>
                 @forelse ($pickups as $pickup)
                     <div class="ficha-print-item"><p><strong>{{ $pickup->full_name }}</strong> | {{ $pickup->relationship ?? 'Vínculo não informado' }} | Telefone: {{ $pickup->formatted_phone ?: 'Não informado' }} | Validade: {{ $pickup->expires_at?->format('d/m/Y') ?? 'Sem vencimento informado' }}</p></div>
-                @empty <p>Nenhuma autorização adicional vigente cadastrada.</p> @endforelse
-                <p class="ficha-print-nota">Conferir a autorização no sistema antes de liberar a saída.</p>
+                @empty <p>Nenhuma pessoa adicional liberada na geração.</p> @endforelse
+                <p class="ficha-print-nota">Esta ficha não autoriza a entrega. Consulte a situação atual no sistema antes de cada retirada, inclusive de responsáveis vinculados.</p>
             </section>
         @endif
         @if (in_array('matricula', $groups, true) || in_array('transporte', $groups, true))

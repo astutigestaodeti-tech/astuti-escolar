@@ -27,3 +27,7 @@ Gravações futuras devem serializar no lock do aluno, inclusive encerramento e 
 5. Resolver minimização dos motivos livres de revogação sem perder justificativa necessária à responsabilização. Preservar histórico.
 
 A unidade atual inclui gestão pela direção e gestor municipal, 2FA real recente, auditoria e indicação operacional nas telas. A direção pode cancelar todas as conferências sem encerrar a restrição. Seleção usa token de cadastro para impedir conferência de identidade desatualizada. Alterações de cadastro invalidam a conferência; várias restrições exigem aprovação em cada uma. O encerramento da última restaura a regra legada mediante declaração explícita. A referência administrativa do documento e protocolo de segurança da rede devem ser validados antes de implantação. Ainda faltam CI/QA visual, concorrência das novas gravações, privilégio web específico e autorização da migration. Não executar em homologação nem produção.
+
+### Conferência de impressos e privilégios
+
+A ficha administrativa de retirada lista apenas pessoas adicionais liberadas na geração, não imprime impedimentos nem substitui a conferência em tempo real. Pais e responsáveis são informação cadastral, não comprovação de autorização. O ensaio de privilégios confere SELECT/INSERT/UPDATE e recusa DELETE/TRUNCATE/ALTER na tabela após provisionamento; falta comprovar escrita funcional com a conta web, e o procedimento de implantação precisa reaplicar os grants autorizados após a migration. Sem autorização específica de implantação.
