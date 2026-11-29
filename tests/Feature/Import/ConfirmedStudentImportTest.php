@@ -791,6 +791,138 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         $this->assertSame(['Bruna Teste', 'male', null, null], [$brunoSalvo->social_name, $brunoSalvo->sex, $brunoSalvo->race_color, $brunoSalvo->cpf]);
     }
 
+    public function test_importacao_recusa_nome_civil_invalido_na_previa_e_em_lote_antigo(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        foreach (['Ana 123 Fictícia', 'Ana', str_repeat('A', 181)] as $invalid) {
+            $file = $this->planilha([
+                ['Nome', 'Data de nascimento', 'Turma'],
+                ['Ana Clara Fictícia', '01/02/2020', '1A'],
+                [$invalid, '03/04/2020', '1A'],
+            ]);
+            try {
+                $this->from($this->url())->post($this->url().'/previa', [
+                    'arquivo' => new UploadedFile($file, 'nomes.xlsx', null, null, true),
+                    'school_year_id' => $this->yearId,
+                ])->assertRedirect($this->url())->assertSessionHasErrors([
+                    'arquivo' => 'Nome de aluno inválido em Aba Alunos, linha 3. Use de 5 a 180 caracteres, apenas letras, espaços, apóstrofo, ponto e hífen. Corrija o arquivo e reenvie.',
+                ]);
+            } finally {
+                unlink($file);
+            }
+            $this->assertSame([0, 0, 0], $this->contagens());
+        }
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma'],
+            ['Ana Clara Fictícia', '01/02/2020', '1A'],
+            ["João D'Ávila-Silva", '03/04/2020', '1A'],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('nomes-corrigidos.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $payload = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        $payload['rows'][1]['name'] = 'Nome Fictício 123';
+        $oldToken = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $this->post($this->url().'/confirmar', ['lote' => $oldToken, 'confirmados' => $confirmations])->assertSessionHasErrors('lote');
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([2, 2, 1], $this->contagens());
+        $this->assertSame(['Ana Clara Fictícia', "João D'Ávila-Silva"], app(TenantContext::class)->runFor($this->municipioA, fn (): array => Student::query()->orderBy('full_name')->pluck('full_name')->all()));
+    }
+
+    public function test_importacao_uf_de_nascimento_isolada_invalida_e_divergente(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'UF de nascimento'],
+            ['Ana UF Fictícia', '01/02/2020', '1A', 'sp'],
+            ['Bia UF Fictícia', '03/04/2020', '1A', 'XX'],
+        ]);
+        try {
+            [$token] = $this->preparar('uf.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $rows = $this->linhasDoLote($token);
+        $this->assertSame(['birthplace_state' => 'SP'], $this->linhaDe($rows, 'Ana UF Fictícia')['census']);
+        $bia = $this->linhaDe($rows, 'Bia UF Fictícia');
+        $this->assertArrayNotHasKey('birthplace_state', $bia['census']);
+        $this->assertContains('UF de nascimento inválida na coluna específica; confira na ficha.', array_column($bia['pending'], 'message'));
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Naturalidade', 'UF de nascimento'],
+            ['Caio UF Fictício', '05/06/2020', '1A', 'Recife/PE', 'SP'],
+            ['Dora UF Fictícia', '07/08/2020', '1A', 'Recife', 'PE'],
+            ['Eva UF Fictícia', '09/10/2020', '1A', 'Recife/PE', 'PE'],
+        ]);
+        try {
+            [$token] = $this->preparar('uf-divergente.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $rows = $this->linhasDoLote($token);
+        $caio = $this->linhaDe($rows, 'Caio UF Fictício');
+        $this->assertSame(['birthplace_city' => 'Recife'], $caio['census']);
+        $this->assertContains('UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.', array_column($caio['pending'], 'message'));
+        foreach (['Dora UF Fictícia', 'Eva UF Fictícia'] as $name) {
+            $this->assertSame(['birthplace_city' => 'Recife', 'birthplace_state' => 'PE'], $this->linhaDe($rows, $name)['census']);
+        }
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+        $this->assertSame([5, 5, 2], $this->contagens());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $students = Student::query()->get()->keyBy('full_name');
+            foreach (['Ana UF Fictícia' => 'SP', 'Bia UF Fictícia' => null, 'Caio UF Fictício' => null, 'Dora UF Fictícia' => 'PE', 'Eva UF Fictícia' => 'PE'] as $name => $uf) {
+                $this->assertSame($uf, $students[$name]->birthplace_state);
+            }
+            $this->assertNull($students['Ana UF Fictícia']->birthplace_city);
+            $this->assertSame('Recife', $students['Caio UF Fictício']->birthplace_city);
+        });
+    }
+
+    public function test_uf_divergente_nao_e_reintroduzida_por_linha_repetida(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Naturalidade', 'UF de nascimento'],
+            ['Ana UF Repetida Fictícia', '01/02/2020', '1A', 'Recife/PE', 'SP'],
+            ['Ana UF Repetida Fictícia', '01/02/2020', '1A', 'Recife', 'PE'],
+            ['Bia UF Repetida Fictícia', '03/04/2020', '1A', 'Recife', 'PE'],
+            ['Bia UF Repetida Fictícia', '03/04/2020', '1A', 'Recife/PE', 'SP'],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('uf-repetida.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        $this->assertCount(2, $rows);
+        foreach ($rows as $row) {
+            $this->assertSame(['birthplace_city' => 'Recife'], $row['census']);
+            $this->assertContains('UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.', array_column($row['pending'], 'message'));
+            $this->assertContains('duplicidade', array_column($row['confirmation'], 'field'));
+        }
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([2, 2, 1], $this->contagens());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            foreach (Student::query()->get() as $student) {
+                $this->assertSame('Recife', $student->birthplace_city);
+                $this->assertNull($student->birthplace_state);
+            }
+        });
+    }
+
     public function test_importacao_le_rg_e_certidao_e_deixa_pendente_o_que_esta_fora_do_padrao(): void
     {
         $this->criarTurmas(self::ESCOLA_A1, ['1A']);

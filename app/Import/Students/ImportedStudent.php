@@ -16,6 +16,9 @@ final class ImportedStudent
     /** Indica que o bairro foi invalidado por fontes divergentes na planilha. */
     public bool $districtConflict = false;
 
+    /** UF de nascimento invalidada por fontes divergentes, inclusive entre linhas. */
+    public bool $birthplaceStateConflict = false;
+
     /**
      * Dados do Censo Escolar já no formato do cadastro (sexo, cor/raça,
      * nacionalidade, naturalidade, CPF e nome social). Só entram valores
