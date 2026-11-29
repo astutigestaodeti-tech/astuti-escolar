@@ -12,7 +12,9 @@ use App\Models\Tenant\StudentGuardian;
 use App\Models\Tenant\StudentPickupAuthorization;
 use App\Models\User;
 use App\Security\Totp;
+use App\Students\PickupRestriction;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\TwoMunicipalityTestCase;
@@ -210,6 +212,72 @@ class StudentExitTest extends TwoMunicipalityTestCase
             $this->assertSame($teacher->id, $exit->recorded_by);
             $this->assertSame($exit->id, AuditLog::query()->where('action', 'student_exit.recorded')->sole()->auditable_id);
         });
+    }
+
+    public function test_restricao_prevalece_sobre_vinculo_e_exige_conferencia_de_outros_candidatos(): void
+    {
+        $user = $this->user('school_secretary', [self::ESCOLA_A1]);
+        $restriction = (string) Str::uuid();
+        $this->inMunicipality(function () use ($user, $restriction): void {
+            $link = StudentGuardian::query()->where('student_id', $this->ids['aluno'])
+                ->where('guardian_id', $this->ids['mae'])->sole();
+            $link->update(['is_legal_guardian' => true]);
+            $link->load('guardian');
+            $person = StudentPickupAuthorization::query()->findOrFail($this->ids['vizinha']);
+            $fingerprints = [
+                app(PickupRestriction::class)->fingerprint($this->ids['aluno'], $link),
+                app(PickupRestriction::class)->fingerprint($this->ids['aluno'], $person),
+            ];
+            DB::connection('tenant')->table('student_pickup_restrictions')->insert([
+                'id' => $restriction,
+                'student_id' => $this->ids['aluno'],
+                'blocked_type' => 'guardian',
+                'blocked_id' => $this->ids['mae'],
+                'recorded_by' => $user->id,
+                'recorded_at' => now(),
+                'verified_candidates' => json_encode($fingerprints, JSON_THROW_ON_ERROR),
+            ]);
+        });
+
+        $url = $this->url().'/'.$this->ids['aluno'];
+        $this->post($url, ['pessoa' => 'guardian:'.$this->ids['mae']])->assertSessionHasErrors('pessoa');
+        $this->post($url, ['pessoa' => 'authorization:'.$this->ids['vizinha']])->assertRedirect($this->url());
+        $other = $this->inMunicipality(function (): string {
+            $person = StudentPickupAuthorization::query()->findOrFail($this->ids['vizinha']);
+            $person->update(['full_name' => 'Identidade Fictícia Alterada']);
+
+            return StudentPickupAuthorization::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $this->ids['aluno'],
+                'full_name' => 'Cadastro Adicional Fictício', 'phone' => '11955554444',
+            ])->id;
+        });
+        $this->post($url, ['pessoa' => 'authorization:'.$this->ids['vizinha']])->assertSessionHasErrors('pessoa');
+        $this->post($url, ['pessoa' => 'authorization:'.$other])->assertSessionHasErrors('pessoa');
+        $this->inMunicipality(function (): void {
+            $this->assertSame(1, StudentExit::query()->count());
+            $this->assertSame(1, AuditLog::query()->where('action', 'student_exit.recorded')->count());
+            $this->assertTrue(StudentGuardian::query()->where('student_id', $this->ids['aluno'])->where('guardian_id', $this->ids['mae'])->exists());
+        });
+    }
+
+    public function test_restricao_sem_identidade_confirmada_bloqueia_entrega_ordinaria(): void
+    {
+        $user = $this->user('school_secretary', [self::ESCOLA_A1]);
+        $this->inMunicipality(function () use ($user): void {
+            DB::connection('tenant')->table('student_pickup_restrictions')->insert([
+                'id' => (string) Str::uuid(),
+                'student_id' => $this->ids['aluno'],
+                'recorded_by' => $user->id,
+                'recorded_at' => now(),
+            ]);
+        });
+
+        $this->post($this->url().'/'.$this->ids['aluno'], ['pessoa' => 'guardian:'.$this->ids['mae']])
+            ->assertSessionHasErrors('pessoa');
+        $this->post($this->url().'/'.$this->ids['aluno'], ['pessoa' => 'authorization:'.$this->ids['vizinha']])
+            ->assertSessionHasErrors('pessoa');
+        $this->assertSame(0, $this->inMunicipality(fn (): int => StudentExit::query()->count()));
+        $this->assertSame(0, $this->inMunicipality(fn (): int => AuditLog::query()->where('action', 'student_exit.recorded')->count()));
     }
 
     public function test_falha_da_auditoria_reverte_registro_de_saida(): void
