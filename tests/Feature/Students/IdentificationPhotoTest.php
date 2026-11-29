@@ -16,6 +16,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -29,6 +30,8 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
 {
     private const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
+    private string $cleanupRoot;
+
     private string $student;
 
     private string $otherSchoolStudent;
@@ -39,6 +42,8 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
     {
         parent::setUp();
         Storage::fake('local');
+        $this->cleanupRoot = sys_get_temp_dir().'/astuti-photo-cleanup-'.Str::uuid();
+        config(['filesystems.photo_cleanup_root' => $this->cleanupRoot]);
 
         [$this->student, $this->otherSchoolStudent, $this->guardian] = $this->inMunicipality(function (): array {
             $year = SchoolYear::query()->create(['id' => (string) Str::uuid(), 'year' => 2027, 'start_date' => '2027-02-01', 'end_date' => '2027-12-18', 'status' => 'active']);
@@ -54,6 +59,15 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
 
             return $ids;
         });
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->cleanupRoot) && File::isDirectory($this->cleanupRoot)) {
+            File::deleteDirectory($this->cleanupRoot);
+        }
+
+        parent::tearDown();
     }
 
     private function inMunicipality(callable $callback): mixed
@@ -218,6 +232,49 @@ class IdentificationPhotoTest extends TwoMunicipalityTestCase
             $this->assertNull(Guardian::query()->findOrFail($this->guardian)->photo_path);
             $this->assertSame(1, AuditLog::query()->where('auditable_id', $this->guardian)->where('action', 'photo.removed')->count());
         });
+    }
+
+    public function test_recuperacao_de_exclusao_pendente_nao_toca_foto_vinculada_nem_outro_municipio(): void
+    {
+        $this->user('school_secretary', [self::ESCOLA_A1]);
+        $url = $this->url('responsavel', $this->guardian);
+        $this->post($url, ['foto' => $this->photo()])->assertSessionHas('status', 'Foto adicionada.');
+        $path = $this->inMunicipality(fn (): string => Guardian::query()->findOrFail($this->guardian)->photo_path);
+        $disk = Storage::disk('local');
+        $unavailable = Mockery::mock(Filesystem::class);
+        $unavailable->shouldReceive('delete')->twice()->with($path)->andReturnFalse();
+        Storage::set('local', $unavailable);
+        try {
+            $this->post($url.'/remover')->assertSessionHas('status', 'Foto removida.');
+        } finally {
+            Storage::set('local', $disk);
+        }
+        $recovery = app(\App\Photos\PhotoDeletionRecovery::class);
+        $this->assertSame([$path], $this->inMunicipality(fn (): array => $recovery->pending()));
+        $disk->assertExists($path);
+        $this->get($url)->assertNotFound();
+
+        $this->post($url, ['foto' => $this->photo()])->assertSessionHas('status', 'Foto adicionada.');
+        $current = $this->inMunicipality(fn (): string => Guardian::query()->findOrFail($this->guardian)->photo_path);
+        $other = 'fotos/municipio-b/alunos/'.Str::uuid().'.jpg';
+        $disk->put($other, 'jpeg');
+        $this->inMunicipality(function () use ($recovery, $current, $other): void {
+            // Mesmo uma entrada inconsistente nunca autoriza apagar a foto atual.
+            $recovery->remember($current);
+            $recovery->remember($other);
+            $recovery->remember('fotos/municipio-a/alunos/../../arquivo.jpg');
+        });
+        $this->assertCount(2, $this->inMunicipality(fn (): array => $recovery->pending()));
+        $this->artisan('astuti:fotos-recuperar-exclusoes', ['municipio' => 'municipio-a'])
+            ->expectsOutputToContain('2 exclusão(ões) pendente(s).')->assertSuccessful();
+        $disk->assertExists($path);
+        $this->artisan('astuti:fotos-recuperar-exclusoes', ['municipio' => 'municipio-a', '--confirmar' => 'RECUPERAR-EXCLUSOES'])
+            ->expectsOutputToContain('1 recuperada(s); 1 mantida(s) para conferência.')->assertExitCode(1);
+        $disk->assertMissing($path);
+        $disk->assertExists($current);
+        $disk->assertExists($other);
+        $this->assertSame([$current], $this->inMunicipality(fn (): array => $recovery->pending()));
+        $this->get($url)->assertOk();
     }
 
     public function test_substituicao_do_aluno_rele_foto_atual_e_remove_arquivo_sem_vinculo(): void

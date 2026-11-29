@@ -98,6 +98,7 @@ final class IdentificationPhoto
             }
             if (! $removed) {
                 Log::warning('Falha na limpeza de foto de identificação após escrita incompleta.');
+                app(PhotoDeletionRecovery::class)->remember($path);
             }
 
             throw ValidationException::withMessages(['foto' => $message]);
@@ -128,6 +129,7 @@ final class IdentificationPhoto
 
         // Não registrar caminho, identificador ou bytes da foto no log.
         Log::warning('Falha persistente na exclusão de foto de identificação.');
+        app(PhotoDeletionRecovery::class)->remember($path);
     }
 
     /** Fotos de celular vêm deitadas com a orientação só no EXIF; aqui ficam em pé. */
