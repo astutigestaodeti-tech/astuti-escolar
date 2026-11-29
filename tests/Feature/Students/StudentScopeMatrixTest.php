@@ -53,7 +53,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
             ]);
             $class = SchoolClass::query()->create([
                 'id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1, 'school_year_id' => $year->id,
-                'name' => '3º Ano A', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular',
+                'name' => 'Multi 2º ao 4º ano', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular',
                 'shift' => 'Manhã', 'status' => 'active',
             ]);
             $student = Student::query()->create([
@@ -67,7 +67,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
             $enrollment = StudentEnrollment::query()->create([
                 'id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A1,
                 'school_year_id' => $year->id, 'school_class_id' => $class->id,
-                'status' => 'active', 'started_at' => '2027-02-01',
+                'status' => 'active', 'started_at' => '2027-02-01', 'inep_stage_code' => 16,
             ]);
             StudentEnrollment::query()->create([
                 'id' => (string) Str::uuid(), 'student_id' => $own->id, 'school_id' => self::ESCOLA_A2,
@@ -194,7 +194,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
             fn (Route $route): bool => in_array('escola', $route->parameterNames(), true)
                 && in_array('aluno', $route->parameterNames(), true),
         );
-        $this->assertGreaterThanOrEqual(46, $routes->count(), 'Inventário de rotas cadastrais não pode desaparecer silenciosamente.');
+        $this->assertGreaterThanOrEqual(50, $routes->count(), 'Inventário de rotas cadastrais não pode desaparecer silenciosamente.');
         foreach (self::OTHER_SCOPE_CONTRACTS as $name => $reason) {
             $other = Router::getRoutes()->getByName($name);
             $this->assertNotNull($other, $name);
@@ -232,6 +232,9 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
         $before = $this->snapshot();
         $this->postJson($url, $payload)->assertForbidden();
         $this->assertSame($before, $this->snapshot());
+        $studentUrl = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$ids['aluno'];
+        $this->putJson($studentUrl, $this->payload('school.students.update', $ids))->assertForbidden();
+        $this->assertSame($before, $this->snapshot());
 
         $this->login('school_secretary', self::ESCOLA_A1);
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$ids['aluno'].'/censo')->assertOk();
@@ -246,6 +249,15 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
         $this->assertSame($before, $this->snapshot());
         $this->postJson($url.'/corrigir', [...$payload, 'reason' => 'Correção fictícia justificada'])
             ->assertUnprocessable()->assertJsonValidationErrors('periodo');
+        $this->assertSame($before, $this->snapshot());
+
+        // A ficha também protege a mudança de etapa individual da turma encerrada.
+        $this->putJson($studentUrl, [
+            'full_name' => 'Estudante Fictício Matriz A1', 'birth_date' => '2018-03-01',
+            'versao' => $ids['student_version'], 'enrollment_id' => $ids['matricula'],
+            'versao_matricula' => $ids['enrollment_version'], 'inep_stage_code' => 17,
+        ])->assertUnprocessable()->assertJsonValidationErrors('inep_stage_code')
+            ->assertJsonPath('errors.inep_stage_code.0', 'Reabra o ano da turma antes de alterar a etapa individual.');
         $this->assertSame($before, $this->snapshot());
     }
 }
