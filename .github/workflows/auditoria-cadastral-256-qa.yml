@@ -1,7 +1,7 @@
-name: Auditoria 256 - concorrência e recuperação de fotografias
+name: Auditoria 256 - concorrência de retirada e revogação
 on:
   push:
-    branches: [qa/fotos-recuperacao-256]
+    branches: [qa/retirada-concorrencia-256]
 permissions:
   contents: read
 jobs:
@@ -68,34 +68,8 @@ jobs:
           cp ../harness/qa/auditoria-256/AuditBrowserFixtureTest.php tests/Feature/Students/
           php artisan test --filter=AuditBrowserFixtureTest
           cp ../harness/qa/auditoria-256/tenancy.php config/tenancy.php
-      - name: Troca e remoção de fotografias em sessões independentes
+      - name: Revogação e registro de saída em sessões independentes
         env:
           APP_ENV: testing
           APP_DEBUG: 'false'
-        run: php ../harness/qa/auditoria-256/photo-concurrency.php
-      - name: Preparar falha de exclusão e referências protegidas
-        env:
-          APP_ENV: testing
-          APP_DEBUG: 'false'
-        run: php ../harness/qa/auditoria-256/photo-recovery.php prepare
-      - name: Confirmar que falha persistente mantém o registro em novo processo
-        env:
-          APP_ENV: testing
-          APP_DEBUG: 'false'
-        run: php ../harness/qa/auditoria-256/photo-recovery.php unavailable
-      - name: Recuperar pelo comando oficial em processo independente
-        env:
-          APP_ENV: testing
-          APP_DEBUG: 'false'
-        run: |
-          php artisan astuti:fotos-recuperar-exclusoes municipio-a
-          set +e
-          php artisan astuti:fotos-recuperar-exclusoes municipio-a --confirmar=RECUPERAR-EXCLUSOES
-          code=$?
-          set -e
-          test "$code" = 1
-      - name: Conferir arquivos, referências, marcador e idempotência
-        env:
-          APP_ENV: testing
-          APP_DEBUG: 'false'
-        run: php ../harness/qa/auditoria-256/photo-recovery.php verify
+        run: php ../harness/qa/auditoria-256/exit-concurrency.php
