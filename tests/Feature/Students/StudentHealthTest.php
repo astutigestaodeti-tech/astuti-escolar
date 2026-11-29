@@ -275,6 +275,64 @@ class StudentHealthTest extends TwoMunicipalityTestCase
         $this->assertSame(2, $this->inMunicipality(fn (): int => StudentHealthAlert::query()->count()));
     }
 
+    public function test_gravacoes_de_saude_exigem_segundo_fator_da_conta_e_auditoria_mascarada(): void
+    {
+        $this->user('school_director', [self::ESCOLA_A1]);
+        $this->addAlerts();
+        $this->post($this->url(), ['blood_type' => 'O+', 'informed_by' => 'Origem fictícia inicial'])
+            ->assertSessionHas('status', 'Ficha de saúde atualizada.');
+
+        $snapshot = fn (): array => $this->inMunicipality(fn (): array => [
+            StudentHealthProfile::query()->orderBy('student_id')->get()->toJson(),
+            StudentHealthAlert::query()->orderBy('id')->get()->toJson(),
+            AuditLog::query()->whereIn('auditable_type', [StudentHealthProfile::class, StudentHealthAlert::class])->orderBy('id')->get()->toJson(),
+        ]);
+        $before = $snapshot();
+        $profile = ['blood_type' => 'AB-', 'informed_by' => 'Origem fictícia reservada'];
+        $alert = ['kind' => 'care', 'severity' => 'critical', 'alert_text' => 'Alerta fictício reservado', 'care_instructions' => 'Orientação fictícia reservada'];
+
+        $secretary = $this->criarUsuario('saude-sem-confirmacao@example.invalid');
+        $this->vincular($secretary, $this->municipioA, 'school_secretary', [self::ESCOLA_A1]);
+        $this->actingAs($secretary);
+        $this->postJson($this->url(), $profile)->assertForbidden();
+        $this->postJson($this->url('/alertas'), $alert)->assertForbidden();
+        $this->assertSame($before, $snapshot());
+
+        $secretary->forceFill(['two_factor_secret' => self::SECRET, 'two_factor_confirmed_at' => now()])->save();
+        $this->actingAs($secretary);
+        $this->postJson($this->url(), $profile)->assertForbidden();
+        $this->postJson($this->url('/alertas'), $alert)->assertForbidden();
+        $this->assertSame($before, $snapshot());
+
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->post($this->url(), $profile)->assertSessionHas('status', 'Ficha de saúde atualizada.');
+        $this->post($this->url('/alertas'), $alert)->assertSessionHas('status', 'Alerta de saúde adicionado.');
+
+        $this->inMunicipality(function () use ($secretary, $profile, $alert): void {
+            $savedProfile = StudentHealthProfile::query()->findOrFail($this->student);
+            $this->assertSame($profile['blood_type'], $savedProfile->blood_type);
+            $this->assertSame($profile['informed_by'], $savedProfile->informed_by);
+            $savedAlert = StudentHealthAlert::query()->where('alert_text', $alert['alert_text'])->sole();
+            $this->assertSame($alert['care_instructions'], $savedAlert->care_instructions);
+            $this->assertSame($secretary->id, $savedAlert->created_by);
+
+            $updated = AuditLog::query()->where('action', 'health_profile.updated')->sole();
+            $created = AuditLog::query()->where('action', 'health_alert.created')->where('auditable_id', $savedAlert->id)->sole();
+            foreach ([$updated, $created] as $event) {
+                $this->assertSame($secretary->id, $event->user_id);
+                $this->assertSame('school_secretary', $event->role);
+            }
+            foreach ([$updated->before, $updated->after] as $values) {
+                $this->assertSame('[REDACTED]', $values['blood_type']);
+                $this->assertSame('[REDACTED]', $values['informed_by']);
+            }
+            $this->assertNull($created->before);
+            $this->assertSame('[REDACTED]', $created->after['alert_text']);
+            $this->assertSame('[REDACTED]', $created->after['care_instructions']);
+            $this->assertEqualsCanonicalizing(['id', 'student_id', 'kind', 'severity', 'alert_text', 'care_instructions'], array_keys($created->after));
+        });
+    }
+
     public function test_sem_segundo_fator_a_gestao_ve_so_alertas_graves_e_nao_abre_saude_nem_deficiencia(): void
     {
         $this->user('school_director', [self::ESCOLA_A1]);
