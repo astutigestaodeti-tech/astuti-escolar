@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - sha: 20852d0bc0e7bb54da34084f0466efb8f7986117
+          - sha: 54bea27ad909f64e901fd7d9d25dcd72d0413066
             pr: '332'
     services:
       postgres:
@@ -81,7 +81,7 @@ jobs:
           ASTUTI_DUMP_TELAS="${RUNNER_TEMP}/astuti-telas" php artisan test --filter=test_importacao_nao_grava_numero_de_endereco_divergente_e_preserva_zero
           test -s "${RUNNER_TEMP}/astuti-telas/importacao_numero_divergente.html"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -102,6 +102,8 @@ jobs:
               for width in (1440, 390):
                   page = browser.new_page(viewport={'width': width, 'height': 900})
                   page.goto(target.as_uri())
+                  assert page.evaluate("getComputedStyle(document.querySelector('.folha-cabecalho')).paddingLeft") != '0px', 'CSS local não aplicado'
+                  assert page.evaluate("Array.from(document.styleSheets).some(s => s.href && s.href.startsWith('file:') && s.href.endsWith('/css/astuti.css'))"), 'CSS local ausente'
                   row = page.locator('tr').filter(has_text='Ana Clara Fictícia')
                   assert row.count() == 1 and row.get_by_text(warning, exact=True).is_visible(), width
                   other = page.locator('tr').filter(has_text='Breno Oliveira Fictício')
