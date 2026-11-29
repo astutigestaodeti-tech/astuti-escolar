@@ -12,9 +12,12 @@
 
 ## Coordenação de desenvolvimento
 
-- Por decisão do proprietário em 25/11/2026, reafirmada em 26/11/2026, o ChatGPT é o único programador-chefe e responsável por arquitetura, prioridades, implementação, revisão técnica, testes, integração e acompanhamento da implantação. Não aguardar Claude nem revisão independente inexistente como requisito geral. O proprietário autoriza revisão técnica própria e integração de PRs elegíveis em Monte Sereno após CI verde no SHA exato, base atualizada, avaliação de segurança e caminho de implantação validado. Registrar a natureza da revisão com transparência; nunca simular revisão independente, contornar proteções da main ou integrar mudança de alto risco sem as verificações e autorizações específicas necessárias.
+- Por decisão do proprietário em 29/11/2026, que substitui a de 25/11/2026: o **Claude é o programador-chefe e fiscalizador** do projeto. Ele define prioridades e arquitetura, distribui as tarefas, revisa o código, roda os testes, decide e faz a integração na main e acompanha a implantação e a homologação. O **ChatGPT é o responsável pela codificação**: executa as tarefas atribuídas, uma de cada vez, em PR próprio, e não integra na main.
+- Tarefas ao ChatGPT chegam pelo chat ou por issue com o rótulo `chatgpt`. Cada entrega traz no PR: objetivo, issue, o que foi testado de fato (sem afirmar teste não executado), riscos, LGPD e o que falta para homologar.
+- O Claude registra a revisão no próprio PR (aprovação, ajustes pedidos ou recusa, com motivo). Ajuste pequeno pode ser feito pelo Claude num PR de integração; mudança de regra, permissão, schema ou segurança volta ao ChatGPT com o pedido de correção.
+- Integração só com CI verde no SHA exato, base atualizada e revisão do Claude registrada. Mudança de alto risco (migração destrutiva, autenticação, permissões, auditoria, implantação) exige também a autorização do proprietário quando houver dados reais.
 - Antes de diagnosticar problema relatado por Jefferson, confira no rodapé da tela a versão e o banco em uso.
-- Antes de programar, faça um inventário dos PRs abertos e de suas bases; não altere branches de outras frentes. Use um PR pequeno por objetivo, com CI; o programador-chefe pode integrar após as verificações obrigatórias. A implantação segue o agente restrito e a política local, sem execução arbitrária.
+- Antes de programar, faça um inventário dos PRs abertos e de suas bases; não altere branches de outras frentes. Use um PR pequeno por objetivo, com CI; só o programador-chefe integra, após as verificações obrigatórias. A implantação segue o agente restrito e a política local, sem execução arbitrária.
 
 ## Padrão visual dos cartões
 
