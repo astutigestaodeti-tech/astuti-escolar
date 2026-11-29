@@ -123,3 +123,8 @@ Registro unico desta sessao. Testes completos e Pint sao condicionantes de entre
 - Ficha escolar distingue os responsáveis vinculados (automaticamente autorizados) das pessoas adicionais para retirada, com nome, relação, telefone, documento opcional, observação e validade inclusiva.
 - Autorizações vencidas aparecem riscadas e não contam como vigentes; consulta liberada à escola autorizada e alterações só por quem gerencia alunos, com segundo fator.
 - Remoção por POST exige motivo de 10 a 500 caracteres e segundo fator recente. Auditoria inclui antes/depois e oculta documento e telefone, com testes para acesso e isolamento.
+
+## 2026-11-29 | Fase 2/01 - Segundo fator recente na remoção de alerta de saúde (#256)
+
+- A remoção exige confirmação recente, após autorização da escola e do aluno; confirmação expirada recusa JSON e encaminha a interface ao desafio sem guardar motivo sensível nem repetir a gravação automaticamente. A edição e os perfis de acesso permanecem como antes.
+- Regressão HTTP verifica alerta grave preservado com confirmação expirada, retorno ao formulário, remoção após confirmação e auditoria mascarada com autoria. CI a validar antes da integração. Sem alteração de banco ou servidor.

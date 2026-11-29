@@ -181,6 +181,51 @@ class StudentHealthTest extends TwoMunicipalityTestCase
         $this->assertSame('[REDACTED]', $log->before['alert_text']);
     }
 
+    public function test_remover_alerta_exige_segundo_fator_recente_sem_guardar_motivo_sensivel(): void
+    {
+        $director = $this->user('school_director', [self::ESCOLA_A1]);
+        $this->addAlerts();
+        $alert = $this->inMunicipality(fn (): string => StudentHealthAlert::query()->where('severity', 'critical')->sole()->id);
+        $url = $this->url('/alertas/'.$alert.'/remover');
+        $reason = 'Motivo de saúde inteiramente fictício e reservado.';
+        $snapshot = fn (): array => $this->inMunicipality(fn (): array => [
+            StudentHealthAlert::query()->orderBy('id')->get()->toJson(),
+            AuditLog::query()->where('auditable_type', StudentHealthAlert::class)->orderBy('id')->get()->toJson(),
+        ]);
+        $before = $snapshot();
+
+        $this->travel(16)->minutes();
+        try {
+            $this->postJson($url, ['motivo' => $reason])->assertForbidden();
+            $this->from($this->url())->post($url, ['motivo' => $reason])
+                ->assertRedirect(route('two-factor.challenge'))
+                ->assertSessionHas('url.intended', $this->url())
+                ->assertSessionMissing('astuti.two_factor.pending_input')
+                ->assertSessionMissing('_old_input');
+            $this->assertSame($before, $snapshot());
+
+            $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+            $this->get($this->url())->assertOk()->assertDontSee($reason);
+            $this->assertSame($before, $snapshot());
+            $this->post($url, ['motivo' => $reason])->assertRedirect($this->url())
+                ->assertSessionHas('status', 'Alerta de saúde removido.');
+
+            $this->inMunicipality(function () use ($director, $alert, $reason): void {
+                $this->assertFalse(StudentHealthAlert::query()->whereKey($alert)->exists());
+                $this->assertSame(1, StudentHealthAlert::query()->count());
+                $event = AuditLog::query()->where('action', 'health_alert.removed')->where('auditable_id', $alert)->sole();
+                $this->assertSame($director->id, $event->user_id);
+                $this->assertSame('school_director', $event->role);
+                $this->assertSame('[REDACTED]', $event->before['alert_text']);
+                $this->assertSame('[REDACTED]', $event->before['care_instructions']);
+                $this->assertSame(['motivo' => '[REDACTED]'], $event->after);
+                $this->assertStringNotContainsString($reason, json_encode([$event->before, $event->after], JSON_UNESCAPED_UNICODE));
+            });
+        } finally {
+            $this->travelBack();
+        }
+    }
+
     public function test_outra_escola_nao_alcanca_a_ficha_de_saude(): void
     {
         $this->user('school_secretary', [self::ESCOLA_A1]);
