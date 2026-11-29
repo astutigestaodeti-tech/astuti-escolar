@@ -814,3 +814,13 @@ F03/09.1. A seleção por nome/telefone anteriormente usava o primeiro candidato
 Complemento da revisão por eventos: a prévia combina os CPFs do próprio lote e os candidatos persistidos por nome/telefone, sem depender da ordem, para não repetir rollback em todo reenvio. Regressão com dois grupos, linha sem CPF antes/depois, seis matrículas e quatro vínculos por CPF. Mantém rollback para nova ambiguidade após a prévia. A análise é conservadora e considera inclusive linhas que podem ser ignoradas na confirmação. Novo CI necessário.
 
 Revisão técnica complementar: pendência de responsável ambíguo recebe código próprio e aviso na linha do aluno, além do resumo. Teste confirma HTML e gera dump de dados fictícios para Chromium. Novo CI/QA obrigatórios; não encerra matriz integral.
+
+
+## 2026-11-29 | Fase 2/01 - Segundo fator recente na remoção de alerta de saúde (#256)
+
+- A remoção exige confirmação recente, após autorização da escola e do aluno; confirmação expirada recusa JSON e encaminha a interface ao desafio sem guardar motivo sensível nem repetir a gravação automaticamente. A edição e os perfis de acesso permanecem como antes.
+- Regressão HTTP verifica alerta grave preservado com confirmação expirada, retorno ao formulário, remoção após confirmação e auditoria mascarada com autoria. CI a validar antes da integração. Sem alteração de banco ou servidor.
+
+## 2026-11-29 | CI #328 - eliminar leitura OCR repetida
+
+- Duas execuções do head 1be58aec canceladas no limite de 15 minutos, embora os testes PHP completos anteriores tenham passado. A leitura real da lista escaneada de 58 alunos já ocorre no teste de fidelidade e na tela de importação. A verificação de limpeza no sucesso passa a ocorrer nessa mesma leitura real, sem repetir a leitura de todas as páginas apenas para verificar diretório vazio. O teste separado agora verifica limpeza após falha simulada com arquivo temporário criado. Mantidos os demais casos, OCR real, as duas rodadas da suíte, todos os checks e o workflow autorizado. Sem mudanças na aplicação, banco, VPS ou proteção. Novo CI necessário; redução esperada de cerca de 70 segundos nas duas rodadas, sem garantia de duração do runner.
