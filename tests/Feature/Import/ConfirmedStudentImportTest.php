@@ -472,6 +472,40 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         $this->assertSame($student->address_street, $audit->after['address_street']);
     }
 
+    public function test_importacao_nao_grava_numero_de_endereco_divergente_e_preserva_zero(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $path = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Endereço completo', 'Número'],
+            ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 45 - Centro', '46'],
+            ['Breno Oliveira Fictício', '03/04/2018', '1A', 'Rua do Sol, 0 - Centro', '0'],
+        ]);
+        try {
+            [$token, $indices, $html] = $this->preparar('alunos.xlsx', path: $path);
+            $this->assertStringContainsString('Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.', $html);
+            $this->assertSame([0, 0, 0], $this->contagens());
+            $rows = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR)['rows'];
+            $this->assertNull($rows[0]['address']['address_number']);
+            $this->assertSame('0', $rows[1]['address']['address_number']);
+
+            $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $indices])
+                ->assertRedirect($this->url());
+            $this->assertSame([2, 2, 1], $this->contagens());
+
+            app(TenantContext::class)->runFor($this->municipioA, function (): void {
+                $ana = Student::query()->where('full_name', 'Ana Clara Fictícia')->sole();
+                $breno = Student::query()->where('full_name', 'Breno Oliveira Fictício')->sole();
+                $this->assertNull($ana->address_number);
+                $this->assertSame('Rua das Flores', $ana->address_street);
+                $this->assertSame('Centro', $ana->address_district);
+                $this->assertSame('0', $breno->address_number);
+            });
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function test_reimportacao_so_completa_endereco_vazio_apos_marcacao_individual_e_audita(): void
     {
         $this->criarTurmas(self::ESCOLA_A1, ['1A', '2A', '3A', '4A', '5A']);

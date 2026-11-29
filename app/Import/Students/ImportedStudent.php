@@ -16,6 +16,9 @@ final class ImportedStudent
     /** Indica que o bairro foi invalidado por fontes divergentes na planilha. */
     public bool $districtConflict = false;
 
+    /** Número do endereço invalidado por fontes divergentes. */
+    public bool $numberConflict = false;
+
     /** UF de nascimento invalidada por fontes divergentes, inclusive entre linhas. */
     public bool $birthplaceStateConflict = false;
 
