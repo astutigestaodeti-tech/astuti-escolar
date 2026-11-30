@@ -334,26 +334,56 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->login('school_director');
         $this->tenant(function (): void {
             $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+            // O texto não define a etapa e um código individual residual não
+            // prevalece em turma regular ou EJA.
             $entry->schoolClass->update(['stage' => 'Educação Infantil']);
-            SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => 22]);
-            $entry->update(['inep_stage_code' => 69]);
+            $entry->update(['inep_stage_code' => 17]);
         });
-        $page = $this->get($this->url())->assertOk()->assertSee('EJA - Ensino Fundamental (anos iniciais)');
-        $this->assertSame([2027], $page->viewData('data')['inProgress']);
-        foreach ([1, 71, null] as $code) {
-            $this->tenant(function () use ($code): void {
+
+        $cases = [
+            [69, 17, 'EJA - Ensino Fundamental (anos iniciais)'],
+            [70, null, 'EJA - Ensino Fundamental (anos finais)'],
+            [72, null, 'EJA - Ensino Fundamental (multietapas)'],
+            [73, null, 'EJA - Ensino Fundamental (FIC integrado)'],
+            [22, 16, '3º ano do Ensino Fundamental'],
+            [23, 41, '9º ano do Ensino Fundamental'],
+            [56, 17, '4º ano do Ensino Fundamental'],
+            [18, 16, '5º ano do Ensino Fundamental'],
+        ];
+        foreach ($cases as [$classCode, $individualCode, $label]) {
+            $this->tenant(function () use ($classCode, $individualCode): void {
                 $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
-                SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $code]);
+                SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $classCode]);
+                $entry->update(['inep_stage_code' => $individualCode]);
             });
-            $page = $this->get($this->url())->assertOk();
-            if ($code === null) {
-                $this->assertSame([2027], $page->viewData('data')['inProgress']);
-                $page->assertSee('Turma ou matrícula sem código Inep')->assertSee('Cursando (pendente)');
-                $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
-            } else {
-                $this->assertSame([], $page->viewData('data')['inProgress']);
-                $this->assertSame([2026], array_column($page->viewData('data')['previewYears'], 'year'));
-            }
+            $page = $this->get($this->url())->assertOk()->assertSee($label);
+            $data = $page->viewData('data');
+            $this->assertSame([2027], $data['inProgress']);
+            $this->assertSame($label, $data['previewYears'][1]['stage']);
+            $this->assertSame(in_array($classCode, [22, 23, 56], true) ? $individualCode : $classCode, $data['previewYears'][1]['segments'][0]['inep_stage_code']);
+        }
+
+        foreach ([[1, 17], [56, 2], [67, null], [71, null], [74, null]] as [$classCode, $individualCode]) {
+            $this->tenant(function () use ($classCode, $individualCode): void {
+                $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+                SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $classCode]);
+                $entry->update(['inep_stage_code' => $individualCode]);
+            });
+            $data = $this->get($this->url())->assertOk()->viewData('data');
+            $this->assertSame([], $data['inProgress']);
+            $this->assertSame([2026], array_column($data['previewYears'], 'year'));
+        }
+
+        foreach ([[22, null], [null, 17]] as [$classCode, $individualCode]) {
+            $this->tenant(function () use ($classCode, $individualCode): void {
+                $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+                SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $classCode]);
+                $entry->update(['inep_stage_code' => $individualCode]);
+            });
+            $page = $this->get($this->url())->assertOk()
+                ->assertSee('Turma ou matrícula sem código Inep')->assertSee('Cursando (pendente)');
+            $this->assertSame([2027], $page->viewData('data')['inProgress']);
+            $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
         }
     }
 
