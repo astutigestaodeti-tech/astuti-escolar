@@ -8,7 +8,7 @@ use App\Models\Tenant\StaffMember;
 
 final class TranscriptInstitution
 {
-    public const TEMPLATE_VERSION = 1;
+    public const TEMPLATE_VERSION = 2;
 
     public static function capture(School $school, string $slug): array
     {
