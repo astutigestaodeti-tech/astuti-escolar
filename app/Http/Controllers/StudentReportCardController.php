@@ -41,7 +41,7 @@ class StudentReportCardController extends Controller
             ->get();
         $enrollment = $access->reportEnrollment($enrollments, $school);
         abort_if($enrollment === null, 404);
-        abort_unless(app(LessonAccess::class)->canViewGrades($request->user(), $municipality, $school, $enrollment->schoolClass), 403);
+        abort_unless(app(LessonAccess::class)->canViewReport($request->user(), $municipality, $school, $enrollment), 403);
 
         $data = $report->build($school, $enrollment->schoolYear, $enrollment);
 

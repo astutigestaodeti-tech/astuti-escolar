@@ -16,7 +16,7 @@ class ReportCard
      * Média aritmética apenas das notas efetivamente lançadas, sem zeros para
      * períodos não avaliados. Nunca confundir resultado parcial com aprovação.
      */
-    public function build(School $school, SchoolYear $year, StudentEnrollment $enrollment): array
+    public function build(School $school, SchoolYear $year, StudentEnrollment $enrollment, bool $includeTransfers = true): array
     {
         $periods = AcademicPeriod::query()->where('school_year_id', $year->id)
             ->orderBy('number')->get();
@@ -83,6 +83,9 @@ class ReportCard
 
         return [
             'periods' => $periods,
+            'descriptive' => app(AssessmentProvenance::class)->descriptive($enrollment, $periods, $policy),
+            'internalTransfers' => $includeTransfers ? app(AssessmentProvenance::class)->internal($enrollment, $year, $this) : collect(),
+            'externalTransfers' => app(AssessmentProvenance::class)->external($enrollment, $periods),
             'rows' => $rows,
             'minimum' => $minimum,
             'policy' => $policy,

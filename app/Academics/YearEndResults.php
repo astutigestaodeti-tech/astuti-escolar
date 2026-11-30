@@ -106,7 +106,7 @@ class YearEndResults
             $minGrade = $policy['minimum'];
             $minAttendance = $policy['attendance_minimum'];
             $infantEntry = $policy['compatible']
-                ? ($infant || (RenewalStage::isMulti($class) && in_array($enrollment->inep_stage_code, [1, 2], true)))
+                ? ($group === 'infant' || $infant || (RenewalStage::isMulti($class) && in_array($enrollment->inep_stage_code, [1, 2], true)))
                 : $group === 'infant';
             $entries = $byEnrollment->get($enrollment->id, collect())->groupBy('curricular_component_id');
             $studentAttempts = $supplemental['attempts']->get($enrollment->id, collect());

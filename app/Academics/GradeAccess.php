@@ -35,6 +35,14 @@ class GradeAccess
             || in_array($code, [22, 23, 56], true);
     }
 
+    public function supportsReport(StudentEnrollment $enrollment): bool
+    {
+        $class = $enrollment->schoolClass;
+
+        return $class !== null && ($this->supportsAssessment($class)
+            || AssessmentStage::forEnrollment(AssessmentStage::classCode($class), $enrollment) === 'infant');
+    }
+
     /** Escolhe a matrícula do boletim antes da autorização, sem recuar para um vínculo antigo. */
     public function reportEnrollment(Collection $enrollments, School $school): ?StudentEnrollment
     {
@@ -43,7 +51,7 @@ class GradeAccess
             && $item->schoolClass->school_id === $school->id
             && $item->schoolClass->school_year_id === $item->school_year_id
             && $item->schoolClass->status === 'active' && $item->schoolYear !== null
-            && $this->supportsAssessment($item->schoolClass))
+            && $this->supportsReport($item))
             ->sortBy('id')
             ->sortByDesc(fn (StudentEnrollment $item): int => (int) $item->schoolYear->year)
             ->first();

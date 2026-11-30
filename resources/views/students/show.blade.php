@@ -169,7 +169,7 @@
         @php
             $reportEnrollment = app(\App\Academics\GradeAccess::class)->reportEnrollment($enrollments, $school);
         @endphp
-        @if ($reportEnrollment && app(\App\Academics\LessonAccess::class)->canViewGrades(auth()->user(), $municipality, $school, $reportEnrollment->schoolClass))
+        @if ($reportEnrollment && app(\App\Academics\LessonAccess::class)->canViewReport(auth()->user(), $municipality, $school, $reportEnrollment))
             <section class="folha cartao" aria-labelledby="titulo-boletim-aluno">
                 <span class="acao-icone"><x-icon name="turmas" /></span>
                 <h2 id="titulo-boletim-aluno">Boletim escolar</h2>

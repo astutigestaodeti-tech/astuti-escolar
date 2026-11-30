@@ -5,6 +5,7 @@ namespace App\Academics;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\StudentEnrollment;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -30,6 +31,16 @@ final class LessonAccess
     {
         return $class->school_id === $school->id && $class->status === 'active'
             && $this->grades->supportsAssessment($class)
+            && $this->forClass($user, $municipality, $school, $class)['view'];
+    }
+
+    public function canViewReport(User $user, Municipality $municipality, School $school, StudentEnrollment $enrollment): bool
+    {
+        $class = $enrollment->schoolClass;
+
+        return $enrollment->status === 'active' && $enrollment->school_id === $school->id
+            && $class !== null && $class->school_id === $school->id && $class->school_year_id === $enrollment->school_year_id
+            && $class->status === 'active' && $this->grades->supportsReport($enrollment)
             && $this->forClass($user, $municipality, $school, $class)['view'];
     }
 
