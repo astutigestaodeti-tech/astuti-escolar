@@ -12,6 +12,7 @@ use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
@@ -55,6 +56,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                     'name' => '3º ano A', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular',
                     'shift' => 'Manhã', 'status' => 'active',
                 ]);
+                SchoolClassCensus::query()->create(['school_class_id' => $oldClass->id, 'inep_stage_code' => 16]);
                 $past = StudentEnrollment::query()->create([
                     'id' => (string) Str::uuid(), 'student_id' => $student->id,
                     'school_id' => self::ESCOLA_A1, 'school_year_id' => $oldYear->id,
@@ -70,16 +72,11 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                     'stage' => 'Ensino Fundamental', 'modality' => 'Regular',
                     'shift' => 'Manhã', 'status' => 'active',
                 ]);
+                SchoolClassCensus::query()->create(['school_class_id' => $currentClass->id, 'inep_stage_code' => 17]);
                 $current = StudentEnrollment::query()->create([
                     'id' => (string) Str::uuid(), 'student_id' => $student->id,
                     'school_id' => self::ESCOLA_A1, 'school_year_id' => $currentYear->id,
                     'school_class_id' => $currentClass->id, 'status' => 'active',
-                ]);
-                StudentFinalResult::query()->create([
-                    'id' => (string) Str::uuid(), 'school_class_id' => $oldClass->id,
-                    'student_enrollment_id' => $past->id, 'suggested_result' => 'aprovado',
-                    'result' => 'aprovado', 'confirmed_by' => $this->auditFixtureUser->id,
-                    'confirmed_at' => '2026-12-17 09:00:00',
                 ]);
                 $component = CurricularComponent::query()->where('code', 'matematica')->sole();
                 $periods = AcademicPeriod::query()->where('school_year_id', $oldYear->id)
@@ -95,6 +92,19 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                         'updated_by' => $this->auditFixtureUser->id,
                     ]);
                 }
+                foreach (AcademicPeriod::query()->where('school_year_id', $oldYear->id)->get() as $period) {
+                    $period->forceFill([
+                        'closed_at' => '2026-12-16 18:00:00',
+                        'closed_by' => $this->auditFixtureUser->id,
+                        'close_reason' => 'Fechamento fictício do período.',
+                    ])->save();
+                }
+                StudentFinalResult::query()->create([
+                    'id' => (string) Str::uuid(), 'school_class_id' => $oldClass->id,
+                    'student_enrollment_id' => $past->id, 'suggested_result' => 'aprovado',
+                    'result' => 'aprovado', 'confirmed_by' => $this->auditFixtureUser->id,
+                    'confirmed_at' => '2026-12-17 09:00:00',
+                ]);
                 ClassYearClosure::query()->findOrFail($oldClass->id)->forceFill([
                     'closed_at' => '2026-12-17 11:00:00',
                     'closed_by' => $this->auditFixtureUser->id,
@@ -177,17 +187,19 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
 
         $page = $this->get($this->url())->assertOk()
             ->assertSee('Ano em curso:')->assertSee('2027')
-            ->assertSee('já existe ano fechado pela rede')
+            ->assertSee('Ano anterior digitado coincide com vínculo da rede')
             ->assertSee('2025')->assertSee('2026');
 
         $preview = $page->viewData('data');
-        $this->assertSame([2025, 2026], array_column($preview['years'], 'year'));
+        $this->assertSame([2025], array_column($preview['years'], 'year'));
+        $this->assertSame([2025, 2026, 2027], array_column($preview['previewYears'], 'year'));
+        $this->assertSame('Cursando', $preview['previewYears'][2]['situation']);
         $this->assertSame([2027], $preview['inProgress']);
         $this->assertSame('anterior', $preview['years'][0]['source']);
-        $this->assertSame('rede', $preview['years'][1]['source']);
-        $this->assertSame('8,0', $preview['years'][1]['grades']['Matemática']);
-        $this->assertSame(66.7, $preview['years'][1]['frequency']);
-        $this->assertSame('aprovado', $preview['years'][1]['result']);
+        $this->assertSame('rede', $preview['previewYears'][1]['source']);
+        $this->assertSame('8,0', $preview['previewYears'][1]['grades']['Matemática']);
+        $this->assertSame(66.7, $preview['previewYears'][1]['frequency']);
+        $this->assertSame('aprovado', $preview['previewYears'][1]['result']);
         $this->assertCount(2, $preview['previous']);
     }
 
@@ -214,7 +226,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
 
     public function test_emissao_verificavel_tem_snapshot_imutavel_e_pagina_publica_sem_nome(): void
     {
-        $this->login('school_secretary');
+        $this->login('school_director');
         $this->post($this->url().'/anteriores', $this->prior(2025))->assertRedirect();
         $issued = $this->issue();
         $snapshot = $issued['transcript_snapshot'];
@@ -299,9 +311,10 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
 
     public function test_revogacao_muda_validade_sem_mudar_snapshot_e_edicao_pede_2fa_recente(): void
     {
-        $this->login('school_secretary');
+        $this->login('school_director');
         $issued = $this->issue();
         $this->travelTo(now()->addMinutes(20));
+        $this->post($this->url().'/emitir', [])->assertRedirect(route('two-factor.challenge'));
         $this->post($this->url().'/anteriores', $this->prior(2025))
             ->assertRedirect(route('two-factor.challenge'));
         $this->post($this->url().'/documentos/'.$issued['id'].'/revogar', [
@@ -310,5 +323,184 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
 
         $this->assertSame(0, $this->tenant(fn (): int => StudentPriorSchoolYear::query()->count()));
         $this->assertNull($this->tenant(fn () => IssuedDocument::query()->findOrFail($issued['id'])->revoked_at));
+    }
+
+    public function test_h02_codigo_inep_identifica_eja_multi_e_exclui_infantil_e_medio(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+            $entry->schoolClass->update(['stage' => 'Educação Infantil']);
+            SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => 22]);
+            $entry->update(['inep_stage_code' => 69]);
+        });
+        $page = $this->get($this->url())->assertOk()->assertSee('EJA - Ensino Fundamental (anos iniciais)');
+        $this->assertSame([2027], $page->viewData('data')['inProgress']);
+        foreach ([1, 71, null] as $code) {
+            $this->tenant(function () use ($code): void {
+                $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+                SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $code]);
+            });
+            $page = $this->get($this->url())->assertOk();
+            $this->assertSame([], $page->viewData('data')['inProgress']);
+            if ($code === null) {
+                $page->assertSee('Turma ou matrícula sem código Inep');
+                $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+            } else {
+                $this->assertSame([2026], array_column($page->viewData('data')['previewYears'], 'year'));
+            }
+        }
+    }
+
+    private function transferCurrent(bool $linked): string
+    {
+        return $this->tenant(function () use ($linked): string {
+            $origin = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+            $origin->update(['started_at' => '2027-02-01', 'ended_at' => '2027-06-01', 'status' => 'transferred']);
+            StudentFinalResult::query()->create([
+                'id' => (string) Str::uuid(), 'school_class_id' => $origin->school_class_id,
+                'student_enrollment_id' => $origin->id, 'suggested_result' => 'aprovado',
+                'result' => 'aprovado', 'confirmed_by' => $this->auditFixtureUser->id, 'confirmed_at' => now()->subDay(),
+            ]);
+            ClassYearClosure::query()->findOrFail($origin->school_class_id)->forceFill([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id,
+                'close_reason' => 'Fechamento fictício de origem.',
+            ])->save();
+            $class = SchoolClass::query()->create([
+                'id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A2, 'school_year_id' => $origin->school_year_id,
+                'name' => 'Destino fictício', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular',
+                'shift' => 'Manhã', 'status' => 'active',
+            ]);
+            SchoolClassCensus::query()->create(['school_class_id' => $class->id, 'inep_stage_code' => 17]);
+            $destination = StudentEnrollment::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $origin->student_id, 'school_id' => self::ESCOLA_A2,
+                'school_year_id' => $origin->school_year_id, 'school_class_id' => $class->id,
+                'started_at' => '2027-06-01', 'status' => 'active',
+            ]);
+            if ($linked) {
+                DB::connection('tenant')->table('enrollment_transfer_links')->insert([
+                    'source_enrollment_id' => $origin->id, 'destination_enrollment_id' => $destination->id,
+                    'transfer_date' => '2027-06-01',
+                ]);
+            }
+
+            return $destination->id;
+        });
+    }
+
+    public function test_h01_h03_h17_transferencia_ligada_preserva_percurso_e_restringe_escola_anterior(): void
+    {
+        $this->login('school_director');
+        $oldDocument = $this->issue();
+        $destination = $this->transferCurrent(true);
+        $data = $this->get($this->url())->assertOk()->viewData('data');
+        $this->assertSame([$this->currentEnrollmentId], array_column($data['previewYears'][1]['segments'], 'enrollment_id'));
+        $this->assertSame('Transferido', $data['previewYears'][1]['result']);
+        $this->post($this->url().'/emitir', [])->assertForbidden();
+        $this->post($this->url().'/anteriores', $this->prior(2025))->assertForbidden();
+        $this->get($this->url().'/documentos/'.$oldDocument['id'])->assertOk();
+        $this->get($this->url(self::ESCOLA_A2))->assertForbidden();
+
+        $this->login('school_director', [self::ESCOLA_A2]);
+        $url = $this->url(self::ESCOLA_A2);
+        $page = $this->get($url)->assertOk();
+        $data = $page->viewData('data');
+        $this->assertSame([2027], $data['inProgress']);
+        $this->assertSame([2026, 2027], array_column($data['previewYears'], 'year'));
+        $row = $data['previewYears'][1];
+        $this->assertSame([$this->currentEnrollmentId, $destination], array_column($row['segments'], 'enrollment_id'));
+        $this->assertSame('2027-06-01', $row['segments'][0]['ended_at']);
+        $this->assertSame('2027-06-01', $row['segments'][1]['started_at']);
+        $this->assertNull($row['result']);
+        $this->assertSame([], $row['grades']);
+        $this->assertSame([], $row['segments'][0]['grades']);
+        $this->post($url.'/emitir', [])->assertRedirect();
+        $this->get($url.'/documentos/'.$oldDocument['id'])->assertNotFound();
+        $this->get(str_replace($this->studentId, (string) Str::uuid(), $url))->assertNotFound();
+        $this->get($this->url())->assertForbidden();
+        $this->assertSame(2, $this->tenant(fn (): int => IssuedDocument::query()->where('kind', 'school_transcript')->count()));
+    }
+
+    public function test_h03_h12_vinculos_sem_ligacao_e_ano_manual_sobreposto_bloqueiam_emissao(): void
+    {
+        $this->login('school_director');
+        $this->post($this->url().'/anteriores', $this->prior(2027))->assertRedirect();
+        $this->get($this->url())->assertOk()->assertSee('Ano anterior digitado coincide com vínculo da rede');
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+        $this->transferCurrent(false);
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+
+        $this->login('municipal_manager', []);
+        $this->get($this->url())->assertOk()->assertSee('Vínculos sem ligação de transferência comprovada');
+        $this->assertSame(0, $this->tenant(fn (): int => IssuedDocument::query()->where('kind', 'school_transcript')->count()));
+    }
+
+    public function test_h04_saida_nao_reutiliza_resultado_de_aprovacao(): void
+    {
+        $this->login('school_director');
+        foreach (['abandoned' => 'Abandono', 'left_network' => 'Transferido para fora da rede'] as $status => $label) {
+            $this->tenant(fn () => StudentEnrollment::query()->findOrFail($this->closedEnrollmentId)->update([
+                'status' => $status, 'ended_at' => '2026-12-16',
+            ]));
+            $data = $this->get($this->url())->assertOk()->viewData('data');
+            $this->assertSame($label, $data['years'][0]['result']);
+            $this->assertSame([], $data['years'][0]['grades']);
+        }
+    }
+
+    public function test_h06_revisao_e_hash_divergente_impedem_definitivo(): void
+    {
+        $this->login('school_director');
+        foreach ([['assessment_needs_review' => true], ['assessment_needs_review' => false, 'assessment_input_hash' => str_repeat('a', 64)]] as $values) {
+            $this->tenant(function () use ($values): void {
+                $result = StudentFinalResult::query()->where('student_enrollment_id', $this->closedEnrollmentId)->sole();
+                $closure = ClassYearClosure::query()->findOrFail($result->school_class_id);
+                $closure->forceFill(['closed_at' => null, 'closed_by' => null, 'close_reason' => null])->save();
+                $result->forceFill($values)->save();
+                $closure->forceFill([
+                    'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício.',
+                ])->save();
+            });
+            $this->get($this->url())->assertOk()->assertSee('Resultado anual sem fechamento confirmado ou a revisar');
+            $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+        }
+        $this->assertSame(0, $this->tenant(fn (): int => IssuedDocument::query()->where('kind', 'school_transcript')->count()));
+    }
+
+    public function test_h17_secretaria_prepara_mas_nao_emite_e_via_legada_permanece(): void
+    {
+        $this->login('school_secretary');
+        $this->post($this->url().'/anteriores', $this->prior(2025))->assertRedirect();
+        $this->post($this->url().'/emitir', [])->assertForbidden();
+
+        $issued = $this->tenant(function (): array {
+            $snapshot = [
+                'header' => [
+                    'municipality' => 'Município Fictício', 'issuer_school' => 'Unidade A', 'issuer_inep' => null,
+                    'student' => 'Estudante Fictício Legado', 'birth_date' => null, 'birthplace' => null,
+                    'birth_state' => null, 'ra' => null, 'student_inep' => null,
+                ],
+                'years' => [[
+                    'year' => 2025, 'stage' => '2º Ano', 'school' => 'Escola Legada Fictícia',
+                    'city' => 'Cidade Fictícia', 'state' => 'SP', 'result' => 'Aprovado',
+                    'frequency' => 95.0, 'grades' => ['Matemática' => '8,0'], 'source' => 'anterior',
+                ]],
+                'in_progress' => [2027], 'observations' => '',
+            ];
+
+            return IssuedDocument::query()->create([
+                'id' => (string) Str::uuid(), 'kind' => 'school_transcript',
+                'student_id' => $this->studentId, 'school_id' => self::ESCOLA_A1, 'enrollment_id' => $this->currentEnrollmentId,
+                'verification_code' => 'ABCDEF2345', 'issued_by' => $this->auditFixtureUser->id, 'issued_at' => now(),
+                'snapshot_student_name' => 'Estudante Fictício Legado', 'snapshot_school_name' => 'Unidade A',
+                'snapshot_municipality_name' => 'Município Fictício', 'snapshot_school_year' => 2027,
+                'snapshot_stage' => 'Ensino Fundamental', 'transcript_snapshot' => $snapshot,
+                'transcript_sha256' => TranscriptFingerprint::fromSnapshot($snapshot),
+            ])->toArray();
+        });
+        $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()
+            ->assertSee('Histórico escolar - Ensino Fundamental')->assertSee('Escola Legada Fictícia')
+            ->assertSee('Ano em curso:')->assertSee('Matemática: 8,0')->assertDontSee('Matrícula:');
+        $this->assertSame($issued['transcript_sha256'], $this->tenant(fn (): string => IssuedDocument::query()->findOrFail($issued['id'])->transcript_sha256));
     }
 }

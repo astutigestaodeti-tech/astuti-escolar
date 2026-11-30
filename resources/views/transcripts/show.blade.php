@@ -8,6 +8,10 @@
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id];
     $snapshot = $document->transcript_snapshot;
     $header = $snapshot['header'];
+    $printedYears = $snapshot['years'];
+    if (isset($snapshot['in_progress_rows'])) {
+        $printedYears = collect(array_merge($printedYears, $snapshot['in_progress_rows']))->sortBy('year')->values()->all();
+    }
 @endphp
 
 @push('head')
@@ -31,7 +35,7 @@
         <div class="folha-corpo">
             <x-documento.timbre :municipality="$municipality" :municipality-name="$header['municipality']"
                 :school-name="$header['issuer_school']" :school-inep="$header['issuer_inep']" />
-            <div class="historico-titulo-doc"><h2 id="titulo-historico-impresso">Histórico escolar - Ensino Fundamental</h2>
+            <div class="historico-titulo-doc"><h2 id="titulo-historico-impresso">{{ $snapshot['title'] ?? 'Histórico escolar - Ensino Fundamental' }}</h2>
                 <p>Emissão: {{ $document->issued_at->format('d/m/Y') }}</p></div>
             @if ($document->revoked_at)
                 <p class="historico-revogado" role="alert">DOCUMENTO REVOGADO - SEM VALIDADE</p>
@@ -56,27 +60,23 @@
                         <th scope="col">Resultado</th>
                     </tr></thead>
                     <tbody>
-                        @foreach ($snapshot['years'] as $year)
+                        @foreach ($printedYears as $year)
                             <tr>
                                 <th scope="row" class="historico-numero">{{ $year['year'] }}</th>
-                                <td><strong>{{ $year['stage'] }}</strong><small>{{ $year['school'] }}</small></td>
+                                <td>@include('transcripts.segments', ['year' => $year])</td>
                                 <td>{{ $year['city'] }}{{ $year['state'] ? '/'.$year['state'] : '' }}</td>
                                 <td>
-                                    @forelse ($year['grades'] as $component => $grade)
-                                        <span class="historico-nota">{{ $component }}: {{ $grade }}</span>
-                                    @empty
-                                        <span>Não informado</span>
-                                    @endforelse
+                                    @include('transcripts.segment-grades', ['year' => $year])
                                 </td>
                                 <td class="historico-numero">{{ $year['frequency'] === null ? '-' : number_format((float) $year['frequency'], 1, ',', '.').'%' }}</td>
-                                <td>{{ $year['result'] === 'acompanhado' ? 'Aprovado com acompanhamento' : ucfirst($year['result']) }}</td>
+                                <td>{{ $year['result'] === 'acompanhado' ? 'Aprovado com acompanhamento' : ucfirst($year['result'] ?? ($year['situation'] ?? 'Não informado')) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
 
-            @if ($snapshot['in_progress'] !== [])
+            @if ($snapshot['in_progress'] !== [] && ! isset($snapshot['in_progress_rows']))
                 <p><strong>Ano em curso:</strong> {{ implode(', ', $snapshot['in_progress']) }}. Não compõe o resultado final acima.</p>
             @endif
             @if ($snapshot['observations'] !== '')

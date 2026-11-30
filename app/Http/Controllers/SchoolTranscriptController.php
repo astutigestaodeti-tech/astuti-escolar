@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\GradeAccess;
 use App\Academics\SchoolTranscriptBuilder;
 use App\Audit\AuditTrail;
 use App\Documents\TranscriptFingerprint;
@@ -9,7 +10,6 @@ use App\Documents\VerificationCode;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
-use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentPriorSchoolYear;
 use App\Support\Qr\VerificationQrCode;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +28,13 @@ class SchoolTranscriptController extends Controller
         SchoolTranscriptBuilder $builder,
     ): Response {
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
-        $data = $builder->forStudent($student, $municipality);
+        $latest = $builder->latestEnrollment($student);
+        $lastSchool = $latest?->school_id === $school->id;
+        $municipal = app(GradeAccess::class)->isMunicipalManager($request->user(), $municipality);
+        $data = $builder->forStudent($student, $municipality, $lastSchool || $municipal ? null : $school->id);
+        if ($latest === null) {
+            $data['warnings']['Percurso'][] = 'Não foi possível identificar o último vínculo escolar. Confira as transferências.';
+        }
         $documents = IssuedDocument::query()->where('kind', 'school_transcript')
             ->where('student_id', $student->id)->where('school_id', $school->id)
             ->orderByDesc('issued_at')->get();
@@ -39,7 +45,8 @@ class SchoolTranscriptController extends Controller
             'student' => $student,
             'data' => $data,
             'documents' => $documents,
-            'canIssue' => $this->canWrite($request, $municipality->id, $school->id),
+            'canPrepare' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id),
+            'canIssue' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id, true),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -47,7 +54,8 @@ class SchoolTranscriptController extends Controller
         Request $request, string $municipio, string $escola, string $aluno,
     ): RedirectResponse {
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
-        abort_unless($this->canWrite($request, $municipality->id, $school->id), 403);
+        abort_unless($this->canWrite($request, $municipality->id, $school->id)
+            && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
         $input = $request->validate([
             'record' => ['nullable', 'uuid'],
             'year' => ['required', 'integer', 'between:1900,2200'],
@@ -78,7 +86,10 @@ class SchoolTranscriptController extends Controller
         }
 
         $year = (int) $input['year'];
-        DB::connection('tenant')->transaction(function () use ($request, $student, $input, $grades, $year): void {
+        DB::connection('tenant')->transaction(function () use ($request, $student, $school, $municipality, $input, $grades, $year): void {
+            Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+            abort_unless($this->canWrite($request, $municipality->id, $school->id)
+                && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
             $record = isset($input['record']) ? StudentPriorSchoolYear::query()
                 ->where('student_id', $student->id)->lockForUpdate()->findOrFail($input['record']) : null;
 
@@ -132,10 +143,14 @@ class SchoolTranscriptController extends Controller
         Request $request, string $municipio, string $escola, string $aluno, string $registro,
     ): RedirectResponse {
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
-        abort_unless($this->canWrite($request, $municipality->id, $school->id), 403);
+        abort_unless($this->canWrite($request, $municipality->id, $school->id)
+            && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
         $reason = trim($request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']])['reason']);
 
-        DB::connection('tenant')->transaction(function () use ($request, $student, $registro, $reason): void {
+        DB::connection('tenant')->transaction(function () use ($request, $student, $school, $municipality, $registro, $reason): void {
+            Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+            abort_unless($this->canWrite($request, $municipality->id, $school->id)
+                && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
             $prior = StudentPriorSchoolYear::query()->where('student_id', $student->id)
                 ->lockForUpdate()->findOrFail($registro);
             $prior->forceFill([
@@ -158,26 +173,27 @@ class SchoolTranscriptController extends Controller
         SchoolTranscriptBuilder $builder,
     ): RedirectResponse {
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
-        abort_unless($this->canWrite($request, $municipality->id, $school->id), 403);
+        abort_unless($this->canWrite($request, $municipality->id, $school->id, true), 403);
         $input = $request->validate(['observations' => ['nullable', 'string', 'max:2000']]);
 
         $document = DB::connection('tenant')->transaction(function () use (
             $request, $student, $school, $municipality, $builder, $input,
         ): IssuedDocument {
             Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
-            $enrollment = StudentEnrollment::query()->where('student_id', $student->id)
-                ->where('school_id', $school->id)->with(['schoolClass', 'schoolYear'])
-                ->get()->filter(fn (StudentEnrollment $e): bool => $e->schoolClass !== null
-                    && str_contains(mb_strtolower($e->schoolClass->stage), 'fundamental'))
-                ->sortByDesc(fn (StudentEnrollment $e): int => (int) $e->schoolYear->year)
-                ->first();
+            $enrollment = $builder->latestEnrollment($student);
             if ($enrollment === null) {
-                throw ValidationException::withMessages(['observations' => 'O aluno não tem matrícula no Ensino Fundamental desta escola.']);
+                throw ValidationException::withMessages(['observations' => 'Não foi possível identificar o último vínculo escolar. Resolva as pendências do percurso.']);
             }
+            abort_unless($enrollment->school_id === $school->id
+                && $this->canWrite($request, $municipality->id, $school->id, true), 403);
 
+            $builder->lockSources($student);
             $history = $builder->forStudent($student, $municipality);
-            if ($history['years'] === []) {
-                throw ValidationException::withMessages(['observations' => 'Não há anos concluídos ou anteriores para emitir o histórico.']);
+            if ($history['warnings'] !== []) {
+                throw ValidationException::withMessages(['observations' => 'Resolva as pendências do percurso por ano antes de emitir o histórico definitivo.']);
+            }
+            if ($builder->stage($enrollment)['state'] !== 'included' || $history['years'] === []) {
+                throw ValidationException::withMessages(['observations' => 'Não há anos concluídos ou anteriores e vínculo emissor elegível no Ensino Fundamental ou EJA.']);
             }
 
             $snapshot = [
@@ -195,6 +211,8 @@ class SchoolTranscriptController extends Controller
                 ],
                 'years' => $history['years'],
                 'in_progress' => $history['inProgress'],
+                'in_progress_rows' => $history['inProgressRows'],
+                'title' => 'Histórico escolar - Ensino Fundamental e EJA',
                 'observations' => trim((string) ($input['observations'] ?? '')),
             ];
             $fingerprint = TranscriptFingerprint::fromSnapshot($snapshot);
@@ -218,7 +236,7 @@ class SchoolTranscriptController extends Controller
                     'snapshot_school_name' => $school->name,
                     'snapshot_municipality_name' => $municipality->legal_name,
                     'snapshot_school_year' => (int) $enrollment->schoolYear->year,
-                    'snapshot_stage' => 'Ensino Fundamental',
+                    'snapshot_stage' => $builder->stage($enrollment)['label'],
                     'transcript_snapshot' => $snapshot,
                     'transcript_sha256' => $fingerprint,
                 ]);
@@ -248,7 +266,7 @@ class SchoolTranscriptController extends Controller
         $verificationUrl = route('documents.verify', ['codigo' => $document->verification_code]);
         $qrSvg = $qr->svg($verificationUrl);
         abort_unless(hash_equals($document->transcript_sha256, TranscriptFingerprint::fromSnapshot($document->transcript_snapshot)), 500);
-        $canRevoke = $this->canWrite($request, $municipality->id, $school->id);
+        $canRevoke = $this->canWrite($request, $municipality->id, $school->id, true);
 
         return response()->view('transcripts.show', compact(
             'municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg', 'canRevoke',
@@ -259,7 +277,7 @@ class SchoolTranscriptController extends Controller
         Request $request, string $municipio, string $escola, string $aluno, string $documento,
     ): RedirectResponse {
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
-        abort_unless($this->canWrite($request, $municipality->id, $school->id), 403);
+        abort_unless($this->canWrite($request, $municipality->id, $school->id, true), 403);
         $reason = trim($request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']])['reason']);
 
         DB::connection('tenant')->transaction(function () use ($request, $school, $student, $documento, $reason): void {
@@ -295,7 +313,7 @@ class SchoolTranscriptController extends Controller
         return [$municipality, $school, $student];
     }
 
-    private function canWrite(Request $request, string $municipalityId, string $schoolId): bool
+    private function canWrite(Request $request, string $municipalityId, string $schoolId, bool $directorOnly = false): bool
     {
         if ($request->user()?->status !== 'active') {
             return false;
@@ -307,7 +325,7 @@ class SchoolTranscriptController extends Controller
             ->where('membership.user_id', $request->user()->id)
             ->where('membership.municipality_id', $municipalityId)
             ->where('membership.status', 'active')
-            ->whereIn('membership.role', ['school_secretary', 'school_director'])
+            ->whereIn('membership.role', $directorOnly ? ['school_director'] : ['school_secretary', 'school_director'])
             ->where('scope.school_id', $schoolId)->exists();
     }
 

@@ -1,6 +1,6 @@
 @extends('layouts.municipal')
 
-@section('title', 'Histórico escolar do Ensino Fundamental')
+@section('title', 'Histórico escolar do Ensino Fundamental e EJA')
 @section('body-class', 'pagina-historico-escolar')
 
 @php
@@ -22,7 +22,7 @@
 @section('content')
     <div class="folha-titulo">
         <div>
-            <span class="contexto">Ensino Fundamental</span>
+            <span class="contexto">Ensino Fundamental e EJA</span>
             <h1>Histórico escolar</h1>
             <p>{{ $student->full_name }}. Os anos encerrados na rede aparecem automaticamente. Digite somente os anos anteriores.</p>
         </div>
@@ -44,10 +44,12 @@
             </div>
         </div>
         <div class="folha-corpo">
-            @forelse ($data['warnings'] as $warning)
-                <p class="historico-alerta" role="note">{{ $warning }}</p>
+            @forelse ($data['warnings'] as $pendingYear => $warnings)
+                @foreach ($warnings as $warning)
+                    <p class="historico-alerta" role="note"><strong>{{ $pendingYear }}:</strong> {{ $warning }}</p>
+                @endforeach
             @empty
-                <p class="texto-ajuda">Nenhuma sobreposição encontrada.</p>
+                <p class="texto-ajuda">Nenhuma pendência de percurso encontrada.</p>
             @endforelse
             @if ($data['inProgress'] !== [])
                 <p class="texto-ajuda"><strong>Ano em curso:</strong> {{ implode(', ', $data['inProgress']) }}.
@@ -66,20 +68,16 @@
                     <th scope="col">Origem</th>
                 </tr></thead>
                 <tbody>
-                    @forelse ($data['years'] as $year)
+                    @forelse ($data['previewYears'] as $year)
                         <tr>
                             <th scope="row" class="historico-numero">{{ $year['year'] }}</th>
-                            <td><strong>{{ $year['stage'] }}</strong><small>{{ $year['school'] }}</small></td>
+                            <td>@include('transcripts.segments', ['year' => $year])</td>
                             <td>{{ $year['city'] }}{{ $year['state'] ? '/'.$year['state'] : '' }}</td>
                             <td>
-                                @forelse ($year['grades'] as $component => $grade)
-                                    <span class="historico-nota">{{ $component }}: <strong>{{ $grade }}</strong></span>
-                                @empty
-                                    <span>Não informado</span>
-                                @endforelse
+                                @include('transcripts.segment-grades', ['year' => $year])
                             </td>
                             <td class="historico-numero">{{ $year['frequency'] === null ? '-' : number_format((float) $year['frequency'], 1, ',', '.').'%' }}</td>
-                            <td>{{ $year['result'] === 'acompanhado' ? 'Aprovado com acompanhamento' : ucfirst($year['result']) }}</td>
+                            <td>{{ $year['result'] === 'acompanhado' ? 'Aprovado com acompanhamento' : ucfirst($year['result'] ?? $year['situation']) }}</td>
                             <td>{{ $year['source'] === 'rede' ? 'Sistema' : 'Anterior' }}</td>
                         </tr>
                     @empty
@@ -90,7 +88,7 @@
         </div>
     </section>
 
-    @if ($canIssue)
+    @if ($canPrepare)
         <section class="folha historico-secao" aria-labelledby="titulo-anos-anteriores">
             <div class="folha-cabecalho">
                 <div><h2 id="titulo-anos-anteriores">Histórico: anos anteriores</h2>
@@ -121,6 +119,9 @@
             @endif
         </section>
 
+    @endif
+
+    @if ($canIssue)
         <section class="folha historico-secao" aria-labelledby="titulo-emitir-historico">
             <div class="folha-cabecalho">
                 <div><h2 id="titulo-emitir-historico">Emitir histórico verificável</h2>
@@ -128,7 +129,9 @@
                 </div>
             </div>
             <div class="folha-corpo">
-                @if ($data['years'] === [])
+                @if ($data['warnings'] !== [])
+                    <p class="historico-alerta">Resolva as pendências do percurso antes de emitir o histórico definitivo.</p>
+                @elseif ($data['years'] === [])
                     <p>Cadastre os anos anteriores ou conclua o fechamento de uma turma antes de emitir.</p>
                 @else
                     <form method="POST" action="{{ route('school.students.transcripts.issue', $params) }}">
@@ -136,7 +139,7 @@
                         <label class="rotulo" for="observacoes-historico">Observações adicionais (opcional)
                             <textarea class="entrada" id="observacoes-historico" name="observations" rows="3" maxlength="2000">{{ old('observations') }}</textarea>
                         </label>
-                        <p class="texto-ajuda">A emissão exige segundo fator. Correções posteriores não modificam as vias já emitidas.</p>
+                        <p class="texto-ajuda">A emissão pela direção exige segundo fator recente. Correções posteriores não modificam as vias já emitidas.</p>
                         <button type="submit" class="botao">Emitir histórico escolar</button>
                     </form>
                 @endif
@@ -144,7 +147,7 @@
         </section>
     @else
         <div class="nota historico-secao" role="note"><x-icon name="info" />
-            <p>A gestão municipal consulta o histórico. Edição e emissão ficam reservadas à direção e à secretaria escolar desta unidade.</p>
+            <p>A gestão municipal consulta o histórico. A secretaria da última escola prepara os registros; somente a direção da escola do último vínculo pode emitir. Outras escolas consultam somente seus próprios segmentos.</p>
         </div>
     @endif
 
