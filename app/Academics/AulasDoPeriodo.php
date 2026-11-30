@@ -36,6 +36,7 @@ final class AulasDoPeriodo
                 }
             }
         }
+
         return $datas;
     }
 

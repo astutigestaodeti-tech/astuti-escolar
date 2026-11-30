@@ -915,7 +915,16 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame('Pendente', $rows['2027-02-04']['status']);
         $this->assertSame('Em andamento', $rows['2027-02-05']['status']);
         $this->assertSame('Previsto', $rows['2027-02-06']['status']);
+        $this->assertSame([], $rows['2027-02-01']['components']);
         $this->assertSame($before, $this->diarySnapshot());
+
+        // A mesma presença de conteúdo, numa turma dos anos finais, mostra os componentes.
+        $this->tenant(fn () => SchoolClass::query()->findOrFail($this->classId)->update(['name' => '6º Ano A', 'stage' => 'Ensino Fundamental - Anos Finais']));
+        $response = $this->get($url)->assertOk();
+        $components = collect($response->viewData('data')['rows'])->firstWhere('date', '2027-02-01')['components'];
+        $this->assertCount(2, $components);
+        $this->assertContains('Matemática', $components);
+        $this->assertContains('Língua Portuguesa', $components);
 
         foreach (['teacher', 'school_secretary', 'municipal_manager', 'school_director'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
