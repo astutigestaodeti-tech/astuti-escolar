@@ -53,4 +53,32 @@ class TranscriptPrintGridTest extends TestCase
         $this->assertStringContainsString('Equivalência: 9,0', $notes);
         $this->assertStringContainsString('DOC-FICTICIO', $notes);
     }
+
+    public function test_quadro_renderiza_datas_ausentes_e_parciais_sem_variaveis_indefinidas(): void
+    {
+        $stage = '3º ano do Ensino Fundamental';
+        $year = [
+            'year' => 2025, 'stage' => $stage, 'school' => 'Escola Fictícia',
+            'city' => 'Município Fictício', 'state' => 'SP', 'result' => null,
+            'grades' => ['Matemática' => '8,0'],
+            'segments' => [
+                ['stage' => $stage, 'school' => 'Origem Fictícia', 'started_at' => '2025-02-01', 'ended_at' => '2025-06-01'],
+                ['stage' => $stage, 'school' => 'Destino Fictício', 'started_at' => '2025-06-01'],
+                ['stage' => $stage, 'school' => 'Outra Escola Fictícia', 'ended_at' => '2025-12-15'],
+                ['stage' => $stage, 'school' => 'Escola sem datas'],
+            ],
+        ];
+        $html = view('transcripts.print-grid-v2', ['printedYears' => [$year]])->render();
+
+        $this->assertStringContainsString('Matemática', $html);
+        $this->assertStringContainsString('8,0', $html);
+        $this->assertStringContainsString('01/02/2025 a 01/06/2025', $html);
+        $this->assertStringContainsString('desde 01/06/2025', $html);
+        $this->assertStringContainsString('até 15/12/2025', $html);
+        $this->assertStringContainsString('<td>-</td>', $html);
+        $this->assertStringContainsString('Escola sem datas', $html);
+        $this->assertStringNotContainsString('@endphp', $html);
+        $this->assertStringNotContainsString('@php(', $html);
+        $this->assertSame('-', TranscriptPrintGrid::period([]));
+    }
 }

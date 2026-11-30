@@ -2,6 +2,7 @@
 
 namespace App\Documents;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /** Projeção exclusivamente visual: nunca consulta cadastros nem recalcula resultados. */
@@ -101,6 +102,19 @@ final class TranscriptPrintGrid
     public static function hours(mixed $value): string
     {
         return $value === null || $value === '' ? '-' : number_format((float) $value, 2, ',', '.').' h';
+    }
+
+    public static function period(array $segment): string
+    {
+        $start = isset($segment['started_at']) ? Carbon::parse($segment['started_at'])->format('d/m/Y') : null;
+        $end = isset($segment['ended_at']) ? Carbon::parse($segment['ended_at'])->format('d/m/Y') : null;
+
+        return match (true) {
+            $start !== null && $end !== null => $start.' a '.$end,
+            $start !== null => 'desde '.$start,
+            $end !== null => 'até '.$end,
+            default => '-',
+        };
     }
 
     public static function stage(string $stage): string

@@ -15,8 +15,7 @@
             @foreach ($grid['rows'] as $row)
                 <tr><th scope="row">{{ $row['name'] }}</th>
                     @foreach ($printedYears as $index => $year)
-                        @php($cell = $row['cells'][$index] ?? [])
-                        <td><span class="historico-v2-nota">{{ \App\Documents\TranscriptPrintGrid::value($cell['grade'] ?? null) }}</span><span class="historico-v2-ch">{{ \App\Documents\TranscriptPrintGrid::hours($cell['hours'] ?? null) }}</span></td>
+                        <td><span class="historico-v2-nota">{{ \App\Documents\TranscriptPrintGrid::value($row['cells'][$index]['grade'] ?? null) }}</span><span class="historico-v2-ch">{{ \App\Documents\TranscriptPrintGrid::hours($row['cells'][$index]['hours'] ?? null) }}</span></td>
                     @endforeach
                 </tr>
             @endforeach
@@ -49,17 +48,7 @@
                         <tr><th scope="row">{{ $year['year'] }}</th>
                             <td>{{ $segment['stage'] }}</td><td>{{ $segment['school'] }}</td>
                             <td>{{ $year['city'] }}{{ $year['state'] ? '/'.$year['state'] : '' }}</td>
-                            <td>
-                                @php
-                                    $start = isset($segment['started_at']) ? \Illuminate\Support\Carbon::parse($segment['started_at'])->format('d/m/Y') : null;
-                                    $end = isset($segment['ended_at']) ? \Illuminate\Support\Carbon::parse($segment['ended_at'])->format('d/m/Y') : null;
-                                @endphp
-                                @if ($start && $end){{ $start }} a {{ $end }}
-                                @elseif ($start)desde {{ $start }}
-                                @elseif ($end)até {{ $end }}
-                                @else -
-                                @endif
-                            </td>
+                            <td>{{ \App\Documents\TranscriptPrintGrid::period($segment) }}</td>
                         </tr>
                     @endforeach
                 @endforeach
