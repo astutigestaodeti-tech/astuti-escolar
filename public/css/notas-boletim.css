@@ -78,3 +78,11 @@
     .pagina-boletim .boletim-tabela th,.pagina-boletim .boletim-tabela td { overflow-wrap:anywhere; white-space:normal!important; }
     .pagina-boletim .so-tela { display:none!important; }
 }
+
+/* Proveniência externa em linhas próprias: não fragmentar a referência curta
+   no final de uma linha nem impedir a quebra de referências longas. */
+.boletim-nota-externa { white-space:normal; overflow-wrap:anywhere; }
+.boletim-nota-externa > span { display:block; }
+@media print {
+    .pagina-boletim .boletim-nota-externa { break-inside:avoid; }
+}
