@@ -460,8 +460,11 @@ async function start() {
         try {
             vault = new Vault(await openStore(home));
             await refreshMeta();
-            render();
-            if (isOnlinePage && navigator.onLine) run(loadDevices);
+            // A consulta inicial usa run(), que recria o cartão ao terminar.
+            // Só exponha o PIN depois dela: um clique durante busy seria
+            // ignorado e o PIN digitado seria perdido na nova renderização.
+            if (isOnlinePage && navigator.onLine) await run(loadDevices);
+            else render();
             await new Promise(resolve => { releaseTab = resolve; });
         } finally {
             vault?.lock();

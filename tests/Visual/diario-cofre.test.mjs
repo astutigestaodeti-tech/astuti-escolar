@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {Vault, IdleGuard, IDLE_MS, ITERATIONS, deriveKey, encrypt, decrypt, createOperation, acceptReceipt, validPin} from '../../public/diario-estatico/cofre.js';
 
 function memoryStore() {
@@ -180,4 +182,61 @@ test('temporizadores nativos do navegador mantêm o receptor global ao habilitar
     assert.equal(cancelled, 2);
     assert.equal(guard.timer, null);
     assert.equal(guard.deadline, null);
+});
+
+test('reabertura offline e online preserva envelope e não oferece PIN durante consulta inicial', async () => {
+    // Executa start() e run() reais, isolando apenas DOM, HTTP e Web Locks.
+    // A consulta inicial fica pendente até o teste liberar a resposta.
+    const source = readFileSync(new URL('../../public/diario-estatico/diario.js', import.meta.url), 'utf8');
+    const start = source.slice(source.indexOf('async function start()'), source.indexOf("for (const event of ['pointerdown'"));
+    const run = source.slice(source.indexOf('async function run(task)'), source.indexOf('function updateControls()'));
+    const persisted = memoryStore();
+    let closed = 0;
+    const open = async () => ({...persisted, close: () => closed++});
+    const initial = new Vault(await open());
+    await initial.initialize('professor', device, '123456');
+    const operation = createOperation(initial.state, roster, marks, now);
+    await initial.save({...initial.state, rosters: [roster], queue: [operation]});
+    initial.lock();
+    initial.store.close();
+    for (const online of [false, true]) {
+        let finishLoad;
+        let loadStarted;
+        const started = new Promise(resolve => { loadStarted = resolve; });
+        const response = new Promise(resolve => { finishLoad = resolve; });
+        const renders = [];
+        const context = {
+            home: '/m/municipio-a/diario', root: {}, isOnlinePage: online,
+            navigator: {onLine: online, locks: {request: async (_name, _options, task) => task({})}},
+            indexedDB: {}, crypto, window: {isSecureContext: true}, Vault,
+            openStore: open, vault: null, meta: null, busy: false, controller: null,
+            releaseTab: null, notice: '', leaving: false, AbortController,
+            onlineSetup: () => {}, updateControls: () => {},
+            loadDevices: async () => { loadStarted(); await response; },
+        };
+        context.refreshMeta = async () => { context.meta = await context.vault.store.read(); };
+        let resolveRendered;
+        const rendered = new Promise(resolve => { resolveRendered = resolve; });
+        context.render = () => { renders.push({busy: context.busy, pending: context.meta?.pending}); resolveRendered(); };
+        const boot = vm.runInNewContext(start + '\n' + run + '\nstart()', context);
+        if (online) {
+            await started;
+            assert.equal(renders.length, 0, 'PIN não pode aparecer enquanto a consulta está pendente');
+            assert.equal(context.busy, true);
+            finishLoad();
+        }
+        await rendered;
+        assert.deepEqual(renders, [{busy: false, pending: 1}]);
+        assert.equal(context.vault.state, null);
+        assert.equal(await context.vault.unlock('123456', online ? 'professor' : null), 'ok');
+        assert.deepEqual(context.vault.state.queue, [operation]);
+        assert.equal((await persisted.read()).failures, 0);
+        assert.ok((await persisted.read()).salt instanceof Uint8Array);
+        assert.ok((await persisted.read()).iv instanceof Uint8Array);
+        context.releaseTab();
+        await boot;
+        assert.equal(context.vault.state, null);
+        assert.equal(context.vault.key, null);
+    }
+    assert.equal(closed, 3);
 });
