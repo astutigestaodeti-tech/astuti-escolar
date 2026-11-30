@@ -7,7 +7,6 @@ use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassTeacherAssignment;
-use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\LessonRecord;
@@ -677,14 +676,21 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->post($this->diaryUrl().'/chamada', $past)->assertRedirect()->assertSessionHasNoErrors();
         $this->travel(1)->days();
         $this->login('school_director');
-        $this->tenant(fn () => ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
-            'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id,
-            'close_reason' => 'Ano encerrado fictício',
-        ])->save());
+        $this->post($this->diaryUrl().'/resultado-final/confirmar', ['all' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function (): void {
+            AcademicPeriod::query()->where('school_year_id', $this->yearId)->get()
+                ->each(fn (AcademicPeriod $period) => $period->forceFill([
+                    'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id,
+                    'close_reason' => 'Período fictício conferido',
+                ])->save());
+        });
+        $this->post($this->diaryUrl().'/resultado-final/fechar', [
+            'reason' => 'Ano encerrado fictício',
+        ])->assertRedirect()->assertSessionHasNoErrors();
         $today = $this->diaryPayloads();
         $past['presencas'][$this->studentId]['situacao'] = 'present';
         $writes = [
-            '/chamada' => $today['/chamada'],
+            '/chamada' => $today['/chamada'] + ['motivo' => 'Correção fictícia de chamada atual'],
             '/chamada/corrigir' => $past + ['motivo' => 'Correção histórica fictícia'],
             '/conteudo-da-aula' => $today['/conteudo-da-aula'] + ['motivo' => 'Correção fictícia de conteúdo'],
         ];
@@ -701,6 +707,9 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             'reason' => 'Reabertura fictícia autorizada',
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->login('school_director');
+        $before = $this->diarySnapshot();
+        $this->post($this->diaryUrl().'/chamada', $today['/chamada'])->assertSessionHasErrors('motivo');
+        $this->assertSame($before, $this->diarySnapshot());
         foreach ($writes as $suffix => $payload) {
             $before = $this->diarySnapshot();
             $this->post($this->diaryUrl().$suffix, $payload)->assertRedirect()->assertSessionHasNoErrors();

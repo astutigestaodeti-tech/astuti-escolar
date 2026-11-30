@@ -78,6 +78,8 @@
                 <form class="folha-corpo" method="POST" action="{{ $historical ? route('school.classes.attendance.correct', $params) : route('school.classes.attendance.store', $params) }}">
                     @csrf
                     <input type="hidden" name="data" value="{{ $date->toDateString() }}">
+            @else
+                <div class="folha-corpo">
             @endif
                     <div class="chamada-lista">
                         @foreach ($students as $student)
@@ -130,6 +132,8 @@
                     @endif
                     <button type="submit" class="botao primario">Salvar chamada</button>
                 </form>
+            @else
+                </div>
             @endif
         @endif
     </section>
