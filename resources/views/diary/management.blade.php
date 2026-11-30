@@ -31,7 +31,7 @@
                 <p>De 24 a 168 horas, padrão de 72 horas. A mudança vale apenas para novas habilitações. Exige segundo fator recente.</p>
                 <form method="post" action="{{ route('diary.management.policy', $params) }}">
                     @csrf
-                    <div class="campo"><label for="offline-hours">Horas de autorização</label>
+                    <div class="diario-painel-campo"><label for="offline-hours">Horas de autorização</label>
                         <input class="entrada" id="offline-hours" name="hours" type="number" min="24" max="168" required value="{{ old('hours', $municipality->diary_offline_hours) }}">
                     </div>
                     <p><button type="submit" class="botao">Salvar validade</button></p>
@@ -53,7 +53,7 @@
                         @if (!$device->revoked_at)
                             <form method="post" action="{{ $school ? route('diary.management.revoke-school', [...$params, 'escola' => $school->id, 'aparelho' => $device->id]) : route('diary.management.revoke-network', [...$params, 'aparelho' => $device->id]) }}">
                                 @csrf
-                                <div class="campo">
+                                <div class="diario-painel-campo">
                                     <label for="revogar-{{ $device->id }}">Motivo da revogação (10 a 500 caracteres)</label>
                                     <textarea class="entrada" id="revogar-{{ $device->id }}" name="motivo" minlength="10" maxlength="500" rows="2" required></textarea>
                                 </div>
@@ -80,7 +80,7 @@
                         @if ($operation->status === 'review')
                             <p><a class="botao" href="{{ route('diary.management.review', [...$params, 'escola' => $school->id, 'operacao' => $operation->operation_id]) }}">Conferir operação</a></p>
                         @else
-                            <p>{{ $operation->status === 'resolved_applied' ? 'Resolvida aplicada' : 'Resolvida descartada' }} em {{ $operation->resolved_at?->format('d/m/Y H:i') }}.</p>
+                            <p>{{ $operation->status === 'resolved_applied' ? 'Resolvida aplicada' : 'Resolvida descartada' }} em {{ $operation->resolved_at?->format('d/m/Y H:i') }} por {{ $names->get($operation->resolved_by, 'Conta não localizada') }}.</p>
                         @endif
                     </article>
                 @empty

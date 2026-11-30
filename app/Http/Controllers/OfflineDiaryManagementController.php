@@ -51,7 +51,7 @@ final class OfflineDiaryManagementController extends Controller
         $teachers = $this->teacherIds($municipality, $school);
         $devices = $this->devices($municipality)->whereIn('user_id', $teachers)->orderByDesc('created_at')->paginate(30, pageName: 'aparelhos');
         $operations = $this->operations($school)->orderByDesc('received_at')->paginate(30, pageName: 'operacoes');
-        $names = User::query()->whereIn('id', $devices->pluck('user_id')->merge($operations->pluck('user_id'))->unique())->pluck('name', 'id');
+        $names = User::query()->whereIn('id', $devices->pluck('user_id')->merge($operations->pluck('user_id'))->merge($operations->pluck('resolved_by')->filter())->unique())->pluck('name', 'id');
         $classes = SchoolClass::query()->where('school_id', $school->id)->whereIn('id', $operations->pluck('school_class_id'))->pluck('name', 'id');
 
         return response()->view('diary.management', compact('municipality', 'manager', 'schools', 'school', 'devices', 'names', 'operations', 'classes'))

@@ -974,3 +974,11 @@ select.entrada{cursor:pointer}
     .topo-acoes{gap:8px;flex-shrink:0}
     .conteudo{padding-inline:16px}
 }
+
+/* Conferência e gestão do diário offline: cartões adaptáveis e controles com recuo. */
+.diario-painel-item{padding:14px 0;border-bottom:1px solid #dce3eb;overflow-wrap:anywhere}
+.diario-painel-item:last-of-type{margin-bottom:16px}
+.diario-painel-item h3{margin:0 0 8px}
+.diario-painel-item p{margin:6px 0}
+.diario-painel-campo{display:grid;gap:8px;max-width:620px;margin:12px 0}
+.diario-painel-campo textarea{resize:vertical;font:inherit}

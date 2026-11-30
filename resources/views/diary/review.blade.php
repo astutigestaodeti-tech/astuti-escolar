@@ -33,7 +33,7 @@
                 @empty
                     <p>Sem marcações disponíveis. A operação pode ser descartada com motivo.</p>
                 @endforelse
-                <div class="campo">
+                <div class="diario-painel-campo">
                     <label for="motivo">Motivo da resolução (10 a 500 caracteres)</label>
                     <textarea class="entrada" name="motivo" id="motivo" required minlength="10" maxlength="500" rows="3">{{ old('motivo') }}</textarea>
                 </div>
