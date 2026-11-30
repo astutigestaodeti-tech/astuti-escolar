@@ -45,7 +45,7 @@ CREATE TABLE student_prior_school_year_revisions (
 );
 
 CREATE FUNCTION prior_year_revision_content(p student_prior_school_years) RETURNS jsonb
-LANGUAGE sql STABLE AS $
+LANGUAGE sql STABLE AS $$
     SELECT to_jsonb(p) - ARRAY['id','student_id','revision_number','revision_reason',
         'revision_author_name','created_at','updated_at','recorded_by','updated_by','deletion_reason','deleted_by']
 $$;
@@ -105,14 +105,14 @@ CREATE TRIGGER prior_year_revision_guard BEFORE INSERT OR UPDATE ON student_prio
     FOR EACH ROW EXECUTE FUNCTION guard_prior_year_revision();
 CREATE TRIGGER prior_year_revision_append AFTER INSERT OR UPDATE ON student_prior_school_years
     FOR EACH ROW EXECUTE FUNCTION append_prior_year_revision();
-CREATE FUNCTION guard_prior_revision_insert() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION guard_prior_revision_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF pg_trigger_depth() < 2 THEN
         RAISE EXCEPTION 'Revisão deve nascer do registro anual.' USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER prior_year_revisions_insert BEFORE INSERT ON student_prior_school_year_revisions
     FOR EACH ROW EXECUTE FUNCTION guard_prior_revision_insert();
 CREATE TRIGGER prior_year_revisions_immutable BEFORE UPDATE OR DELETE ON student_prior_school_year_revisions
