@@ -25,6 +25,16 @@ class GradeAccess
             && ! Str::contains(Str::lower(Str::ascii((string) $class->stage)), 'infantil');
     }
 
+    public function supportsAssessment(SchoolClass $class): bool
+    {
+        $code = AssessmentStage::classCode($class);
+
+        // Conserva a entrada legada do fundamental; habilita os grupos
+        // explicitamente identificados no Censo, sem inferir a política pelo texto.
+        return $this->isElementary($class) || in_array(AssessmentStage::group($code), ['early', 'late', 'eja'], true)
+            || in_array($code, [22, 23, 56], true);
+    }
+
     /** Escolhe a matrícula do boletim antes da autorização, sem recuar para um vínculo antigo. */
     public function reportEnrollment(Collection $enrollments, School $school): ?StudentEnrollment
     {
@@ -33,7 +43,7 @@ class GradeAccess
             && $item->schoolClass->school_id === $school->id
             && $item->schoolClass->school_year_id === $item->school_year_id
             && $item->schoolClass->status === 'active' && $item->schoolYear !== null
-            && $this->isElementary($item->schoolClass))
+            && $this->supportsAssessment($item->schoolClass))
             ->sortBy('id')
             ->sortByDesc(fn (StudentEnrollment $item): int => (int) $item->schoolYear->year)
             ->first();
@@ -104,7 +114,7 @@ class GradeAccess
     /** Permissão opcional exclusivamente para lançamento normal de notas. */
     public function secretaryMayRecordGrades(User $user, Municipality $municipality, School $school, SchoolClass $class): bool
     {
-        if ($class->school_id !== $school->id || ! $this->isElementary($class)
+        if ($class->school_id !== $school->id || ! $this->supportsAssessment($class)
             || $user->status !== 'active' || $municipality->status !== 'active'
             || ! $this->access->maySeeSchool($user, $municipality, $school->id)) {
             return false;

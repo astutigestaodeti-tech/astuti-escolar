@@ -4,8 +4,12 @@ namespace Tests\Feature\Academics;
 
 use App\Academics\ClassDiary;
 use App\Academics\ClassDiaryReport;
+use App\Academics\CouncilRoster;
+use App\Academics\ReportCard;
+use App\Academics\YearEndResults;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AcademicYearParameter;
+use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
@@ -14,12 +18,15 @@ use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\LessonRecord;
+use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
+use App\Models\Tenant\StudentFinalResult;
 use App\Models\User;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
@@ -159,6 +166,152 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
                 ...$values,
             ],
         ];
+    }
+
+    private function policyUrl(): string
+    {
+        return '/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/politica-avaliacao';
+    }
+
+    private function policyPayload(array $changes = []): array
+    {
+        return [
+            'stage_group' => 'early', 'version' => '0', 'form' => 'numeric',
+            'maximum' => '10', 'decimals' => '2', 'minimum' => '6',
+            'attendance_minimum' => '75', 'formula' => 'weighted',
+            'weights' => ['1', '3', '1', '1'], 'rounding' => 'half',
+            'instruments' => '0', ...$changes,
+        ];
+    }
+
+    public function test_politica_por_inep_calculo_unico_e_versoes_congeladas(): void
+    {
+        $this->tenant(function (): void {
+            // O nome da turma não é fonte de política. O código multi usa a matrícula.
+            SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 22]);
+            StudentEnrollment::query()->findOrFail($this->enrollmentId)->update(['inep_stage_code' => 16]);
+            StudentEnrollment::query()->findOrFail($this->secondEnrollmentId)->update(['inep_stage_code' => 19]);
+        });
+        $period1 = $this->periodId();
+        $period2 = $this->periodId(2);
+        $component = $this->componentId();
+        $this->login('school_director');
+        $this->get($this->policyUrl())->assertForbidden();
+        $this->postJson($this->policyUrl(), $this->policyPayload())->assertForbidden();
+        $this->post($this->gradeUrl(), $this->payload([
+            $this->enrollmentId => ['grade' => '2,0'], $this->secondEnrollmentId => ['grade' => '4,0'],
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($this->gradeUrl(), [...$this->payload([
+            $this->enrollmentId => ['grade' => '9,1'], $this->secondEnrollmentId => ['grade' => '8,0'],
+        ]), 'periodo' => $period2])->assertRedirect()->assertSessionHasNoErrors();
+
+        $gabarito = function () use ($component, $period1): array {
+            return $this->tenant(function () use ($component, $period1): array {
+                $class = SchoolClass::query()->findOrFail($this->classId);
+                $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
+                $card = app(ReportCard::class)->build(School::query()->findOrFail(self::ESCOLA_A1), $class->schoolYear, $entry);
+                $result = app(YearEndResults::class)->forClass($class)['records']->keyBy('enrollment.id');
+                $council = collect(app(CouncilRoster::class)->forPeriod($class, AcademicPeriod::query()->findOrFail($period1), null))->keyBy('enrollment.id');
+
+                return [
+                    $card['rows']->firstWhere('component.id', $component)['mean'],
+                    $result[$this->enrollmentId]['averages'][$component],
+                    $result[$this->secondEnrollmentId]['averages'][$component],
+                    $council[$this->enrollmentId]['periodGrades'][$component],
+                    $result[$this->enrollmentId]['needsReview'],
+                ];
+            });
+        };
+        // Gabarito legado: média parcial aritmética (2 + 9,1)/2 = 5,55 -> 5,6.
+        $this->assertSame([5.6, 5.6, 6.0, '2.0', false], $gabarito());
+        $this->post($this->diaryUrl().'/resultado-final/confirmar', [
+            'enrollment' => $this->enrollmentId, 'result' => 'retido',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $beforeResult = $this->tenant(fn (): array => StudentFinalResult::query()->sole()->getAttributes());
+        $manager = $this->login('municipal_manager', []);
+        $this->get($this->policyUrl())->assertOk()->assertSee('Política compatível');
+        $this->postJson($this->policyUrl(), $this->policyPayload(['weights' => ['1', '3']]))->assertUnprocessable()->assertJsonValidationErrors('weights');
+        $this->postJson($this->policyUrl(), $this->policyPayload(['minimum' => '11']))->assertUnprocessable()->assertJsonValidationErrors('minimum');
+        $this->postJson($this->policyUrl(), $this->policyPayload(['maximum' => '100']))->assertUnprocessable()->assertJsonValidationErrors('maximum');
+        $this->post($this->policyUrl(), $this->policyPayload())->assertRedirect()->assertSessionHasNoErrors();
+        // (2 + 9,1*3)/4 = 7,325; somente a média final arredonda.
+        $this->assertSame([7.325, 7.325, 6.0, '2,00', true], $gabarito());
+        $this->assertSame($beforeResult, $this->tenant(fn (): array => StudentFinalResult::query()->sole()->getAttributes()));
+
+        $this->postJson($this->policyUrl(), $this->policyPayload())->assertUnprocessable()->assertJsonValidationErrors('version');
+        $this->post('/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos/'.$period1.'/fechar', [
+            'reason' => 'Fechamento fictício da avaliação',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->policyUrl())->assertOk()->assertSee('Congelada');
+        $revision = $this->policyPayload(['version' => '1', 'weights' => ['3', '1', '1', '1']]);
+        $this->postJson($this->policyUrl(), $revision)->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->postJson($this->policyUrl(), $revision + ['reason' => 'Revisão fictícia de pesos'])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->travel(16)->minutes();
+        $revision += ['reason' => 'Revisão fictícia de pesos', 'recalculate' => '1'];
+        $this->postJson($this->policyUrl(), $revision)->assertForbidden();
+        $this->actingAs($manager)->post('/seguranca/segundo-fator/desafio', [
+            'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
+        ])->assertRedirect();
+        $this->post($this->policyUrl(), $revision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function (): void {
+            $versions = AssessmentPolicy::query()->where('school_year_id', $this->yearId)->where('stage_group', 'early')->orderBy('version')->get();
+            $this->assertSame([1, 2], $versions->pluck('version')->all());
+            $this->assertFalse($versions[0]->recalculated);
+            $this->assertTrue($versions[1]->recalculated);
+            $this->assertSame([1, 3, 1, 1], array_map('intval', $versions[0]->weights));
+            $this->assertSame('Revisão fictícia de pesos', $versions[1]->reason);
+            $this->assertSame(2, AuditLog::query()->where('action', 'academic.assessment_policy.versioned')->count());
+        });
+        $this->assertSame([3.775, 3.775, 6.0, '2,00', true], $gabarito());
+        foreach ([2, 3, 4] as $number) {
+            $this->post('/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos/'.$this->periodId($number).'/fechar', [
+                'reason' => 'Fechamento fictício da avaliação',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $this->assertSame([4.0, 4.0, 6.0, '2,00', true], $gabarito());
+        $this->login('school_director');
+        $this->get($this->diaryUrl().'/resultado-final')->assertOk()->assertSee('A revisar');
+        $this->post($this->diaryUrl().'/resultado-final/confirmar', [
+            'enrollment' => $this->enrollmentId, 'result' => 'retido',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([4.0, 4.0, 6.0, '2,00', false], $gabarito());
+    }
+
+    public function test_escala_centesimos_conceitos_e_parecer_validam_entrada_sem_converter(): void
+    {
+        $this->tenant(function (): void {
+            SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 22]);
+            StudentEnrollment::query()->findOrFail($this->enrollmentId)->update(['inep_stage_code' => 16]);
+            StudentEnrollment::query()->findOrFail($this->secondEnrollmentId)->update(['inep_stage_code' => 19]);
+        });
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload([
+            'maximum' => '100', 'minimum' => '60', 'formula' => 'arithmetic', 'rounding' => 'none',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $concept = $this->policyPayload(['stage_group' => 'late', 'form' => 'concept']);
+        $this->postJson($this->policyUrl(), $concept + ['concepts_text' => "A\na"])->assertUnprocessable()->assertJsonValidationErrors('concepts_text');
+        $this->post($this->policyUrl(), $concept + ['concepts_text' => "Em desenvolvimento\nConsolidado"])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function (): void {
+            $this->assertSame(['Em desenvolvimento', 'Consolidado'], AssessmentPolicy::query()->where('stage_group', 'late')->sole()->concepts);
+        });
+        $this->login('school_director');
+        $this->get($this->gradeUrl())->assertOk()->assertSee('0 a 100')->assertSee('Conceito');
+        $before = $this->diarySnapshot();
+        $this->postJson($this->gradeUrl(), $this->payload([
+            $this->enrollmentId => ['grade' => '85,125'], $this->secondEnrollmentId => ['grade' => ''],
+        ]))->assertUnprocessable()->assertJsonValidationErrors('grades.'.$this->enrollmentId.'.grade');
+        $this->postJson($this->gradeUrl(), $this->payload([
+            $this->enrollmentId => ['grade' => '85,12'], $this->secondEnrollmentId => ['grade' => '8,0'],
+        ]))->assertUnprocessable()->assertJsonValidationErrors('grades.'.$this->secondEnrollmentId.'.grade');
+        $this->assertSame($before, $this->diarySnapshot());
+        $this->post($this->gradeUrl(), $this->payload([
+            $this->enrollmentId => ['grade' => '85,12'], $this->secondEnrollmentId => ['grade' => '', 'absences' => ''],
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('85.12', $this->tenant(fn (): string => GradeEntry::query()->sole()->grade));
+        $this->get($this->reportUrl($this->studentId))->assertOk()->assertSee('85,12');
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload(['stage_group' => 'infant', 'form' => 'opinion']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->policyUrl().'?grupo=infant')->assertOk()->assertSee('Parecer');
     }
 
     public function test_ano_tem_quatro_bimestres_e_oito_componentes_iniciais(): void

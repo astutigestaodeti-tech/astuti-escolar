@@ -44,7 +44,11 @@ final class CouncilRoster
             ->where('term', $period->number)->whereIn('student_enrollment_id', $ids)->get()->keyBy('student_enrollment_id');
         $records = $council === null ? collect() : ClassCouncilStudent::query()->where('class_council_id', $council->id)->get()->keyBy('student_enrollment_id');
 
-        return $enrollments->map(function (StudentEnrollment $e) use ($grades, $components, $marks, $sessions, $literacy, $records): array {
+        $calculation = app(AssessmentCalculation::class);
+        $policies = $calculation->policies($class->school_year_id);
+        $classCode = AssessmentStage::classCode($class);
+
+        return $enrollments->map(function (StudentEnrollment $e) use ($grades, $components, $marks, $sessions, $literacy, $records, $calculation, $policies, $classCode, $period): array {
             $absences = $marks->get($e->student_id, collect())->filter(function ($mark) use ($sessions, $e): bool {
                 $date = $sessions[$mark->attendance_session_id]->attendance_date;
 
@@ -52,7 +56,15 @@ final class CouncilRoster
                     && ($e->ended_at === null || $date->lte($e->ended_at));
             })->count();
 
-            return ['enrollment' => $e, 'grades' => $grades->get($e->id, collect())->keyBy('curricular_component_id'),
+            $policy = $calculation->forEnrollment($policies, $classCode, $e);
+            $entries = $grades->get($e->id, collect())->keyBy('curricular_component_id');
+            $periodGrades = [];
+            foreach ($entries as $componentId => $entry) {
+                $mark = $calculation->periodMarks(collect([$entry]), collect([$period]))[$period->number];
+                $periodGrades[$componentId] = $mark === null ? null : ($policy['compatible'] ? $entry->grade : AssessmentCalculation::display($mark, $policy));
+            }
+
+            return ['enrollment' => $e, 'grades' => $entries, 'periodGrades' => $periodGrades, 'policy' => $policy,
                 'components' => $components, 'absences' => $absences, 'literacy' => $literacy->get($e->id), 'record' => $records->get($e->id)];
         })->all();
     }

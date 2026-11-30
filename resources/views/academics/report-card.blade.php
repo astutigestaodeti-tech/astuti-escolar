@@ -40,9 +40,9 @@
                 <div><dt>Aluno</dt><dd>{{ $student->full_name }}</dd></div>
                 <div><dt>Turma</dt><dd>{{ $enrollment->schoolClass?->name ?? 'Não informada' }}</dd></div>
                 <div><dt>Ano letivo</dt><dd>{{ $enrollment->schoolYear->year }}</dd></div>
-                <div><dt>Média de referência</dt><dd>{{ number_format($data['minimum'], 1, ',', '.') }}</dd></div>
+                <div><dt>Média de referência</dt><dd>{{ \App\Academics\AssessmentCalculation::display($data['minimum'], $data['policy'], true) }}</dd></div>
             </dl>
-            <p class="texto-ajuda">A média por componente considera apenas os períodos com notas lançadas. Sem nota não significa zero. As informações não indicam aprovação ou reprovação final.</p>
+            <p class="texto-ajuda">A média por componente considera apenas os períodos com notas lançadas. @unless($data['policy']['compatible']) Política versão {{ $data['policy']['version'] }}; escala {{ $data['policy']['maximum'] }}; fórmula {{ $data['policy']['formula'] === 'weighted' ? 'ponderada' : 'aritmética' }}. @endunless Sem nota não significa zero. As informações não indicam aprovação ou reprovação final.</p>
         </div>
 
         <div class="rolagem boletim-rolagem">
@@ -60,9 +60,9 @@
                         <tr>
                             <th scope="row">{{ $row['component']->name }}</th>
                             @foreach ($data['periods'] as $period)
-                                <td class="numero">{{ ($row['marks'][$period->id] ?? null) === null ? '-' : number_format($row['marks'][$period->id], 1, ',', '.') }}</td>
+                                <td class="numero">{{ ($row['marks'][$period->id] ?? null) === null ? '-' : \App\Academics\AssessmentCalculation::display($row['marks'][$period->id], $data['policy']) }}</td>
                             @endforeach
-                            <td class="numero {{ $row['below'] ? 'boletim-abaixo' : '' }}">{{ $row['mean'] === null ? '-' : number_format($row['mean'], 1, ',', '.') }}</td>
+                            <td class="numero {{ $row['below'] ? 'boletim-abaixo' : '' }}">{{ $row['mean'] === null ? '-' : \App\Academics\AssessmentCalculation::display($row['mean'], $data['policy'], true) }}</td>
                             <td class="{{ $row['below'] ? 'boletim-abaixo' : '' }}">{{ $row['status'] }}</td>
                         </tr>
                     @endforeach

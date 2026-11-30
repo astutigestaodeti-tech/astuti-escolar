@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\AssessmentCalculation;
+use App\Academics\AssessmentStage;
 use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
@@ -72,6 +74,13 @@ class ClassGradesController extends Controller
                 ->get()
                 ->keyBy('student_enrollment_id');
 
+        $calculation = app(AssessmentCalculation::class);
+        $policies = $calculation->policies($class->school_year_id);
+        $classCode = AssessmentStage::classCode($class);
+        $assessmentPolicies = $enrollments->mapWithKeys(fn (StudentEnrollment $entry): array => [
+            $entry->id => $calculation->forEnrollment($policies, $classCode, $entry),
+        ]);
+
         $yearIsClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
         $permissions = app(LessonAccess::class)->forGrades($request->user(), $municipality, $school, $class);
         $isManagement = $permissions['director'];
@@ -100,6 +109,7 @@ class ClassGradesController extends Controller
             'component' => $component,
             'enrollments' => $enrollments,
             'grades' => $grades,
+            'assessmentPolicies' => $assessmentPolicies,
             'isManagement' => $isManagement,
             'canWrite' => $canWrite,
             'readOnlyReason' => $readOnlyReason,
@@ -143,12 +153,10 @@ class ClassGradesController extends Controller
             'periodo' => ['required', 'uuid'],
             'componente' => ['required', 'uuid'],
             'grades' => ['required', 'array', 'max:2000'],
-            'grades.*' => ['required', 'array'],
-            'grades.*.grade' => ['nullable', 'string', 'regex:/\A(?:10(?:[.,]0)?|[0-9](?:[.,][0-9])?)\z/D'],
+            'grades.*' => ['required', 'array:grade,absences'],
+            'grades.*.grade' => ['nullable', 'string', 'max:6'],
             'grades.*.absences' => ['nullable', 'integer', 'between:0,32767'],
             'reason' => $override ? ['required', 'string', 'min:10', 'max:500'] : ['nullable', 'string', 'max:500'],
-        ], [
-            'grades.*.grade.regex' => 'Informe nota entre 0 e 10, com no máximo uma casa decimal.',
         ]);
 
         $changed = DB::connection('tenant')->transaction(function () use ($request, $municipality, $class, $school, $data, $override, $diaryAccess): int {
@@ -181,7 +189,7 @@ class ClassGradesController extends Controller
                 ->where('school_class_id', $class->id)
                 ->where('status', 'active')
                 ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
-                ->lockForUpdate()->get(['id'])
+                ->lockForUpdate()->get(['id', 'inep_stage_code'])
                 ->keyBy('id');
             if ($enrollments->count() !== count($ids)) {
                 throw ValidationException::withMessages([
@@ -196,12 +204,21 @@ class ClassGradesController extends Controller
                 ->whereIn('student_enrollment_id', $ids)
                 ->lockForUpdate()->get()->keyBy('student_enrollment_id');
 
+            $calculation = app(AssessmentCalculation::class);
+            $policies = $calculation->policies($class->school_year_id);
+            $classCode = AssessmentStage::classCode($class);
             $changed = 0;
             foreach ($data['grades'] as $enrollmentId => $value) {
+                $policy = $calculation->forEnrollment($policies, $classCode, $enrollments->get($enrollmentId));
                 $rawGrade = $value['grade'] ?? null;
-                $grade = $rawGrade === null || $rawGrade === ''
-                    ? null
-                    : number_format((float) str_replace(',', '.', (string) $rawGrade), 1, '.', '');
+                if (! $calculation->validGrade($rawGrade, $policy)) {
+                    throw ValidationException::withMessages([
+                        'grades.'.$enrollmentId.'.grade' => 'Nota incompatível com a forma, escala ou precisão da política da etapa.',
+                    ]);
+                }
+                $grade = array_key_exists('grade', $value)
+                    ? ($rawGrade === null || $rawGrade === '' ? null : GradeEntry::normalizedGrade((float) str_replace(',', '.', $rawGrade)))
+                    : $existing->get($enrollmentId)?->grade;
                 $absences = isset($value['absences']) && $value['absences'] !== ''
                     ? (int) $value['absences'] : null;
                 $entry = $existing->get($enrollmentId);
@@ -276,7 +293,7 @@ class ClassGradesController extends Controller
             ->where('status', 'active')
             ->with('schoolYear')
             ->findOrFail($classId);
-        abort_unless($access->isElementary($class), 404);
+        abort_unless($access->supportsAssessment($class), 404);
         abort_unless(app(LessonAccess::class)->canViewGrades($request->user(), $municipality, $school, $class), 403);
 
         return [$municipality, $school, $class];

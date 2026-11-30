@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
+use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CensusReadinessController;
@@ -137,6 +138,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('ano')->name('academic.periods.index');
     Route::post('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'updatePeriods'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class)->name('academic.periods.update');
+    Route::get('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'index'])
+        ->whereUuid('ano')->name('academic.assessment-policy.index');
+    Route::post('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'store'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('academic.assessment-policy.store');
     Route::post('/avaliacoes/anos/{ano}/parametros-notas', [AcademicConfigController::class, 'updateGradeParameters'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('academic.grade-parameters.update');

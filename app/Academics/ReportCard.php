@@ -34,9 +34,13 @@ class ReportCard
             ->orderBy('display_order')->orderBy('name')->get();
 
         $gradeMap = $entries->keyBy(fn (GradeEntry $entry): string => $entry->curricular_component_id.'|'.$entry->academic_period_id);
-        $minimum = max(0, min(10, (float) config('academics.minimum_grade', 6.0)));
+        $calculation = app(AssessmentCalculation::class);
+        $classCode = $enrollment->schoolClass === null ? null : AssessmentStage::classCode($enrollment->schoolClass);
+        $policy = $calculation->forEnrollment($calculation->policies($year->id), $classCode, $enrollment);
+        $minimum = $policy['minimum'];
+        $final = $periods->isNotEmpty() && $periods->every(fn (AcademicPeriod $period): bool => $period->closed_at !== null);
 
-        $rows = $components->map(function (CurricularComponent $component) use ($periods, $gradeMap, $minimum): array {
+        $rows = $components->map(function (CurricularComponent $component) use ($periods, $gradeMap, $minimum, $policy, $final, $calculation): array {
             $marks = [];
             $values = [];
 
@@ -44,12 +48,10 @@ class ReportCard
                 $entry = $gradeMap->get($component->id.'|'.$period->id);
                 $mark = $entry?->grade === null ? null : (float) $entry->grade;
                 $marks[$period->id] = $mark;
-                if ($mark !== null) {
-                    $values[] = $mark;
-                }
+                $values[$period->number] = $mark;
             }
 
-            $mean = count($values) > 0 ? round(array_sum($values) / count($values), 1) : null;
+            $mean = $calculation->mean($values, $policy, $final);
 
             return [
                 'component' => $component,
@@ -84,6 +86,7 @@ class ReportCard
             'periods' => $periods,
             'rows' => $rows,
             'minimum' => $minimum,
+            'policy' => $policy,
             'sessions' => $sessions,
             'present' => $present,
             'frequency' => $sessions > 0 ? round(100 * $present / $sessions, 1) : null,

@@ -10,6 +10,7 @@ use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\ActiveSearchContact;
 use App\Models\Tenant\ActiveSearchParameter;
+use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
@@ -70,7 +71,7 @@ class AuditTrail
         ActiveSearchCase::class => ['id', 'status', 'opened_at', 'returned_at', 'updated_by', 'reason_changed'],
         ActiveSearchContact::class => ['id', 'active_search_case_id', 'contact_date', 'recorded_by'],
         SchoolMealMenu::class => ['id', 'school_year_id', 'week_start', 'weekday', 'stage', 'meal_type', 'description', 'updated_by'],
-        SchoolMealServing::class => ['id', 'school_id', 'school_year_id', 'meal_date', 'stage', 'meal_type', 'quantity', 'suggested_present', 'confirmed_by', 'confirmed_at'],
+        SchoolMealServing::class => ['id', 'school_id', 'school_year_id', 'meal_date', 'stage', 'meal_type', 'quantity', 'suggested_present', 'confirmed_by', 'confirmed_at', 'assessment_policy_id'],
         IntegralFundebExpense::class => ['id', 'school_year_id', 'description', 'amount_cents', 'created_by', 'has_evidence'],
         IntegralFundebFinance::class => ['id', 'school_year_id', 'revenue_cents', 'updated_by'],
         IntegralPactTarget::class => ['id', 'school_year_id', 'stage', 'target_enrollments', 'updated_by'],
@@ -81,6 +82,7 @@ class AuditTrail
         ClassCouncilStudent::class => ['changed_fields'],
         ClassYearClosure::class => ['school_class_id', 'closed_at', 'closed_by', 'close_reason', 'reopened_at', 'reopened_by', 'reopen_reason'],
         StudentFinalResult::class => ['id', 'school_class_id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at'],
+        AssessmentPolicy::class => ['school_year_id', 'stage_group', 'version', 'compatible', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts', 'instruments', 'recalculated', 'recalculated_components', 'reason_changed', 'created_by'],
         AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
