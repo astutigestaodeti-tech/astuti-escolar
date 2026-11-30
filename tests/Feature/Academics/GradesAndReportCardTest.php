@@ -376,15 +376,28 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->post($this->gradeUrl(), $this->payload([$this->enrollmentId => ['grade' => '10,0']]))
             ->assertRedirect()->assertSessionHasNoErrors();
         $component = $this->componentId();
-        $this->login('municipal_manager', []);
-        $this->post('/m/municipio-a/avaliacoes/componentes/'.$component.'/situacao', ['active' => '0'])
-            ->assertRedirect()->assertSessionHasNoErrors();
-        $this->login('school_director');
-        $before = $this->diarySnapshot();
-        $this->get($this->gradeUrl().'?componente='.$component)->assertNotFound();
-        $this->postJson($this->gradeUrl(), $this->payload())->assertNotFound();
-        $this->assertSame($before, $this->diarySnapshot());
-        $this->get($this->reportUrl($this->studentId))->assertOk()->assertSee('Matemática')->assertSee('10,0');
+        $original = $this->tenant(fn (): array => CurricularComponent::query()->findOrFail($component)->getRawOriginal());
+        $this->assertTrue((bool) $original['active']);
+
+        try {
+            $this->login('municipal_manager', []);
+            $this->post('/m/municipio-a/avaliacoes/componentes/'.$component.'/situacao', ['active' => '0'])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertFalse($this->tenant(fn (): bool => CurricularComponent::query()->findOrFail($component)->active));
+            $this->login('school_director');
+            $before = $this->diarySnapshot();
+            $this->get($this->gradeUrl().'?componente='.$component)->assertNotFound();
+            $this->postJson($this->gradeUrl(), $this->payload())->assertNotFound();
+            $this->assertSame($before, $this->diarySnapshot());
+            $this->get($this->reportUrl($this->studentId))->assertOk()->assertSee('Matemática')->assertSee('10,0');
+        } finally {
+            // O catálogo curricular é compartilhado entre os cenários nos bancos *_test.
+            // Restaurar inclusive em caso de falha, sem alterar as regras de produção.
+            $this->tenant(fn () => DB::connection('tenant')->table('curricular_components')
+                ->where('id', $component)->update(['active' => $original['active'], 'updated_at' => $original['updated_at']]));
+        }
+
+        $this->assertTrue($this->tenant(fn (): bool => CurricularComponent::query()->findOrFail($component)->active));
     }
 
     public function test_direcao_lanca_gestao_so_consulta_e_turma_infantil_nao_tem_notas(): void
