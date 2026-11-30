@@ -88,12 +88,14 @@ final class AttendanceRecorder
             if ($reason === null && filled($validated['motivo'] ?? null)) {
                 throw ValidationException::withMessages(['motivo' => 'O motivo é permitido somente em correções históricas ou de período fechado.']);
             }
-            $activeIds = $this->activeEnrollments($school, $class)
-                ->lockForUpdate()->pluck('student_id')->unique()->values()->all();
+            $enrollments = $offline
+                ? app(OfflineClassRoster::class)->enrollmentsOn($class, $date)
+                : $this->activeEnrollments($school, $class);
+            $activeIds = $enrollments->lockForUpdate()->pluck('student_id')->unique()->values()->all();
             $receivedIds = array_keys($validated['presencas']);
             sort($activeIds);
             sort($receivedIds);
-            if ($activeIds === [] || $activeIds !== $receivedIds) {
+            if (! $offline && ($activeIds === [] || $activeIds !== $receivedIds)) {
                 throw ValidationException::withMessages([
                     'presencas' => 'A lista de alunos mudou ou contém alguém de outra turma. Abra a chamada novamente.',
                 ]);
@@ -104,8 +106,11 @@ final class AttendanceRecorder
                 ->whereDate('attendance_date', $date->toDateString())
                 ->lockForUpdate()
                 ->first();
+            if ($offline && ($activeIds === [] || $activeIds !== $receivedIds)) {
+                return ['conflict' => true, 'version' => $session?->version ?? 0, 'code' => 'roster_conflict'];
+            }
             if ($offline && ($session?->version ?? 0) !== $knownVersion) {
-                return ['conflict' => true, 'version' => $session?->version ?? 0];
+                return ['conflict' => true, 'version' => $session?->version ?? 0, 'code' => 'version_conflict'];
             }
             if ($historical && $session === null) {
                 throw ValidationException::withMessages([
