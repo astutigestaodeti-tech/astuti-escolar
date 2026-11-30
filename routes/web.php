@@ -15,6 +15,7 @@ use App\Http\Controllers\ConfirmedStudentImportController;
 use App\Http\Controllers\ConfirmedTransportImportController;
 use App\Http\Controllers\DemonstrationController;
 use App\Http\Controllers\DeveloperAgentController;
+use App\Http\Controllers\DiaryHomeController;
 use App\Http\Controllers\EducacensoReturnController;
 use App\Http\Controllers\EducacensoSchoolController;
 use App\Http\Controllers\EnrollmentDeclarationController;
@@ -78,6 +79,9 @@ Route::get('/', [HomeController::class, 'index'])->middleware(RequireLoginTwoFac
 Route::get('/saude', fn () => response()->json(['status' => 'ok']));
 
 Route::get('/demonstracao', [DemonstrationController::class, 'index'])->name('demo');
+
+Route::get('/diario-manifesto/{municipio}.webmanifest', [DiaryHomeController::class, 'manifest'])
+    ->where('municipio', '[a-z0-9-]+')->name('diary.manifest');
 
 // A consulta pública é restrita ao município configurado nesta VPS e não usa sessão.
 Route::get('/verificar', [PublicDocumentVerificationController::class, 'form'])
@@ -352,6 +356,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.store');
     Route::post('/escolas/{escola}/turmas/{turma}/chamada/sincronizar', [OfflineAttendanceController::class, 'sync'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.sync');
+    Route::get('/diario', [DiaryHomeController::class, 'index'])->name('diary.home');
+    Route::get('/diario/reconfirmar', [DiaryHomeController::class, 'reconfirm'])->name('diary.reconfirm');
     Route::get('/diario/aparelhos', [TeacherDeviceController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('diary.devices.index');
     Route::post('/diario/aparelhos', [TeacherDeviceController::class, 'store'])

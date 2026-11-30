@@ -477,4 +477,76 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(0, $this->tenant(fn () => AttendanceSession::query()->count()));
         $this->assertSame(0, $this->tenant(fn () => AttendanceMark::query()->count()));
     }
+
+    public function test_casca_diario_turmas_hoje_manifesto_e_isolamento(): void
+    {
+        $this->login('teacher');
+        $teacher = auth()->user();
+        $this->tenant(function () use ($teacher): void {
+            $staff = StaffMember::query()->where('institutional_email', $teacher->email)->sole();
+            foreach ([
+                ['Turma futura fictícia', self::ESCOLA_A1, '2027-04-16', null],
+                ['Turma encerrada fictícia', self::ESCOLA_A1, '2027-02-01', '2027-04-14'],
+                ['Turma alheia fictícia', self::ESCOLA_A2, '2027-02-01', null],
+            ] as [$name, $school, $start, $end]) {
+                $class = SchoolClass::query()->create([
+                    'id' => (string) Str::uuid(), 'school_id' => $school, 'school_year_id' => $this->yearId,
+                    'name' => $name, 'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
+                ]);
+                ClassTeacherAssignment::query()->create([
+                    'id' => (string) Str::uuid(), 'school_class_id' => $class->id, 'staff_member_id' => $staff->id,
+                    'starts_on' => $start, 'ends_on' => $end, 'is_main' => false,
+                ]);
+            }
+        });
+        $url = '/m/municipio-a/diario';
+        $response = $this->get($url)->assertOk()->assertSee('Astuti Diário')->assertSee('2º A')
+            ->assertSee($this->url(), false)->assertSee('#conteudo-aula')
+            ->assertDontSee('Turma futura fictícia')->assertDontSee('Turma encerrada fictícia')->assertDontSee('Turma alheia fictícia')
+            ->assertDontSee('Álvaro Fictício')->assertDontSee('Bruna Fictícia')->assertSee('armazenamento persistente');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString("script-src 'self';", $response->headers->get('Content-Security-Policy'));
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/i', $response->getContent());
+        $this->assertCount(1, $response->viewData('classes'));
+        $manifest = $this->get('/diario-manifesto/municipio-a.webmanifest')->assertOk()
+            ->assertHeader('Content-Type', 'application/manifest+json')
+            ->assertJsonPath('name', 'Astuti Diário')->assertJsonPath('display', 'standalone')
+            ->assertJsonPath('start_url', $url)->assertJsonPath('scope', '/m/municipio-a/')->assertJsonCount(2, 'icons')->json();
+        foreach ($manifest['icons'] as $icon) {
+            $size = getimagesize(public_path(ltrim($icon['src'], '/')));
+            $this->assertSame($icon['sizes'], $size[0].'x'.$size[1]);
+            $this->assertSame('image/png', $size['mime']);
+        }
+        $this->login('teacher', assigned: false);
+        $this->get($url)->assertOk()->assertSee('Nenhuma turma atribuída para hoje')->assertDontSee('2º A');
+        $this->login('teacher', [self::ESCOLA_A2]);
+        $this->get($url)->assertOk()->assertDontSee('2º A')->assertDontSee('Turma alheia fictícia');
+        foreach (['school_director', 'school_secretary', 'municipal_manager'] as $role) {
+            $this->login($role);
+            $this->get($url)->assertForbidden();
+        }
+    }
+
+    public function test_casca_diario_retorna_apos_login_e_reconfirmacao_sem_repetir_post(): void
+    {
+        $this->login('teacher');
+        $user = auth()->user();
+        $url = '/m/municipio-a/diario';
+        $this->travel(16)->minutes();
+        $this->get($url.'/reconfirmar')->assertRedirect('/seguranca/segundo-fator/desafio');
+        $this->assertSame($url, session('url.intended'));
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect($url);
+        $this->get($url)->assertOk();
+        $this->travel(13)->hours();
+        $this->get($url)->assertRedirect('/seguranca/segundo-fator/desafio');
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect($url);
+        $this->post('/logout')->assertRedirect('/login');
+        $this->get($url)->assertRedirect('/login');
+        $this->post('/login', ['email' => $user->email, 'password' => 'SenhaForteDeTeste123!'])->assertRedirect('/seguranca/segundo-fator/desafio');
+        $this->travel(1)->minutes();
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect($url);
+        $this->get($url)->assertOk();
+        $this->assertSame(0, TeacherDevice::query()->count());
+        $this->assertSame(0, $this->tenant(fn () => AttendanceSession::query()->count()));
+    }
 }
