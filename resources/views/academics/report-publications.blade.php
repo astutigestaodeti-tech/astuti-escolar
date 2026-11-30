@@ -4,7 +4,9 @@
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/notas-boletim.css') }}?v={{ filemtime(public_path('css/notas-boletim.css')) }}">
 @endpush
-@php($params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id])
+@php
+    $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id];
+@endphp
 @section('trilha')
     <a href="{{ route('school.classes.show', $params) }}">{{ $class->name }}</a>
     <x-icon name="seta" :size="16" />

@@ -191,6 +191,17 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         ];
     }
 
+    public function test_tela_publicacoes_abre_sem_politica_nem_periodo_fechado(): void
+    {
+        $this->login('school_director');
+        $url = $this->diaryUrl().'/publicacoes-boletim';
+        $this->withoutExceptionHandling();
+        $this->get($url)->assertOk()->assertSee('Ainda não publicado.')->assertDontSee('Publicar boletins da turma');
+        $this->withExceptionHandling();
+        $this->postJson($url, ['periodo' => $this->periodId(), 'version' => '0'])
+            ->assertUnprocessable()->assertJsonValidationErrors('periodo');
+    }
+
     public function test_publicacao_congela_periodo_e_correcao_preserva_versoes_e_decisao(): void
     {
         $period = $this->periodId();
@@ -248,13 +259,19 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             ...$this->payload([$this->enrollmentId => ['grade' => '9,0', 'absences' => '2']]),
             'reason' => 'Correção fictícia da nota',
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->get($resultUrl)->assertOk()->assertSee('A revisar: notas, recuperação ou política alteradas');
-        $this->tenant(function () use ($before): void {
+        $this->tenant(function () use ($before, $period, $component): void {
+            $grade = GradeEntry::query()->where('student_enrollment_id', $this->enrollmentId)
+                ->where('academic_period_id', $period)->where('curricular_component_id', $component)->sole();
+            $this->assertSame('9.0', $grade->grade);
             $result = StudentFinalResult::query()->where('student_enrollment_id', $this->enrollmentId)->sole();
             $this->assertTrue($result->assessment_needs_review);
             $this->assertEquals($before, $result->only(['result', 'confirmed_at', 'confirmed_by']));
             $this->assertFalse(StudentFinalResult::query()->where('student_enrollment_id', $this->secondEnrollmentId)->sole()->assessment_needs_review);
+            $class = SchoolClass::query()->findOrFail($this->classId);
+            $row = app(YearEndResults::class)->forClass($class)['records']->firstWhere('enrollment.id', $this->enrollmentId);
+            $this->assertTrue($row['needsReview']);
         });
+        $this->get($resultUrl)->assertOk()->assertSee('A revisar: notas, recuperação ou política alteradas');
         $this->get($report)->assertOk()->assertSee('8,50')->assertDontSee('9,00');
         $this->get($report.'?periodo='.$period.'&previa=1')->assertOk()->assertSee('9,00')->assertSee('Prévia (não publicada)');
         $this->postJson($url, [...$payload, 'version' => '1'])->assertUnprocessable()->assertJsonValidationErrors('reason');
