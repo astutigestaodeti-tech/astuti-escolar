@@ -965,7 +965,7 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
     {
         $this->tenant(function (): void {
             $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
-            $period = AcademicPeriod::query()->findOrFail($this->periodId());
+            $period = AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->sole();
             $service = app(ClassDiary::class);
             $this->addDiaryDay('2027-02-01', [$this->studentId]);
             $db = DB::connection('tenant');

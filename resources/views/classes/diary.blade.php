@@ -24,7 +24,7 @@
         <a class="botao secundario" href="{{ route('school.classes.show', $params) }}">Voltar à turma</a>
     </div>
     <section class="folha" aria-labelledby="diario-resumo">
-        <div class="folha-cabecalho"><div><h2 id="diario-resumo">Resumo do período</h2><p>{{ $yearClosed ? 'Ano letivo encerrado' : 'Ano letivo aberto' }}@if ($period) | {{ $periodClosed ? 'Período fechado' : 'Período aberto' }}@endif</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="diario-resumo">Resumo do período</h2><p>{{ $yearClosed ? 'Ano letivo encerrado' : 'Ano letivo aberto' }}{{ $period ? ($periodClosed ? ' | Período fechado' : ' | Período aberto') : '' }}</p></div></div>
         <div class="folha-corpo">
             <form method="GET" action="{{ route('school.classes.diary.index', $params) }}" class="diario-filtro">
                 <label for="diario-periodo">Período avaliativo
@@ -43,9 +43,13 @@
                     @if ($viewContent)<div><dt>Dias com conteúdo registrado</dt><dd>{{ $data['summary']['content'] }}</dd></div>@endif
                     <div><dt>Dias pendentes</dt><dd>{{ $data['summary']['pending'] }}</dd></div>
                 </dl>
-                <p class="texto-ajuda">Pendência: dia letivo anterior a hoje sem chamada@if ($viewContent) ou sem nenhum conteúdo registrado@endif. Hoje ainda pode estar em andamento; dias futuros não são pendências. @if ($viewContent) Um dia com vários componentes conta uma vez; a presença de conteúdo não comprova o cumprimento de todos os componentes previstos. @endif Faltas incluem as justificadas.</p>
+                <p class="texto-ajuda">Pendência: dia letivo anterior a hoje sem chamada{{ $viewContent ? ' ou sem nenhum conteúdo registrado' : '' }}. Hoje ainda pode estar em andamento; dias futuros não são pendências.
+                    @if ($viewContent)
+                        Um dia com vários componentes conta uma vez; a presença de conteúdo não comprova o cumprimento de todos os componentes previstos.
+                    @endif
+                    Faltas incluem as justificadas.</p>
                 @if ($data['outsideAttendance'] > 0 || ($viewContent && $data['outsideContent'] > 0))
-                    <p class="nota">Registros em datas fora dos dias previstos neste período: {{ $data['outsideAttendance'] }} chamada(s)@if ($viewContent), {{ $data['outsideContent'] }} dia(s) com conteúdo@endif. Não entram nos totais acima.</p>
+                    <p class="nota">Registros em datas fora dos dias previstos neste período: {{ $data['outsideAttendance'] }} chamada(s){{ $viewContent ? ', '.$data['outsideContent'].' dia(s) com conteúdo' : '' }}. Não entram nos totais acima.</p>
                 @endif
                 <nav class="diario-atalhos" aria-label="Atalhos do diário">
                     @if ($inSelectedPeriod)
@@ -81,7 +85,13 @@
                                 </th>
                                 <td>@if ($row['attendance']) Feita: {{ $row['present'] }} presentes, {{ $row['absent'] }} faltas @else Não registrada @endif</td>
                                 @if ($viewContent)
-                                    <td>@if ($row['content']) Registrado@if ($row['components'] !== []): {{ implode(', ', $row['components']) }}@endif @else Não registrado @endif</td>
+                                    <td>
+                                        @if ($row['content'])
+                                            Registrado{{ $row['components'] !== [] ? ': '.implode(', ', $row['components']) : '' }}
+                                        @else
+                                            Não registrado
+                                        @endif
+                                    </td>
                                 @endif
                                 <td>{{ $row['status'] }}</td>
                             </tr>
