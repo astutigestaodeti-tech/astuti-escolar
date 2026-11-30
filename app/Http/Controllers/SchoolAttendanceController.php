@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\DiaryCalendar;
 use App\Academics\LessonAccess;
 use App\Academics\LessonDiary;
 use App\Audit\AuditTrail;
 use App\Calendar\SchoolCalendar;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
-use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentHealthAlert;
+use App\Security\TwoFactorSession;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,7 +55,13 @@ class SchoolAttendanceController extends Controller
         $historical = $date->lt(today());
         $lessonPermissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class, $date);
         $canManage = $lessonPermissions['director'];
-        $canSubmit = $lessonPermissions['write'] && (! $historical || ($canManage && $session !== null));
+        $calendar = app(DiaryCalendar::class)->state($class, $date);
+        $periodClosed = $calendar['periodClosed'];
+        $lessonClosed = $calendar['yearClosed'];
+        $lessonDateAllowed = $calendar['dateAllowed'];
+        $canSubmit = $lessonPermissions['write'] && $lessonDateAllowed && ! $lessonClosed
+            && (! $periodClosed || $canManage) && (! $historical || ($canManage && $session !== null));
+        $attendanceNeedsReason = $historical || $periodClosed;
         $calendarNotice = app(SchoolCalendar::class)->nonSchoolNotice($class->school_year_id, $school->id, $date);
         $present = $marks->where('status', 'present')->count();
         $justified = $marks->where('status', 'justified')->count();
@@ -66,7 +73,7 @@ class SchoolAttendanceController extends Controller
 
         $lessonRecords = collect();
         $lessonComponents = collect();
-        $lessonPolivalent = $lessonClosed = $lessonDateAllowed = $lessonCanEdit = false;
+        $lessonPolivalent = $lessonCanEdit = false;
         $lessonComponent = $lessonSelected = null;
         if ($lessonPermissions['view']) {
             $diary = app(LessonDiary::class);
@@ -82,9 +89,8 @@ class SchoolAttendanceController extends Controller
                 $lessonComponent = $lessonComponents->first()?->id;
             }
             $lessonSelected = $lessonRecords->first(fn ($r) => $r->curricular_component_id === $lessonComponent);
-            $lessonClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
-            $lessonDateAllowed = $diary->dateAllowed($class, $date);
             $lessonCanEdit = $lessonPermissions['write'] && ! $lessonClosed && $lessonDateAllowed
+                && (! $periodClosed || $canManage)
                 && ($lessonPolivalent || $lessonComponent !== null);
         }
 
@@ -93,7 +99,7 @@ class SchoolAttendanceController extends Controller
             'session', 'marks', 'historical', 'canManage', 'canSubmit',
             'present', 'absent', 'justified', 'healthAlerts', 'calendarNotice',
             'lessonPermissions', 'lessonRecords', 'lessonComponents', 'lessonPolivalent', 'lessonComponent',
-            'lessonSelected', 'lessonClosed', 'lessonDateAllowed', 'lessonCanEdit',
+            'lessonSelected', 'lessonClosed', 'lessonDateAllowed', 'lessonCanEdit', 'periodClosed', 'attendanceNeedsReason',
         ))->header('Cache-Control', 'private, no-store');
     }
 
@@ -122,7 +128,7 @@ class SchoolAttendanceController extends Controller
             'presencas' => ['required', 'array', 'min:1', 'max:500'],
             'presencas.*.situacao' => ['required', Rule::in(self::STATUSES)],
             'presencas.*.observacao' => ['nullable', 'string', 'max:160'],
-            'motivo' => $historical ? ['required', 'string', 'min:10', 'max:500'] : ['prohibited'],
+            'motivo' => $historical ? ['required', 'string', 'min:10', 'max:500'] : ['nullable', 'string', 'max:500'],
         ], [
             'data.required' => 'Informe a data da chamada.',
             'data.date_format' => 'Informe uma data válida.',
@@ -156,6 +162,13 @@ class SchoolAttendanceController extends Controller
                 ->findOrFail($class->id);
             $permissions = $access->forClass($request->user(), $municipality, $school, $class, $date);
             abort_unless($permissions['write'] && (! $historical || $permissions['director']), 403);
+            $calendar = app(DiaryCalendar::class);
+            $state = $calendar->state($class, $date, lock: true);
+            $reason = $calendar->authorize($state, $permissions['director'], $historical,
+                app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user()), $validated['motivo'] ?? null, 'data');
+            if ($reason === null && filled($validated['motivo'] ?? null)) {
+                throw ValidationException::withMessages(['motivo' => 'O motivo é permitido somente em correções históricas ou de período fechado.']);
+            }
             $activeIds = $this->activeEnrollments($school, $class)
                 ->lockForUpdate()->pluck('student_id')->unique()->values()->all();
             $receivedIds = array_keys($validated['presencas']);
@@ -186,6 +199,9 @@ class SchoolAttendanceController extends Controller
                     'attendance_date' => $date->toDateString(),
                     'recorded_by' => (string) $request->user()->getAuthIdentifier(),
                     'recorded_at' => now(),
+                    'last_corrected_by' => $reason !== null ? $request->user()->id : null,
+                    'last_corrected_at' => $reason !== null ? now() : null,
+                    'correction_reason' => $reason,
                 ]);
             }
 
@@ -223,12 +239,12 @@ class SchoolAttendanceController extends Controller
             if ($created) {
                 app(AuditTrail::class)->record('tenant', 'attendance_session.created', AttendanceSession::class, $session->id, null,
                     $this->sessionSnapshot($session, $afterCounts));
-            } elseif ($changed || $historical) {
+            } elseif ($changed || $reason !== null) {
                 $before = $this->sessionSnapshot($session, $beforeCounts);
                 $session->update([
                     'last_corrected_by' => (string) $request->user()->getAuthIdentifier(),
                     'last_corrected_at' => now(),
-                    'correction_reason' => $historical ? $validated['motivo'] : null,
+                    'correction_reason' => $reason,
                 ]);
                 app(AuditTrail::class)->record('tenant', 'attendance_session.corrected', AttendanceSession::class,
                     $session->id, $before, $this->sessionSnapshot($session, $afterCounts));

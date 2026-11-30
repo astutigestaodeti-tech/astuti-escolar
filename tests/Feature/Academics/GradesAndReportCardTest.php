@@ -552,4 +552,168 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->post($this->diaryUrl().'/conteudo-da-aula', $withinPast)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNotSame($before, $this->diarySnapshot());
     }
+
+    public function test_diario_recusa_datas_fora_do_ano_e_aceita_os_limites_inclusivos(): void
+    {
+        foreach (['2027-01-31', '2027-02-01', '2027-12-18', '2027-12-19'] as $date) {
+            $this->travelTo(Carbon::parse($date.' 09:00:00'));
+            $this->login('school_director');
+            $payloads = $this->diaryPayloads();
+            $payloads['/conteudo-da-aula']['motivo'] = 'Conferência fictícia do calendário';
+            $valid = in_array($date, ['2027-02-01', '2027-12-18'], true);
+            foreach (['/chamada', '/conteudo-da-aula'] as $suffix) {
+                $before = $this->diarySnapshot();
+                $response = $this->post($this->diaryUrl().$suffix, $payloads[$suffix])->assertRedirect();
+                if ($valid) {
+                    $response->assertSessionHasNoErrors();
+                    $this->assertNotSame($before, $this->diarySnapshot());
+                } else {
+                    $response->assertSessionHasErrors('data', null, $suffix === '/chamada' ? 'default' : 'lesson');
+                    $this->assertSame($before, $this->diarySnapshot());
+                }
+            }
+        }
+
+        // Mesmo com sessões antigas inconsistentes no banco, o POST de
+        // correção não pode alterar uma chamada fora dos limites do ano.
+        $this->travelTo(Carbon::parse('2027-12-20 09:00:00'));
+        $this->login('school_director');
+        foreach (['2027-01-31', '2027-12-19'] as $date) {
+            $this->tenant(fn () => AttendanceSession::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $this->classId,
+                'attendance_date' => $date, 'recorded_by' => $this->auditFixtureUser->id, 'recorded_at' => now(),
+            ]));
+            $before = $this->diarySnapshot();
+            $this->post($this->diaryUrl().'/chamada/corrigir', $this->diaryPayloads($date)['/chamada'] + [
+                'motivo' => 'Conferência fictícia fora do ano',
+            ])->assertSessionHasErrors('data');
+            $this->assertSame($before, $this->diarySnapshot());
+        }
+    }
+
+    public function test_diario_periodo_fechado_exige_direcao_motivo_e_segundo_fator_recente(): void
+    {
+        $teacher = $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $payloads = $this->diaryPayloads();
+        foreach (['/chamada', '/conteudo-da-aula'] as $suffix) {
+            $this->post($this->diaryUrl().$suffix, $payloads[$suffix])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $teacherSession = session()->all();
+        $period = $this->tenant(fn () => AcademicPeriod::query()->where('school_year_id', $this->yearId)
+            ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())->sole());
+        $this->login('municipal_manager', []);
+        $this->post('/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos/'.$period->id.'/fechar', [
+            'reason' => 'Fechamento fictício do período',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $payloads['/chamada']['presencas'][$this->studentId]['situacao'] = 'present';
+        $payloads['/conteudo-da-aula']['conteudo'] = 'Conteúdo fictício corrigido';
+        $payloads['/conteudo-da-aula']['versao'] = 1;
+        unset($payloads['/notas']);
+        $this->withSession($teacherSession)->actingAs($teacher);
+        $this->get($this->diaryUrl().'/chamada')->assertOk()->assertSee('Período fechado')
+            ->assertDontSee('Salvar chamada')->assertDontSee('Salvar conteúdo');
+        foreach ($payloads as $suffix => $payload) {
+            $before = $this->diarySnapshot();
+            $this->post($this->diaryUrl().$suffix, $payload + ['motivo' => 'Tentativa fictícia de correção'])
+                ->assertSessionHasErrors('periodo', null, $suffix === '/chamada' ? 'default' : 'lesson');
+            $this->assertSame($before, $this->diarySnapshot());
+        }
+
+        $director = $this->login('school_director');
+        $this->get($this->diaryUrl().'/chamada')->assertOk()->assertSee('Motivo da correção')->assertSee('Salvar chamada')->assertSee('Salvar conteúdo');
+        foreach ($payloads as $suffix => $payload) {
+            $before = $this->diarySnapshot();
+            $this->post($this->diaryUrl().$suffix, $payload)
+                ->assertSessionHasErrors('motivo', null, $suffix === '/chamada' ? 'default' : 'lesson');
+            $this->assertSame($before, $this->diarySnapshot());
+        }
+        $this->travel(16)->minutes();
+        foreach ($payloads as $suffix => $payload) {
+            $before = $this->diarySnapshot();
+            $this->post($this->diaryUrl().$suffix, $payload + ['motivo' => 'Correção fictícia justificada'])->assertForbidden();
+            $this->assertSame($before, $this->diarySnapshot());
+        }
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', [
+            'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
+        ])->assertRedirect();
+        foreach ($payloads as $suffix => $payload) {
+            $before = $this->diarySnapshot();
+            $this->post($this->diaryUrl().$suffix, $payload + ['motivo' => 'Correção fictícia justificada'])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertNotSame($before, $this->diarySnapshot());
+        }
+        $this->tenant(function (): void {
+            $this->assertSame('Correção fictícia justificada', AttendanceSession::query()->sole()->correction_reason);
+            $this->assertSame('Correção fictícia justificada', LessonRecord::query()->sole()->correction_reason);
+            $this->assertSame('[REDACTED]', AuditLog::query()->where('action', 'attendance_session.corrected')->sole()->after['correction_reason']);
+        });
+
+        // Dia anterior do período fechado conserva a via histórica; período
+        // vizinho aberto aceita o professor com atribuição ainda vigente.
+        $this->travelTo(Carbon::parse($period->ends_on->copy()->addDay()->toDateString().' 09:00:00'));
+        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', [
+            'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
+        ])->assertRedirect();
+        foreach (['/chamada', '/conteudo-da-aula'] as $suffix) {
+            $before = $this->diarySnapshot();
+            $this->post($this->diaryUrl().$suffix, $this->diaryPayloads()[$suffix])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertNotSame($before, $this->diarySnapshot());
+        }
+        $this->login('school_director');
+        $historical = $payloads['/chamada'];
+        $historical['presencas'][$this->studentId]['situacao'] = 'absent';
+        $before = $this->diarySnapshot();
+        $this->post($this->diaryUrl().'/chamada/corrigir', $historical + ['motivo' => 'Correção histórica fictícia'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNotSame($before, $this->diarySnapshot());
+    }
+
+    public function test_diario_ano_fechado_recusa_chamada_normal_e_historica_e_reabertura_permite_correcao(): void
+    {
+        $this->login('school_director');
+        $past = $this->diaryPayloads()['/chamada'];
+        $this->post($this->diaryUrl().'/chamada', $past)->assertRedirect()->assertSessionHasNoErrors();
+        $this->travel(1)->days();
+        $this->login('school_director');
+        $this->post($this->diaryUrl().'/resultado-final/confirmar', ['all' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function (): void {
+            AcademicPeriod::query()->where('school_year_id', $this->yearId)->get()
+                ->each(fn (AcademicPeriod $period) => $period->forceFill([
+                    'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id,
+                    'close_reason' => 'Período fictício conferido',
+                ])->save());
+        });
+        $this->post($this->diaryUrl().'/resultado-final/fechar', [
+            'reason' => 'Ano encerrado fictício',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $today = $this->diaryPayloads();
+        $past['presencas'][$this->studentId]['situacao'] = 'present';
+        $writes = [
+            '/chamada' => $today['/chamada'] + ['motivo' => 'Correção fictícia de chamada atual'],
+            '/chamada/corrigir' => $past + ['motivo' => 'Correção histórica fictícia'],
+            '/conteudo-da-aula' => $today['/conteudo-da-aula'] + ['motivo' => 'Correção fictícia de conteúdo'],
+        ];
+        $this->get($this->diaryUrl().'/chamada')->assertOk()->assertSee('Ano letivo encerrado')
+            ->assertDontSee('Salvar chamada')->assertDontSee('Salvar conteúdo');
+        foreach ($writes as $suffix => $payload) {
+            $before = $this->diarySnapshot();
+            $lesson = $suffix === '/conteudo-da-aula';
+            $this->post($this->diaryUrl().$suffix, $payload)->assertSessionHasErrors($lesson ? 'conteudo' : 'data', null, $lesson ? 'lesson' : 'default');
+            $this->assertSame($before, $this->diarySnapshot());
+        }
+        $this->login('municipal_manager', []);
+        $this->post($this->diaryUrl().'/resultado-final/reabrir', [
+            'reason' => 'Reabertura fictícia autorizada',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->login('school_director');
+        $before = $this->diarySnapshot();
+        $this->post($this->diaryUrl().'/chamada', $today['/chamada'])->assertSessionHasErrors('motivo');
+        $this->assertSame($before, $this->diarySnapshot());
+        foreach ($writes as $suffix => $payload) {
+            $before = $this->diarySnapshot();
+            $this->post($this->diaryUrl().$suffix, $payload)->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertNotSame($before, $this->diarySnapshot());
+        }
+    }
 }

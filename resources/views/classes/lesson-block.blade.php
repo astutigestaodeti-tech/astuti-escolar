@@ -29,7 +29,7 @@
                 </ul>
             @endif
             @if (! $lessonCanEdit)
-                <p class="texto-ajuda">Consulta somente. @if ($lessonClosed) Ano letivo encerrado. @elseif (! $lessonDateAllowed) Data fora do ano letivo. @elseif (! $lessonPermissions['write']) Seu perfil não pode editar o conteúdo. @else Selecione um componente válido. @endif</p>
+                <p class="texto-ajuda">Consulta somente. @if ($lessonClosed) Ano letivo encerrado. @elseif (! $lessonDateAllowed) Data fora do ano letivo. @elseif ($periodClosed && ! $lessonPermissions['director']) Período fechado. Somente direção e coordenação podem corrigir. @elseif (! $lessonPermissions['write']) Seu perfil não pode editar o conteúdo. @else Selecione um componente válido. @endif</p>
                 @if ($lessonSelected)
                     <dl class="aula-leitura">
                         <div><dt>Conteúdo</dt><dd>{{ $lessonSelected->content }}</dd></div>
@@ -40,6 +40,7 @@
                     <p>Nenhum conteúdo registrado para esta seleção.</p>
                 @endif
             @else
+                @if ($periodClosed)<p class="texto-ajuda" role="status">Período fechado. A correção exige motivo e segundo fator recente.</p>@endif
                 <form method="POST" action="{{ route('school.classes.lessons.store', $params) }}" class="aula-campos">
                     @csrf
                     <input type="hidden" name="data" value="{{ $date->toDateString() }}">
