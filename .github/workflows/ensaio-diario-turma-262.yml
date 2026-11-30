@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - sha: 67637b1bd4c1b85f4d091763d8c065175f717afd
+          - sha: a2c933fd0788cda0600e9b1833f10b8a494355c1
             pr: '262 PR3'
     services:
       postgres:
