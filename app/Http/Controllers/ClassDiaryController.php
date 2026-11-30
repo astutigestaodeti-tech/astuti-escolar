@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Academics\ClassDiary;
 use App\Academics\ClassDiaryReport;
 use App\Academics\DiaryCalendar;
-use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\LessonDiary;
 use App\Models\Tenant\AcademicPeriod;
@@ -20,7 +19,7 @@ use Illuminate\Support\Facades\Gate;
 
 class ClassDiaryController extends Controller
 {
-    public function index(Request $request, string $municipio, string $escola, string $turma, ClassDiary $diary, LessonAccess $access, DiaryCalendar $calendar, GradeAccess $grades): Response
+    public function index(Request $request, string $municipio, string $escola, string $turma, ClassDiary $diary, LessonAccess $access, DiaryCalendar $calendar): Response
     {
         [$municipality, $school, $class, $periods, $period] = $this->context($request, $escola, $turma);
         $today = today();
@@ -38,7 +37,7 @@ class ClassDiaryController extends Controller
             'yearClosed' => $yearClosed, 'periodClosed' => $periodClosed,
         ], $permissions);
         $canAttendance = $canWriteToday && (! $periodClosed || $recent);
-        $viewGrades = $grades->isElementary($class);
+        $viewGrades = $access->canViewGrades($request->user(), $municipality, $school, $class);
         $hasComponent = ($viewContent || $viewGrades) && CurricularComponent::query()->where('active', true)->exists();
         $canContent = $viewContent && $canWriteToday && (! $permissions['director'] || $recent)
             && ($hasComponent || app(LessonDiary::class)->polivalent($class));

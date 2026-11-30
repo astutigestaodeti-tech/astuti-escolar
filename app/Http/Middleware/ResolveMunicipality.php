@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Academics\PedagogicalAccess;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
 use App\Multiprofessional\TeamAccess;
@@ -26,9 +27,17 @@ class ResolveMunicipality
 
         $user = $request->user();
 
+        // A coordenação com escopo pode entrar nas rotas específicas de notas,
+        // sem ganhar acesso geral à ficha, aos demais módulos ou ao conselho.
+        $schoolId = $request->route('escola');
+        $gradeAccess = $user !== null && is_string($schoolId)
+            && $request->routeIs('school.classes.grades.index', 'school.classes.grades.store', 'school.classes.grades.correct', 'school.students.report-card.show')
+            && app(PedagogicalAccess::class)->directsSchool($user, $municipality, $schoolId);
+
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas
         // fichas escolares, nos módulos de gestão ou nas demais rotas.
         if ($user === null || (! $this->access->hasMunicipalAccess($user, $municipality)
+            && ! $gradeAccess
             && ! ($request->routeIs('team.*') && app(TeamAccess::class)->isTeam($user, $municipality)))) {
             abort(403);
         }

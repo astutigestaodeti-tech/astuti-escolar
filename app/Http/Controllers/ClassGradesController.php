@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
+use App\Academics\PedagogicalAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
@@ -86,7 +87,7 @@ class ClassGradesController extends Controller
                     ? 'Período fechado: professores só consultam, assim como a secretaria escolar. A direção e a coordenação podem corrigir mediante motivo e segundo fator recente.'
                     : ($permissions['write']
                         ? 'Cadastre os períodos e componentes para iniciar os lançamentos.'
-                        : 'Sua conta está em consulta. Para professores, é necessário vínculo teacher nesta escola e o mesmo e-mail institucional do servidor com atribuição vigente à turma. A direção e a coordenação podem lançar; a secretaria escolar, somente quando autorizada pela Prefeitura neste ano letivo.'));
+                        : 'Sua conta está em consulta. A direção e a coordenação podem lançar; a secretaria escolar, somente quando autorizada pela Prefeitura neste ano letivo.'));
         }
 
         return response()->view('academics.grades', [
@@ -268,13 +269,15 @@ class ClassGradesController extends Controller
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $school = School::query()->where('status', 'active')->findOrFail($schoolId);
-        Gate::authorize('view', [$school, $municipality]);
+        abort_unless(Gate::allows('view', [$school, $municipality])
+            || app(PedagogicalAccess::class)->directs($request->user(), $municipality, $school), 403);
 
         $class = SchoolClass::query()->where('school_id', $school->id)
             ->where('status', 'active')
             ->with('schoolYear')
             ->findOrFail($classId);
         abort_unless($access->isElementary($class), 404);
+        abort_unless(app(LessonAccess::class)->canViewGrades($request->user(), $municipality, $school, $class), 403);
 
         return [$municipality, $school, $class];
     }

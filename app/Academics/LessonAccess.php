@@ -25,6 +25,14 @@ final class LessonAccess
         ];
     }
 
+    /** Escopo nominal de notas e boletim, reavaliado a cada requisição. */
+    public function canViewGrades(User $user, Municipality $municipality, School $school, SchoolClass $class): bool
+    {
+        return $class->school_id === $school->id && $class->status === 'active'
+            && $this->grades->isElementary($class)
+            && $this->forClass($user, $municipality, $school, $class)['view'];
+    }
+
     /** A opção da secretaria não amplia a permissão de correção nem a dos outros fluxos. */
     public function forGrades(User $user, Municipality $municipality, School $school, SchoolClass $class): array
     {

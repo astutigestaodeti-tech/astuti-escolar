@@ -166,7 +166,10 @@
         </div>
 
         <aside class="ficha-lateral" aria-label="Histórico e documentos do aluno">
-        @if ($enrollments->contains(fn ($e) => $e->status === 'active' && $e->schoolClass && str_contains(mb_strtolower($e->schoolClass->stage), 'fundamental')))
+        @php
+            $reportEnrollment = app(\App\Academics\GradeAccess::class)->reportEnrollment($enrollments, $school);
+        @endphp
+        @if ($reportEnrollment && app(\App\Academics\LessonAccess::class)->canViewGrades(auth()->user(), $municipality, $school, $reportEnrollment->schoolClass))
             <section class="folha cartao" aria-labelledby="titulo-boletim-aluno">
                 <span class="acao-icone"><x-icon name="turmas" /></span>
                 <h2 id="titulo-boletim-aluno">Boletim escolar</h2>

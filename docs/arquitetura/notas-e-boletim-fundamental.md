@@ -1,6 +1,6 @@
 # Notas por período e boletim do Ensino Fundamental
 
-Implementação inicial da issue #97. Não há recuperação, parecer descritivo, aprovação final, histórico escolar nem integração com SED.
+Implementação inicial da issue #97, atualizada após a decisão de escopo do #260. Resultado final e histórico escolar são fluxos existentes e separados; conceitos curriculares, recuperação e parecer publicável serão tratados nas próximas etapas da Fase 2/05.
 
 ## Modelo de avaliação
 
@@ -10,13 +10,13 @@ A migration municipal `2026_11_23_000034_create_grading_periods_and_grades.php` 
 - `curricular_components`: lista única da rede com os sete componentes iniciais obrigatórios e Língua Inglesa opcional. A gestão municipal pode acrescentar ou ativar/desativar componentes; desativar não remove notas antigas.
 - `grade_entries`: nota decimal de 0,0 a 10,0 com uma casa, faltas opcionais, matrícula escolar de origem, turma, período e componente. Unicidade por matrícula, período e componente. Não há cadastro duplicado de criança.
 
-A lista da turma só mostra matrículas ativas da unidade e o Ensino Fundamental. A gravação é transacional, validada para a turma, período e componente selecionados; valores idênticos não disparam atualização nem auditoria. Vírgula e ponto são normalizados. Um período fechado só aceita alteração pela gestão municipal, direção ou secretaria escolar, via rota de correção com segundo fator recente e motivo. O professor não reabre nem corrige períodos fechados.
+A lista da turma só mostra matrículas ativas da unidade e o Ensino Fundamental. A gravação é transacional, validada para a turma, período e componente selecionados; valores idênticos não disparam atualização nem auditoria. Vírgula e ponto são normalizados. Um período fechado só aceita alteração pela direção ou coordenação, via rota de correção com segundo fator recente e motivo. Professor e secretaria não corrigem períodos fechados; somente a gestão municipal reabre o ano da turma.
 
 ## Segurança e LGPD
 
-A consulta de notas por turma exige acesso à escola. A escrita permite gestão municipal, direção e secretaria escolar da unidade; professor somente se tiver vínculo ativo `teacher` na escola e um servidor ativo atribuído à turma, cujo e-mail institucional coincida com o e-mail da conta autenticada. Vínculo com outra turma ou escola não concede permissão de gravação.
+Notas e boletim exigem a guarda nominal comum de LessonAccess/GradeAccess. Podem consultar gestão municipal, direção, coordenação e secretaria escolar com escopo na unidade, e professor com vínculo ativo `teacher` na escola e servidor ativo com e-mail institucional correspondente e atribuição vigente à turma. A perda da atribuição vale na sessão aberta, inclusive pela URL; os atalhos na turma, diário e ficha seguem a mesma regra. A política do conselho de classe não muda. A coordenação isolada tem acesso específico às rotas de notas e boletim, sem extensão do acesso geral à escola ou à ficha.
 
-O boletim segue exatamente a autorização da ficha do aluno: vínculo de matrícula ativa na escola consultada. O relatório não usa nomes de outras unidades. Tabelas de notas e frequência são carregadas do banco municipal isolado, sem endpoints públicos, e páginas contêm `Cache-Control: private, no-store`.
+A escrita permanece com direção/coordenação e professor atribuído; a secretaria só lança notas em período aberto quando a opção anual do #342 estiver ligada. Gestão municipal consulta, configura períodos e reabre o ano. O boletim usa a matrícula ativa elegível mais recente na escola, verifica a turma escolhida antes de construir o relatório e não busca uma matrícula antiga para contornar a autorização. O professor atribuído vê o boletim completo do aluno. O relatório não usa nomes de outras unidades. Tabelas de notas e frequência são carregadas do banco municipal isolado, sem endpoints públicos, e páginas contêm `Cache-Control: private, no-store`.
 
 Eventos de criação ou alteração de nota, fechamento de período e configuração de componentes/períodos registram autoria e o valor anterior/novo no `AuditTrail`. Somente as novas entidades recebem campos auditáveis próprios. O mascaramento global não foi modificado; motivos de exclusões de alunos e servidores permanecem como antes.
 

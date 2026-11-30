@@ -39,8 +39,10 @@
             @if($canManage || app(\App\Academics\GradeAccess::class)->isAssignedTeacher(auth()->user(), $municipality, $school, $class))
                 <a class="botao secundario" href="{{ route('school.active-search.class', $parametrosTurma) }}">Alertas da turma</a>
             @endif
-            @if (str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($class->stage)), 'fundamental'))
+            @if (app(\App\Academics\LessonAccess::class)->canViewGrades(auth()->user(), $municipality, $school, $class))
                 <a class="botao secundario" href="{{ route('school.classes.grades.index', $parametrosTurma) }}">Notas por período</a>
+            @endif
+            @if (str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($class->stage)), 'fundamental'))
                 @if (\App\Academics\Literacy::grade($class) !== null && app(\App\Academics\GradeAccess::class)->canWrite(auth()->user(), $municipality, $school, $class))
                     <a class="botao secundario" href="{{ route('school.literacy.classroom', $parametrosTurma) }}">Sondagem de alfabetização</a>
                 @endif
