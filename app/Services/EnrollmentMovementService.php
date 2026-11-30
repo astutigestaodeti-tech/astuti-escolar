@@ -35,7 +35,7 @@ class EnrollmentMovementService
             $locked->fill(['status' => 'transferred', 'ended_at' => $date]);
             $locked->save();
 
-            StudentEnrollment::query()->create([
+            $newEnrollment = StudentEnrollment::query()->create([
                 'id' => (string) Str::uuid(),
                 'student_id' => $locked->student_id,
                 'school_id' => $destination->id,
@@ -43,6 +43,12 @@ class EnrollmentMovementService
                 'status' => 'active',
                 'started_at' => $date,
             ]);
+            DB::connection('tenant')->table('enrollment_transfer_links')->insert([
+                'source_enrollment_id' => $locked->id, 'destination_enrollment_id' => $newEnrollment->id,
+                'transfer_date' => $date,
+            ]);
+            app(AuditTrail::class)->record('tenant', 'enrollment.internal_transfer_linked', StudentEnrollment::class,
+                $newEnrollment->id, null, ['source_enrollment_id' => $locked->id, 'destination_enrollment_id' => $newEnrollment->id, 'transfer_date' => $date]);
         });
     }
 

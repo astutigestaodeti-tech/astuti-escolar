@@ -63,3 +63,9 @@
 .politica-avaliacao-grid .entrada, .politica-avaliacao-form > .rotulo .entrada { width: 100%; min-width: 0; }
 .politica-avaliacao-check { display: flex; align-items: flex-start; gap: 8px; }
 @media (max-width: 640px) { .politica-avaliacao-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.boletim-pareceres { display:grid; gap:8px; }
+.parecer-texto { white-space:pre-wrap; overflow-wrap:anywhere; }
+.boletim-pareceres h3,.boletim-pareceres h4 { margin:0; }
+.politica-avaliacao-form .parecer-texto { margin:0; }
+@media print { .boletim-pareceres h3,.boletim-pareceres h4 { break-after:avoid; } }

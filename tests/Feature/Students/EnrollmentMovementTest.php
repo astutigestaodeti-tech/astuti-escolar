@@ -114,6 +114,9 @@ class EnrollmentMovementTest extends TwoMunicipalityTestCase
             $this->assertSame('active', $new->status);
             $this->assertSame('2027-04-10', $new->started_at->format('Y-m-d'));
             $this->assertSame($old->school_year_id, $new->school_year_id);
+            $link = DB::connection('tenant')->table('enrollment_transfer_links')->where('destination_enrollment_id', $new->id)->sole();
+            $this->assertSame($old->id, $link->source_enrollment_id);
+            $this->assertSame('2027-04-10', $link->transfer_date);
 
             $log = AuditLog::query()->where('auditable_id', $old->id)->where('action', 'updated')->firstOrFail();
             $this->assertSame('active', $log->before['status']);

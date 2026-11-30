@@ -23,6 +23,9 @@ use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassTeacherAssignmentCensus;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\ExternalAssessment;
+use App\Models\Tenant\ExternalAssessmentEquivalence;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\Guardian;
 use App\Models\Tenant\IntegralFundebExpense;
@@ -88,6 +91,9 @@ class AuditTrail
         AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
+        DescriptiveAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'assessment_policy_id', 'revision', 'author_id', 'created_at', 'reviewed_by', 'reviewed_at', 'reason_changed'],
+        ExternalAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'recorded_by', 'created_at', 'reason_changed'],
+        ExternalAssessmentEquivalence::class => ['id', 'external_assessment_id', 'assessment_policy_id', 'revision', 'equivalent_grade', 'decided_by', 'created_at', 'reason_changed'],
         AssessmentInstrument::class => ['school_class_id', 'academic_period_id', 'curricular_component_id', 'assessment_policy_id', 'stage_group', 'name', 'assessment_date', 'weight', 'recorded_by', 'updated_by', 'change_reason', 'reason_changed'],
         AssessmentAttempt::class => ['school_class_id', 'student_enrollment_id', 'academic_period_id', 'curricular_component_id', 'assessment_policy_id', 'assessment_instrument_id', 'stage_group', 'kind', 'revision', 'assessment_date', 'grade', 'recorded_by', 'reason_changed'],
         GradeEntry::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'grade', 'absences', 'recorded_by', 'updated_by', 'change_reason'],
@@ -118,7 +124,7 @@ class AuditTrail
         SchoolYear::class => ['id', 'year', 'start_date', 'end_date', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         SchoolClass::class => ['id', 'school_id', 'school_year_id', 'name', 'stage', 'modality', 'shift', 'daily_hours', 'capacity', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         Student::class => ['id', 'full_name', 'birth_date', 'ra', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'postal_code', 'residence_zone', 'social_name', 'sex', 'race_color', 'nationality', 'birthplace_city', 'birthplace_state', 'cpf', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at', 'photo_updated_at', 'rg_number', 'rg_issuer', 'rg_state', 'rg_issued_at', 'birth_certificate', 'latitude', 'longitude', 'geo_source', 'geo_updated_at', 'printed_groups', 'print_purpose'],
-        StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'destination_note', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
+        StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'destination_note', 'source_enrollment_id', 'destination_enrollment_id', 'transfer_date', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         WaitlistRequest::class => ['id', 'status', 'stage', 'intake_year', 'requested_at', 'cpf', 'guardian_phone', 'priority_criteria', 'status_reason', 'deleted_at', 'student_id', 'enrollment_id', 'school_id', 'school_class_id'],
         'student_pickup_restriction' => ['student_id', 'blocked_type', 'blocked_id', 'verified_type', 'verified_id', 'recorded_at', 'closed_at', 'verified_count'],
         'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count'],

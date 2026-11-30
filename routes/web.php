@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
 use App\Http\Controllers\AssessmentPolicyController;
+use App\Http\Controllers\AssessmentRecordsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CensusReadinessController;
@@ -473,6 +474,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/saida', [StudentExitController::class, 'index'])->whereUuid('escola')->name('school.exits.index');
     Route::post('/escolas/{escola}/saida/{aluno}', [StudentExitController::class, 'store'])->whereUuid('escola')->whereUuid('aluno')->name('school.exits.store');
     // Ficha de saúde: gestão vê e edita (2FA); quem consulta vê só alertas graves na ficha e na chamada.
+    Route::get('/escolas/{escola}/alunos/{aluno}/avaliacoes/{matricula}', [AssessmentRecordsController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->name('school.students.assessment-records.index');
+    Route::post('/escolas/{escola}/alunos/{aluno}/avaliacoes/{matricula}', [AssessmentRecordsController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.assessment-records.store');
     Route::get('/escolas/{escola}/alunos/{aluno}/boletim', [StudentReportCardController::class, 'show'])
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.report-card.show');
     // Dados do aluno para o Censo (registro 30): mesmo acesso do cadastro do aluno.

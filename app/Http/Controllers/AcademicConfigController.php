@@ -12,6 +12,8 @@ use App\Models\Tenant\AssessmentInstrument;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\ClassCouncil;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\SchoolYear;
 use Illuminate\Http\RedirectResponse;
@@ -154,10 +156,12 @@ class AcademicConfigController extends Controller
                 }
             }
             if ((AssessmentInstrument::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()
-                || AssessmentAttempt::query()->whereIn('academic_period_id', $old->pluck('id'))->exists())
+                || AssessmentAttempt::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()
+                || DescriptiveAssessment::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()
+                || ExternalAssessment::query()->whereIn('academic_period_id', $old->pluck('id'))->exists())
                 && ($changeType || $old->contains(fn (AcademicPeriod $period): bool => $period->starts_on->toDateString() !== $data['periods'][$period->number]['starts_on']
                     || $period->ends_on->toDateString() !== $data['periods'][$period->number]['ends_on']))) {
-                throw ValidationException::withMessages(['periods' => 'Há instrumentos ou recuperações vinculados. Preserve as datas e a quantidade de períodos.']);
+                throw ValidationException::withMessages(['periods' => 'Há avaliações vinculadas. Preserve as datas e a quantidade de períodos.']);
             }
             if ($changeType && AssessmentPolicy::query()->where('school_year_id', $year->id)->where('formula', 'weighted')->exists()) {
                 throw ValidationException::withMessages(['kind' => 'Há versões com pesos por período. Preserve a quantidade de períodos deste ano.']);

@@ -31,7 +31,7 @@ class ResolveMunicipality
         // sem ganhar acesso geral à ficha, aos demais módulos ou ao conselho.
         $schoolId = $request->route('escola');
         $gradeAccess = $user !== null && is_string($schoolId)
-            && $request->routeIs('school.classes.grades.index', 'school.classes.grades.store', 'school.classes.grades.correct', 'school.classes.supplemental.index', 'school.classes.supplemental.store', 'school.students.report-card.show')
+            && $request->routeIs('school.classes.grades.index', 'school.classes.grades.store', 'school.classes.grades.correct', 'school.classes.supplemental.index', 'school.classes.supplemental.store', 'school.students.report-card.show', 'school.students.assessment-records.index', 'school.students.assessment-records.store')
             && app(PedagogicalAccess::class)->directsSchool($user, $municipality, $schoolId);
 
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas

@@ -10,6 +10,7 @@ use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AssessmentAttempt;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\ClassYearClosure;
+use App\Models\Tenant\ExternalAssessmentEquivalence;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
@@ -136,6 +137,14 @@ final class AssessmentPolicyController extends Controller
                 || $attempts->contains(fn (AssessmentAttempt $attempt): bool => (float) $attempt->grade > $values['maximum']
                     || (float) $attempt->grade !== round((float) $attempt->grade, $values['decimals'])))) {
                 throw ValidationException::withMessages(['maximum' => 'Preserve a escala e precisão das tentativas existentes.']);
+            }
+            $equivalences = ExternalAssessmentEquivalence::query()->join('external_assessments as ext', 'ext.id', '=', 'external_assessment_equivalences.external_assessment_id')
+                ->whereIn('ext.student_enrollment_id', $enrollments->pluck('id'))->whereNotNull('external_assessment_equivalences.equivalent_grade')
+                ->pluck('external_assessment_equivalences.equivalent_grade');
+            if ($equivalences->isNotEmpty() && ($current['maximum'] !== $values['maximum'] || $current['form'] !== $values['form']
+                || $equivalences->contains(fn (string $grade): bool => $values['form'] === 'concept'
+                    ? ! in_array($grade, $values['concepts'], true) : ! $calculation->validGrade($grade, $values)))) {
+                throw ValidationException::withMessages(['maximum' => 'Preserve a escala e a forma das equivalências já decididas.']);
             }
             // Gabarito recalculado no servidor antes de ativar a nova versão.
             // Médias não são persistidas; boletim e resultado leem esta política.

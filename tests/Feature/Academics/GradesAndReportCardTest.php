@@ -18,6 +18,8 @@ use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\LessonRecord;
 use App\Models\Tenant\School;
@@ -31,6 +33,7 @@ use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
 use App\Models\User;
 use App\Security\Totp;
+use App\Services\EnrollmentMovementService;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -184,6 +187,125 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             'weights' => ['1', '3', '1', '1'], 'rounding' => 'half',
             'instruments' => '0', ...$changes,
         ];
+    }
+
+    public function test_parecer_autoria_revisao_escopo_e_boletim_por_etapa(): void
+    {
+        $this->tenant(fn () => SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]));
+        $period = $this->periodId();
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId.'/avaliacoes/'.$this->enrollmentId;
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload(['form' => 'numeric_opinion']))->assertRedirect()->assertSessionHasNoErrors();
+        $data = ['periodo' => $period, 'policy_version' => '1', 'action' => 'author', 'revision' => '0', 'opinion' => 'Parecer pedagógico fictício.'];
+        $this->login('school_secretary');
+        $this->get($url)->assertOk()->assertDontSee('Registrar nova versão');
+        $this->postJson($url, $data)->assertForbidden();
+        $this->login('teacher');
+        $this->get($url)->assertForbidden();
+        $this->postJson($url, $data)->assertForbidden();
+        $teacher = $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->postJson($url, [...$data, 'opinion' => str_repeat('a', 4001)])->assertUnprocessable()->assertJsonValidationErrors('opinion');
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->reportUrl($this->studentId))->assertOk()->assertSee('Parecer pedagógico fictício.');
+        $this->login('school_coordinator');
+        $this->postJson($url, [...$data, 'revision' => '1'])->assertForbidden();
+        $this->post($url, ['periodo' => $period, 'policy_version' => '1', 'action' => 'review', 'revision' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($teacher): void {
+            $record = DescriptiveAssessment::query()->sole();
+            $this->assertSame($teacher->id, $record->author_id);
+            $this->assertNotNull($record->reviewed_at);
+            $this->assertNotSame($teacher->id, $record->reviewed_by);
+            $this->assertSame('Parecer pedagógico fictício.', $record->opinion);
+            $this->assertArrayNotHasKey('opinion', AuditLog::query()->where('action', 'academic.descriptive.authored')->sole()->after);
+        });
+        $this->login('school_secretary');
+        $this->get($this->reportUrl($this->studentId))->assertOk()->assertSee('Revisado pela coordenação');
+        $this->login('municipal_manager', []);
+        $this->post('/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos/'.$period.'/fechar', ['reason' => 'Fechamento fictício'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->travel(31)->seconds();
+        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->postJson($url, [...$data, 'revision' => '1', 'opinion' => 'Alteração indevida'])->assertUnprocessable()->assertJsonValidationErrors('periodo');
+        $this->assertSame(1, $this->tenant(fn (): int => DescriptiveAssessment::query()->count()));
+    }
+
+    public function test_boletim_infantil_descritivo_sem_notas_e_sem_retencao(): void
+    {
+        [$student, $entry] = $this->tenant(function (): array {
+            SchoolClassCensus::query()->create(['school_class_id' => $this->infantClassId, 'inep_stage_code' => 1]);
+            $student = Student::query()->create(['id' => Str::uuid()->toString(), 'full_name' => 'Criança Fictícia Infantil']);
+            $entry = StudentEnrollment::query()->create([
+                'id' => Str::uuid()->toString(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A2,
+                'school_year_id' => $this->yearId, 'school_class_id' => $this->infantClassId, 'status' => 'active',
+            ]);
+            $staff = StaffMember::query()->create([
+                'id' => Str::uuid()->toString(), 'school_id' => self::ESCOLA_A2, 'full_name' => 'Docente Fictícia Infantil',
+                'role' => 'teacher', 'institutional_email' => 'infantil@example.invalid', 'status' => 'active',
+            ]);
+            ClassTeacherAssignment::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $this->infantClassId, 'staff_member_id' => $staff->id,
+                'subject' => 'Polivalente', 'is_main' => true, 'starts_on' => '2027-02-01',
+            ]);
+
+            return [$student->id, $entry->id];
+        });
+        $this->login('teacher', [self::ESCOLA_A2], 'infantil@example.invalid');
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A2.'/alunos/'.$student.'/avaliacoes/'.$entry;
+        $this->post($url, ['periodo' => $this->periodId(), 'action' => 'author', 'policy_version' => '0', 'revision' => '0', 'opinion' => 'Desenvolvimento fictício.'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->reportUrl($student, self::ESCOLA_A2))->assertOk()->assertSee('Desenvolvimento fictício.')->assertDontSee('Média de referência');
+        $this->get($this->gradeUrl($this->infantClassId, self::ESCOLA_A2))->assertNotFound();
+        $this->tenant(function (): void {
+            $row = app(YearEndResults::class)->forClass(SchoolClass::query()->findOrFail($this->infantClassId))['records']->sole();
+            $this->assertSame('aprovado', $row['suggestion']);
+            $this->assertSame([], $row['averages']);
+        });
+    }
+
+    public function test_transferencias_preservam_proveniencia_sem_copiar_ou_converter_notas(): void
+    {
+        $period = $this->periodId();
+        $component = $this->componentId();
+        $this->login('school_director');
+        $this->post($this->gradeUrl(), $this->payload([$this->enrollmentId => ['grade' => '8,0']]))->assertRedirect()->assertSessionHasNoErrors();
+        $version = $this->tenant(fn (): string => (string) StudentEnrollment::query()->selectRaw('student_enrollments.*, xmin::text AS row_token')->findOrFail($this->enrollmentId)->row_token);
+        $this->tenant(fn () => app(EnrollmentMovementService::class)->transfer(StudentEnrollment::query()->findOrFail($this->enrollmentId), $version, self::ESCOLA_A2, '2027-04-12'));
+        $destination = $this->tenant(function (): string {
+            $class = SchoolClass::query()->create([
+                'id' => Str::uuid()->toString(), 'school_id' => self::ESCOLA_A2, 'school_year_id' => $this->yearId,
+                'name' => 'Destino fictício', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
+            ]);
+            $entry = StudentEnrollment::query()->where('student_id', $this->studentId)->where('school_id', self::ESCOLA_A2)->sole();
+            $entry->update(['school_class_id' => $class->id]);
+            $this->assertSame(0, GradeEntry::query()->where('student_enrollment_id', $entry->id)->count());
+
+            return $entry->id;
+        });
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A2.'/alunos/'.$this->studentId.'/avaliacoes/'.$destination;
+        $report = $this->reportUrl($this->studentId, self::ESCOLA_A2);
+        $this->get($report)->assertForbidden();
+        $this->login('school_secretary', [self::ESCOLA_A2]);
+        $this->get($report)->assertOk()->assertSee('Notas recebidas em transferência')->assertSee('3º Ano A')->assertSee('8,0');
+        $intake = ['periodo' => $period, 'policy_version' => '0', 'action' => 'intake', 'component' => $component,
+            'source_school' => 'Escola externa fictícia', 'source_document' => 'DOC-FICTICIO-001', 'source_grade' => '16', 'source_scale' => '0 a 20'];
+        $this->post($url, $intake)->assertRedirect()->assertSessionHasNoErrors();
+        $external = $this->tenant(fn (): string => ExternalAssessment::query()->sole()->id);
+        $decision = ['periodo' => $period, 'policy_version' => '0', 'action' => 'equivalence', 'revision' => '0', 'external_id' => $external,
+            'equivalent_grade' => '7,0', 'reason' => 'Decisão pedagógica fictícia'];
+        $this->postJson($url, $decision)->assertForbidden();
+        $this->get($report)->assertOk()->assertSee('DOC-FICTICIO-001')->assertSee('16 (0 a 20)')->assertSee('Equivalência pendente');
+        $this->login('school_director', [self::ESCOLA_A2]);
+        $this->postJson($url, [...$decision, 'equivalent_grade' => '16'])->assertUnprocessable()->assertJsonValidationErrors('equivalent_grade');
+        $this->post($url, $decision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($report)->assertOk()->assertSee('Equivalência decidida pela direção: 7,0');
+        $this->tenant(function () use ($destination): void {
+            $original = ExternalAssessment::query()->sole();
+            $this->assertSame('16', $original->source_grade);
+            $this->assertSame('0 a 20', $original->source_scale);
+            $this->assertSame('7,0', $original->equivalences()->sole()->equivalent_grade);
+            $this->assertSame(0, GradeEntry::query()->where('student_enrollment_id', $destination)->count());
+        });
     }
 
     public function test_instrumentos_e_recuperacao_preservam_original_e_compartilham_gabarito(): void
