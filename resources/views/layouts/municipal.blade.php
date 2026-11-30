@@ -169,6 +169,11 @@
                 <span>Escolas</span>
             </a>
             @endcan
+            @if ($papeisUsuario->contains('municipal_manager') || $papeisUsuario->contains('school_director'))
+                <a class="menu-item {{ request()->routeIs('diary.management.*') ? 'ativo' : '' }}" href="{{ route('diary.management.index', $parametrosMunicipio) }}" @if (request()->routeIs('diary.management.*')) aria-current="page" @endif>
+                    <x-icon name="escola" /><span>Diário offline</span>
+                </a>
+            @endif
             @if ($papeisUsuario->contains('teacher'))
                 <a class="menu-item {{ request()->routeIs('diary.home') ? 'ativo' : '' }}" href="{{ route('diary.home', $parametrosMunicipio) }}" @if (request()->routeIs('diary.home')) aria-current="page" @endif>
                     <x-icon name="escola" /><span>Astuti Diário</span>
