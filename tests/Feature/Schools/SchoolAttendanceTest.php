@@ -2,22 +2,28 @@
 
 namespace Tests\Feature\Schools;
 
+use App\Models\Platform\TeacherDevice;
+use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AttendanceMark;
+use App\Models\Tenant\AttendanceOperation;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassTeacherAssignment;
+use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\Totp;
+use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\TwoMunicipalityTestCase;
 
 class SchoolAttendanceTest extends TwoMunicipalityTestCase
@@ -356,7 +362,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         ];
     }
 
-    private function sync(array $device, array $payload): \Illuminate\Testing\TestResponse
+    private function sync(array $device, array $payload): TestResponse
     {
         return $this->postJson($this->url().'/sincronizar', $payload, ['X-Astuti-Device-Key' => $device['device_key']]);
     }
@@ -382,7 +388,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $bad['presencas'][$this->students[0]]['observacao'] = 'Não pode entrar no endpoint';
         $this->sync($device, $bad)->assertUnprocessable();
         $this->tenant(function () use ($payload, $device, $note): void {
-            $this->assertSame(2, \App\Models\Tenant\AttendanceOperation::query()->count());
+            $this->assertSame(2, AttendanceOperation::query()->count());
             $event = AuditLog::query()->where('action', 'attendance_operation.applied')->sole();
             $this->assertSame($payload['operation_id'], $event->after['operation_id']);
             $this->assertSame($device['device']['id'], $event->after['device_id']);
@@ -396,6 +402,10 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
     public function test_offline_aparelhos_proprios_revogacao_expiracao_e_desativacao(): void
     {
         $this->login('teacher');
+        $this->travel(16)->minutes();
+        $this->postJson('/m/municipio-a/diario/aparelhos', ['name' => 'Celular fictício'])->assertForbidden();
+        $this->assertSame(0, TeacherDevice::query()->count());
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
         $firstUser = auth()->user();
         $first = $this->device();
         $this->getJson('/m/municipio-a/diario/aparelhos')->assertOk()->assertJsonCount(1, 'devices')->assertJsonMissingPath('devices.0.key_hash');
@@ -407,13 +417,13 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->sync($second, $this->offlinePayload($second))->assertForbidden();
         $third = $this->device();
         $this->travel(73)->hours();
-        app(\App\Security\TwoFactorSession::class)->markVerified(request(), auth()->user());
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
         $this->sync($third, $this->offlinePayload($third))->assertForbidden();
         $firstUser->update(['status' => 'inactive']);
-        $this->assertNotNull(\App\Models\Platform\TeacherDevice::query()->findOrFail($first['device']['id'])->revoked_at);
-        $this->assertSame('user_disabled', \App\Models\Platform\TeacherDevice::query()->findOrFail($first['device']['id'])->revoke_reason);
+        $this->assertNotNull(TeacherDevice::query()->findOrFail($first['device']['id'])->revoked_at);
+        $this->assertSame('user_disabled', TeacherDevice::query()->findOrFail($first['device']['id'])->revoke_reason);
         $firstUser->update(['status' => 'active']);
-        $this->assertNotNull(\App\Models\Platform\TeacherDevice::query()->findOrFail($first['device']['id'])->revoked_at);
+        $this->assertNotNull(TeacherDevice::query()->findOrFail($first['device']['id'])->revoked_at);
         $this->assertSame(0, $this->tenant(fn () => AttendanceSession::query()->count()));
     }
 
@@ -423,13 +433,19 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $device = $this->device();
         $payload = $this->offlinePayload($device);
         $this->travel(1)->days();
-        app(\App\Security\TwoFactorSession::class)->markVerified(request(), auth()->user());
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
         $this->sync($device, $payload)->assertOk();
         $this->post($this->url(), $this->payload('2027-04-15'))->assertSessionHasErrors('data');
         $next = $this->offlinePayload($device);
         $this->tenant(fn () => ClassTeacherAssignment::query()->update(['ends_on' => '2027-04-15']));
         $this->sync($device, $next)->assertForbidden()->assertJsonPath('status', 'refused');
         $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->count()));
+        $this->tenant(fn () => ClassTeacherAssignment::query()->update(['starts_on' => today()->toDateString(), 'ends_on' => null]));
+        $past = $payload;
+        $past['operation_id'] = (string) Str::uuid();
+        $past['known_version'] = 1;
+        $this->sync($device, $past)->assertForbidden()->assertJsonPath('status', 'refused');
+        $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
     }
 
     public function test_offline_recusa_periodo_ano_fechado_e_captura_fora_do_prazo(): void
@@ -443,14 +459,17 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $past['data'] = '2027-01-31';
         $past['declared_at'] = now()->setDate(2027, 1, 31)->toIso8601String();
         $this->sync($device, $past)->assertUnprocessable();
-        $this->tenant(fn () => \App\Models\Tenant\AcademicPeriod::query()->where('school_year_id', $this->yearId)
+        $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->update(['end_date' => '2027-04-14']));
+        $this->sync($device, $this->offlinePayload($device))->assertUnprocessable()->assertJsonPath('status', 'refused');
+        $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->update(['end_date' => '2027-12-18']));
+        $this->tenant(fn () => AcademicPeriod::query()->where('school_year_id', $this->yearId)
             ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())->update([
                 'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício',
             ]));
         $this->sync($device, $this->offlinePayload($device))->assertUnprocessable()->assertJsonPath('status', 'refused');
         $this->tenant(function (): void {
-            \App\Models\Tenant\AcademicPeriod::query()->where('school_year_id', $this->yearId)->update(['closed_at' => null, 'closed_by' => null, 'close_reason' => null]);
-            \App\Models\Tenant\ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
+            AcademicPeriod::query()->where('school_year_id', $this->yearId)->update(['closed_at' => null, 'closed_by' => null, 'close_reason' => null]);
+            ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
                 'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Ano fictício fechado',
             ])->save();
         });

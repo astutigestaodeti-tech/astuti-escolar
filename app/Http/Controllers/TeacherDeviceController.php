@@ -7,6 +7,7 @@ use App\Models\Platform\Membership;
 use App\Models\Platform\TeacherDevice;
 use App\Models\User;
 use App\Security\TwoFactorSession;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,7 @@ class TeacherDeviceController extends Controller
             ->where('status', 'active')->where('role', 'teacher')->exists(), 403);
     }
 
-    private function own(Request $request): \Illuminate\Database\Eloquent\Builder
+    private function own(Request $request): Builder
     {
         return TeacherDevice::query()->where('user_id', $request->user()->id)
             ->where('municipality_id', $request->attributes->get('astuti.municipality')->id);

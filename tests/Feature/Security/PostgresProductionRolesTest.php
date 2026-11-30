@@ -117,6 +117,13 @@ class PostgresProductionRolesTest extends TestCase
             }
         }
 
+        foreach ([[$appPlatform, 'teacher_devices'], [$appTenant, 'attendance_operations'], [$appTenant, 'attendance_sessions']] as [$pdo, $table]) {
+            foreach (['SELECT', 'INSERT', 'UPDATE'] as $privilege) {
+                $this->assertSame(1, (int) $pdo->query("SELECT CASE WHEN has_table_privilege(current_user, 'public.{$table}', '{$privilege}') THEN 1 ELSE 0 END")->fetchColumn());
+            }
+            $this->assertDenied($pdo, "DELETE FROM public.{$table} WHERE false");
+        }
+
         // Default privileges: nova tabela permite leitura e inclusao, mas
         // so recebe UPDATE apos uma reaplicacao explicita dos grants.
         $migrationPdo = $this->connectAsMigration($platformName);
@@ -192,6 +199,19 @@ class PostgresProductionRolesTest extends TestCase
             'db_key' => $dbKey,
             'status' => 'active',
         ]);
+
+        // Desativação por SQL administrativo usando a conta web restrita:
+        // a revogação e seu evento precisam ocorrer na mesma transação.
+        $deviceId = (string) Str::uuid();
+        DB::connection('platform')->table('teacher_devices')->insert([
+            'id' => $deviceId, 'user_id' => $user->id, 'municipality_id' => $municipality->id,
+            'name' => 'Aparelho fictício CI', 'key_hash' => hash('sha256', 'chave fictícia descartável'),
+            'created_at' => now(), 'offline_valid_until' => now()->addHours(72),
+        ]);
+        DB::connection('platform')->table('users')->where('id', $user->id)->update(['status' => 'inactive']);
+        $this->assertSame('user_disabled', DB::connection('platform')->table('teacher_devices')->where('id', $deviceId)->value('revoke_reason'));
+        $this->assertSame(1, DB::connection('platform')->table('platform_audit_logs')
+            ->where('action', 'teacher_device.revoked')->where('auditable_id', $deviceId)->count());
 
         $tenantApp = array_replace($tenantMigration, [
             'username' => 'astuti_aplicacao',

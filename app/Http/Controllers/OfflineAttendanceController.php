@@ -7,6 +7,7 @@ use App\Audit\AuditTrail;
 use App\Models\Platform\TeacherDevice;
 use App\Models\Tenant\AttendanceOperation;
 use App\Models\User;
+use App\Security\TwoFactorSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -39,7 +40,7 @@ class OfflineAttendanceController extends Controller
             // Ordem de locks: usuário, aparelho, operação municipal, turma.
             // Desativar a conta e revogar o aparelho serializam com a sincronização.
             $user = User::query()->sharedLock()->findOrFail($request->user()->id);
-            abort_unless($user->status === 'active' && app(\App\Security\TwoFactorSession::class)->isVerifiedWithoutBypass($request, $user), 403);
+            abort_unless($user->status === 'active' && app(TwoFactorSession::class)->isVerifiedWithoutBypass($request, $user), 403);
             $request->setUserResolver(fn () => $user);
             $device = TeacherDevice::query()->where('user_id', $user->id)
                 ->where('municipality_id', $request->attributes->get('astuti.municipality')->id)

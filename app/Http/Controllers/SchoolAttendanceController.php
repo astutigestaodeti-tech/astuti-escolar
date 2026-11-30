@@ -119,5 +119,4 @@ class SchoolAttendanceController extends Controller
             'data' => $date->toDateString(),
         ])->with('status', 'Chamada salva: '.$summary.'.');
     }
-
 }
