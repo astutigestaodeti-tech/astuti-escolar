@@ -5,8 +5,10 @@ namespace Tests\Feature\Schools;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
+use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
+use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\Totp;
@@ -63,10 +65,23 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         return app(TenantContext::class)->runFor($this->municipioA, $callback);
     }
 
-    private function login(string $role, array $schools = [self::ESCOLA_A1]): void
+    private function login(string $role, array $schools = [self::ESCOLA_A1], bool $assigned = true): void
     {
         $user = $this->criarUsuario((string) Str::uuid().'@example.invalid');
         $this->vincular($user, $this->municipioA, $role, $schools);
+        if ($role === 'teacher' && $assigned && in_array(self::ESCOLA_A1, $schools, true)) {
+            $this->tenant(function () use ($user): void {
+                $staff = StaffMember::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_id' => self::ESCOLA_A1,
+                    'full_name' => 'Docente Fictício Chamada', 'role' => 'teacher', 'status' => 'active',
+                    'institutional_email' => $user->email,
+                ]);
+                ClassTeacherAssignment::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $this->classId,
+                    'staff_member_id' => $staff->id, 'starts_on' => '2027-02-01', 'is_main' => false,
+                ]);
+            });
+        }
         $user->forceFill(['two_factor_secret' => self::SECRET, 'two_factor_confirmed_at' => now()])->save();
         $this->actingAs($user)->post('/seguranca/segundo-fator/desafio', [
             'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
@@ -167,21 +182,23 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame('justified', $this->tenant(fn (): string => AttendanceMark::query()->where('student_id', $this->students[0])->sole()->status));
     }
 
-    public function test_outra_escola_nao_pode_consultar_nem_gravar_e_professor_da_escola_pode(): void
+    public function test_outra_escola_nao_consulta_e_professor_sem_atribuicao_so_consulta(): void
     {
         $this->login('teacher', [self::ESCOLA_A2]);
         $this->get($this->url())->assertForbidden();
         $this->post($this->url(), $this->payload())->assertForbidden();
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
 
-        $this->login('teacher', [self::ESCOLA_A1]);
-        $this->get($this->url())->assertOk();
+        $this->login('teacher', [self::ESCOLA_A1], assigned: false);
+        $this->get($this->url())->assertOk()->assertDontSee('Salvar chamada');
+        $this->post($this->url(), $this->payload())->assertForbidden();
+        $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
         $this->get($this->url(self::ESCOLA_A2))->assertForbidden();
     }
 
     public function test_data_futura_e_aluno_de_outra_turma_sao_recusados(): void
     {
-        $this->login('school_secretary');
+        $this->login('school_director');
         $this->post($this->url(), $this->payload(date: '2027-04-16'))->assertSessionHasErrors('data');
         $this->get($this->url().'?data=2027-04-16')->assertSessionHasErrors('data');
 
@@ -218,7 +235,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
             ->assertForbidden();
         $this->post($this->url(), $past)->assertSessionHasErrors('data');
 
-        $this->login('school_secretary');
+        $this->login('school_director');
         $this->get($this->url().'?data=2027-04-14')->assertOk()->assertSee('Motivo da correção');
         $this->post($this->url().'/corrigir', $past)->assertSessionHasErrors('motivo');
         $this->post($this->url().'/corrigir', [...$past, 'motivo' => 'curto'])->assertSessionHasErrors('motivo');

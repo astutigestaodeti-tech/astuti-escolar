@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -48,6 +49,7 @@ class LessonRecordController extends Controller
         if (! $diary->dateAllowed($class, $date)) {
             return $return()->withErrors(['data' => 'Escolha uma data dentro do ano letivo, até hoje.'], 'lesson');
         }
+        abort_unless($access->forClass($request->user(), $municipality, $school, $class, $date)['write'], 403);
         $requiresReason = $permissions['director'] || $date->lt(today());
         if ($requiresReason && mb_strlen(trim($data['motivo'] ?? '')) < 10) {
             return $return()->withErrors(['motivo' => 'Informe o motivo, de 10 a 500 caracteres.'], 'lesson');
@@ -63,7 +65,11 @@ class LessonRecordController extends Controller
         $data['bncc_codes'] = array_values(array_unique($codes));
 
         try {
-            $diary->save($class, $date, $component, $data, $request->user()->id);
+            DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $access, $diary, $date, $component, $data): void {
+                SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+                abort_unless($access->forClass($request->user(), $municipality, $school, $class, $date)['write'], 403);
+                $diary->save($class, $date, $component, $data, $request->user()->id);
+            });
         } catch (ValidationException $exception) {
             return $return()->withErrors($exception->errors(), 'lesson');
         }
