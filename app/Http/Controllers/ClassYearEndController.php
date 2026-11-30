@@ -73,6 +73,7 @@ class ClassYearEndController extends Controller
         $reason = trim((string) ($data['reason'] ?? ''));
 
         $changed = DB::connection('tenant')->transaction(function () use ($request, $class, $results, $all, $data, $reason): int {
+            SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
             SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
             $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
             if ($closure->closed_at !== null) {
@@ -121,13 +122,14 @@ class ClassYearEndController extends Controller
                     ]);
                 }
 
-                $before = $existing?->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash']);
+                $before = $existing?->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash', 'assessment_needs_review']);
                 $values = [
                     'suggested_result' => $suggestion, 'result' => $decision,
                     'override_reason' => $override,
                     'confirmed_by' => $request->user()->id, 'confirmed_at' => now(),
                     'assessment_policy_id' => $row['policy_id'],
                     'assessment_input_hash' => $row['input_hash'],
+                    'assessment_needs_review' => false,
                 ];
 
                 if ($existing === null) {
@@ -147,7 +149,7 @@ class ClassYearEndController extends Controller
                 app(AuditTrail::class)->record('tenant',
                     $before === null ? 'academic.final_result.confirmed' : 'academic.final_result.corrected',
                     StudentFinalResult::class, $record->id,
-                    $before, $record->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash']));
+                    $before, $record->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash', 'assessment_needs_review']));
                 $changed++;
             }
 
@@ -167,6 +169,7 @@ class ClassYearEndController extends Controller
         $payload = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']]);
 
         DB::connection('tenant')->transaction(function () use ($request, $class, $results, $payload): void {
+            SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
             SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
             $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
             if ($closure->closed_at !== null) {
@@ -177,7 +180,7 @@ class ClassYearEndController extends Controller
                 throw ValidationException::withMessages(['reason' => 'Feche todos os quatro bimestres ou três trimestres antes de encerrar a turma.']);
             }
             if ($data['records']->contains(fn (array $row): bool => $row['enrollment']->status === 'active' && $row['needsReview'])) {
-                throw ValidationException::withMessages(['reason' => 'Revise individualmente os resultados após a alteração da política de avaliação.']);
+                throw ValidationException::withMessages(['reason' => 'Revise individualmente os resultados após alterações de notas, recuperação ou política de avaliação.']);
             }
             $activeIds = $data['records']->filter(fn (array $row): bool => $row['enrollment']->status === 'active')
                 ->pluck('enrollment.id');

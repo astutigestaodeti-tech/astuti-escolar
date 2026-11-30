@@ -22,6 +22,8 @@ use App\Models\Tenant\DescriptiveAssessment;
 use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\LessonRecord;
+use App\Models\Tenant\ReportCardPublication;
+use App\Models\Tenant\ReportCardSnapshot;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
@@ -187,6 +189,120 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             'weights' => ['1', '3', '1', '1'], 'rounding' => 'half',
             'instruments' => '0', ...$changes,
         ];
+    }
+
+    public function test_tela_publicacoes_abre_sem_politica_nem_periodo_fechado(): void
+    {
+        $this->login('school_director');
+        $url = $this->diaryUrl().'/publicacoes-boletim';
+        $this->withoutExceptionHandling();
+        $this->get($url)->assertOk()->assertSee('Ainda não publicado.')->assertDontSee('Publicar boletins da turma');
+        $this->withExceptionHandling();
+        $this->postJson($url, ['periodo' => $this->periodId(), 'version' => '0'])
+            ->assertUnprocessable()->assertJsonValidationErrors('periodo');
+    }
+
+    public function test_publicacao_congela_periodo_e_correcao_preserva_versoes_e_decisao(): void
+    {
+        $period = $this->periodId();
+        $component = $this->componentId();
+        $url = $this->diaryUrl().'/publicacoes-boletim';
+        $report = $this->reportUrl($this->studentId);
+        $payload = ['periodo' => $period, 'version' => '0'];
+        $this->tenant(fn () => SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]));
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload([
+            'form' => 'numeric_opinion', 'parallel_recovery' => '1', 'formula' => 'arithmetic', 'rounding' => 'none',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($url, $payload)->assertForbidden();
+        $director = $this->login('school_director');
+        $this->post($this->gradeUrl(), $this->payload())->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($this->gradeUrl(), [...$this->payload(), 'periodo' => $this->periodId(2)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($report)->assertOk()->assertSee('Prévia (não publicada)');
+        $this->postJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors('periodo');
+        $this->login('municipal_manager', []);
+        $this->post('/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos/'.$period.'/fechar', ['reason' => 'Fechamento fictício'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->login('school_secretary');
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->login('school_coordinator');
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->login('teacher');
+        $this->get($report)->assertForbidden();
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->travel(16)->minutes();
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->travel(16)->minutes();
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($report)->assertOk()->assertSee('Boletim publicado · versão 1')->assertSee('Versão vigente');
+        $old = $this->tenant(function () use ($director, $component): array {
+            $publication = ReportCardPublication::query()->sole();
+            $this->assertSame($director->id, $publication->published_by);
+            $this->assertNotNull($publication->sealed_at);
+            $this->assertSame(2, $publication->snapshots()->count());
+            $snapshot = $publication->snapshots()->where('student_enrollment_id', $this->enrollmentId)->sole()->content;
+            $this->assertCount(1, $snapshot['periods']);
+            $this->assertSame(['8,50'], collect($snapshot['rows'])->firstWhere('component', CurricularComponent::query()->findOrFail($component)->name)['marks']);
+            $this->assertArrayNotHasKey('cpf', $snapshot);
+            $this->assertArrayNotHasKey('birth_date', $snapshot);
+            $this->assertArrayNotHasKey('student_id', $snapshot);
+            $this->assertArrayNotHasKey('content', AuditLog::query()->where('action', 'academic.report_card.published')->sole()->after);
+
+            return $snapshot;
+        });
+        $resultUrl = $this->diaryUrl().'/resultado-final';
+        $this->post($resultUrl.'/confirmar', ['all' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $before = $this->tenant(fn (): array => StudentFinalResult::query()->where('student_enrollment_id', $this->enrollmentId)->sole()->only(['result', 'confirmed_at', 'confirmed_by']));
+        $this->post($this->gradeUrl().'/corrigir', [
+            ...$this->payload([$this->enrollmentId => ['grade' => '9,0', 'absences' => '2']]),
+            'reason' => 'Correção fictícia da nota',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($before, $period, $component): void {
+            $grade = GradeEntry::query()->where('student_enrollment_id', $this->enrollmentId)
+                ->where('academic_period_id', $period)->where('curricular_component_id', $component)->sole();
+            $this->assertSame('9.0', $grade->grade);
+            $result = StudentFinalResult::query()->where('student_enrollment_id', $this->enrollmentId)->sole();
+            $this->assertTrue($result->assessment_needs_review);
+            $this->assertEquals($before, $result->only(['result', 'confirmed_at', 'confirmed_by']));
+            $this->assertFalse(StudentFinalResult::query()->where('student_enrollment_id', $this->secondEnrollmentId)->sole()->assessment_needs_review);
+            $class = SchoolClass::query()->findOrFail($this->classId);
+            $row = app(YearEndResults::class)->forClass($class)['records']->firstWhere('enrollment.id', $this->enrollmentId);
+            $this->assertTrue($row['needsReview']);
+        });
+        $this->get($resultUrl)->assertOk()->assertSee('A revisar: notas, recuperação ou política alteradas');
+        $this->get($report)->assertOk()->assertSee('8,50')->assertDontSee('9,00');
+        $this->get($report.'?periodo='.$period.'&previa=1')->assertOk()->assertSee('9,00')->assertSee('Prévia (não publicada)');
+        $this->postJson($url, [...$payload, 'version' => '1'])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->post($url, [...$payload, 'version' => '1', 'reason' => 'Correção fictícia publicada'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($report)->assertOk()->assertSee('Boletim publicado · versão 2')->assertSee('9,00');
+        $this->get($report.'?periodo='.$period.'&versao=1')->assertOk()->assertSee('Versão substituída')->assertSee('8,50');
+        $this->postJson($url, [...$payload, 'version' => '1', 'reason' => 'Versão antiga repetida'])->assertUnprocessable()->assertJsonValidationErrors('version');
+        $this->tenant(function () use ($old): void {
+            $snapshot = ReportCardPublication::query()->where('version', 1)->sole()->snapshots()->where('student_enrollment_id', $this->enrollmentId)->sole();
+            $this->assertSame($old, $snapshot->content);
+            $this->assertSame(4, ReportCardSnapshot::query()->count());
+        });
+        $decision = $this->tenant(fn (): string => StudentFinalResult::query()->where('student_enrollment_id', $this->enrollmentId)->sole()->result);
+        $this->post($resultUrl.'/confirmar', ['enrollment' => $this->enrollmentId, 'result' => $decision, 'reason' => 'Conferência individual fictícia'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertFalse($this->tenant(fn (): bool => StudentFinalResult::query()->where('student_enrollment_id', $this->enrollmentId)->sole()->assessment_needs_review));
+        $policyId = $this->tenant(fn (): string => AssessmentPolicy::query()->where('stage_group', 'early')->sole()->id);
+        $this->post($this->gradeUrl().'/complementares', [
+            'periodo' => $period, 'componente' => $component, 'matricula' => $this->enrollmentId, 'policy_id' => $policyId,
+            'data' => '2027-04-10', 'kind' => 'parallel', 'grade' => '10,00', 'revision' => '0', 'motivo' => 'Recuperação fictícia após conferência',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertTrue($this->tenant(fn (): bool => StudentFinalResult::query()->where('student_enrollment_id', $this->enrollmentId)->sole()->assessment_needs_review));
+        $this->get($report)->assertOk()->assertSee('Boletim publicado · versão 2')->assertSee('9,00');
+
+        $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->get($report.'?periodo='.$period.'&versao=1')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($url)->assertForbidden();
+        $this->login('school_director', [self::ESCOLA_A2]);
+        $this->get($report.'?periodo='.$period.'&versao=1')->assertForbidden();
+        $this->postJson($url, [...$payload, 'version' => '2', 'reason' => 'Tentativa fora do escopo'])->assertForbidden();
+        $this->assertSame(2, $this->tenant(fn (): int => ReportCardPublication::query()->count()));
     }
 
     public function test_parecer_autoria_revisao_escopo_e_boletim_por_etapa(): void

@@ -41,6 +41,7 @@ use App\Http\Controllers\OfflineDiaryManagementController;
 use App\Http\Controllers\PedagogicalPanelController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
+use App\Http\Controllers\ReportCardPublicationController;
 use App\Http\Controllers\SchoolAbsenceAlertsController;
 use App\Http\Controllers\SchoolAttendanceController;
 use App\Http\Controllers\SchoolCalendarController;
@@ -333,6 +334,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/turmas/{turma}/renovacao', [EnrollmentRenewalController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.classes.renewal.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/publicacoes-boletim', [ReportCardPublicationController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.report-publications.index');
+    Route::post('/escolas/{escola}/turmas/{turma}/publicacoes-boletim', [ReportCardPublicationController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.classes.report-publications.store');
     Route::get('/escolas/{escola}/turmas/{turma}/resultado-final', [ClassYearEndController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.year-end.index');
     Route::post('/escolas/{escola}/turmas/{turma}/resultado-final/confirmar', [ClassYearEndController::class, 'confirm'])

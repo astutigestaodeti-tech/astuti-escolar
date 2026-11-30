@@ -176,7 +176,7 @@ class YearEndResults
                 'policy' => $policy,
                 'policy_id' => $policyId,
                 'input_hash' => $inputHash,
-                'needsReview' => $record !== null && ($record->assessment_policy_id !== $policyId || $record->assessment_input_hash !== $inputHash),
+                'needsReview' => $record !== null && ($record->assessment_needs_review || $record->assessment_policy_id !== $policyId || $record->assessment_input_hash !== $inputHash),
                 'infant' => $infantEntry,
                 'averages' => $averages,
                 'frequency' => $frequency,

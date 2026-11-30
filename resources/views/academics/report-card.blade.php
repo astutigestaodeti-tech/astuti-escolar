@@ -30,11 +30,12 @@
         </div>
     </div>
 
+    @include('academics.partials.report-publication-navigation')
     <section class="folha boletim-folha" aria-labelledby="titulo-boletim">
         <div class="folha-corpo so-impressao"><x-documento.timbre :municipality="$municipality" :school-name="$school->name" :school-inep="$school->inep_code" /></div>
         <div class="folha-cabecalho">
             <div><span class="contexto so-tela">Secretaria Municipal de Educação</span>
-                <h2 id="titulo-boletim">Boletim parcial do ano letivo {{ $enrollment->schoolYear->year }}</h2>
+                <h2 id="titulo-boletim">Prévia (não publicada) · Boletim parcial do ano letivo {{ $enrollment->schoolYear->year }}</h2>
                 <p class="so-tela">{{ $municipality->legal_name }}. {{ $school->name }}.</p>
             </div>
         </div>
@@ -132,7 +133,7 @@
                     <p>Todos os períodos avaliativos foram fechados. A situação oficial da matrícula depende das etapas posteriores de avaliação.</p>
                 @endif
             </div>
-            <p class="boletim-rodape">Documento de acompanhamento escolar, emitido em {{ today()->format('d/m/Y') }}. Uso interno e da família.</p>
+            <p class="boletim-rodape">Prévia não publicada, emitida em {{ today()->format('d/m/Y') }}. Uso interno e da família.</p>
         </div>
         <div class="folha-corpo so-impressao"><x-documento.rodape :municipality="$municipality" :school="$school" /></div>
     </section>
