@@ -382,11 +382,14 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(2, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
         $conflict = $this->offlinePayload($device, 1);
         $before = $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]);
-        $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2);
+        $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2)->assertJsonMissingPath('review_marks');
         $this->sync($device, $conflict)->assertConflict()->assertExactJson($result->json());
         $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]));
         $bad = $this->offlinePayload($device, 2);
         $bad['presencas'][$this->students[0]]['observacao'] = 'Não pode entrar no endpoint';
+        $this->sync($device, $bad)->assertUnprocessable();
+        $bad = $this->offlinePayload($device, 2);
+        $bad['presencas']['Texto fictício não permitido'] = ['situacao' => 'present'];
         $this->sync($device, $bad)->assertUnprocessable();
         $this->tenant(function () use ($payload, $device, $note, $conflict): void {
             $this->assertSame(2, AttendanceOperation::query()->count());
@@ -442,7 +445,8 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->post($this->url(), $this->payload('2027-04-15'))->assertSessionHasErrors('data');
         $next = $this->offlinePayload($device);
         $this->tenant(fn () => ClassTeacherAssignment::query()->update(['ends_on' => '2027-04-15']));
-        $this->sync($device, $next)->assertForbidden()->assertJsonPath('status', 'refused');
+        $this->sync($device, $next)->assertForbidden()->assertJsonPath('status', 'refused')->assertJsonMissingPath('review_marks');
+        $this->assertNull($this->tenant(fn () => AttendanceOperation::query()->findOrFail($next['operation_id'])->review_marks));
         $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->count()));
         $this->tenant(fn () => ClassTeacherAssignment::query()->update(['starts_on' => today()->toDateString(), 'ends_on' => null]));
         $past = $payload;
@@ -612,6 +616,16 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->getJson($this->url().'/lista-offline?device_id='.$other['device']['id'], ['X-Astuti-Device-Key' => $other['device_key']])->assertForbidden();
         $this->login('school_director');
         $this->getJson($url, $headers)->assertForbidden();
+    }
+
+    public function test_lista_offline_exige_segundo_fator_e_retorna_json_sem_accept(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $this->travel(13)->hours();
+        $url = $this->url().'/lista-offline?device_id='.$device['device']['id'];
+        $this->get($url, ['X-Astuti-Device-Key' => $device['device_key']])->assertForbidden()
+            ->assertJsonStructure(['message']);
     }
 
     public function test_offline_matriculas_na_data_da_aula_e_divergencia_em_conferencia(): void

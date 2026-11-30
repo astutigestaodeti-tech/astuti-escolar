@@ -17,6 +17,8 @@ class AttendanceOperation extends TenantModel
         'known_version', 'declared_at', 'received_at', 'result_version', 'result_code', 'http_status', 'review_marks',
     ];
 
+    protected $hidden = ['review_marks'];
+
     protected function casts(): array
     {
         return [

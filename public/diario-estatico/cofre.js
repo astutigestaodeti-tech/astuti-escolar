@@ -170,7 +170,8 @@ export function todayIn(timezone, now = new Date()) {
 export function createOperation(state, roster, marks, now = new Date()) {
     const date = todayIn(roster.timezone, now);
     const day = roster.days.find(item => item.date === date);
-    if (now.getTime() >= Date.parse(state.device.validUntil) || now.getTime() >= Date.parse(roster.valid_until) ||
+    if (!Number.isFinite(now.getTime()) || !Number.isFinite(Date.parse(state.device.validUntil)) || !Number.isFinite(Date.parse(roster.valid_until)) ||
+        now.getTime() >= Date.parse(state.device.validUntil) || now.getTime() >= Date.parse(roster.valid_until) ||
         !day?.school_day || day.closed || !day.students.length) throw new Error('Chamada indisponível nesta data ou autorização vencida.');
     if (state.queue.concat(state.receipts).some(op => op.classId === roster.class.id && op.date === date)) {
         throw new Error('Já existe uma operação desta turma e data. Confira a fila ou use a chamada online.');
@@ -186,9 +187,11 @@ export function createOperation(state, roster, marks, now = new Date()) {
     }};
 }
 
-export function acceptReceipt(state, operation, receipt) {
-    if (receipt?.operation_id !== operation.payload.operation_id ||
-        !['applied', 'review', 'refused'].includes(receipt.status) || typeof receipt.result_code !== 'string') return null;
+export function acceptReceipt(state, operation, receipt, httpStatus) {
+    const expected = {applied: [200], review: [409], refused: [403, 404, 422]};
+    if (receipt?.operation_id !== operation.payload.operation_id || !Object.hasOwn(expected, receipt.status) ||
+        !expected[receipt.status].includes(httpStatus) || typeof receipt.result_code !== 'string' ||
+        !(receipt.result_version === null || Number.isInteger(receipt.result_version))) return null;
     return {...state, queue: state.queue.filter(item => item.payload.operation_id !== receipt.operation_id),
         receipts: [...state.receipts, {classId: operation.classId, schoolId: operation.schoolId,
             date: operation.date, id: receipt.operation_id, status: receipt.status, code: receipt.result_code, version: receipt.result_version}]};

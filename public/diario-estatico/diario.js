@@ -32,7 +32,7 @@ function button(text, action, disabled = false) {
 }
 const formatDate = value => value ? new Date(value).toLocaleString('pt-BR') : 'Ainda não sincronizado';
 const pending = () => meta?.pending ?? 0;
-const expired = state => Date.now() >= Date.parse(state.device.validUntil);
+const expired = state => !Number.isFinite(Date.parse(state.device.validUntil)) || Date.now() >= Date.parse(state.device.validUntil);
 const receiptLabels = {applied: 'Aplicada', review: 'Entregue para conferência', refused: 'Recusada'};
 const reasonLabels = {
     recorded: 'Chamada registrada.',
@@ -146,6 +146,10 @@ function render() {
             pin.value = '';
             const result = await vault.unlock(value, owner);
             if (result === 'ok') {
+                if (expired(vault.state) && (!isOnlinePage || !navigator.onLine)) {
+                    lock('Autorização vencida. Entre no diário com internet para verificar as pendências.');
+                    return;
+                }
                 idle.touch();
                 notice = 'Aparelho desbloqueado.';
                 if (isOnlinePage && navigator.onLine) await checkDevice();
@@ -169,6 +173,7 @@ function render() {
     if (isExpired) root.append(el('p', 'Autorização vencida. Não é possível fazer novas chamadas. Conecte-se para verificar a situação das pendências.'));
     root.append(button('Bloquear aparelho', () => lock('Aparelho bloqueado.'), busy));
     if (state.queue.length) {
+        root.append(el('p', 'Se a sessão vencer, entre novamente, confirme o segundo fator e toque em Sincronizar pendências.'));
         root.append(button(isOnlinePage ? 'Sincronizar pendências' : 'Entrar para sincronizar', () => {
             if (!isOnlinePage) navigate(home);
             else run(sync);
@@ -264,9 +269,7 @@ async function sync() {
         const result = await request(endpoint, {method: 'POST', headers: {'X-Astuti-Device-Key': state.device.key},
             body: JSON.stringify(operation.payload)});
         if (!result || !vault.state) return;
-        const expected = {applied: [200], review: [409], refused: [403, 404, 422]};
-        const next = expected[result.json?.status]?.includes(result.response.status)
-            ? acceptReceipt(state, operation, result.json) : null;
+        const next = acceptReceipt(state, operation, result.json, result.response.status);
         if (!next) {
             if (result.response.status === 403) {
                 // Sem recibo não é possível distinguir 2FA de autorização
@@ -370,6 +373,7 @@ function persistence(requestPermission = false) {
 }
 function networkStatus() {
     if (panel) byId('diario-rede').textContent = navigator.onLine ? 'Conexão disponível.' : 'Sem conexão. Use as turmas já baixadas.';
+    if (!navigator.onLine && vault?.state && expired(vault.state)) lock('Autorização vencida. Reconecte-se para verificar as pendências.');
     updateControls();
     // Não renderiza novamente a chamada em andamento, nem envia automaticamente.
     const syncButton = [...(root?.querySelectorAll('button') ?? [])].find(node =>
@@ -393,7 +397,13 @@ function onlineSetup() {
             if (result.response.status === 403) { authentication(403); return; }
             if (!result.response.ok || typeof result.json?.device_key !== 'string') throw new Error('Habilitação inválida.');
             const device = result.json.device;
-            await vault.initialize(owner, {id: device.id, key: result.json.device_key, validUntil: device.offline_valid_until}, pin);
+            try {
+                await vault.initialize(owner, {id: device.id, key: result.json.device_key, validUntil: device.offline_valid_until}, pin);
+            } catch {
+                notice = 'O servidor habilitou o aparelho, mas não foi possível gravar o cofre. Revogue o aparelho na lista e tente novamente.';
+                await loadDevices();
+                return;
+            }
             form.reset();
             idle.touch();
             notice = 'Aparelho habilitado. A chave foi guardada somente cifrada.';
