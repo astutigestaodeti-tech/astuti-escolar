@@ -50,7 +50,9 @@
     </section>
     <section class="folha" aria-labelledby="diario-offline-titulo">
         <div class="folha-cabecalho"><div><h2 id="diario-offline-titulo">Chamada offline</h2></div></div>
-        <div class="folha-corpo" id="diario-offline" data-owner="{{ auth()->id() }}"></div>
+        <div class="folha-corpo" id="diario-offline" data-owner="{{ auth()->id() }}">
+            <p>Desbloqueie o aparelho para ver as turmas baixadas.</p>
+        </div>
     </section>
     <section class="folha" id="diario-aparelhos" aria-labelledby="diario-aparelhos-titulo"
         data-endpoint="{{ route('diary.devices.index', $params, absolute: false) }}"

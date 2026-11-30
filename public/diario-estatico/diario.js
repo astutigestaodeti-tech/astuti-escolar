@@ -390,8 +390,10 @@ function onlineSetup() {
         form.elements.pin.value = '';
         form.elements.pin_confirmation.value = '';
         if (!validPin(pin) || pin !== confirmation) { notice = 'Os PINs devem coincidir e conter seis dígitos.'; render(); return; }
+        // A permissão de persistência pode depender de uma decisão do navegador.
+        // Não bloqueie a habilitação nem a gravação do cofre aguardando essa resposta.
+        void persistence(true);
         run(async () => {
-            await persistence(true);
             const result = await request(panel.dataset.endpoint, {method: 'POST', body: JSON.stringify({name})});
             if (!result) return;
             if (result.response.status === 403) { authentication(403); return; }
