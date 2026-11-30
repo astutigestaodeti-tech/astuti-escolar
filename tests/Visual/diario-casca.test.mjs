@@ -9,6 +9,7 @@ const files = {
     '/diario-estatico/sem-conexao.html': 'text/html',
     '/diario-estatico/diario.css': 'text/css',
     '/diario-estatico/diario.js': 'application/javascript',
+    '/diario-estatico/cofre.js': 'application/javascript',
     '/diario-estatico/icone-192.png': 'image/png',
     '/diario-estatico/icone-512.png': 'image/png',
 };
@@ -50,7 +51,7 @@ function harness({script = source, badMime = false, privateResponse = false, red
     return {install, request, entries, calls, offline: () => { fail = true; }};
 }
 
-test('precache fechado somente dos cinco arquivos estáticos sem credenciais', async () => {
+test('precache fechado somente dos seis arquivos estáticos sem credenciais', async () => {
     const sw = harness();
     await sw.install();
     assert.deepEqual([...sw.entries.keys()].sort(), Object.keys(files).map(path => origin + path).sort());
@@ -102,12 +103,13 @@ test('API, POST, outras páginas autenticadas e queries não entram no cache', a
     assert.equal(sw.entries.size, size);
 });
 
-test('casca e cliente não persistem chave, fila ou dados de estudantes', () => {
+test('casca estática não contém dados e cliente não usa armazenamento em texto aberto', () => {
     const html = readFileSync(new URL('../../public/diario-estatico/sem-conexao.html', import.meta.url), 'utf8');
     const js = readFileSync(new URL('../../public/diario-estatico/diario.js', import.meta.url), 'utf8');
     assert.doesNotMatch(html, /\/m\/|csrf|presencas|student_id|<script(?![^>]*src=)[^>]*>/i);
     assert.match(html, /script-src 'self'/);
     assert.doesNotMatch(js, /(?:localStorage|sessionStorage|indexedDB)\s*[.\[]/i);
     assert.match(js, /credentials: 'same-origin', cache: 'no-store'/);
-    assert.match(js, /keyValue\.textContent = ''/);
+    assert.doesNotMatch(js, /keyValue\.textContent/);
+    assert.match(js, /from '\.\/cofre\.js'/);
 });
