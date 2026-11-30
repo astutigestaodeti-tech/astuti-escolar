@@ -94,6 +94,8 @@ Route::get('/verificar', [PublicDocumentVerificationController::class, 'form'])
     ->middleware('throttle:20,1')->name('documents.verify.form');
 Route::get('/verificar/{codigo}', PublicDocumentVerificationController::class)
     ->middleware('throttle:20,1')->name('documents.verify');
+Route::post('/verificar/{codigo}', PublicDocumentVerificationController::class)
+    ->middleware('throttle:20,1')->name('documents.verify.hash');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -458,6 +460,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/alunos/{aluno}/historico-escolar/documentos/{documento}', [SchoolTranscriptController::class, 'show'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')
         ->name('school.students.transcripts.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/documentos/{documento}/retificar', [SchoolTranscriptController::class, 'issue'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.students.transcripts.rectify');
     Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/documentos/{documento}/revogar', [SchoolTranscriptController::class, 'revoke'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)

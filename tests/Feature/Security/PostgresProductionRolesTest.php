@@ -140,6 +140,10 @@ class PostgresProductionRolesTest extends TestCase
         $this->assertDenied($appTenant, 'TRUNCATE TABLE curriculum_matrices');
         $this->assertDenied($appTenant, 'ALTER TABLE curriculum_matrices DISABLE TRIGGER ALL');
 
+        $this->assertDenied($appTenant, 'DELETE FROM issued_documents WHERE false');
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE issued_documents');
+        $this->assertDenied($appTenant, 'ALTER TABLE issued_documents DISABLE TRIGGER ALL');
+
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
             $exists = $appPlatform->query("SELECT to_regclass('public.{$table}')")->fetchColumn();

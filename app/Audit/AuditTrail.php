@@ -117,7 +117,7 @@ class AuditTrail
         SchoolCensus::class => ['school_id', 'changed_fields'],
         SchoolInfrastructureCensus::class => ['school_id', 'census_year', 'changed_fields'],
         StudentPriorSchoolYear::class => ['id', 'student_id', 'school_year', 'revision_number', 'source_identified', 'confirmed', 'grades_changed', 'deleted_at', 'deleted_by'],
-        IssuedDocument::class => ['id', 'student_id', 'school_id', 'enrollment_id', 'issued_by', 'issued_at', 'verification_code', 'revoked_at', 'revoked_by', 'revoke_reason'],
+        IssuedDocument::class => ['id', 'student_id', 'school_id', 'enrollment_id', 'issued_by', 'issued_at', 'verification_code', 'revoked_at', 'revoked_by', 'revoke_reason', 'transcript_version', 'previous_transcript_id', 'reason_changed'],
         StudentGuardian::class => ['id', 'student_id', 'guardian_id', 'relationship', 'is_legal_guardian', 'is_primary_contact', 'motivo'],
         StudentHealthProfile::class => ['student_id', 'blood_type', 'informed_by', 'informed_on'],
         StudentHealthAlert::class => ['id', 'student_id', 'kind', 'severity', 'alert_text', 'care_instructions', 'motivo'],

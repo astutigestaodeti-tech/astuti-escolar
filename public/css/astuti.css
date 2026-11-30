@@ -925,6 +925,9 @@ select.entrada{cursor:pointer}
 .calendario-formulario .calendario-abrangencia{flex-basis:210px;min-width:210px}
 .verificacao-form{margin-top:20px;padding-top:16px;border-top:1px solid var(--pauta)}
 .verificacao-form-linha{display:flex;gap:10px;flex-wrap:wrap}
+.verificacao-form-hash{display:grid;gap:12px;min-width:0}
+.verificacao-form-hash .entrada{width:100%;min-width:0}
+.verificacao-form-hash .botao{justify-self:start;max-width:100%;white-space:normal}
 .verificacao-form-linha .entrada{flex:1;min-width:180px;text-transform:uppercase;letter-spacing:.08em}
 
 /* Ficha do aluno: duas colunas independentes, sem buracos quando a lateral cresce. */

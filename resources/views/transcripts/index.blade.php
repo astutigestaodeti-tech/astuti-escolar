@@ -164,6 +164,7 @@
                 @else
                     <form method="POST" action="{{ route('school.students.transcripts.issue', $params) }}">
                         @csrf
+                        <input type="hidden" name="operation_id" value="{{ old('operation_id', (string) \Illuminate\Support\Str::uuid()) }}">
                         <label class="rotulo" for="observacoes-historico">Observações adicionais (opcional)
                             <textarea class="entrada" id="observacoes-historico" name="observations" rows="3" maxlength="2000">{{ old('observations') }}</textarea>
                         </label>
@@ -181,12 +182,12 @@
 
     <section class="folha historico-secao" aria-labelledby="titulo-historicos-emitidos">
         <div class="folha-cabecalho"><div><h2 id="titulo-historicos-emitidos">Históricos emitidos</h2>
-            <p>Vias anteriores preservadas, incluindo documentos revogados.</p></div></div>
+            <p>Vias anteriores preservadas, incluindo documentos substituídos e revogados.</p></div></div>
         <div class="folha-corpo">
             @forelse ($documents as $document)
                 <div class="historico-documento">
                     <div><strong>Histórico de {{ $document->issued_at->format('d/m/Y H:i') }}</strong>
-                        <small>{{ $document->revoked_at ? 'Revogado' : 'Válido' }}</small></div>
+                        <small>Versão {{ $document->versionNumber() }} · {{ $document->transcriptStatus() }}</small></div>
                     <a class="botao secundario" href="{{ route('school.students.transcripts.show', [...$params, 'documento' => $document->id]) }}">Visualizar via emitida</a>
                 </div>
             @empty

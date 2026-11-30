@@ -3,6 +3,8 @@
 namespace App\Models\Tenant;
 
 use App\Documents\SchoolDeclarationSnapshot;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class IssuedDocument extends TenantModel
 {
@@ -20,6 +22,7 @@ class IssuedDocument extends TenantModel
         'issued_by', 'issued_at', 'purpose', 'revoked_at', 'revoked_by', 'revoke_reason',
         'snapshot_student_name', 'snapshot_school_name', 'snapshot_municipality_name',
         'snapshot_school_year', 'snapshot_stage', 'snapshot_class_name', 'snapshot_shift',
+        'transcript_version', 'previous_transcript_id', 'transcript_revision_reason', 'transcript_operation_id',
         'transcript_snapshot', 'transcript_sha256', 'active_search_case_id', 'referral_snapshot', 'declaration_snapshot',
     ];
 
@@ -29,9 +32,30 @@ class IssuedDocument extends TenantModel
             'issued_at' => 'datetime',
             'revoked_at' => 'datetime',
             'snapshot_school_year' => 'integer',
+            'transcript_version' => 'integer',
             'transcript_snapshot' => 'array',
             'referral_snapshot' => 'array',
             'declaration_snapshot' => 'array',
         ];
+    }
+
+    public function versionNumber(): int
+    {
+        return $this->transcript_version ?? 1;
+    }
+
+    public function predecessor(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'previous_transcript_id');
+    }
+
+    public function successor(): HasOne
+    {
+        return $this->hasOne(self::class, 'previous_transcript_id');
+    }
+
+    public function transcriptStatus(): string
+    {
+        return $this->revoked_at !== null ? 'Revogado' : ($this->successor !== null ? 'Substituído' : 'Válido');
     }
 }
