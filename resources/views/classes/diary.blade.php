@@ -52,6 +52,7 @@
                     <p class="nota">Registros em datas fora dos dias previstos neste período: {{ $data['outsideAttendance'] }} chamada(s){{ $viewContent ? ', '.$data['outsideContent'].' dia(s) com conteúdo' : '' }}. Não entram nos totais acima.</p>
                 @endif
                 <nav class="diario-atalhos" aria-label="Atalhos do diário">
+                    <a class="botao" href="{{ route('school.classes.diary.report', [...$params, 'periodo' => $period->id]) }}">Relatório A4 do diário</a>
                     @if ($inSelectedPeriod)
                         <a class="botao secundario" href="{{ route('school.classes.attendance.index', [...$params, 'data' => today()->toDateString()]) }}">{{ $canAttendance ? 'Registrar ou corrigir chamada de hoje' : 'Consultar chamada de hoje' }}</a>
                         @if ($viewContent)
@@ -77,13 +78,15 @@
                 <table class="diario-tabela">
                     <caption class="sr-only">Chamada, @if ($viewContent) conteúdo, @endif situação por dia letivo</caption>
                     <thead><tr><th scope="col">Data</th><th scope="col">Chamada</th>@if ($viewContent)<th scope="col">Conteúdo registrado</th>@endif<th scope="col">Situação</th></tr></thead>
-                    <tbody>
-                        @forelse ($data['rows'] as $row)
+                    @forelse (collect($data['rows'])->groupBy(fn ($row) => substr($row['date'], 0, 7)) as $month => $rows)
+                        <tbody>
+                        <tr class="diario-mes"><th scope="rowgroup" colspan="{{ $viewContent ? 4 : 3 }}">{{ ucfirst(\Illuminate\Support\Carbon::parse($month.'-01')->locale('pt_BR')->translatedFormat('F Y')) }}</th></tr>
+                        @foreach ($rows as $row)
                             <tr data-dia="{{ $row['date'] }}">
                                 <th scope="row">
                                     @if ($row['future']) {{ $row['label'] }} @else <a href="{{ route('school.classes.attendance.index', [...$params, 'data' => $row['date']]) }}" aria-label="Consultar dia {{ $row['label'] }}">{{ $row['label'] }}</a> @endif
                                 </th>
-                                <td>@if ($row['attendance']) Feita: {{ $row['present'] }} presentes, {{ $row['absent'] }} faltas @else Não registrada @endif</td>
+                                <td>@if ($row['attendance']) Feita: {{ $row['present'] }} {{ $row['present'] === 1 ? 'presente' : 'presentes' }}, {{ $row['absent'] }} {{ $row['absent'] === 1 ? 'falta' : 'faltas' }} @else Não registrada @endif</td>
                                 @if ($viewContent)
                                     <td>
                                         @if ($row['content'])
@@ -93,12 +96,19 @@
                                         @endif
                                     </td>
                                 @endif
-                                <td>{{ $row['status'] }}</td>
+                                <td>
+                                    @if ($row['status'] === 'Pendente')
+                                        <strong class="diario-pendente"><span aria-hidden="true">!</span> Pendente</strong>
+                                    @else
+                                        {{ $row['status'] }}
+                                    @endif
+                                </td>
                             </tr>
-                        @empty
-                            <tr><td colspan="{{ $viewContent ? 4 : 3 }}">Nenhum dia letivo previsto neste período.</td></tr>
-                        @endforelse
-                    </tbody>
+                        @endforeach
+                        </tbody>
+                    @empty
+                        <tbody><tr><td colspan="{{ $viewContent ? 4 : 3 }}">Nenhum dia letivo previsto neste período.</td></tr></tbody>
+                    @endforelse
                 </table>
             </div>
         </section>

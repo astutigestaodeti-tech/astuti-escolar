@@ -3,6 +3,7 @@
 namespace Tests\Feature\Academics;
 
 use App\Academics\ClassDiary;
+use App\Academics\ClassDiaryReport;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\AttendanceMark;
@@ -901,7 +902,7 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $before = $this->diarySnapshot();
         $response = $this->get($url)->assertOk()->assertSee('Diário da turma')->assertSee('Registrar ou corrigir chamada de hoje')->assertSee('Registrar ou corrigir conteúdo de hoje')
             ->assertSee('Lançar notas do período')->assertSee('Relatório de conteúdos')
-            ->assertSee('1 presentes, 1 faltas')->assertDontSee('Alice Estudante Fictícia')
+            ->assertSee('1 presente, 1 falta')->assertSee('diario-pendente')->assertSee('Fevereiro 2027')->assertSee('Relatório A4 do diário')->assertDontSee('Alice Estudante Fictícia')
             ->assertDontSee('Observação fictícia privada')->assertDontSee('Texto fictício privado do conteúdo');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
@@ -998,6 +999,106 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             $this->assertSame(1, $row['present']);
             $this->assertSame(24, $row['absent']);
             $this->assertArrayNotHasKey('content', $restricted['summary']);
+        });
+    }
+
+    public function test_relatorio_diario_frequencia_historica_privacidade_e_escopo(): void
+    {
+        $this->tenant(function (): void {
+            $link = StudentEnrollment::query()->findOrFail($this->secondEnrollmentId);
+            $link->fill(['started_at' => '2027-02-02', 'ended_at' => '2027-02-04', 'status' => 'transferred'])->save();
+            $second = $link->student_id;
+            foreach (['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05'] as $date) {
+                $this->addDiaryDay($date, [$this->studentId, $second], $date === '2027-02-02');
+            }
+            $mark = AttendanceMark::query()->where('student_id', $second)->whereHas('session', fn ($query) => $query->whereDate('attendance_date', '2027-02-03'))->sole();
+            $mark->update(['status' => 'absent']);
+            $mark = AttendanceMark::query()->where('student_id', $second)->whereHas('session', fn ($query) => $query->whereDate('attendance_date', '2027-02-04'))->sole();
+            $mark->update(['status' => 'present']);
+            LessonRecord::query()->where('school_class_id', $this->classId)->firstOrFail()->update([
+                'bncc_codes' => ['EF03MA01'], 'activity' => 'Atividade privada fictícia', 'correction_reason' => 'Motivo privado fictício',
+            ]);
+            Student::query()->findOrFail($second)->forceFill(['photo_path' => 'fotos/privada-ficticia.jpg'])->save();
+        });
+        $url = $this->diaryUrl().'/diario/relatorio?periodo='.$this->periodId();
+        $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $before = $this->diarySnapshot();
+        $response = $this->get($url)->assertOk()->assertSee('Diário de classe')->assertSee('Frequência individual no período')
+            ->assertSee('Bruno Estudante Fictício')->assertSee('Conteúdos ministrados')->assertSee('EF03MA01')
+            ->assertSee('Assinatura do(a) professor(a)')->assertSee('Assinatura da direção')
+            ->assertDontSee('Observação fictícia privada')->assertDontSee('Atividade privada fictícia')
+            ->assertDontSee('Motivo privado fictício')->assertDontSee('privada-ficticia')->assertDontSee('Lançar notas');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $students = $response->viewData('data')['students']->keyBy('name');
+        $this->assertSame(['name' => 'Bruno Estudante Fictício', 'lessons' => 3, 'present' => 1, 'absent' => 1, 'justified' => 1, 'unmarked' => 0], $students['Bruno Estudante Fictício']);
+        $this->assertSame(5, $students['Alice Estudante Fictícia']['lessons']);
+        $this->assertSame(5, $students['Alice Estudante Fictícia']['present']);
+        $this->assertSame($before, $this->diarySnapshot());
+        foreach (['teacher', 'school_secretary', 'school_director', 'municipal_manager'] as $role) {
+            $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            $response = $this->get($url)->assertOk()->assertSee('Bruno Estudante Fictício');
+            if ($role === 'teacher') {
+                $response->assertDontSee('Conteúdos ministrados')->assertDontSee('EF03MA01')->assertDontSee('Texto fictício privado do conteúdo');
+                $this->assertArrayNotHasKey('lessons', $response->viewData('data'));
+                $this->assertArrayNotHasKey('content', $response->viewData('data')['summary']);
+            } else {
+                $response->assertSee('Conteúdos ministrados')->assertSee('EF03MA01');
+            }
+        }
+        $this->login('teacher', [self::ESCOLA_A2]);
+        $this->get($url)->assertForbidden();
+        $this->login('school_director');
+        $this->get($this->diaryUrl().'/diario/relatorio?periodo='.Str::uuid())->assertNotFound();
+        $this->tenant(function (): void {
+            AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->sole()->forceFill([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Período fictício fechado',
+            ])->save();
+            ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Ano fictício encerrado',
+            ])->save();
+        });
+        $this->get($url)->assertOk()->assertSee('Ano letivo encerrado')->assertSee('Período fechado');
+    }
+
+    public function test_relatorio_diario_consultas_fixadas_com_alunos_e_dias(): void
+    {
+        $this->tenant(function (): void {
+            $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
+            $period = AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->sole();
+            $service = app(ClassDiaryReport::class);
+            $this->addDiaryDay('2027-02-01', [$this->studentId]);
+            $db = DB::connection('tenant');
+            $db->enableQueryLog();
+            try {
+                $db->flushQueryLog();
+                $first = $service->forPeriod($class, $period, true, today());
+                $queries = count($db->getQueryLog());
+                $students = [$this->studentId];
+                for ($i = 0; $i < 24; $i++) {
+                    $student = Student::query()->create(['id' => Str::uuid()->toString(), 'full_name' => 'Estudante Fictício Adicional']);
+                    StudentEnrollment::query()->create([
+                        'id' => Str::uuid()->toString(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A1,
+                        'school_year_id' => $this->yearId, 'school_class_id' => $this->classId, 'status' => 'active',
+                    ]);
+                    $students[] = $student->id;
+                }
+                foreach (range(2, 26) as $day) {
+                    $this->addDiaryDay('2027-02-'.str_pad((string) $day, 2, '0', STR_PAD_LEFT), $students);
+                }
+                $db->flushQueryLog();
+                $second = $service->forPeriod($class, $period, true, today());
+                $this->assertSame($queries, count($db->getQueryLog()));
+                $db->flushQueryLog();
+                $restricted = $service->forPeriod($class, $period, false, today());
+                $this->assertFalse(collect($db->getQueryLog())->contains(fn (array $query): bool => str_contains($query['query'], 'lesson_records')));
+            } finally {
+                $db->disableQueryLog();
+            }
+            $this->assertCount(2, $first['students']);
+            $this->assertCount(26, $second['students']);
+            $this->assertSame(26, $second['sessions']);
+            $this->assertArrayNotHasKey('lessons', $restricted);
+            $this->assertSame(25, $second['students']->firstWhere('name', 'Estudante Fictício Adicional')['justified']);
         });
     }
 }
