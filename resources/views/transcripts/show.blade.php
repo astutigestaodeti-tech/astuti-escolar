@@ -68,7 +68,7 @@
                                 <td>
                                     @include('transcripts.segment-grades', ['year' => $year])
                                 </td>
-                                <td class="historico-numero">{{ $year['frequency'] === null ? '-' : number_format((float) $year['frequency'], 1, ',', '.').'%' }}</td>
+                                <td class="{{ isset($year['frequency_source']) ? 'historico-frequencia' : 'historico-numero' }}">@include('transcripts.frequency', ['year' => $year])</td>
                                 <td>{{ $year['result'] === 'acompanhado' ? 'Aprovado com acompanhamento' : ucfirst($year['result'] ?? ($year['situation'] ?? 'Não informado')) }}</td>
                             </tr>
                         @endforeach

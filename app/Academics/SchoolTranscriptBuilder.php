@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 class SchoolTranscriptBuilder
 {
     public function __construct(
-        private readonly ReportCard $reportCard,
+        private readonly TranscriptAcademicSources $sources,
         private readonly YearEndResults $results,
     ) {}
 
@@ -143,19 +143,6 @@ class SchoolTranscriptBuilder
         ];
     }
 
-    private function grades(StudentEnrollment $entry): array
-    {
-        $card = $this->reportCard->build($entry->school, $entry->schoolYear, $entry, false);
-        $grades = [];
-        foreach ($card['rows'] as $row) {
-            if ($row['mean'] !== null) {
-                $grades[$row['component']->name] = AssessmentCalculation::display($row['mean'], $card['policy'], true);
-            }
-        }
-
-        return $grades;
-    }
-
     /**
      * A escola anterior recebe apenas os próprios vínculos. Anos manuais,
      * sem escola registradora no schema legado, ficam com a escola emissora.
@@ -227,29 +214,57 @@ class SchoolTranscriptBuilder
                         || ! in_array($confirmed->result, ['aprovado', 'retido', 'acompanhado'], true)) {
                         $warnings[$year][] = 'Resultado anual sem fechamento confirmado ou a revisar: notas, recuperação ou política divergentes.';
                     } else {
+                        $row['result'] = $confirmed->result;
+                        $row['situation'] = 'Concluído';
                         foreach ($ordered as $index => $entry) {
-                            if ($entry->id !== $terminal->id && ClassYearClosure::query()->find($entry->school_class_id)?->closed_at === null) {
-                                $warnings[$year][] = 'Segmento de origem ainda sem fechamento. Confira antes de emitir.';
-                                break;
+                            if ($entry->schoolClass === null) {
+                                $warnings[$year][] = 'Segmento sem turma vinculada.';
+
+                                continue;
                             }
-                            $row['segments'][$index]['grades'] = $this->grades($entry);
+                            $sourceData = $entry->id === $terminal->id ? $data : $this->results->forClass($entry->schoolClass);
+                            $sourceRecord = $sourceData['records']->firstWhere('enrollment.id', $entry->id);
+                            if ($sourceData['closure']->closed_at === null || $sourceRecord === null
+                                || $sourceRecord['needsReview'] || ! $sourceData['allPeriodsClosed']) {
+                                $warnings[$year][] = 'Segmento de origem sem fechamento ou a revisar. Confira antes de emitir.';
+
+                                continue;
+                            }
+                            $academic = $this->sources->segment($entry, $sourceRecord, $sourceData['periods'], $row['segments'][$index]['inep_stage_code']);
+                            $warnings[$year] = array_merge($warnings[$year] ?? [], $academic['warnings']);
+                            unset($academic['warnings']);
+                            $row['segments'][$index] = array_merge($row['segments'][$index], $academic);
                         }
-                        if (! isset($warnings[$year])) {
-                            $row['result'] = $confirmed->result;
-                            $row['situation'] = 'Concluído';
-                            $row['grades'] = $row['segments'][count($segments) - 1]['grades'];
-                            // A frequência consolidada de múltiplos segmentos é objeto do PR3.
-                            $row['frequency'] = $allEntries->count() === 1 ? $record['frequency'] : null;
-                            $row['assessment_policy_id'] = $record['policy_id'];
-                            $row['assessment_input_hash'] = $record['input_hash'];
-                            $row['final_result_id'] = $confirmed->id;
+                        if (collect($row['segments'])->every(fn (array $segment): bool => array_key_exists('components', $segment))) {
+                            $frequency = $this->sources->frequency($ordered, $row['segments']);
+                            $warnings[$year] = array_merge($warnings[$year] ?? [], $frequency['warnings']);
+                            unset($frequency['warnings']);
+                            $row['frequency'] = $frequency['frequency'];
+                            $row['frequency_source'] = $frequency;
+                            $last = $row['segments'][count($segments) - 1];
+                            $row['grades'] = $last['grades'];
+                            $row['workload_hours'] = $last['matrix']['total_hours'] ?? null;
+                            $row['assessment_policy'] = $last['policy'];
+                            // Uma matriz anual não é multiplicada pelo número de escolas.
+                            if (collect($row['segments'])->pluck('matrix.id')->unique()->count() !== 1) {
+                                $row['workload_hours'] = null;
+                                $warnings[$year][] = 'Matrizes anuais distintas no percurso; carga consolidada exige conferência.';
+                            }
                         }
+                        if (($warnings[$year] ?? []) === []) {
+                            unset($warnings[$year]);
+                        }
+                        $row['assessment_policy_id'] = $record['policy_id'];
+                        $row['assessment_input_hash'] = $record['input_hash'];
+                        $row['final_result_id'] = $confirmed->id;
                     }
                 }
             }
 
             if (isset($warnings[$year])) {
-                $row['segments'] = $segments;
+                if ($row['result'] === null) {
+                    $row['segments'] = $segments;
+                }
                 $row['situation'] = 'Pendente';
                 // Não esconde a existência de um vínculo em curso, mesmo
                 // quando falta etapa ou ligação comprovada com outro segmento.
@@ -290,6 +305,7 @@ class SchoolTranscriptBuilder
                 'grades' => $item->component_grades ?? [],
                 'source' => 'anterior',
                 'situation' => $item->confirmed_at === null ? 'Anterior (pendente)' : 'Anterior',
+                'academic_sources_version' => 1,
                 'prior_school_year_id' => $item->id,
                 'revision_number' => $item->revision_number,
                 'source_type' => $item->source_type,

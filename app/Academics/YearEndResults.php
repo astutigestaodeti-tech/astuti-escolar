@@ -111,6 +111,7 @@ class YearEndResults
             $entries = $byEnrollment->get($enrollment->id, collect())->groupBy('curricular_component_id');
             $studentAttempts = $supplemental['attempts']->get($enrollment->id, collect());
             $averages = [];
+            $componentResults = [];
             $below = [];
             $pending = [];
 
@@ -118,6 +119,7 @@ class YearEndResults
                 $computed = $calculation->componentResult($entries->get($component->id, collect()), $periods, $policy,
                     $supplemental['instruments']->where('curricular_component_id', $component->id),
                     $studentAttempts->where('curricular_component_id', $component->id), $final);
+                $componentResults[$component->id] = $computed;
                 $average = $computed['mean'];
                 $averages[$component->id] = $average;
 
@@ -179,6 +181,7 @@ class YearEndResults
                 'needsReview' => $record !== null && ($record->assessment_needs_review || $record->assessment_policy_id !== $policyId || $record->assessment_input_hash !== $inputHash),
                 'infant' => $infantEntry,
                 'averages' => $averages,
+                'component_results' => $componentResults,
                 'frequency' => $frequency,
                 'suggestion' => $suggestion,
                 'reason' => implode('. ', $reasons),

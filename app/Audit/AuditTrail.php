@@ -23,6 +23,7 @@ use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassTeacherAssignmentCensus;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\CurriculumMatrix;
 use App\Models\Tenant\DescriptiveAssessment;
 use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\ExternalAssessmentEquivalence;
@@ -92,13 +93,14 @@ class AuditTrail
         AssessmentPolicy::class => ['school_year_id', 'stage_group', 'version', 'compatible', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts', 'instruments', 'parallel_recovery', 'final_recovery', 'recovery_rule', 'recalculated', 'recalculated_components', 'reason_changed', 'created_by'],
         AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
+        CurriculumMatrix::class => ['school_year_id', 'inep_stage_code', 'version'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
         DescriptiveAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'assessment_policy_id', 'revision', 'author_id', 'created_at', 'reviewed_by', 'reviewed_at', 'reason_changed'],
         ExternalAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'recorded_by', 'created_at', 'reason_changed'],
         ExternalAssessmentEquivalence::class => ['id', 'external_assessment_id', 'assessment_policy_id', 'revision', 'equivalent_grade', 'decided_by', 'created_at', 'reason_changed'],
         AssessmentInstrument::class => ['school_class_id', 'academic_period_id', 'curricular_component_id', 'assessment_policy_id', 'stage_group', 'name', 'assessment_date', 'weight', 'recorded_by', 'updated_by', 'change_reason', 'reason_changed'],
         AssessmentAttempt::class => ['school_class_id', 'student_enrollment_id', 'academic_period_id', 'curricular_component_id', 'assessment_policy_id', 'assessment_instrument_id', 'stage_group', 'kind', 'revision', 'assessment_date', 'grade', 'recorded_by', 'reason_changed'],
-        GradeEntry::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'grade', 'absences', 'recorded_by', 'updated_by', 'change_reason'],
+        GradeEntry::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'grade', 'absences', 'recorded_by', 'updated_by', 'change_reason', 'component_frequency_changed'],
         'teacher_device' => ['id', 'user_id', 'municipality_id', 'offline_valid_until', 'revoked_at', 'revoked_by', 'revoke_reason', 'revoke_detail'],
         'attendance_operation' => ['operation_id', 'device_id', 'school_class_id', 'attendance_date', 'user_id', 'status', 'known_version', 'declared_at', 'received_at', 'result_version', 'result_code', 'http_status', 'resolved_by', 'resolved_at', 'resolution_reason'],
         AttendanceSession::class => ['id', 'school_class_id', 'attendance_date', 'recorded_by', 'recorded_at', 'last_corrected_by', 'last_corrected_at', 'correction_reason', 'present_count', 'absent_count', 'justified_count'],
