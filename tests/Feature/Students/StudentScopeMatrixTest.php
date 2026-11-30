@@ -234,9 +234,10 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
             'grades' => [$ids['matricula'] => ['grade' => '8,5', 'absences' => 2]],
         ];
         $this->login('teacher', self::ESCOLA_A1);
-        // A política atual permite consulta na escola, mas não escrita sem atribuição.
-        $this->get($url)->assertOk();
+        // Decisão 1 do #260: sem atribuição vigente, nem leitura nominal nem escrita.
         $before = $this->snapshot();
+        $this->get($url)->assertForbidden();
+        $this->assertSame($before, $this->snapshot());
         $this->postJson($url, $payload)->assertForbidden();
         $this->assertSame($before, $this->snapshot());
         $studentUrl = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$ids['aluno'];
