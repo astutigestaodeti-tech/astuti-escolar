@@ -173,6 +173,14 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         ], $extra);
     }
 
+    private function confirmPrior(string $id, int $version = 1): void
+    {
+        $this->post($this->url().'/anteriores/'.$id.'/confirmar', [
+            'expected_revision' => $version, 'confirmation' => '1',
+            'reason' => 'Conferência expressa fictícia pela direção.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
     private function issue(): array
     {
         $this->post($this->url().'/emitir', ['observations' => 'Dados confirmados pela direção fictícia.'])->assertRedirect();
@@ -193,11 +201,11 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             ->assertSee('2025')->assertSee('2026');
 
         $preview = $page->viewData('data');
-        $this->assertSame([2025], array_column($preview['years'], 'year'));
+        $this->assertSame([], array_column($preview['years'], 'year'));
         $this->assertSame([2025, 2026, 2027], array_column($preview['previewYears'], 'year'));
         $this->assertSame('Cursando', $preview['previewYears'][2]['situation']);
         $this->assertSame([2027], $preview['inProgress']);
-        $this->assertSame('anterior', $preview['years'][0]['source']);
+        $this->assertSame('anterior', $preview['previewYears'][0]['source']);
         $this->assertSame('rede', $preview['previewYears'][1]['source']);
         $this->assertSame('8,0', $preview['previewYears'][1]['grades']['Matemática']);
         $this->assertSame(66.7, $preview['previewYears'][1]['frequency']);
@@ -216,7 +224,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
 
         $id = $this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id);
         $this->post($this->url().'/anteriores', $this->prior(2025, [
-            'record' => $id, 'school' => 'Escola Fictícia Corrigida',
+            'record' => $id, 'expected_revision' => 1, 'revision_reason' => 'Correção fictícia de conteúdo.', 'school' => 'Escola Fictícia Corrigida',
             'grades' => [['name' => 'Ciências', 'value' => 'B']],
         ]))->assertRedirect();
         $record = $this->tenant(fn (): array => StudentPriorSchoolYear::query()->sole()->toArray());
@@ -232,6 +240,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
     {
         $this->login('school_director');
         $this->post($this->url().'/anteriores', $this->prior(2025))->assertRedirect();
+        $this->confirmPrior($this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id));
         $issued = $this->issue();
         $snapshot = $issued['transcript_snapshot'];
 
@@ -245,7 +254,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
 
         $this->tenant(function (): void {
             Student::query()->findOrFail($this->studentId)->update(['full_name' => 'Nome Atualizado Posteriormente']);
-            StudentPriorSchoolYear::query()->sole()->update(['school_name' => 'Escola Nova Alterada']);
+            StudentPriorSchoolYear::query()->sole()->update(['school_name' => 'Escola Nova Alterada', 'revision_reason' => 'Correção fictícia após emissão.']);
         });
 
         $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()
@@ -279,20 +288,32 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
     {
         $this->login('school_director');
         $this->post($this->url().'/anteriores', $this->prior(2025))->assertRedirect();
+        $this->confirmPrior($this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id));
         $issued = $this->issue();
         $id = $this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id);
 
         $this->post($this->url().'/anteriores/'.$id.'/excluir', ['reason' => ''])->assertSessionHasErrors('reason');
         $this->post($this->url().'/anteriores/'.$id.'/excluir', [
-            'reason' => 'Registro anterior lançado incorretamente para teste.',
+            'reason' => 'Registro anterior lançado incorretamente para teste.', 'expected_revision' => 2,
         ])->assertRedirect();
         $record = $this->tenant(fn (): array => StudentPriorSchoolYear::withTrashed()->findOrFail($id)->toArray());
         $this->assertNotNull($record['deleted_at']);
         $this->assertSame('Registro anterior lançado incorretamente para teste.', $record['deletion_reason']);
-        $this->get($this->url())->assertOk()->assertDontSee('Escola Externa Fictícia');
+        $this->assertSame(3, $record['revision_number']);
+        $this->assertSame(3, $this->tenant(fn (): int => StudentPriorSchoolYear::withTrashed()->findOrFail($id)->revisions()->count()));
+        $page = $this->get($this->url())->assertOk()->assertSee('Anos anteriores arquivados')->assertSee('Revisão 3');
+        $this->assertSame([2026, 2027], array_column($page->viewData('data')['previewYears'], 'year'));
         $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()->assertSee('Escola Externa Fictícia');
-        $log = $this->tenant(fn () => AuditLog::query()->where('action', 'school_transcript.prior.archived')->sole()->after);
-        $this->assertStringNotContainsString('Registro anterior lançado', json_encode($log));
+        $log = $this->tenant(fn () => AuditLog::query()->where('action', 'school_transcript.prior.archived')->sole());
+        $this->assertSame(2, $log->before['revision_number']);
+        $this->assertSame(3, $log->after['revision_number']);
+        $this->assertFalse($log->before['source_identified']);
+        $this->assertFalse($log->after['source_identified']);
+        $this->assertTrue($log->before['confirmed']);
+        $this->assertTrue($log->after['confirmed']);
+        $this->assertNull($log->before['deleted_at']);
+        $this->assertNotNull($log->after['deleted_at']);
+        $this->assertStringNotContainsString('Registro anterior lançado', json_encode([$log->before, $log->after]));
         $this->assertSame(1, $this->tenant(fn (): int => AuditLog::query()->where('action', 'school_transcript.issued')->count()));
     }
 
@@ -665,5 +686,129 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         });
         $this->get($this->url())->assertOk()->assertSee('Resultado anual sem fechamento confirmado ou a revisar');
         $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+    }
+
+    public function test_h11_h13_h18_origem_revisoes_concorrencia_e_conferencia(): void
+    {
+        $this->login('school_secretary');
+        $payload = $this->prior(2025, [
+            'source_type' => 'historico', 'source_reference' => 'Referência fictícia 42',
+            'original_scale' => 'Conceitos A a D', 'workload_hours' => '800,50',
+        ]);
+        $this->post($this->url().'/anteriores', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $id = $this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id);
+        $page = $this->get($this->url())->assertOk()->assertSee('Ano anterior sem conferência expressa da direção')
+            ->assertSee('Histórico de revisões')->assertSee('Referência fictícia 42')->assertSee('Conceitos A a D');
+        $this->assertSame([2025, 2026, 2027], array_column($page->viewData('data')['previewYears'], 'year'));
+        $this->post($this->url().'/anteriores/'.$id.'/confirmar', [
+            'expected_revision' => 1, 'confirmation' => 1, 'reason' => 'Conferência fictícia.',
+        ])->assertForbidden();
+        $this->login('school_director');
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+        $this->post($this->url().'/anteriores', $payload + ['record' => $id, 'expected_revision' => 1])
+            ->assertSessionHasErrors('revision_reason');
+        $this->post($this->url().'/anteriores', array_replace($payload, [
+            'record' => $id, 'expected_revision' => 1, 'revision_reason' => 'Correção fictícia do documento.',
+            'source_type' => null, 'source_reference' => null, 'original_scale' => null,
+            'workload_hours' => null, 'frequency' => null, 'grades' => [],
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->login('school_secretary');
+        $this->post($this->url().'/anteriores', $payload + [
+            'record' => $id, 'expected_revision' => 1, 'revision_reason' => 'Edição concorrente fictícia.',
+        ])->assertSessionHasErrors('expected_revision');
+        $this->tenant(function () use ($id): void {
+            $current = StudentPriorSchoolYear::query()->findOrFail($id);
+            $this->assertSame(2, $current->revision_number);
+            $revisions = $current->revisions;
+            $this->assertCount(2, $revisions);
+            $this->assertSame(1, $revisions[0]->previous_revision_number);
+            $this->assertSame('A', $revisions[1]->content['component_grades']['Matemática']);
+            $this->assertSame('Referência fictícia 42', $revisions[1]->content['source_reference']);
+            $this->assertEquals(800.5, $revisions[1]->content['workload_hours']);
+            $this->assertNull($revisions[0]->content['workload_hours']);
+            $this->assertNull($revisions[0]->content['attendance_percent']);
+            $this->assertNull($revisions[0]->content['source_archive_id']);
+            $this->assertNull($current->confirmed_at);
+        });
+        $this->login('school_director');
+        $this->travel(20)->minutes();
+        $this->post($this->url().'/anteriores/'.$id.'/confirmar', [
+            'expected_revision' => 2, 'confirmation' => 1, 'reason' => 'Conferência fictícia.',
+        ])->assertRedirect(route('two-factor.challenge'));
+        $this->login('school_director');
+        $this->post($this->url().'/anteriores/'.$id.'/confirmar', [
+            'expected_revision' => 2, 'reason' => 'Conferência fictícia.',
+        ])->assertSessionHasErrors('confirmation');
+        $this->confirmPrior($id, 2);
+        $this->get($this->url())->assertOk()->assertSee('Conferido pela direção')
+            ->assertSee('Confirmação expressa sem documento de origem identificado');
+        $this->tenant(function () use ($id): void {
+            $current = StudentPriorSchoolYear::query()->findOrFail($id);
+            $this->assertSame(3, $current->revision_number);
+            $this->assertNotNull($current->confirmed_at);
+            $this->assertSame(2, $current->revisions->first()->previous_revision_number);
+            $created = AuditLog::query()->where('action', 'school_transcript.prior.created')->sole();
+            $updated = AuditLog::query()->where('action', 'school_transcript.prior.updated')->sole();
+            $audit = AuditLog::query()->where('action', 'school_transcript.prior.confirmed')->sole();
+            $this->assertNull($created->before);
+            foreach ([
+                [$created->after, 1, true, false],
+                [$updated->before, 1, true, false],
+                [$updated->after, 2, false, false],
+                [$audit->before, 2, false, false],
+                [$audit->after, 3, false, true],
+            ] as [$metadata, $revision, $source, $confirmed]) {
+                $this->assertSame($revision, $metadata['revision_number']);
+                $this->assertSame($source, $metadata['source_identified']);
+                $this->assertSame($confirmed, $metadata['confirmed']);
+                foreach (['component_grades', 'source_reference', 'source_type', 'original_scale', 'workload_hours', 'attendance_percent', 'result', 'school_stage', 'revision_reason', 'reason'] as $field) {
+                    $this->assertArrayNotHasKey($field, $metadata);
+                }
+            }
+            $this->assertStringNotContainsString('Conferência expressa fictícia', json_encode([$audit->before, $audit->after]));
+            $this->assertStringNotContainsString('Referência fictícia 42', json_encode([$created->after, $updated->before, $updated->after]));
+        });
+        $issued = $this->issue();
+        $row = $issued['transcript_snapshot']['years'][0];
+        $this->assertNull($row['frequency']);
+        $this->assertNull($row['workload_hours']);
+        $this->assertSame([], $row['grades']);
+        $this->assertSame(3, $row['revision_number']);
+        $this->assertNull($row['source_archive_id']);
+    }
+
+    public function test_h11_upgrade_preserva_ano_legado_sem_inventar_documento(): void
+    {
+        $this->tenant(function (): void {
+            $db = DB::connection('tenant');
+            $db->beginTransaction();
+            try {
+                $migration = require database_path('migrations/tenant/2026_11_30_000071_create_prior_school_year_revisions.php');
+                $migration->down();
+                $id = (string) Str::uuid();
+                $db->table('student_prior_school_years')->insert([
+                    'id' => $id, 'student_id' => $this->studentId, 'school_year' => 2025,
+                    'school_stage' => '2º ano', 'school_name' => 'Escola Legada Fictícia',
+                    'city' => 'Cidade Fictícia', 'state' => 'SP', 'result' => 'Aprovado',
+                    'component_grades' => json_encode(['Matemática' => 'B']),
+                    'recorded_by' => $this->auditFixtureUser->id, 'updated_by' => $this->auditFixtureUser->id,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $migration->up();
+                $db->statement('SET CONSTRAINTS ALL IMMEDIATE');
+                $record = StudentPriorSchoolYear::query()->findOrFail($id);
+                $this->assertSame(1, $record->revision_number);
+                $revision = $record->revisions()->sole();
+                $this->assertSame('B', $revision->content['component_grades']['Matemática']);
+                $this->assertNull($revision->previous_revision_number);
+                $this->assertSame('unverified', $revision->content['verification_state']);
+                foreach (['source_type', 'source_reference', 'source_archive_id', 'original_scale', 'workload_hours', 'attendance_percent', 'confirmed_at'] as $field) {
+                    $this->assertNull($revision->content[$field]);
+                }
+                $this->assertSame($this->auditFixtureUser->id, $revision->author_id);
+            } finally {
+                $db->rollBack();
+            }
+        });
     }
 }

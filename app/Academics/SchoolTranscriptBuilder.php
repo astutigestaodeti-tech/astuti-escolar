@@ -266,7 +266,10 @@ class SchoolTranscriptBuilder
         }
 
         $previous = $onlySchool === null
-            ? StudentPriorSchoolYear::query()->where('student_id', $student->id)->orderBy('school_year')->get()
+            ? StudentPriorSchoolYear::query()->where('student_id', $student->id)->with('revisions')->orderBy('school_year')->get()
+            : collect();
+        $archived = $onlySchool === null
+            ? StudentPriorSchoolYear::onlyTrashed()->where('student_id', $student->id)->with('revisions')->orderBy('school_year')->get()
             : collect();
         foreach ($previous as $item) {
             $year = (int) $item->school_year;
@@ -276,7 +279,7 @@ class SchoolTranscriptBuilder
 
                 continue;
             }
-            $years[$year] = $preview[$year] = [
+            $preview[$year] = [
                 'year' => $year,
                 'stage' => $item->school_stage,
                 'school' => $item->school_name,
@@ -286,8 +289,21 @@ class SchoolTranscriptBuilder
                 'frequency' => $item->attendance_percent === null ? null : (float) $item->attendance_percent,
                 'grades' => $item->component_grades ?? [],
                 'source' => 'anterior',
-                'situation' => 'Anterior',
+                'situation' => $item->confirmed_at === null ? 'Anterior (pendente)' : 'Anterior',
+                'prior_school_year_id' => $item->id,
+                'revision_number' => $item->revision_number,
+                'source_type' => $item->source_type,
+                'source_reference' => $item->source_reference,
+                'source_archive_id' => $item->source_archive_id,
+                'original_scale' => $item->original_scale,
+                'workload_hours' => $item->workload_hours === null ? null : (float) $item->workload_hours,
+                'confirmed_at' => $item->confirmed_at?->toIso8601String(),
             ];
+            if ($item->confirmed_at === null) {
+                $warnings[$year][] = 'Ano anterior sem conferência expressa da direção. Confira a origem antes de emitir.';
+            } else {
+                $years[$year] = $preview[$year];
+            }
         }
 
         ksort($years);
@@ -299,6 +315,7 @@ class SchoolTranscriptBuilder
             'years' => array_values($years),
             'previewYears' => array_values($preview),
             'previous' => $previous,
+            'archivedPrevious' => $archived,
             'warnings' => $warnings,
             'inProgress' => array_values($inProgress),
             'inProgressRows' => array_values(array_intersect_key($preview, $inProgress)),
