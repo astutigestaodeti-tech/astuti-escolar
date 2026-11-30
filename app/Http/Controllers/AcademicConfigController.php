@@ -192,7 +192,7 @@ class AcademicConfigController extends Controller
         });
 
         return redirect()->route('academic.periods.index', ['municipio' => $municipality->slug, 'ano' => $ano])
-            ->with('status', 'Período fechado. Somente a gestão poderá corrigir notas com motivo e segundo fator recente.');
+            ->with('status', 'Período fechado. Somente direção e coordenação poderão corrigir notas, chamada e conteúdo com motivo e segundo fator recente.');
     }
 
     public function components(Request $request, string $municipio, GradeAccess $access): Response

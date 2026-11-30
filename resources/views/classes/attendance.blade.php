@@ -47,20 +47,28 @@
         </div>
 
         @if ($calendarNotice !== null)
-            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">{{ $date->isSameDay(today()) ? 'Hoje não é dia letivo' : 'Esta data não é dia letivo' }} pelo calendário ({{ $calendarNotice }}). A chamada continua disponível para registro.</div></div>
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">{{ $date->isSameDay(today()) ? 'Hoje não é dia letivo' : 'Esta data não é dia letivo' }} pelo calendário ({{ $calendarNotice }}). @if ($canSubmit) A chamada continua disponível para registro. @endif</div></div>
+        @endif
+
+        @if ($lessonClosed)
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Ano letivo encerrado. Chamada somente para consulta.</div></div>
+        @elseif (! $lessonDateAllowed)
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Data fora do ano letivo. Chamada somente para consulta.</div></div>
+        @elseif ($periodClosed)
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Período fechado. Somente direção e coordenação podem corrigir com motivo e segundo fator recente.</div></div>
         @endif
 
         @if ($historical && $session === null)
-            <div class="nota chamada-aviso" role="status">Não existe chamada registrada em {{ $date->format('d/m/Y') }}. Correções de dias anteriores só são permitidas sobre chamadas já feitas.</div>
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Não existe chamada registrada em {{ $date->format('d/m/Y') }}. Correções de dias anteriores só são permitidas sobre chamadas já feitas.</div></div>
         @elseif ($historical && ! $canManage)
-            <div class="nota chamada-aviso" role="status">A consulta está disponível, mas somente a gestão da escola pode corrigir chamadas de dias anteriores.</div>
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">A consulta está disponível, mas somente direção e coordenação podem corrigir chamadas de dias anteriores.</div></div>
         @endif
 
         @if ($errors->any())
-            <div class="nota chamada-erros" role="alert">
+            <div class="folha-corpo"><div class="nota chamada-erros" role="alert">
                 <strong>Confira os dados da chamada.</strong>
                 <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-            </div>
+            </div></div>
         @endif
 
         @if ($students->isEmpty())
@@ -111,11 +119,11 @@
                         @endforeach
                     </div>
             @if ($canSubmit)
-                    @if ($historical)
+                    @if ($attendanceNeedsReason)
                         <div class="chamada-motivo">
                             <label class="rotulo" for="motivo">Motivo da correção *</label>
                             <textarea id="motivo" name="motivo" rows="3" minlength="10" maxlength="500" required>{{ old('motivo', $session?->correction_reason ?? '') }}</textarea>
-                            <p class="texto-ajuda">Informe de 10 a 500 caracteres sem dados de saúde. Para salvar uma chamada anterior, será exigido segundo fator recente.</p>
+                            <p class="texto-ajuda">Informe de 10 a 500 caracteres sem dados de saúde. Exige segundo fator recente. <a href="{{ route('two-factor.challenge') }}">Confirmar novamente</a>, se necessário.</p>
                         </div>
                     @else
                         <p class="chamada-ajuda">Se todos estiverem presentes, basta salvar. Faltas justificadas também contam como ausência no percentual mensal.</p>
