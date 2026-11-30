@@ -201,6 +201,8 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertSame(66.7, $preview['previewYears'][1]['frequency']);
         $this->assertSame('aprovado', $preview['previewYears'][1]['result']);
         $this->assertCount(2, $preview['previous']);
+        $this->login('school_director');
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
     }
 
     public function test_anos_anteriores_aceitam_conceito_editam_e_nao_duplicam_o_ano(): void
@@ -395,7 +397,8 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $destination = $this->transferCurrent(true);
         $data = $this->get($this->url())->assertOk()->viewData('data');
         $this->assertSame([$this->currentEnrollmentId], array_column($data['previewYears'][1]['segments'], 'enrollment_id'));
-        $this->assertSame('Transferido', $data['previewYears'][1]['result']);
+        $this->assertSame('Transferido', $data['previewYears'][1]['situation']);
+        $this->assertNull($data['previewYears'][1]['result']);
         $this->post($this->url().'/emitir', [])->assertForbidden();
         $this->post($this->url().'/anteriores', $this->prior(2025))->assertForbidden();
         $this->get($this->url().'/documentos/'.$oldDocument['id'])->assertOk();
@@ -417,8 +420,40 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->post($url.'/emitir', [])->assertRedirect();
         $this->get($url.'/documentos/'.$oldDocument['id'])->assertNotFound();
         $this->get(str_replace($this->studentId, (string) Str::uuid(), $url))->assertNotFound();
+        $otherStudent = $this->tenant(function (): string {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $other = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Outro Aluno Fictício']);
+            StudentEnrollment::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $other->id, 'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $entry->school_year_id, 'school_class_id' => $entry->school_class_id, 'status' => 'completed',
+            ]);
+
+            return $other->id;
+        });
+        $this->get(str_replace($this->studentId, $otherStudent, $url))->assertNotFound();
+        $this->post(str_replace($this->studentId, $otherStudent, $url).'/emitir', [])->assertNotFound();
         $this->get($this->url())->assertForbidden();
         $this->assertSame(2, $this->tenant(fn (): int => IssuedDocument::query()->where('kind', 'school_transcript')->count()));
+        $this->tenant(function () use ($destination): void {
+            $entry = StudentEnrollment::query()->findOrFail($destination);
+            foreach (AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->get() as $period) {
+                $period->forceFill(['closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício do período.'])->save();
+            }
+            StudentFinalResult::query()->create([
+                'id' => (string) Str::uuid(), 'school_class_id' => $entry->school_class_id,
+                'student_enrollment_id' => $entry->id, 'suggested_result' => 'retido',
+                'result' => 'retido', 'confirmed_by' => $this->auditFixtureUser->id, 'confirmed_at' => now(),
+            ]);
+            ClassYearClosure::query()->findOrFail($entry->school_class_id)->forceFill([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício do destino.',
+            ])->save();
+        });
+        $data = $this->get($url)->assertOk()->viewData('data');
+        $this->assertSame([2026, 2027], array_column($data['years'], 'year'));
+        $this->assertSame('retido', $data['years'][1]['result']);
+        $this->assertSame([$this->currentEnrollmentId, $destination], array_column($data['years'][1]['segments'], 'enrollment_id'));
+        $this->assertArrayHasKey('assessment_policy_id', $data['years'][1]);
+        $this->assertArrayHasKey('assessment_input_hash', $data['years'][1]);
     }
 
     public function test_h03_h12_vinculos_sem_ligacao_e_ano_manual_sobreposto_bloqueiam_emissao(): void
@@ -443,7 +478,8 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                 'status' => $status, 'ended_at' => '2026-12-16',
             ]));
             $data = $this->get($this->url())->assertOk()->viewData('data');
-            $this->assertSame($label, $data['years'][0]['result']);
+            $this->assertSame($label, $data['years'][0]['situation']);
+            $this->assertNull($data['years'][0]['result']);
             $this->assertSame([], $data['years'][0]['grades']);
         }
     }

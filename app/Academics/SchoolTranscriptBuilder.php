@@ -110,6 +110,11 @@ class SchoolTranscriptBuilder
         return $ordered?->last();
     }
 
+    public function latestYear(Student $student): ?int
+    {
+        return $this->enrollments($student)->max(fn (StudentEnrollment $entry): int => (int) $entry->schoolYear->year);
+    }
+
     /** Serializa fechamento e reabertura com a leitura das fontes da emissão. */
     public function lockSources(Student $student): void
     {
@@ -199,14 +204,16 @@ class SchoolTranscriptBuilder
                     if ($terminal->status === 'transferred' && $onlySchool === null) {
                         $warnings[$year][] = 'Transferência sem matrícula de destino comprovada.';
                     } else {
-                        $row['result'] = $exit;
+                        // Situação do vínculo não é decisão acadêmica anual.
+                        $row['situation'] = $exit;
                     }
                 } else {
                     $data = $this->results->forClass($terminal->schoolClass);
                     $record = $data['records']->firstWhere('enrollment.id', $terminal->id);
                     $confirmed = $record['confirmed'] ?? null;
                     if ($data['closure']->closed_at === null && $terminal->status === 'active'
-                        && ! ($record['needsReview'] ?? false) && $data['closure']->reopened_at === null) {
+                        && ! ($record['needsReview'] ?? false) && $data['closure']->reopened_at === null
+                        && $terminal->schoolYear->end_date->gte(today())) {
                         $row['situation'] = 'Cursando';
                         $inProgress[$year] = (int) $year;
                     } elseif ($data['closure']->closed_at === null || ! $data['allPeriodsClosed']
@@ -239,7 +246,7 @@ class SchoolTranscriptBuilder
             if (isset($warnings[$year])) {
                 $row['segments'] = $segments;
                 $row['situation'] = 'Pendente';
-            } elseif ($row['result'] !== null) {
+            } elseif ($row['result'] !== null || in_array($row['situation'], YearEndResults::EXIT_LABELS, true)) {
                 $years[$year] = $row;
             }
             $preview[$year] = $row;

@@ -33,7 +33,9 @@ class SchoolTranscriptController extends Controller
         $municipal = app(GradeAccess::class)->isMunicipalManager($request->user(), $municipality);
         $data = $builder->forStudent($student, $municipality, $lastSchool || $municipal ? null : $school->id);
         if ($latest === null) {
-            $data['warnings']['Percurso'][] = 'Não foi possível identificar o último vínculo escolar. Confira as transferências.';
+            $year = $builder->latestYear($student);
+            $key = $municipal || in_array($year, array_column($data['previewYears'], 'year'), true) ? $year : 'Percurso';
+            $data['warnings'][$key][] = 'Não foi possível identificar o último vínculo escolar. Confira as transferências.';
         }
         $documents = IssuedDocument::query()->where('kind', 'school_transcript')
             ->where('student_id', $student->id)->where('school_id', $school->id)
@@ -319,7 +321,13 @@ class SchoolTranscriptController extends Controller
             return false;
         }
 
-        // Apenas a escola emite/edita. Gestor municipal consulta sem alterar.
+        // A gestão municipal só consulta, inclusive com vínculos de papéis acumulados.
+        if (DB::connection('platform')->table('memberships')
+            ->where('user_id', $request->user()->id)->where('municipality_id', $municipalityId)
+            ->where('status', 'active')->where('role', 'municipal_manager')->exists()) {
+            return false;
+        }
+
         return DB::connection('platform')->table('memberships as membership')
             ->join('school_scopes as scope', 'scope.membership_id', '=', 'membership.id')
             ->where('membership.user_id', $request->user()->id)
