@@ -41,7 +41,7 @@ return new class extends Migration
         $db->statement('ALTER TABLE grade_entries ALTER COLUMN grade TYPE numeric(5,2)');
         $db->statement('ALTER TABLE grade_entries ADD CONSTRAINT grade_entries_value_check CHECK (grade IS NULL OR (grade >= 0 AND grade <= 100))');
         $db->unprepared(<<<'SQL'
-CREATE FUNCTION guard_assessment_grade() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION guard_assessment_grade() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     class_code integer;
     enrollment_code integer;
@@ -82,16 +82,16 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER grade_entries_assessment_policy_guard
 BEFORE INSERT OR UPDATE OF grade, school_class_id, student_enrollment_id ON grade_entries
 FOR EACH ROW EXECUTE FUNCTION guard_assessment_grade();
 
-CREATE FUNCTION protect_assessment_policy_version() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION protect_assessment_policy_version() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     RAISE EXCEPTION 'Versão de política de avaliação é imutável.' USING ERRCODE = '23514';
 END;
-$;
+$$;
 CREATE TRIGGER assessment_policies_immutable_update BEFORE UPDATE ON assessment_policies
 FOR EACH ROW EXECUTE FUNCTION protect_assessment_policy_version();
 SQL);
