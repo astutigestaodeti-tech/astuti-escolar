@@ -8,8 +8,10 @@ use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\StudentEnrollment;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -21,6 +23,20 @@ class GradeAccess
     {
         return Str::contains(Str::lower(Str::ascii((string) $class->stage)), 'fundamental')
             && ! Str::contains(Str::lower(Str::ascii((string) $class->stage)), 'infantil');
+    }
+
+    /** Escolhe a matrícula do boletim antes da autorização, sem recuar para um vínculo antigo. */
+    public function reportEnrollment(Collection $enrollments, School $school): ?StudentEnrollment
+    {
+        return $enrollments->filter(fn (StudentEnrollment $item): bool => $item->status === 'active'
+            && $item->school_id === $school->id && $item->schoolClass !== null
+            && $item->schoolClass->school_id === $school->id
+            && $item->schoolClass->school_year_id === $item->school_year_id
+            && $item->schoolClass->status === 'active' && $item->schoolYear !== null
+            && $this->isElementary($item->schoolClass))
+            ->sortBy('id')
+            ->sortByDesc(fn (StudentEnrollment $item): int => (int) $item->schoolYear->year)
+            ->first();
     }
 
     public function isMunicipalManager(User $user, Municipality $municipality): bool
