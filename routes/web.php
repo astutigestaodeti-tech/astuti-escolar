@@ -40,6 +40,7 @@ use App\Http\Controllers\SchoolAttendanceController;
 use App\Http\Controllers\SchoolCalendarController;
 use App\Http\Controllers\SchoolCensusController;
 use App\Http\Controllers\SchoolClassController;
+use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\SchoolController;
 use App\Http\Controllers\SchoolEnrollmentController;
 use App\Http\Controllers\SchoolInfrastructureCensusController;
@@ -335,6 +336,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     // Diário: escrita por docente atribuído ou direção/coordenação, com 2FA; consulta conforme o fluxo.
     Route::post('/escolas/{escola}/turmas/{turma}/conteudo-da-aula', [LessonRecordController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.lessons.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/diario', [ClassDiaryController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.diary.index');
     Route::get('/escolas/{escola}/turmas/{turma}/conteudos-ministrados', [LessonRecordController::class, 'report'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.lessons.report');
     Route::get('/escolas/{escola}/turmas/{turma}/chamada', [SchoolAttendanceController::class, 'index'])

@@ -37,6 +37,13 @@ final class DiaryCalendar
         ];
     }
 
+    /** Estado de apresentação; o POST continua revalidando sob os locks. */
+    public function allowsWrite(array $state, array $permissions): bool
+    {
+        return $permissions['write'] && $state['dateAllowed'] && ! $state['yearClosed']
+            && (! $state['periodClosed'] || $permissions['director']);
+    }
+
     /** Retorna o motivo normalizado apenas quando exigido pela operação. */
     public function authorize(array $state, bool $director, bool $requiresReason, bool $recent, ?string $reason, string $yearField): ?string
     {

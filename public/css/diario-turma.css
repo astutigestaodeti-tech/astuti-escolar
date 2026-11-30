@@ -1,0 +1,20 @@
+.pagina-diario .diario-filtro{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}
+.pagina-diario .diario-filtro label{display:flex;flex-direction:column;gap:6px;flex:1 1 220px;min-width:0;font-weight:700}
+.pagina-diario .diario-filtro select{max-width:100%;min-height:42px}
+.pagina-diario .diario-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;margin:18px 0}
+.pagina-diario .diario-resumo>div{border:1px solid var(--linha);border-radius:8px;padding:12px;min-width:0}
+.pagina-diario .diario-resumo dt{font-size:13px}
+.pagina-diario .diario-resumo dd{font-size:24px;font-weight:700;margin:6px 0 0}
+.pagina-diario .diario-atalhos{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.pagina-diario .diario-atalhos .botao{white-space:normal;text-align:center;max-width:100%}
+.pagina-diario .diario-dias{margin-top:20px}
+.pagina-diario .diario-tabela{width:100%;table-layout:fixed;border-collapse:collapse}
+.pagina-diario .diario-tabela th,.pagina-diario .diario-tabela td{text-align:left;vertical-align:top;padding:10px 6px;border-bottom:1px solid var(--linha);overflow-wrap:anywhere;font-size:14px}
+.pagina-diario .diario-tabela th:first-child{width:23%}
+.pagina-diario .diario-tabela a{display:inline-block;text-decoration:underline}
+.pagina-diario .diario-tabela a:focus-visible,.pagina-diario .diario-filtro select:focus-visible,.pagina-diario .diario-atalhos a:focus-visible{outline:3px solid var(--caneta);outline-offset:2px}
+@media(max-width:650px){
+    .pagina-diario .diario-filtro label,.pagina-diario .diario-filtro .botao,.pagina-diario .diario-atalhos .botao{flex:1 1 100%;min-width:0}
+    .pagina-diario .diario-tabela th,.pagina-diario .diario-tabela td{font-size:12px;padding:8px 3px}
+    .pagina-diario .diario-tabela th:first-child{width:25%}
+}

@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Academics\ClassDiary;
+use App\Academics\DiaryCalendar;
+use App\Academics\GradeAccess;
+use App\Academics\LessonAccess;
+use App\Academics\LessonDiary;
+use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\ClassYearClosure;
+use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\School;
+use App\Models\Tenant\SchoolClass;
+use App\Security\TwoFactorSession;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
+
+class ClassDiaryController extends Controller
+{
+    public function index(Request $request, string $municipio, string $escola, string $turma, ClassDiary $diary, LessonAccess $access, DiaryCalendar $calendar, GradeAccess $grades): Response
+    {
+        $municipality = $request->attributes->get('astuti.municipality');
+        $school = School::query()->where('status', 'active')->findOrFail($escola);
+        Gate::authorize('view', [$school, $municipality]);
+        $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->with('schoolYear')->findOrFail($turma);
+        $selection = $request->validate(['periodo' => ['nullable', 'uuid']]);
+        $periods = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->orderBy('number')->get();
+        $today = today();
+        $period = isset($selection['periodo']) ? $periods->firstWhere('id', $selection['periodo'])
+            : ($periods->first(fn ($p) => $today->betweenIncluded($p->starts_on, $p->ends_on)) ?? $periods->first());
+        abort_if(isset($selection['periodo']) && $period === null, 404);
+
+        $permissions = $access->forClass($request->user(), $municipality, $school, $class, $today);
+        $viewContent = $permissions['view'];
+        $data = $period === null ? null : $diary->forPeriod($class, $period, $viewContent, $today);
+        $yearClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
+        $periodClosed = $period?->closed_at !== null;
+        $inSelectedPeriod = $period !== null && $today->betweenIncluded($period->starts_on, $period->ends_on);
+        $verified = app(TwoFactorSession::class)->isVerified($request, $request->user());
+        $recent = app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user());
+        $canWriteToday = $inSelectedPeriod && $verified && $calendar->allowsWrite([
+            'dateAllowed' => $calendar->dateAllowed($class->schoolYear, $today),
+            'yearClosed' => $yearClosed, 'periodClosed' => $periodClosed,
+        ], $permissions);
+        $canAttendance = $canWriteToday && (! $periodClosed || $recent);
+        $viewGrades = $grades->isElementary($class);
+        $hasComponent = ($viewContent || $viewGrades) && CurricularComponent::query()->where('active', true)->exists();
+        $canContent = $viewContent && $canWriteToday && (! $permissions['director'] || $recent)
+            && ($hasComponent || app(LessonDiary::class)->polivalent($class));
+        $canGrades = $viewGrades && $period !== null && $hasComponent && $verified
+            && (! $periodClosed || $recent) && $calendar->allowsWrite([
+                'dateAllowed' => true, 'yearClosed' => $yearClosed, 'periodClosed' => $periodClosed,
+            ], $access->forGrades($request->user(), $municipality, $school, $class));
+
+        return response()->view('classes.diary', compact(
+            'municipality', 'school', 'class', 'periods', 'period', 'data', 'viewContent', 'viewGrades',
+            'yearClosed', 'periodClosed', 'inSelectedPeriod', 'canAttendance', 'canContent', 'canGrades',
+        ))->header('Cache-Control', 'private, no-store');
+    }
+}

@@ -2,15 +2,18 @@
 
 namespace Tests\Feature\Academics;
 
+use App\Academics\ClassDiary;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassTeacherAssignment;
+use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\LessonRecord;
+use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffMember;
@@ -853,6 +856,139 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             }
             $this->assertCount(1, $events->filter(fn (AuditLog $event): bool => $event->before['secretary_can_record_grades'] === false && $event->after['secretary_can_record_grades'] === true));
             $this->assertCount(1, $events->filter(fn (AuditLog $event): bool => $event->before['secretary_can_record_grades'] === true && $event->after['secretary_can_record_grades'] === false));
+        });
+    }
+
+    private function addDiaryDay(string $date, array $students, bool $content = true): void
+    {
+        $session = AttendanceSession::query()->create([
+            'id' => Str::uuid()->toString(), 'school_class_id' => $this->classId,
+            'attendance_date' => $date, 'recorded_by' => $this->auditFixtureUser->id, 'recorded_at' => now(),
+        ]);
+        foreach ($students as $index => $student) {
+            AttendanceMark::query()->create([
+                'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id,
+                'student_id' => $student, 'status' => $index === 0 ? 'present' : 'justified',
+                'observation' => 'Observação fictícia privada',
+            ]);
+        }
+        if ($content) {
+            foreach (CurricularComponent::query()->whereIn('code', ['matematica', 'lingua-portuguesa'])->pluck('id') as $component) {
+                LessonRecord::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $this->classId, 'lesson_date' => $date,
+                    'curricular_component_id' => $component, 'content' => 'Texto fictício privado do conteúdo', 'bncc_codes' => [],
+                    'recorded_by' => $this->auditFixtureUser->id, 'updated_by' => $this->auditFixtureUser->id, 'version' => 1,
+                ]);
+            }
+        }
+    }
+
+    public function test_diario_da_turma_resumo_calendario_permissoes_e_fechamentos(): void
+    {
+        $this->travelTo(Carbon::parse('2027-02-05 09:00:00'));
+        $this->tenant(function (): void {
+            $this->addDiaryDay('2027-02-01', [$this->studentId, StudentEnrollment::query()->findOrFail($this->secondEnrollmentId)->student_id]);
+            $this->addDiaryDay('2027-02-02', [$this->studentId], false);
+            foreach ([['2027-02-03', 'holiday', null], ['2027-02-06', 'extra_school_day', self::ESCOLA_A1]] as [$date, $kind, $school]) {
+                SchoolCalendarDay::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_year_id' => $this->yearId, 'school_id' => $school,
+                    'date' => $date, 'kind' => $kind, 'description' => 'Calendário fictício',
+                ]);
+            }
+        });
+        $url = $this->diaryUrl().'/diario?periodo='.$this->periodId();
+        $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $before = $this->diarySnapshot();
+        $response = $this->get($url)->assertOk()->assertSee('Diário da turma')->assertSee('Registrar ou corrigir chamada de hoje')->assertSee('Registrar ou corrigir conteúdo de hoje')
+            ->assertSee('Lançar notas do período')->assertSee('Relatório de conteúdos')
+            ->assertSee('1 presentes, 1 faltas')->assertDontSee('Alice Estudante Fictícia')
+            ->assertDontSee('Observação fictícia privada')->assertDontSee('Texto fictício privado do conteúdo');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $data = $response->viewData('data');
+        $this->assertSame(2, $data['summary']['attendance']);
+        $this->assertSame(1, $data['summary']['content']);
+        $this->assertSame(2, $data['summary']['pending']);
+        $rows = collect($data['rows'])->keyBy('date');
+        $this->assertFalse($rows->has('2027-02-03'));
+        $this->assertSame('Pendente', $rows['2027-02-02']['status']);
+        $this->assertSame('Pendente', $rows['2027-02-04']['status']);
+        $this->assertSame('Em andamento', $rows['2027-02-05']['status']);
+        $this->assertSame('Previsto', $rows['2027-02-06']['status']);
+        $this->assertSame($before, $this->diarySnapshot());
+
+        foreach (['teacher', 'school_secretary', 'municipal_manager', 'school_director'] as $role) {
+            $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            $response = $this->get($url)->assertOk();
+            if ($role === 'teacher') {
+                $response->assertDontSee('Dias com conteúdo registrado')->assertDontSee('Relatório de conteúdos')->assertDontSee('Conteúdo registrado');
+                $this->assertArrayNotHasKey('content', $response->viewData('data')['summary']);
+                $this->assertSame(1, $response->viewData('data')['summary']['pending']);
+            } else {
+                $response->assertSee('Dias com conteúdo registrado')->assertSee('Relatório de conteúdos');
+            }
+            if ($role === 'school_director') {
+                $response->assertSee('Registrar ou corrigir chamada de hoje')->assertSee('Registrar ou corrigir conteúdo de hoje')->assertSee('Lançar notas do período');
+            } else {
+                $response->assertDontSee('Registrar ou corrigir chamada de hoje')->assertDontSee('Registrar ou corrigir conteúdo de hoje')->assertDontSee('Lançar notas do período');
+            }
+        }
+        $this->login('teacher', [self::ESCOLA_A2]);
+        $this->get($url)->assertForbidden();
+        $this->login('municipal_manager', []);
+        $this->post($this->gradeParametersUrl(), ['secretary_can_record_grades' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->login('school_secretary');
+        $this->get($url)->assertOk()->assertSee('Lançar notas do período')->assertDontSee('Registrar ou corrigir conteúdo de hoje');
+        $this->login('municipal_manager', []);
+        $this->post('/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos/'.$this->periodId().'/fechar', ['reason' => 'Fechamento fictício conferido'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->login('school_secretary');
+        $this->get($url)->assertOk()->assertSee('Período fechado')->assertDontSee('Lançar notas do período')->assertSee('Consultar notas do período');
+        $this->login('school_director');
+        $this->get($url)->assertOk()->assertSee('Corrigir notas do período')->assertSee('Registrar ou corrigir chamada de hoje');
+        $this->tenant(fn () => ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
+            'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Encerramento fictício',
+        ])->save());
+        $this->get($url)->assertOk()->assertSee('Ano letivo encerrado')->assertDontSee('Corrigir notas do período')->assertDontSee('Registrar ou corrigir chamada de hoje')->assertDontSee('Registrar ou corrigir conteúdo de hoje');
+        $this->get($this->diaryUrl().'/diario?periodo='.Str::uuid())->assertNotFound();
+    }
+
+    public function test_diario_da_turma_consultas_fixadas_com_muitos_dias_e_alunos(): void
+    {
+        $this->tenant(function (): void {
+            $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
+            $period = AcademicPeriod::query()->findOrFail($this->periodId());
+            $service = app(ClassDiary::class);
+            $this->addDiaryDay('2027-02-01', [$this->studentId]);
+            $db = DB::connection('tenant');
+            $db->enableQueryLog();
+            try {
+                $db->flushQueryLog();
+                $first = $service->forPeriod($class, $period, true, today());
+                $queries = count($db->getQueryLog());
+                $this->assertGreaterThan(0, $queries);
+                $students = [$this->studentId];
+                for ($i = 0; $i < 24; $i++) {
+                    $students[] = Student::query()->create(['id' => Str::uuid()->toString(), 'full_name' => 'Estudante Fictício Adicional'])->id;
+                }
+                foreach (range(2, 26) as $day) {
+                    $this->addDiaryDay('2027-02-'.str_pad((string) $day, 2, '0', STR_PAD_LEFT), $students);
+                }
+                $db->flushQueryLog();
+                $second = $service->forPeriod($class, $period, true, today());
+                $this->assertSame($queries, count($db->getQueryLog()));
+                $db->flushQueryLog();
+                $restricted = $service->forPeriod($class, $period, false, today());
+                $this->assertFalse(collect($db->getQueryLog())->contains(fn (array $query): bool => str_contains($query['query'], 'lesson_records')));
+            } finally {
+                $db->disableQueryLog();
+            }
+            $this->assertSame(1, $first['summary']['attendance']);
+            $this->assertGreaterThan(15, $second['summary']['attendance']);
+            $this->assertSame($second['summary']['attendance'], $second['summary']['content']);
+            $row = collect($second['rows'])->firstWhere('date', '2027-02-02');
+            $this->assertSame(1, $row['present']);
+            $this->assertSame(24, $row['absent']);
+            $this->assertArrayNotHasKey('content', $restricted['summary']);
         });
     }
 }

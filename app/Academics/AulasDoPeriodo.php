@@ -10,7 +10,8 @@ use Illuminate\Support\Collection;
 
 final class AulasDoPeriodo
 {
-    public function calcular(SchoolYear $year, AcademicPeriod $period, Collection $calendar, Collection $sessions, ?SchoolClassCensus $census, Carbon $hoje): array
+    /** @return list<string> Datas letivas previstas, inclusive futuras. */
+    public function datas(SchoolYear $year, AcademicPeriod $period, Collection $calendar, ?SchoolClassCensus $census): array
     {
         $dias = [];
         foreach (SchoolClassCensus::DAYS as $day => $label) {
@@ -35,6 +36,12 @@ final class AulasDoPeriodo
                 }
             }
         }
+        return $datas;
+    }
+
+    public function calcular(SchoolYear $year, AcademicPeriod $period, Collection $calendar, Collection $sessions, ?SchoolClassCensus $census, Carbon $hoje): array
+    {
+        $datas = $this->datas($year, $period, $calendar, $census);
         $registradas = $sessions->filter(fn ($s) => $s->attendance_date->betweenIncluded($period->starts_on, $period->ends_on) && $s->attendance_date->lte($hoje));
         $comChamada = $registradas->map(fn ($s) => $s->attendance_date->toDateString())->unique()->all();
         // Hoje ainda pode receber chamada, como no calendário escolar.

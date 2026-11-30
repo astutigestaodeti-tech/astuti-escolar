@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Audit\AuditTrail;
@@ -73,10 +74,9 @@ class ClassGradesController extends Controller
         $yearIsClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
         $permissions = app(LessonAccess::class)->forGrades($request->user(), $municipality, $school, $class);
         $isManagement = $permissions['director'];
-        $canWrite = ! $yearIsClosed
-            && $permissions['write']
-            && $period !== null && $component !== null
-            && ($period->closed_at === null || $isManagement);
+        $canWrite = $period !== null && $component !== null && app(DiaryCalendar::class)->allowsWrite([
+            'dateAllowed' => true, 'yearClosed' => $yearIsClosed, 'periodClosed' => $period->closed_at !== null,
+        ], $permissions);
 
         $readOnlyReason = null;
         if (! $canWrite) {
