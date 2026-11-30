@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\AssessmentCalculation;
 use App\Academics\GradeAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AcademicYearParameter;
+use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\ClassCouncil;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
@@ -149,6 +151,9 @@ class AcademicConfigController extends Controller
                     throw ValidationException::withMessages(['periods' => 'Já existem conselhos vinculados. As datas e o formato dos períodos devem ser preservados.']);
                 }
             }
+            if ($changeType && AssessmentPolicy::query()->where('school_year_id', $year->id)->where('formula', 'weighted')->exists()) {
+                throw ValidationException::withMessages(['kind' => 'Há versões com pesos por período. Preserve a quantidade de períodos deste ano.']);
+            }
             if ($changeType && GradeEntry::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()) {
                 throw ValidationException::withMessages([
                     'kind' => 'Já existem notas vinculadas. Não é possível trocar bimestres por trimestres ou alterar a quantidade.',
@@ -206,12 +211,13 @@ class AcademicConfigController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']]);
 
         DB::connection('tenant')->transaction(function () use ($ano, $periodo, $request, $data): void {
-            SchoolYear::query()->findOrFail($ano);
+            SchoolYear::query()->lockForUpdate()->findOrFail($ano);
             $period = AcademicPeriod::query()->where('school_year_id', $ano)->lockForUpdate()->findOrFail($periodo);
             if ($period->closed_at !== null) {
                 throw ValidationException::withMessages(['reason' => 'Este período já está fechado.']);
             }
 
+            app(AssessmentCalculation::class)->freezeDefaults($ano, $request->user()->id);
             $period->forceFill([
                 'closed_at' => now(), 'closed_by' => $request->user()->id,
                 'close_reason' => trim($data['reason']),

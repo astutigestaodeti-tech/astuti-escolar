@@ -29,7 +29,7 @@ final class LessonAccess
     public function canViewGrades(User $user, Municipality $municipality, School $school, SchoolClass $class): bool
     {
         return $class->school_id === $school->id && $class->status === 'active'
-            && $this->grades->isElementary($class)
+            && $this->grades->supportsAssessment($class)
             && $this->forClass($user, $municipality, $school, $class)['view'];
     }
 

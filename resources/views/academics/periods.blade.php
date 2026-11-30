@@ -80,6 +80,7 @@
             <div><h2 id="titulo-secretaria-notas">Lançamento de notas pela secretaria escolar</h2><p>Configuração exclusiva do ano letivo {{ $year->year }}.</p></div>
         </div>
         <div class="folha-corpo">
+            <p><a class="botao secundario" href="{{ route('academic.assessment-policy.index', ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">Política de avaliação por etapa</a></p>
             <p class="texto-ajuda" id="ajuda-secretaria-notas">Por padrão, a secretaria só consulta notas. A autorização vale para períodos abertos, na escola do vínculo. Não permite correções de períodos fechados nem lançamento de chamada ou conteúdo da aula. Alterar exige segundo fator recente.</p>
             <form class="notas-filtros" method="POST" action="{{ route('academic.grade-parameters.update', ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">
                 @csrf

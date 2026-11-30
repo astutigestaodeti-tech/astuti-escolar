@@ -82,11 +82,12 @@
                             <td class="numero">{{ $loop->iteration }}</td>
                             <th scope="row">{{ $row['enrollment']->student->full_name }}</th>
                             @foreach ($data['components'] as $component)
-                                <td class="numero">{{ ($row['averages'][$component->id] ?? null) === null ? '-' : number_format($row['averages'][$component->id], 1, ',', '.') }}</td>
+                                <td class="numero">{{ ($row['averages'][$component->id] ?? null) === null ? '-' : \App\Academics\AssessmentCalculation::display($row['averages'][$component->id], $row['policy'], true) }}</td>
                             @endforeach
                             <td class="numero">{{ $row['frequency'] === null ? '-' : number_format($row['frequency'], 1, ',', '.').'%' }}</td>
                             <td class="ata-resultado">
                                 {{ $row['exitLabel'] ?? ($row['confirmed'] ? ($row['infant'] && $row['confirmed']->result === 'aprovado' ? 'Continuidade confirmada' : $statusNames[$row['confirmed']->result]) : 'Pendente') }}
+                                @if ($row['needsReview'])<small>A revisar</small>@endif
                             </td>
                         </tr>
                     @empty
