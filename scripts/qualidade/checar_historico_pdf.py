@@ -14,6 +14,13 @@ def check_transcript(source: Path, target: Path):
         page.goto(source.as_uri(), wait_until="load")
         page.evaluate("document.fonts.ready")
         page.emulate_media(media="print")
+        backgrounds = page.evaluate("""() => ({
+            html: getComputedStyle(document.documentElement).backgroundColor,
+            body: getComputedStyle(document.body).backgroundColor
+        })""")
+        assert backgrounds == {"html": "rgb(255, 255, 255)", "body": "rgb(255, 255, 255)"}, (
+            f"Fundo da impressão não é branco: {backgrounds}"
+        )
         qr = page.locator(".historico-qr svg")
         assert qr.count() == 1 and qr.is_visible(), "QR ausente na via impressa"
         box = qr.bounding_box()
