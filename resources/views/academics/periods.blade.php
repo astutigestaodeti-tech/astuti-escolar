@@ -75,6 +75,26 @@
         </div>
     </section>
 
+    <section class="folha notas-secao" aria-labelledby="titulo-secretaria-notas">
+        <div class="folha-cabecalho">
+            <div><h2 id="titulo-secretaria-notas">Lançamento de notas pela secretaria escolar</h2><p>Configuração exclusiva do ano letivo {{ $year->year }}.</p></div>
+        </div>
+        <div class="folha-corpo">
+            <p><a class="botao secundario" href="{{ route('academic.assessment-policy.index', ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">Política de avaliação por etapa</a></p>
+            <p class="texto-ajuda" id="ajuda-secretaria-notas">Por padrão, a secretaria só consulta notas. A autorização vale para períodos abertos, na escola do vínculo. Não permite correções de períodos fechados nem lançamento de chamada ou conteúdo da aula. Alterar exige segundo fator recente.</p>
+            <form class="notas-filtros" method="POST" action="{{ route('academic.grade-parameters.update', ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">
+                @csrf
+                <label for="secretary-can-record-grades">A secretaria escolar pode lançar notas
+                    <select id="secretary-can-record-grades" name="secretary_can_record_grades" aria-describedby="ajuda-secretaria-notas">
+                        <option value="0" @selected(! $secretaryCanRecordGrades)>Não</option>
+                        <option value="1" @selected($secretaryCanRecordGrades)>Sim</option>
+                    </select>
+                </label>
+                <button class="botao" type="submit">Salvar permissão da secretaria</button>
+            </form>
+        </div>
+    </section>
+
     <section class="folha notas-secao" aria-labelledby="titulo-fechar-periodo">
         <div class="folha-cabecalho">
             <div><h2 id="titulo-fechar-periodo">Fechamento de período</h2><p>Requer confirmação recente do segundo fator e motivo registrado na auditoria.</p></div>

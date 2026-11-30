@@ -58,7 +58,7 @@ class SchoolTranscriptBuilder
             $grades = [];
             foreach ($card['rows'] as $row) {
                 if ($row['mean'] !== null) {
-                    $grades[$row['component']->name] = number_format($row['mean'], 1, ',', '');
+                    $grades[$row['component']->name] = AssessmentCalculation::display($row['mean'], $card['policy'], true);
                 }
             }
 

@@ -99,6 +99,14 @@ class ConfirmedStudentImportController extends Controller
             throw ValidationException::withMessages(['arquivo' => 'O arquivo deve conter entre 1 e 500 alunos, numa tabela com o cabeçalho "Nome" ou "Aluno". Divida lotes maiores por escola.']);
         }
 
+        // O cadastro civil é obrigatório. Não omitir silenciosamente linhas
+        // inválidas nem permitir que só a confirmação descubra o erro.
+        foreach ($preview->students as $student) {
+            if (! $this->validStudentName($student->name)) {
+                throw ValidationException::withMessages(['arquivo' => 'Nome de aluno inválido em '.($student->sources[0] ?? 'uma linha do arquivo').'. Use de 5 a 180 caracteres, apenas letras, espaços, apóstrofo, ponto e hífen. Corrija o arquivo e reenvie.']);
+            }
+        }
+
         $classNames = [];
         foreach ($classes as $class) {
             $classNames[$class->id] = $class->code;
@@ -106,6 +114,16 @@ class ConfirmedStudentImportController extends Controller
 
         // O mesmo CPF em dois alunos da planilha não identifica ninguém: nenhum dos dois o recebe.
         $cpfCount = array_count_values(array_filter(array_map(fn (ImportedStudent $student): ?string => $student->census['cpf'] ?? null, $preview->students)));
+
+        // Considerar também os CPFs do próprio lote, independentemente da ordem
+        // das linhas. Uma linha sem CPF não pode escolher entre homônimos.
+        $guardianCpfs = [];
+        foreach ($preview->students as $student) {
+            $guardian = $student->guardian;
+            if ($guardian !== null && $guardian['cpf'] !== null && $guardian['phone'] !== null) {
+                $guardianCpfs[ImportedGuardianLinker::normalizedName($guardian['name'])][$guardian['phone']][$guardian['cpf']] = true;
+            }
+        }
 
         $rows = [];
         foreach ($preview->students as $student) {
@@ -147,6 +165,18 @@ class ConfirmedStudentImportController extends Controller
             }
 
             $guardian = $this->importedGuardian($student->guardian, $pending);
+            if ($guardian !== null && $guardian['cpf'] === null && $guardian['phone'] !== null) {
+                $cpfs = $guardianCpfs[ImportedGuardianLinker::normalizedName($guardian['name'])][$guardian['phone']] ?? [];
+                foreach (ImportedGuardianLinker::compatiblePhoneCandidates($guardian) as $matchGuardian) {
+                    if ($matchGuardian->cpf !== null) {
+                        $cpfs[$matchGuardian->cpf] = true;
+                    }
+                }
+                if (count($cpfs) > 1) {
+                    $guardian = null;
+                    $pending[] = ['field' => 'responsavel_ambiguo', 'message' => 'Mais de um responsável corresponde ao nome e telefone. Nenhum vínculo será importado; confira na ficha.'];
+                }
+            }
 
             // Aluno já cadastrado: endereço, Censo e responsável só completam o que está vazio, com marcação.
             $addressTargetId = null;
@@ -676,6 +706,12 @@ class ConfirmedStudentImportController extends Controller
 
             return null;
         }
+        if ($existing === null && ImportedGuardianLinker::compatiblePhoneCandidates($guardian)->count() > 1) {
+            $pending[] = ['field' => 'responsavel_ambiguo', 'message' => 'Mais de um responsável corresponde ao nome e telefone. Nenhum vínculo será importado; confira na ficha.'];
+
+            return null;
+        }
+
         if ($existing === null && $guardian['phone'] === null) {
             $pending[] = ['field' => 'responsavel', 'message' => $guardian['name'].' não foi cadastrado como responsável porque falta telefone com DDD. Cadastre na ficha.'];
 
@@ -812,13 +848,20 @@ class ConfirmedStudentImportController extends Controller
         return $ra;
     }
 
+    private function validStudentName(mixed $name): bool
+    {
+        return is_string($name)
+            && mb_strlen($name) >= 5 && mb_strlen($name) <= 180
+            && preg_match("/\A\p{L}[\p{L}\p{M}' .-]*\z/u", $name) === 1;
+    }
+
     /** @param list<string> $classIds */
     private function validateStudent(array $row, array $classIds): void
     {
-        if (! is_string($row['name'] ?? null) || mb_strlen($row['name']) < 5 || mb_strlen($row['name']) > 180
+        if (! $this->validStudentName($row['name'] ?? null)
             || ! in_array($row['class_id'] ?? null, $classIds, true)
             || ! (is_null($row['birth_date'] ?? null) || (is_string($row['birth_date']) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $row['birth_date']) === 1))
-            || ! (is_null($row['ra'] ?? null) || (is_string($row['ra']) && preg_match('/\A\d{9,12}-[\dX]\/[A-Z]{2}\z/', $row['ra']) === 1))) {
+            || ! (is_null($row['ra'] ?? null) || (is_string($row['ra']) && preg_match('/\A\d{9,12}-[\dX]\/[A-Z]{2}\z/', $row['ra']) === 1 && isset(BrazilianStates::NAMES[substr($row['ra'], -2)])))) {
             throw ValidationException::withMessages(['lote' => 'A conferência está desatualizada ou contém turma/dados inválidos. Envie a planilha novamente.']);
         }
     }

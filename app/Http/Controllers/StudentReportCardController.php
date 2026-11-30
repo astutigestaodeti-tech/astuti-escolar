@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Academics\GradeAccess;
+use App\Academics\LessonAccess;
+use App\Academics\PedagogicalAccess;
 use App\Academics\ReportCard;
 use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
@@ -23,23 +25,23 @@ class StudentReportCardController extends Controller
     ): Response {
         $municipality = $request->attributes->get('astuti.municipality');
         $school = School::query()->where('status', 'active')->findOrFail($escola);
-        Gate::authorize('view', [$school, $municipality]);
+        abort_unless(Gate::allows('view', [$school, $municipality])
+            || app(PedagogicalAccess::class)->directs($request->user(), $municipality, $school), 403);
 
-        // Mesmo alcance da ficha, nunca uma matrícula de outra escola.
+        // O vínculo deve ser da escola consultada; a turma exige escopo nominal próprio.
         $student = Student::query()->whereHas('enrollments', function ($query) use ($school): void {
             $query->where('school_id', $school->id)->where('status', 'active');
         })->findOrFail($aluno);
 
-        $enrollment = StudentEnrollment::query()
+        $enrollments = StudentEnrollment::query()
             ->where('student_id', $student->id)
             ->where('school_id', $school->id)
             ->where('status', 'active')
             ->with(['schoolYear', 'schoolClass'])
-            ->get()
-            ->filter(fn (StudentEnrollment $item): bool => $item->schoolClass !== null && $access->isElementary($item->schoolClass))
-            ->sortByDesc(fn (StudentEnrollment $item): int => (int) ($item->schoolYear?->year ?? 0))
-            ->first();
+            ->get();
+        $enrollment = $access->reportEnrollment($enrollments, $school);
         abort_if($enrollment === null, 404);
+        abort_unless(app(LessonAccess::class)->canViewReport($request->user(), $municipality, $school, $enrollment), 403);
 
         $data = $report->build($school, $enrollment->schoolYear, $enrollment);
 

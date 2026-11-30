@@ -44,7 +44,7 @@
         <div class="folha-cabecalho">
             <div>
                 <h2 id="titulo-lancamento-notas">Lançamento de notas</h2>
-                <p>Notas entre 0,0 e 10,0. Use vírgula ou ponto. Tab passa para o próximo campo.</p>
+                <p>Use vírgula ou ponto, respeitando a escala e a precisão indicadas para cada matrícula. Tab passa para o próximo campo.</p>
             </div>
         </div>
         <div class="folha-corpo">
@@ -98,22 +98,33 @@
                     <table class="tabela notas-tabela">
                         <thead><tr>
                             <th scope="col">Aluno</th>
-                            <th scope="col">Nota (0 a 10)</th>
+                            <th scope="col">Nota consolidada / escala</th>
                             <th scope="col">Faltas no componente</th>
                         </tr></thead>
                         <tbody>
                             @foreach ($enrollments as $enrollment)
                                 @php
                                     $entry = $grades->get($enrollment->id);
-                                    $gradeValue = old('grades.'.$enrollment->id.'.grade', $entry?->grade === null ? '' : number_format((float) $entry->grade, 1, ',', ''));
+                                    $policy = $assessmentPolicies[$enrollment->id];
+                                    $numeric = \App\Academics\AssessmentCalculation::numeric($policy);
+                                    $gradeValue = old('grades.'.$enrollment->id.'.grade', $entry?->grade === null ? '' : number_format((float) $entry->grade, $policy['decimals'], ',', ''));
                                 @endphp
                                 <tr>
-                                    <th scope="row">{{ $enrollment->student?->full_name }}</th>
+                                    <th scope="row">{{ $enrollment->student?->full_name }}
+                                        @if ($policy['instruments'] || $policy['parallel_recovery'] || $policy['final_recovery'] || $supplementalHistory[$enrollment->id])
+                                            <div><a href="{{ route('school.classes.supplemental.index', [...$params, 'matricula' => $enrollment->id, 'periodo' => $period->id, 'componente' => $component->id]) }}">Instrumentos e recuperação</a></div>
+                                        @endif
+                                    </th>
                                     <td>
+                                        @if ($numeric)
                                         <label class="sr-only" for="nota-{{ $enrollment->id }}">Nota de {{ $enrollment->student?->full_name }}</label>
                                         <input class="entrada" type="text" inputmode="decimal" autocomplete="off" id="nota-{{ $enrollment->id }}"
                                                name="grades[{{ $enrollment->id }}][grade]" value="{{ $gradeValue }}"
-                                               placeholder="Ex.: 8,5" maxlength="4" @disabled(! $canWrite)>
+                                               placeholder="0 a {{ $policy['maximum'] }}" maxlength="6" @disabled(! $canWrite)>
+                                        <small>0 a {{ $policy['maximum'] }} · {{ $policy['decimals'] }} casa(s) decimal(is)</small>
+                                        @else
+                                            <span>{{ $policy['form'] === 'concept' ? 'Conceito' : 'Parecer' }} (registro em etapa posterior)</span>
+                                        @endif
                                     </td>
                                     <td>
                                         <label class="sr-only" for="faltas-{{ $enrollment->id }}">Faltas de {{ $enrollment->student?->full_name }}</label>

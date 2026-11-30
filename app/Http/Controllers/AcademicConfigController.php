@@ -2,11 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\AssessmentCalculation;
 use App\Academics\GradeAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AcademicYearParameter;
+use App\Models\Tenant\AssessmentAttempt;
+use App\Models\Tenant\AssessmentInstrument;
+use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\ClassCouncil;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\SchoolYear;
 use Illuminate\Http\RedirectResponse;
@@ -59,8 +66,40 @@ class AcademicConfigController extends Controller
             'periods' => $periods,
             'formPeriods' => $formPeriods,
             'kind' => $kind,
+            'secretaryCanRecordGrades' => AcademicYearParameter::secretaryCanRecordGrades($year->id),
             'years' => SchoolYear::query()->orderByDesc('year')->get(),
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function updateGradeParameters(
+        Request $request,
+        string $municipio,
+        string $ano,
+        GradeAccess $access,
+    ): RedirectResponse {
+        $municipality = $this->municipality($request, $access);
+        $data = $request->validate(['secretary_can_record_grades' => ['required', 'boolean']]);
+        $enabled = (bool) $data['secretary_can_record_grades'];
+
+        DB::connection('tenant')->transaction(function () use ($ano, $request, $enabled): void {
+            $year = SchoolYear::query()->lockForUpdate()->findOrFail($ano);
+            $parameter = AcademicYearParameter::query()->where('school_year_id', $year->id)->first();
+            $before = $parameter?->secretary_can_record_grades ?? false;
+            if ($before === $enabled) {
+                return;
+            }
+
+            $parameter ??= new AcademicYearParameter(['id' => (string) Str::uuid(), 'school_year_id' => $year->id]);
+            $parameter->fill([
+                'secretary_can_record_grades' => $enabled, 'updated_by' => $request->user()->id,
+            ])->save();
+            app(AuditTrail::class)->record('tenant', 'academic.grade_parameters.updated', AcademicYearParameter::class, $parameter->id,
+                ['school_year_id' => $year->id, 'secretary_can_record_grades' => $before],
+                $parameter->only('school_year_id', 'secretary_can_record_grades', 'updated_by'), role: 'municipal_manager');
+        });
+
+        return redirect()->route('academic.periods.index', ['municipio' => $municipality->slug, 'ano' => $ano])
+            ->with('status', 'Permissão de lançamento pela secretaria atualizada.');
     }
 
     public function updatePeriods(
@@ -115,6 +154,17 @@ class AcademicConfigController extends Controller
                 if ($changeType || $changedDates) {
                     throw ValidationException::withMessages(['periods' => 'Já existem conselhos vinculados. As datas e o formato dos períodos devem ser preservados.']);
                 }
+            }
+            if ((AssessmentInstrument::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()
+                || AssessmentAttempt::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()
+                || DescriptiveAssessment::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()
+                || ExternalAssessment::query()->whereIn('academic_period_id', $old->pluck('id'))->exists())
+                && ($changeType || $old->contains(fn (AcademicPeriod $period): bool => $period->starts_on->toDateString() !== $data['periods'][$period->number]['starts_on']
+                    || $period->ends_on->toDateString() !== $data['periods'][$period->number]['ends_on']))) {
+                throw ValidationException::withMessages(['periods' => 'Há avaliações vinculadas. Preserve as datas e a quantidade de períodos.']);
+            }
+            if ($changeType && AssessmentPolicy::query()->where('school_year_id', $year->id)->where('formula', 'weighted')->exists()) {
+                throw ValidationException::withMessages(['kind' => 'Há versões com pesos por período. Preserve a quantidade de períodos deste ano.']);
             }
             if ($changeType && GradeEntry::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()) {
                 throw ValidationException::withMessages([
@@ -173,12 +223,13 @@ class AcademicConfigController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']]);
 
         DB::connection('tenant')->transaction(function () use ($ano, $periodo, $request, $data): void {
-            SchoolYear::query()->findOrFail($ano);
+            SchoolYear::query()->lockForUpdate()->findOrFail($ano);
             $period = AcademicPeriod::query()->where('school_year_id', $ano)->lockForUpdate()->findOrFail($periodo);
             if ($period->closed_at !== null) {
                 throw ValidationException::withMessages(['reason' => 'Este período já está fechado.']);
             }
 
+            app(AssessmentCalculation::class)->freezeDefaults($ano, $request->user()->id);
             $period->forceFill([
                 'closed_at' => now(), 'closed_by' => $request->user()->id,
                 'close_reason' => trim($data['reason']),
@@ -192,7 +243,7 @@ class AcademicConfigController extends Controller
         });
 
         return redirect()->route('academic.periods.index', ['municipio' => $municipality->slug, 'ano' => $ano])
-            ->with('status', 'Período fechado. Somente a gestão poderá corrigir notas com motivo e segundo fator recente.');
+            ->with('status', 'Período fechado. Somente direção e coordenação poderão corrigir notas, chamada e conteúdo com motivo e segundo fator recente.');
     }
 
     public function components(Request $request, string $municipio, GradeAccess $access): Response

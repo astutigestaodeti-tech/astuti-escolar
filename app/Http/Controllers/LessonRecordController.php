@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -48,14 +49,7 @@ class LessonRecordController extends Controller
         if (! $diary->dateAllowed($class, $date)) {
             return $return()->withErrors(['data' => 'Escolha uma data dentro do ano letivo, até hoje.'], 'lesson');
         }
-        $requiresReason = $permissions['director'] || $date->lt(today());
-        if ($requiresReason && mb_strlen(trim($data['motivo'] ?? '')) < 10) {
-            return $return()->withErrors(['motivo' => 'Informe o motivo, de 10 a 500 caracteres.'], 'lesson');
-        }
-        if ($requiresReason && ! app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user())) {
-            abort(403, 'Confirme novamente o segundo fator antes de registrar uma correção.');
-        }
-        $data['motivo'] = $requiresReason ? trim($data['motivo']) : null;
+        abort_unless($access->forClass($request->user(), $municipality, $school, $class, $date)['write'], 403);
         $codes = preg_split('/[\s,;]+/u', trim($data['bncc'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
         if ($codes === false || count($codes) > 10 || collect($codes)->contains(fn ($code) => preg_match(LessonDiary::BNCC_FORMAT, $code) !== 1)) {
             return $return()->withErrors(['bncc' => 'Informe até 10 códigos BNCC no formato oficial, separados por espaço, vírgula ou ponto e vírgula.'], 'lesson');
@@ -63,7 +57,13 @@ class LessonRecordController extends Controller
         $data['bncc_codes'] = array_values(array_unique($codes));
 
         try {
-            $diary->save($class, $date, $component, $data, $request->user()->id);
+            DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $access, $diary, $date, $component, $data): void {
+                SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+                $permissions = $access->forClass($request->user(), $municipality, $school, $class, $date);
+                abort_unless($permissions['write'], 403);
+                $diary->save($class, $date, $component, $data, $request->user()->id, $permissions['director'],
+                    app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user()));
+            });
         } catch (ValidationException $exception) {
             return $return()->withErrors($exception->errors(), 'lesson');
         }

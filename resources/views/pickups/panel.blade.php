@@ -1,19 +1,31 @@
 {{-- Vínculos e autorizações já foram carregados no controlador; não consultar o banco no Blade. --}}
 @php
     $parametrosRetirada = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id];
-    $autorizacoesVigentes = $pickupAuthorizations->filter(fn ($pessoa) => ! $pessoa->isExpired())->count();
+    $autorizacoesVigentes = $pickupAuthorizations->filter(fn ($pessoa) => $pickupEligibility[$pessoa->id] ?? false)->count();
+    $responsaveisVigentes = $guardianLinks->filter(fn ($vinculo) => $pickupEligibility[$vinculo->id] ?? false)->count();
 @endphp
 
 <section class="folha ficha-retiradas" id="quem-pode-buscar" aria-labelledby="titulo-quem-pode-buscar">
     <div class="folha-cabecalho">
         <div>
             <h2 id="titulo-quem-pode-buscar">Quem pode buscar</h2>
-            <p>Conferência na saída: {{ $guardianLinks->count() + $autorizacoesVigentes }} {{ $guardianLinks->count() + $autorizacoesVigentes === 1 ? 'pessoa autorizada' : 'pessoas autorizadas' }}. Verifique a identidade no portão.</p>
+            <p>Conferência na saída: {{ $responsaveisVigentes + $autorizacoesVigentes }} {{ $responsaveisVigentes + $autorizacoesVigentes === 1 ? 'pessoa autorizada' : 'pessoas autorizadas' }}. Verifique a identidade no portão.</p>
         </div>
         @if ($canManage)
             <a class="botao secundario" href="{{ route('school.students.pickups.create', $parametrosRetirada) }}">Adicionar pessoa autorizada</a>
         @endif
     </div>
+
+    @if ($hasPickupRestriction || $canManagePickupRestrictions)
+        <div class="folha-corpo">
+            @if ($hasPickupRestriction)
+                <p role="status"><strong>Retirada sob conferência especial.</strong> Pessoas não liberadas devem ser encaminhadas à direção.</p>
+            @endif
+            @if ($canManagePickupRestrictions)
+                <a class="botao secundario" href="{{ route('school.students.pickup-restrictions.index', $parametrosRetirada) }}">Gerenciar restrições de retirada</a>
+            @endif
+        </div>
+    @endif
 
     @isset($lastExit)
         <p class="ficha-ultima-saida">
@@ -25,8 +37,8 @@
 
     @if ($guardianLinks->isNotEmpty())
         <div class="retirada-grupo">
-            <h3 class="retirada-subtitulo">Responsáveis (autorizados)</h3>
-            <p class="retirada-ajuda">Os responsáveis vinculados ao aluno já estão autorizados, sem precisar de outro cadastro.</p>
+            <h3 class="retirada-subtitulo">Responsáveis vinculados</h3>
+            <p class="retirada-ajuda">O vínculo familiar é preservado. A liberação depende da conferência de retirada e das restrições vigentes.</p>
             <ul class="retiradas-lista">
                 @foreach ($guardianLinks as $vinculo)
                     @php($responsavelAutorizado = $vinculo->guardian)
@@ -35,7 +47,11 @@
                             <x-foto-identificacao tipo="responsavel" :id="$responsavelAutorizado->id" :escola="$school->id" :municipio="$municipality->slug" :nome="$responsavelAutorizado->full_name"
                                 :tem-foto="$responsavelAutorizado->photo_path !== null" tamanho="media" />
                             <strong>{{ $responsavelAutorizado->full_name }}</strong>
-                            <span class="etiqueta ok">Responsável autorizado</span>
+                            @if ($pickupEligibility[$vinculo->id] ?? false)
+                                <span class="etiqueta ok">Responsável autorizado</span>
+                            @else
+                                <span class="etiqueta conferir">Não liberar. Procure a direção.</span>
+                            @endif
                         </div>
                         <p>{{ \App\Http\Controllers\GuardianController::RELATIONSHIPS[$vinculo->relationship] ?? 'Outro' }}</p>
                         <p>Telefone: <a class="numero" href="tel:+55{{ $responsavelAutorizado->phone }}">{{ $responsavelAutorizado->formatted_phone }}</a></p>
@@ -60,6 +76,8 @@
                             <strong>{{ $pessoaAutorizada->full_name }}</strong>
                             @if ($vencida)
                                 <span class="etiqueta neutra">Vencida em {{ $pessoaAutorizada->expires_at->format('d/m/Y') }}</span>
+                            @elseif (! ($pickupEligibility[$pessoaAutorizada->id] ?? false))
+                                <span class="etiqueta conferir">Não liberar. Procure a direção.</span>
                             @else
                                 <span class="etiqueta ok">Autorizada</span>
                             @endif
@@ -75,7 +93,7 @@
                             @if ($pessoaAutorizada->expires_at)
                                 <p>Autorizado até: {{ $pessoaAutorizada->expires_at->format('d/m/Y') }}</p>
                             @endif
-                            @if ($pessoaAutorizada->notes)
+                            @if ($canManage && $pessoaAutorizada->notes)
                                 <p>Observação: {{ $pessoaAutorizada->notes }}</p>
                             @endif
                         </div>

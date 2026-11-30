@@ -71,7 +71,7 @@
                             <p><strong>Faltas:</strong> {{ $row['absences'] }}</p>
                             <ul class="pedagogico-notas">
                                 @foreach ($row['components'] as $component)
-                                    <li>{{ $component->name }}: {{ $row['grades']->get($component->id)?->grade ?? 'Sem nota' }}</li>
+                                    <li>{{ $component->name }}: {{ $row['periodGrades'][$component->id] ?? 'Sem nota' }}</li>
                                 @endforeach
                             </ul>
                             @if ($row['literacy'])
