@@ -58,3 +58,7 @@
 /* Documento emitido: o cabeçalho não encosta na borda do cartão. */
 .historico-papel > .folha-corpo{padding-top:var(--recuo-folha)}
 .historico-papel .historico-rolagem + *{margin-top:12px}
+
+.historico-campos select{width:100%;min-width:0;font:inherit}
+.historico-registro p{overflow-wrap:anywhere}
+.historico-formulario>.rotulo{display:block;margin:12px 0}

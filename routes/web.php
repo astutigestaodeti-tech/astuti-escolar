@@ -442,6 +442,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('registro')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.students.transcripts.previous.archive');
+    Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/anteriores/{registro}/confirmar', [SchoolTranscriptController::class, 'confirmPrevious'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('registro')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.students.transcripts.previous.confirm');
     Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/emitir', [SchoolTranscriptController::class, 'issue'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.students.transcripts.issue');

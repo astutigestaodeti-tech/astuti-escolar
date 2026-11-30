@@ -109,6 +109,27 @@ class PostgresProductionRolesTest extends TestCase
         $this->assertDenied($appTenant, 'TRUNCATE TABLE public.student_pickup_restrictions');
         $this->assertDenied($appTenant, 'ALTER TABLE public.student_pickup_restrictions ADD COLUMN violacao integer');
 
+        // O papel web grava o registro corrente, mas nunca reescreve a revisão.
+        $studentId = (string) Str::uuid();
+        $priorId = (string) Str::uuid();
+        $appTenant->prepare('INSERT INTO students (id, full_name) VALUES (?, ?)')->execute([$studentId, 'Estudante Fictício de Revisões']);
+        $appTenant->prepare('INSERT INTO student_prior_school_years (id, student_id, school_year, school_stage, school_name, city, state, result, recorded_by, updated_by) VALUES (?, ?, 2025, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$priorId, $studentId, '2º ano', 'Escola Fictícia', 'Cidade Fictícia', 'SP', 'Aprovado', $user->id, $user->id]);
+        $appTenant->prepare('UPDATE student_prior_school_years SET revision_reason = ?, school_name = ? WHERE id = ?')
+            ->execute(['Correção fictícia do ano.', 'Outra Escola Fictícia', $priorId]);
+        $statement = $appTenant->prepare('SELECT revision_number FROM student_prior_school_year_revisions WHERE prior_school_year_id = ? ORDER BY revision_number');
+        $statement->execute([$priorId]);
+        $this->assertSame([1, 2], array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN)));
+        try {
+            $appTenant->exec("UPDATE student_prior_school_year_revisions SET reason = 'alteração indevida' WHERE prior_school_year_id = '{$priorId}'");
+            $this->fail('Revisão imutável alterada pelo papel web.');
+        } catch (PDOException $exception) {
+            $this->assertContains($exception->getCode(), ['23514', '42501']);
+        }
+        $this->assertDenied($appTenant, "DELETE FROM student_prior_school_year_revisions WHERE prior_school_year_id = '{$priorId}'");
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE student_prior_school_year_revisions');
+        $this->assertDenied($appTenant, 'ALTER TABLE student_prior_school_year_revisions DISABLE TRIGGER ALL');
+
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
             $exists = $appPlatform->query("SELECT to_regclass('public.{$table}')")->fetchColumn();

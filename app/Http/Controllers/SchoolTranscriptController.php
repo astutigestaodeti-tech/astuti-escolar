@@ -60,6 +60,12 @@ class SchoolTranscriptController extends Controller
             && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
         $input = $request->validate([
             'record' => ['nullable', 'uuid'],
+            'expected_revision' => ['required_with:record', 'nullable', 'integer', 'min:1'],
+            'revision_reason' => ['required_with:record', 'nullable', 'string', 'min:10', 'max:500'],
+            'source_type' => ['nullable', 'required_with:source_reference', 'in:historico,declaracao,ata,outro'],
+            'source_reference' => ['nullable', 'required_with:source_type', 'string', 'max:250'],
+            'original_scale' => ['nullable', 'string', 'max:120'],
+            'workload_hours' => ['nullable', 'string', 'regex:/\A[0-9]{1,5}(?:[,.][0-9]{1,2})?\z/D'],
             'year' => ['required', 'integer', 'between:1900,2200'],
             'stage' => ['required', 'string', 'min:2', 'max:120'],
             'school' => ['required', 'string', 'min:2', 'max:180'],
@@ -94,6 +100,9 @@ class SchoolTranscriptController extends Controller
                 && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
             $record = isset($input['record']) ? StudentPriorSchoolYear::query()
                 ->where('student_id', $student->id)->lockForUpdate()->findOrFail($input['record']) : null;
+            if ($record !== null) {
+                $this->assertExpectedRevision($record, (int) $input['expected_revision']);
+            }
 
             $duplicate = StudentPriorSchoolYear::query()->where('student_id', $student->id)
                 ->where('school_year', $year)
@@ -113,9 +122,17 @@ class SchoolTranscriptController extends Controller
                 'attendance_percent' => isset($input['frequency']) && $input['frequency'] !== ''
                     ? number_format((float) str_replace(',', '.', $input['frequency']), 1, '.', '') : null,
                 'component_grades' => $grades,
+                'source_type' => $input['source_type'] ?? null,
+                'source_reference' => $input['source_reference'] ?? null,
+                'original_scale' => $input['original_scale'] ?? null,
+                'workload_hours' => isset($input['workload_hours']) ? str_replace(',', '.', $input['workload_hours']) : null,
+                'revision_reason' => $record === null ? null : trim($input['revision_reason']),
+                'revision_author_name' => $request->user()->name,
+                'confirmed_by' => null,
+                'confirmed_at' => null,
                 'updated_by' => $request->user()->id,
             ];
-            $before = $record?->only(['id', 'student_id', 'school_year', 'school_stage', 'result', 'attendance_percent']);
+            $before = $record?->only(['school_year', 'revision_number']);
 
             if ($record === null) {
                 $record = StudentPriorSchoolYear::query()->create([
@@ -125,14 +142,20 @@ class SchoolTranscriptController extends Controller
                     ...$values,
                 ]);
             } else {
-                $record->fill($values)->save();
+                // UPDATE mesmo quando os dados são iguais: todo salvamento gera revisão.
+                $record->fill($values);
+                $record->revision_number = $record->revision_number + 1;
+                $record->save();
             }
 
+            $record->refresh();
             app(AuditTrail::class)->record('tenant',
                 $before === null ? 'school_transcript.prior.created' : 'school_transcript.prior.updated',
                 StudentPriorSchoolYear::class, $record->id,
                 $before, [
-                    ...$record->only(['id', 'student_id', 'school_year', 'school_stage', 'result', 'attendance_percent']),
+                    ...$record->only(['school_year', 'revision_number']),
+                    'source_identified' => $record->source_type !== null,
+                    'confirmed' => false,
                     'grades_changed' => true,
                 ]);
         });
@@ -147,27 +170,88 @@ class SchoolTranscriptController extends Controller
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
         abort_unless($this->canWrite($request, $municipality->id, $school->id)
             && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
-        $reason = trim($request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']])['reason']);
+        $input = $request->validate([
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+            'expected_revision' => ['required', 'integer', 'min:1'],
+        ]);
+        $reason = trim($input['reason']);
 
-        DB::connection('tenant')->transaction(function () use ($request, $student, $school, $municipality, $registro, $reason): void {
+        DB::connection('tenant')->transaction(function () use ($request, $student, $school, $municipality, $registro, $reason, $input): void {
             Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
             abort_unless($this->canWrite($request, $municipality->id, $school->id)
                 && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
             $prior = StudentPriorSchoolYear::query()->where('student_id', $student->id)
                 ->lockForUpdate()->findOrFail($registro);
+            $this->assertExpectedRevision($prior, (int) $input['expected_revision']);
+            $before = $prior->revision_number;
             $prior->forceFill([
+                'revision_reason' => $reason,
+                'revision_author_name' => $request->user()->name,
+                'updated_by' => $request->user()->id,
                 'deleted_at' => now(),
                 'deleted_by' => $request->user()->id,
                 'deletion_reason' => $reason,
             ])->save();
+            $prior->refresh();
             app(AuditTrail::class)->record('tenant', 'school_transcript.prior.archived',
                 StudentPriorSchoolYear::class, $prior->id,
-                ['school_year' => $prior->school_year, 'deleted_at' => null],
-                $prior->only(['id', 'student_id', 'school_year', 'deleted_at', 'deleted_by']));
+                ['school_year' => $prior->school_year, 'revision_number' => $before],
+                $prior->only(['school_year', 'revision_number', 'deleted_at']));
         });
 
         return redirect()->route('school.students.transcripts.index', $this->params($municipality->slug, $school->id, $student->id))
             ->with('status', 'Ano anterior arquivado com justificativa. O histórico emitido anteriormente permanece inalterado.');
+    }
+
+    public function confirmPrevious(
+        Request $request, string $municipio, string $escola, string $aluno, string $registro,
+    ): RedirectResponse {
+        [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
+        abort_unless($this->canWrite($request, $municipality->id, $school->id, true)
+            && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
+        $input = $request->validate([
+            'expected_revision' => ['required', 'integer', 'min:1'],
+            'confirmation' => ['accepted'],
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
+
+        DB::connection('tenant')->transaction(function () use ($request, $student, $school, $municipality, $registro, $input): void {
+            Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+            abort_unless($this->canWrite($request, $municipality->id, $school->id, true)
+                && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id, 403);
+            $prior = StudentPriorSchoolYear::query()->where('student_id', $student->id)
+                ->lockForUpdate()->findOrFail($registro);
+            $this->assertExpectedRevision($prior, (int) $input['expected_revision']);
+            if ($prior->confirmed_at !== null) {
+                throw ValidationException::withMessages(['confirmation' => 'Esta revisão já foi conferida pela direção.']);
+            }
+            $before = $prior->revision_number;
+            $prior->forceFill([
+                'confirmed_by' => $request->user()->id,
+                'confirmed_at' => now(),
+                'revision_reason' => trim($input['reason']),
+                'revision_author_name' => $request->user()->name,
+                'updated_by' => $request->user()->id,
+            ])->save();
+            $prior->refresh();
+            app(AuditTrail::class)->record('tenant', 'school_transcript.prior.confirmed',
+                StudentPriorSchoolYear::class, $prior->id,
+                ['revision_number' => $before], [
+                    'revision_number' => $prior->revision_number,
+                    'source_identified' => $prior->source_type !== null,
+                    'confirmed' => true,
+                ]);
+        });
+
+        return redirect()->route('school.students.transcripts.index', $this->params($municipality->slug, $school->id, $student->id))
+            ->with('status', 'Ano anterior conferido pela direção e auditado.');
+    }
+
+    private function assertExpectedRevision(StudentPriorSchoolYear $record, int $expected): void
+    {
+        if ($record->revision_number !== $expected) {
+            throw ValidationException::withMessages(['expected_revision' => 'Este ano foi alterado por outra pessoa. Reabra a ficha, confira a revisão atual e tente novamente.']);
+        }
     }
 
     public function issue(

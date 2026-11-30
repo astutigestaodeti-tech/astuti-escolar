@@ -88,31 +88,59 @@
         </div>
     </section>
 
-    @if ($canPrepare)
+    @if ($canPrepare || $data['previous']->isNotEmpty() || $data['archivedPrevious']->isNotEmpty())
         <section class="folha historico-secao" aria-labelledby="titulo-anos-anteriores">
             <div class="folha-cabecalho">
                 <div><h2 id="titulo-anos-anteriores">Histórico: anos anteriores</h2>
                     <p>Cadastre uma única vez os anos estudados fora desta rede. Notas e conceitos são opcionais.</p>
                 </div>
             </div>
-            <div class="folha-corpo">
-                @include('transcripts.previous-form', ['record' => null, 'suffix' => 'novo'])
-            </div>
+            @if ($canPrepare)
+                <div class="folha-corpo">
+                    @include('transcripts.previous-form', ['record' => null, 'suffix' => 'novo'])
+                </div>
+            @endif
             @if ($data['previous']->isNotEmpty())
                 <div class="folha-corpo">
                     <h3>Anos anteriores cadastrados</h3>
                     @foreach ($data['previous'] as $record)
                         <details class="historico-registro">
-                            <summary>{{ $record->school_year }} - {{ $record->school_stage }} - {{ $record->school_name }} (editar)</summary>
+                            <summary>{{ $record->school_year }} - {{ $record->school_stage }} - {{ $record->school_name }}</summary>
+                            @include('transcripts.previous-revisions', ['record' => $record])
+                            @if ($canPrepare)
                             @include('transcripts.previous-form', ['suffix' => $record->id])
                             <form action="{{ route('school.students.transcripts.previous.archive', [...$params, 'registro' => $record->id]) }}"
                                   method="POST" class="historico-arquivar">
                                 @csrf
+                                <input type="hidden" name="expected_revision" value="{{ $record->revision_number }}">
                                 <label class="rotulo" for="arquivar-{{ $record->id }}">Motivo obrigatório para excluir o ano anterior
                                     <textarea class="entrada" id="arquivar-{{ $record->id }}" name="reason" rows="2" minlength="10" maxlength="500" required></textarea>
                                 </label>
                                 <button type="submit" class="botao secundario">Excluir registro com justificativa</button>
                             </form>
+                            @endif
+                            @if ($canIssue && $record->confirmed_at === null)
+                                <form action="{{ route('school.students.transcripts.previous.confirm', [...$params, 'registro' => $record->id]) }}" method="POST" class="historico-arquivar">
+                                    @csrf
+                                    <input type="hidden" name="expected_revision" value="{{ $record->revision_number }}">
+                                    <label><input type="checkbox" name="confirmation" value="1" required> Confirmo expressamente os dados deste ano {{ $record->source_type === null ? 'sem documento de origem conferido' : 'e a referência do documento de origem' }}.</label>
+                                    <label class="rotulo" for="conferir-{{ $record->id }}">Justificativa da conferência
+                                        <textarea class="entrada" name="reason" id="conferir-{{ $record->id }}" rows="2" minlength="10" maxlength="500" required></textarea>
+                                    </label>
+                                    <button type="submit" class="botao secundario">Confirmar pela direção (2FA recente)</button>
+                                </form>
+                            @endif
+                        </details>
+                    @endforeach
+                </div>
+            @endif
+            @if ($data['archivedPrevious']->isNotEmpty())
+                <div class="folha-corpo">
+                    <h3>Anos anteriores arquivados</h3>
+                    @foreach ($data['archivedPrevious'] as $record)
+                        <details class="historico-registro">
+                            <summary>{{ $record->school_year }} - Registro arquivado</summary>
+                            @include('transcripts.previous-revisions', ['record' => $record])
                         </details>
                     @endforeach
                 </div>
