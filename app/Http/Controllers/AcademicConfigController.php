@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\ClassCouncil;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
@@ -59,8 +60,40 @@ class AcademicConfigController extends Controller
             'periods' => $periods,
             'formPeriods' => $formPeriods,
             'kind' => $kind,
+            'secretaryCanRecordGrades' => AcademicYearParameter::secretaryCanRecordGrades($year->id),
             'years' => SchoolYear::query()->orderByDesc('year')->get(),
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function updateGradeParameters(
+        Request $request,
+        string $municipio,
+        string $ano,
+        GradeAccess $access,
+    ): RedirectResponse {
+        $municipality = $this->municipality($request, $access);
+        $data = $request->validate(['secretary_can_record_grades' => ['required', 'boolean']]);
+        $enabled = (bool) $data['secretary_can_record_grades'];
+
+        DB::connection('tenant')->transaction(function () use ($ano, $request, $enabled): void {
+            $year = SchoolYear::query()->lockForUpdate()->findOrFail($ano);
+            $parameter = AcademicYearParameter::query()->where('school_year_id', $year->id)->first();
+            $before = $parameter?->secretary_can_record_grades ?? false;
+            if ($before === $enabled) {
+                return;
+            }
+
+            $parameter ??= new AcademicYearParameter(['id' => (string) Str::uuid(), 'school_year_id' => $year->id]);
+            $parameter->fill([
+                'secretary_can_record_grades' => $enabled, 'updated_by' => $request->user()->id,
+            ])->save();
+            app(AuditTrail::class)->record('tenant', 'academic.grade_parameters.updated', AcademicYearParameter::class, $parameter->id,
+                ['school_year_id' => $year->id, 'secretary_can_record_grades' => $before],
+                $parameter->only('school_year_id', 'secretary_can_record_grades', 'updated_by'), role: 'municipal_manager');
+        });
+
+        return redirect()->route('academic.periods.index', ['municipio' => $municipality->slug, 'ano' => $ano])
+            ->with('status', 'Permissão de lançamento pela secretaria atualizada.');
     }
 
     public function updatePeriods(

@@ -129,6 +129,9 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('ano')->name('academic.periods.index');
     Route::post('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'updatePeriods'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class)->name('academic.periods.update');
+    Route::post('/avaliacoes/anos/{ano}/parametros-notas', [AcademicConfigController::class, 'updateGradeParameters'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('academic.grade-parameters.update');
     Route::post('/avaliacoes/anos/{ano}/periodos/{periodo}/fechar', [AcademicConfigController::class, 'closePeriod'])
         ->whereUuid('ano')->whereUuid('periodo')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)

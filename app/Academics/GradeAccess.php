@@ -4,6 +4,7 @@ namespace App\Academics;
 
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
+use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
@@ -82,6 +83,25 @@ class GradeAccess
                     ->orWhereDate('class_teacher_assignments.ends_on', '>=', $lastDay);
             })
             ->distinct()->pluck('class_teacher_assignments.school_class_id')->all();
+    }
+
+    /** Permissão opcional exclusivamente para lançamento normal de notas. */
+    public function secretaryMayRecordGrades(User $user, Municipality $municipality, School $school, SchoolClass $class): bool
+    {
+        if ($class->school_id !== $school->id || ! $this->isElementary($class)
+            || $user->status !== 'active' || $municipality->status !== 'active'
+            || ! $this->access->maySeeSchool($user, $municipality, $school->id)) {
+            return false;
+        }
+
+        return DB::connection('platform')->table('memberships as vinculo')
+            ->join('school_scopes as escopo', 'escopo.membership_id', '=', 'vinculo.id')
+            ->where('vinculo.user_id', $user->id)
+            ->where('vinculo.municipality_id', $municipality->id)
+            ->where('vinculo.status', 'active')
+            ->where('vinculo.role', 'school_secretary')
+            ->where('escopo.school_id', $school->id)
+            ->exists() && AcademicYearParameter::secretaryCanRecordGrades($class->school_year_id);
     }
 
     public function canWrite(User $user, Municipality $municipality, School $school, SchoolClass $class): bool
