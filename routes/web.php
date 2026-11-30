@@ -15,6 +15,7 @@ use App\Http\Controllers\ClassTeacherAssignmentController;
 use App\Http\Controllers\ClassYearEndController;
 use App\Http\Controllers\ConfirmedStudentImportController;
 use App\Http\Controllers\ConfirmedTransportImportController;
+use App\Http\Controllers\CurriculumMatrixController;
 use App\Http\Controllers\DemonstrationController;
 use App\Http\Controllers\DeveloperAgentController;
 use App\Http\Controllers\DiaryHomeController;
@@ -137,6 +138,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class)->name('academic.components.store');
     Route::post('/avaliacoes/componentes/{componente}/situacao', [AcademicConfigController::class, 'toggleComponent'])
         ->whereUuid('componente')->middleware(RequireConfirmedTwoFactor::class)->name('academic.components.toggle');
+    Route::get('/avaliacoes/anos/{ano}/matriz-curricular', [CurriculumMatrixController::class, 'index'])
+        ->whereUuid('ano')->name('academic.curriculum-matrix.index');
+    Route::post('/avaliacoes/anos/{ano}/matriz-curricular', [CurriculumMatrixController::class, 'store'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('academic.curriculum-matrix.store');
     Route::get('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'periods'])
         ->whereUuid('ano')->name('academic.periods.index');
     Route::post('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'updatePeriods'])

@@ -3,16 +3,24 @@
 namespace Tests\Feature\Documents;
 
 use App\Academics\AssessmentCalculation;
+use App\Academics\TranscriptAcademicSources;
+use App\Academics\YearEndResults;
 use App\Documents\TranscriptFingerprint;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AssessmentAttempt;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\AttendanceMark;
+use App\Models\Tenant\AttendanceOperation;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\CurriculumMatrix;
+use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\IssuedDocument;
+use App\Models\Tenant\ReportCardPublication;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
@@ -81,6 +89,8 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                     'school_class_id' => $currentClass->id, 'status' => 'active',
                 ]);
                 $component = CurricularComponent::query()->where('code', 'matematica')->sole();
+                $this->matrix($oldYear->id, 16, $component, 200);
+                $this->matrix($currentYear->id, 17, $component, 200);
                 $periods = AcademicPeriod::query()->where('school_year_id', $oldYear->id)
                     ->orderBy('number')->limit(2)->get();
                 foreach ($periods as $index => $period) {
@@ -134,6 +144,16 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
     {
         $this->travelBack();
         parent::tearDown();
+    }
+
+    private function matrix(string $yearId, int $code, CurricularComponent $component, int $hours, int $version = 1): CurriculumMatrix
+    {
+        return CurriculumMatrix::query()->create([
+            'id' => Str::uuid()->toString(), 'school_year_id' => $yearId, 'inep_stage_code' => $code,
+            'version' => $version, 'components' => [['component_id' => $component->id, 'name' => $component->name, 'hours' => $hours]],
+            'created_by' => $this->auditFixtureUser->id, 'created_at' => now(),
+            'reason' => $version > 1 ? 'Revisão fictícia da matriz.' : null,
+        ]);
     }
 
     private function tenant(callable $callback): mixed
@@ -519,7 +539,34 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertSame(2, $this->tenant(fn (): int => IssuedDocument::query()->where('kind', 'school_transcript')->count()));
         $this->tenant(function () use ($destination): void {
             $entry = StudentEnrollment::query()->findOrFail($destination);
-            foreach (AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->get() as $period) {
+            $origin = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+            $component = CurricularComponent::query()->where('code', 'matematica')->sole();
+            $originClosure = ClassYearClosure::query()->findOrFail($origin->school_class_id);
+            $originClosure->forceFill(['closed_at' => null, 'closed_by' => null, 'close_reason' => null])->save();
+            $periods = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->get();
+            foreach ([$origin, $entry] as $index => $segment) {
+                GradeEntry::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $segment->school_class_id,
+                    'student_enrollment_id' => $segment->id, 'academic_period_id' => $periods[$index + 1]->id,
+                    'curricular_component_id' => $component->id, 'grade' => '7.0',
+                    'recorded_by' => $this->auditFixtureUser->id, 'updated_by' => $this->auditFixtureUser->id,
+                ]);
+            }
+            foreach ([[$origin, '2027-05-31', 'present'], [$origin, '2027-06-01', 'absent'],
+                [$entry, '2027-06-01', 'present'], [$entry, '2027-06-02', 'justified'],
+                [$origin, '2027-06-03', 'absent'], [$entry, '2027-05-30', 'absent']] as [$segment, $date, $status]) {
+                $session = AttendanceSession::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $segment->school_class_id,
+                    'attendance_date' => $date, 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id,
+                ]);
+                AttendanceMark::query()->create([
+                    'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id,
+                    'student_id' => $segment->student_id, 'status' => $status,
+                ]);
+            }
+            StudentFinalResult::query()->where('student_enrollment_id', $origin->id)->update(['assessment_needs_review' => false]);
+            $originClosure->forceFill(['closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício de origem.'])->save();
+            foreach ($periods as $period) {
                 $period->forceFill(['closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício do período.'])->save();
             }
             StudentFinalResult::query()->create([
@@ -537,6 +584,31 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertSame([$this->currentEnrollmentId, $destination], array_column($data['years'][1]['segments'], 'enrollment_id'));
         $this->assertArrayHasKey('assessment_policy_id', $data['years'][1]);
         $this->assertArrayHasKey('assessment_input_hash', $data['years'][1]);
+        $this->assertSame(66.7, $data['years'][1]['frequency']);
+        $this->assertSame(3, $data['years'][1]['frequency_source']['recorded_days']);
+        $this->assertEquals(200, $data['years'][1]['workload_hours']);
+        $this->assertSame(2, $data['years'][1]['frequency_source']['present_days']);
+        $this->assertSame('chamada_diaria', $data['years'][1]['frequency_source']['source']);
+        $this->tenant(function () use ($destination): void {
+            $origin = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+            $entry = StudentEnrollment::query()->findOrFail($destination);
+            $sources = app(TranscriptAcademicSources::class);
+
+            // Se apenas a origem lançou no dia de transferência, sua marca permanece.
+            $origin->ended_at = '2027-06-01';
+            $entry->started_at = '2027-06-02';
+            $frequency = $sources->frequency(collect([$origin, $entry]));
+            $this->assertSame(3, $frequency['recorded_days']);
+            $this->assertSame(1, $frequency['present_days']);
+            $this->assertSame(33.3, $frequency['frequency']);
+
+            // Uma janela inteira sem marca não pode gerar percentual anual parcial.
+            $entry->started_at = '2027-07-01';
+            $frequency = $sources->frequency(collect([$origin, $entry]));
+            $this->assertSame(2, $frequency['recorded_days']);
+            $this->assertNull($frequency['frequency']);
+            $this->assertNotEmpty($frequency['warnings']);
+        });
     }
 
     public function test_h03_h12_vinculos_sem_ligacao_e_ano_manual_sobreposto_bloqueiam_emissao(): void
@@ -810,5 +882,273 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                 $db->rollBack();
             }
         });
+    }
+
+    public function test_h10_matriz_versionada_mantem_via_anterior_e_bloqueia_mutacao_sql(): void
+    {
+        $this->login('school_director');
+        $issued = $this->issue();
+        $row = $issued['transcript_snapshot']['years'][0];
+        $this->assertEquals(200, $row['workload_hours']);
+        $this->assertSame(1, $row['segments'][0]['matrix']['version']);
+        $this->assertSame(10, $row['assessment_policy']['maximum']);
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $component = CurricularComponent::query()->where('code', 'matematica')->sole();
+            $this->matrix($entry->school_year_id, 16, $component, 240, 2);
+            foreach (['UPDATE curriculum_matrices SET version = version', 'DELETE FROM curriculum_matrices'] as $sql) {
+                try {
+                    DB::connection('tenant')->statement($sql);
+                    $this->fail('Matriz imutável sofreu alteração.');
+                } catch (QueryException $exception) {
+                    $this->assertSame('23514', $exception->getCode());
+                }
+            }
+        });
+        $this->get($this->url())->assertOk()->assertSee('240,00 h');
+        $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()
+            ->assertSee('200,00 h')->assertDontSee('240,00 h');
+        $this->assertSame($issued['transcript_sha256'], $this->tenant(fn (): string => IssuedDocument::query()->findOrFail($issued['id'])->transcript_sha256));
+    }
+
+    public function test_h10_matriz_ausente_bloqueia_definitivo_sem_inventar_carga(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => 15]);
+        });
+        $page = $this->get($this->url())->assertOk()->assertSee('Matriz curricular anual não informada');
+        $row = $page->viewData('data')['previewYears'][0];
+        $this->assertNull($row['workload_hours']);
+        $this->assertSame('8,0', $row['grades']['Matemática']);
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+    }
+
+    public function test_h10_configuracao_matriz_somente_gestao_municipal_com_segundo_fator_recente(): void
+    {
+        [$yearId, $componentId] = $this->tenant(function (): array {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+
+            return [$entry->school_year_id, CurricularComponent::query()->where('code', 'matematica')->sole()->id];
+        });
+        $url = '/m/municipio-a/avaliacoes/anos/'.$yearId.'/matriz-curricular';
+        $input = ['code' => '16', 'expected_version' => '1', 'hours' => [$componentId => '250,5'], 'reason' => 'Mudança fictícia de carga.'];
+        $this->login('school_director');
+        $this->get($url)->assertForbidden();
+        $this->post($url, $input)->assertForbidden();
+        $this->login('municipal_manager', []);
+        $this->get($url.'?etapa=16')->assertOk()->assertSee('Versão vigente: 1');
+        $this->post($url, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, $input)->assertSessionHasErrors('expected_version');
+        $this->travel(20)->minutes();
+        $this->post($url, array_replace($input, ['expected_version' => '2']))->assertRedirect(route('two-factor.challenge'));
+        $this->assertSame(2, $this->tenant(fn (): int => CurriculumMatrix::query()->where('school_year_id', $yearId)->count()));
+    }
+
+    private function reopenAcademicFixture(StudentEnrollment $entry): void
+    {
+        ClassYearClosure::query()->findOrFail($entry->school_class_id)
+            ->forceFill(['closed_at' => null, 'closed_by' => null, 'close_reason' => null])->save();
+    }
+
+    private function confirmAcademicFixture(StudentEnrollment $entry): void
+    {
+        $record = app(YearEndResults::class)->forClass($entry->schoolClass)['records']->firstWhere('enrollment.id', $entry->id);
+        StudentFinalResult::query()->where('student_enrollment_id', $entry->id)->update([
+            'assessment_policy_id' => $record['policy_id'], 'assessment_input_hash' => $record['input_hash'],
+            'assessment_needs_review' => false, 'confirmed_at' => now(),
+        ]);
+        ClassYearClosure::query()->findOrFail($entry->school_class_id)->forceFill([
+            'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício reconfirmado.',
+        ])->save();
+    }
+
+    private function policy(StudentEnrollment $entry, array $values): AssessmentPolicy
+    {
+        return AssessmentPolicy::query()->create([
+            ...AssessmentCalculation::compatible('early'),
+            'id' => Str::uuid()->toString(), 'school_year_id' => $entry->school_year_id,
+            'stage_group' => 'early', 'version' => 1, 'compatible' => false,
+            'created_by' => $this->auditFixtureUser->id, 'created_at' => now(), ...$values,
+        ]);
+    }
+
+    public function test_h05_escala_100_zero_nulo_recuperacao_usa_resultado_anual_sem_recalcular(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $this->reopenAcademicFixture($entry);
+            $policy = $this->policy($entry, ['maximum' => 100, 'minimum' => 60, 'decimals' => 0, 'rounding' => 'none', 'final_recovery' => true]);
+            $periods = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->get();
+            $grades = GradeEntry::query()->where('student_enrollment_id', $entry->id)->get()->keyBy('academic_period_id');
+            $grades[$periods[0]->id]->update(['grade' => 0]);
+            $grades[$periods[1]->id]->update(['grade' => 80]);
+            AssessmentAttempt::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $entry->school_class_id,
+                'student_enrollment_id' => $entry->id, 'academic_period_id' => $periods->last()->id,
+                'curricular_component_id' => $grades[$periods[0]->id]->curricular_component_id,
+                'assessment_policy_id' => $policy->id, 'stage_group' => 'early', 'kind' => 'final',
+                'target_key' => 'final', 'revision' => 1, 'assessment_date' => $periods->last()->ends_on,
+                'grade' => 60, 'recorded_by' => $this->auditFixtureUser->id, 'created_at' => now(),
+            ]);
+            $this->confirmAcademicFixture($entry);
+        });
+        $row = $this->issue()['transcript_snapshot']['years'][0];
+        $component = $row['segments'][0]['components'][0];
+        $this->assertSame(100, $row['assessment_policy']['maximum']);
+        $this->assertSame('60', $component['grade']);
+        $this->assertEquals(40, $component['annual_original']);
+        $this->assertEquals(60, $component['annual_recovery']);
+        $this->assertEquals(0, $component['periods'][1]['original']);
+        $this->assertNull($component['periods'][3]['original']);
+        $this->assertNotNull($row['assessment_input_hash']);
+    }
+
+    public function test_h07_avaliacao_descritiva_sem_parecer_no_snapshot_e_conceito_externo_sem_conversao(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $this->reopenAcademicFixture($entry);
+            $policy = $this->policy($entry, ['form' => 'opinion']);
+            $period = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->firstOrFail();
+            DescriptiveAssessment::query()->create([
+                'id' => Str::uuid()->toString(), 'student_enrollment_id' => $entry->id,
+                'school_class_id' => $entry->school_class_id, 'academic_period_id' => $period->id,
+                'assessment_policy_id' => $policy->id, 'revision' => 1, 'opinion' => 'PARECER FICTÍCIO RESERVADO',
+                'author_id' => $this->auditFixtureUser->id, 'created_at' => now(),
+            ]);
+            $this->confirmAcademicFixture($entry);
+        });
+        $issued = $this->issue();
+        $this->assertTrue($issued['transcript_snapshot']['years'][0]['segments'][0]['descriptive']);
+        $this->assertStringNotContainsString('PARECER FICTÍCIO RESERVADO', json_encode($issued['transcript_snapshot']));
+        $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()
+            ->assertSee('Avaliação descritiva')->assertDontSee('PARECER FICTÍCIO RESERVADO');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $this->reopenAcademicFixture($entry);
+            $policy = $this->policy($entry, ['form' => 'concept', 'concepts' => ['A', 'B'], 'version' => 2]);
+            $period = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->firstOrFail();
+            $source = ExternalAssessment::query()->create([
+                'id' => Str::uuid()->toString(), 'student_enrollment_id' => $entry->id,
+                'school_class_id' => $entry->school_class_id, 'academic_period_id' => $period->id,
+                'curricular_component_id' => CurricularComponent::query()->where('code', 'matematica')->sole()->id,
+                'source_school' => 'Rede Fictícia', 'source_document' => 'Documento fictício',
+                'source_grade' => 'B', 'source_scale' => 'A a D', 'recorded_by' => $this->auditFixtureUser->id, 'created_at' => now(),
+            ]);
+            $source->equivalences()->create([
+                'id' => Str::uuid()->toString(), 'assessment_policy_id' => $policy->id, 'revision' => 1,
+                'equivalent_grade' => 'B', 'reason' => 'Equivalência fictícia conferida.',
+                'decided_by' => $this->auditFixtureUser->id, 'created_at' => now(),
+            ]);
+            $this->confirmAcademicFixture($entry);
+        });
+        $page = $this->get($this->url())->assertOk()->assertSee('Conceitos internos anuais sem fonte')
+            ->assertSee('escala original A a D')->assertSee('Equivalência: B');
+        $external = $page->viewData('data')['previewYears'][0]['segments'][0]['external_assessments'][0];
+        $this->assertSame('B', $external['grade']);
+        $this->assertSame('B', $external['equivalence']);
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+    }
+
+    public function test_h08_h21_nota_externa_e_referencia_da_publicacao_vigente(): void
+    {
+        $this->login('school_director');
+        $externalId = $this->tenant(function (): string {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $period = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->firstOrFail();
+            $source = ExternalAssessment::query()->create([
+                'id' => Str::uuid()->toString(), 'student_enrollment_id' => $entry->id,
+                'school_class_id' => $entry->school_class_id, 'academic_period_id' => $period->id,
+                'curricular_component_id' => CurricularComponent::query()->where('code', 'matematica')->sole()->id,
+                'source_school' => 'Rede Fictícia', 'source_document' => 'Histórico fictício nº 2',
+                'source_grade' => '16', 'source_scale' => '0 a 20', 'recorded_by' => $this->auditFixtureUser->id, 'created_at' => now(),
+            ]);
+            foreach ([1, 2] as $version) {
+                $publication = ReportCardPublication::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $entry->school_class_id,
+                    'academic_period_id' => $period->id, 'version' => $version,
+                    'published_by' => $this->auditFixtureUser->id, 'published_at' => now(),
+                    'reason' => $version === 1 ? null : 'Correção fictícia publicada.',
+                ]);
+                $publication->snapshots()->create([
+                    'id' => Str::uuid()->toString(), 'student_enrollment_id' => $entry->id,
+                    'content' => ['marker' => 'CONTEÚDO DE BOLETIM NÃO COPIADO'],
+                ]);
+                $publication->forceFill(['sealed_at' => now()])->save();
+            }
+
+            return $source->id;
+        });
+        $this->get($this->url())->assertOk()->assertSee('Equivalência de avaliação externa pendente')->assertSee('escala original 0 a 20');
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+        $this->tenant(function () use ($externalId): void {
+            ExternalAssessment::query()->findOrFail($externalId)->equivalences()->create([
+                'id' => Str::uuid()->toString(), 'revision' => 1, 'equivalent_grade' => '8',
+                'reason' => 'Equivalência fictícia conferida.', 'decided_by' => $this->auditFixtureUser->id, 'created_at' => now(),
+            ]);
+        });
+        $issued = $this->issue();
+        $segment = $issued['transcript_snapshot']['years'][0]['segments'][0];
+        $this->assertSame('16', $segment['external_assessments'][0]['grade']);
+        $this->assertSame('0 a 20', $segment['external_assessments'][0]['scale']);
+        $this->assertSame('8', $segment['external_assessments'][0]['equivalence']);
+        $this->assertSame([2], array_column($segment['report_card_publications'], 'version'));
+        $this->assertStringNotContainsString('CONTEÚDO DE BOLETIM NÃO COPIADO', json_encode($issued['transcript_snapshot']));
+        $this->assertSame('8,0', $segment['grades']['Matemática']);
+    }
+
+    public function test_h09_operacao_offline_pendente_nao_conta_como_marca(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            AttendanceOperation::query()->create([
+                'operation_id' => Str::uuid()->toString(), 'school_class_id' => $entry->school_class_id,
+                'attendance_date' => '2026-10-04', 'user_id' => $this->auditFixtureUser->id,
+                'status' => 'review', 'known_version' => 0, 'declared_at' => now(), 'received_at' => now(),
+                'result_code' => 'conflict', 'http_status' => 409,
+                'review_marks' => [$entry->student_id => ['status' => 'absent']],
+            ]);
+        });
+        $row = $this->issue()['transcript_snapshot']['years'][0];
+        $this->assertSame(3, $row['frequency_source']['recorded_days']);
+        $this->assertSame(66.7, $row['frequency']);
+    }
+
+    public function test_h10_chamada_diaria_em_anos_finais_e_eja_sem_somar_faltas_por_componente(): void
+    {
+        $this->login('school_director');
+        foreach ([19, 69, 70, 72, 73] as $code) {
+            $this->tenant(function () use ($code): void {
+                $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+                $this->reopenAcademicFixture($entry);
+                SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $code]);
+                $component = CurricularComponent::query()->where('code', 'matematica')->sole();
+                $this->matrix($entry->school_year_id, $code, $component, 200);
+                GradeEntry::query()->where('student_enrollment_id', $entry->id)->update(['absences' => 99]);
+                $this->confirmAcademicFixture($entry);
+            });
+            $row = $this->get($this->url())->assertOk()->viewData('data')['years'][0];
+            $this->assertSame(66.7, $row['frequency']);
+            $this->assertSame('chamada_diaria', $row['frequency_source']['source']);
+            $this->assertSame(3, $row['frequency_source']['recorded_days']);
+            $this->assertSame(2, $row['frequency_source']['present_days']);
+        }
+    }
+
+    public function test_h09_sem_chamada_no_periodo_do_vinculo_bloqueia_definitivo(): void
+    {
+        $this->login('school_director');
+        $this->tenant(fn () => StudentEnrollment::query()->findOrFail($this->closedEnrollmentId)->update(['started_at' => '2026-11-01']));
+        $page = $this->get($this->url())->assertOk()->assertSee('Frequência diária não informada no período do vínculo');
+        $row = $page->viewData('data')['previewYears'][0];
+        $this->assertNull($row['frequency']);
+        $this->assertSame(0, $row['frequency_source']['recorded_days']);
+        $this->assertSame([], $page->viewData('data')['years']);
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
     }
 }

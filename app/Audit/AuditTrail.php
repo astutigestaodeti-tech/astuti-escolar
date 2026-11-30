@@ -23,6 +23,7 @@ use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassTeacherAssignmentCensus;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\CurriculumMatrix;
 use App\Models\Tenant\DescriptiveAssessment;
 use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\ExternalAssessmentEquivalence;
@@ -92,6 +93,7 @@ class AuditTrail
         AssessmentPolicy::class => ['school_year_id', 'stage_group', 'version', 'compatible', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts', 'instruments', 'parallel_recovery', 'final_recovery', 'recovery_rule', 'recalculated', 'recalculated_components', 'reason_changed', 'created_by'],
         AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
+        CurriculumMatrix::class => ['school_year_id', 'inep_stage_code', 'version'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
         DescriptiveAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'assessment_policy_id', 'revision', 'author_id', 'created_at', 'reviewed_by', 'reviewed_at', 'reason_changed'],
         ExternalAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'recorded_by', 'created_at', 'reason_changed'],

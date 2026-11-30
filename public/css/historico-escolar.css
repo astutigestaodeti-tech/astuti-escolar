@@ -62,3 +62,6 @@
 .historico-campos select{width:100%;min-width:0;font:inherit}
 .historico-registro p{overflow-wrap:anywhere}
 .historico-formulario>.rotulo{display:block;margin:12px 0}
+
+.historico-frequencia{white-space:normal;overflow-wrap:anywhere}
+.historico-frequencia small{display:block}
