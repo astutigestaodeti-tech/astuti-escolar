@@ -152,3 +152,32 @@ test('fila só sai com recibo correspondente; sessão, 2FA, conflito sem recibo 
     assert.equal(reopened.state.receipts[0].status, 'review');
     assert.equal((await store.read()).pending, 0);
 });
+
+test('temporizadores nativos do navegador mantêm o receptor global ao habilitar, renovar e bloquear', (t) => {
+    let callback;
+    let cancelled = 0;
+    let clock = 0;
+    let locked = 0;
+    t.mock.method(globalThis, 'setTimeout', function (fn, delay) {
+        assert.equal(this, globalThis, 'setTimeout exige o receptor global, como no Chromium');
+        assert.equal(delay, IDLE_MS);
+        callback = fn;
+        return 42;
+    });
+    t.mock.method(globalThis, 'clearTimeout', function (id) {
+        assert.equal(this, globalThis, 'clearTimeout exige o receptor global, como no Chromium');
+        assert.equal(id, 42);
+        cancelled++;
+    });
+    const guard = new IdleGuard(() => locked++, () => clock);
+    guard.touch();
+    assert.equal(guard.timer, 42);
+    guard.touch();
+    assert.equal(cancelled, 1);
+    clock = IDLE_MS;
+    callback();
+    assert.equal(locked, 1);
+    assert.equal(cancelled, 2);
+    assert.equal(guard.timer, null);
+    assert.equal(guard.deadline, null);
+});

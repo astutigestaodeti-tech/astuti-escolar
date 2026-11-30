@@ -136,7 +136,9 @@ export class Vault {
 }
 
 export class IdleGuard {
-    constructor(lock, clock = Date.now, schedule = setTimeout, cancel = clearTimeout) {
+    // Em navegadores, os temporizadores nativos exigem Window como receptor.
+    constructor(lock, clock = Date.now, schedule = (...args) => globalThis.setTimeout(...args),
+        cancel = (...args) => globalThis.clearTimeout(...args)) {
         Object.assign(this, {lock, clock, schedule, cancel, timer: null, deadline: null});
     }
 

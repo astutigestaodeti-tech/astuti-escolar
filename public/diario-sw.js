@@ -1,6 +1,6 @@
 /* Cache fechado: somente arquivos públicos, estáticos e sem credenciais.
    Alterar a versão quando qualquer arquivo da casca mudar. */
-const CACHE = 'astuti-diario-casca-v3';
+const CACHE = 'astuti-diario-casca-v4';
 const SHELL = '/diario-estatico/sem-conexao.html';
 const ASSETS = Object.freeze({
     '/diario-estatico/sem-conexao.html': ['text/html'],
