@@ -31,7 +31,8 @@ final class PublicDocumentVerificationController extends Controller
     public function __invoke(Request $request, string $codigo): Response
     {
         $codigo = self::normalize($codigo);
-        $hash = $request->isMethod('POST') ? $request->input('hash') : null;
+        // GET não compara; POST sem valor ou malformado sempre responde "não confere".
+        $hash = $request->isMethod('POST') ? ($request->input('hash') ?? '') : null;
         $connections = config('tenancy.connections', []);
         $key = config('tenancy.deployed_db_key');
         // Sem a chave do município (notebook de teste), vale a única conexão configurada.

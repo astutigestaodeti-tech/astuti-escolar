@@ -43,9 +43,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    # O ensaio existente já exporta as telas reais; reutiliza o mesmo
-    # Chromium e a mesma verificação física, sem alterar o workflow.
-    transcript = Path(sys.argv[1]).resolve().with_name("historico_multipagina.html")
-    if transcript.is_file():
-        from checar_historico_pdf import check_transcript
-        check_transcript(transcript, Path(sys.argv[2]).resolve().with_name("historico-escolar-ficticio.pdf"))

@@ -1239,6 +1239,48 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->get('/verificar/'.$third['verification_code'])->assertOk()->assertSee('Documento revogado');
     }
 
+    public function test_h19_verificacao_publica_hash_malformado_sem_vazamento_e_com_limite(): void
+    {
+        $this->login('school_director');
+        $issued = $this->issue();
+        auth()->logout();
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $url = '/verificar/'.$issued['verification_code'];
+
+        $this->get($url)->assertOk()->assertDontSee('Impressão digital não confere');
+        $response = $this->post($url, ['hash' => strtoupper($issued['transcript_sha256'])])
+            ->assertOk()->assertSee('Impressão digital confere')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertDontSee($issued['transcript_sha256'])->assertDontSee('Ana Fictícia');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+
+        $invalid = [
+            ['hash' => 'hash-invalido'],
+            ['hash' => str_repeat('g', 64)],
+            ['hash' => str_repeat('a', 65)],
+            ['hash' => ['invalid' => 'array']],
+            ['hash' => null],
+            [],
+        ];
+        foreach ($invalid as $payload) {
+            $response = $this->post($url, $payload)->assertOk()
+                ->assertSee('Impressão digital não confere')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertDontSee($issued['transcript_sha256'])->assertDontSee('Ana Fictícia');
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        }
+
+        // GET e POST partilham o orçamento anônimo de 20 consultas por minuto.
+        // Uma leitura, uma comparação válida e seis inválidas já consumiram oito.
+        for ($attempt = 8; $attempt < 20; $attempt++) {
+            $this->post($url, ['hash' => 'inválido'])->assertOk();
+        }
+        $this->post($url, ['hash' => 'inválido'])->assertStatus(429);
+        $this->get($url)->assertStatus(429);
+    }
+
     public function test_h18_identidade_e_signatarios_congelados_sem_inventar_ato(): void
     {
         $this->login('school_director');

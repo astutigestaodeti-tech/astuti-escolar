@@ -43,8 +43,10 @@
                     <form class="verificacao-form" method="POST" action="{{ route('documents.verify.hash', ['codigo' => $codigo]) }}">
                         @csrf
                         <label class="rotulo" for="hash">Conferir impressão digital do conteúdo (opcional)</label>
-                        <input class="entrada" id="hash" name="hash" minlength="64" maxlength="64" autocomplete="off" spellcheck="false" required>
-                        <button type="submit" class="botao secundario">Conferir impressão digital</button>
+                        <div class="verificacao-form-hash">
+                            <input class="entrada" id="hash" name="hash" minlength="64" maxlength="64" autocomplete="off" spellcheck="false" required>
+                            <button type="submit" class="botao secundario">Conferir impressão digital</button>
+                        </div>
                     </form>
                 @endif
                 @if ($info['status'] === 'Documento revogado')
