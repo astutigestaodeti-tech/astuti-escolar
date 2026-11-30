@@ -162,6 +162,7 @@ final class SupplementalAssessmentController extends Controller
                 ])->save();
                 app(AuditTrail::class)->record('tenant', 'academic.instrument.'.($before === null ? 'created' : 'updated'),
                     AssessmentInstrument::class, $instrument->id, $before, [...$instrument->toArray(), 'reason_changed' => $reason !== null]);
+
                 return;
             }
             if (($kind === 'instrument') !== ($instrument !== null)) {

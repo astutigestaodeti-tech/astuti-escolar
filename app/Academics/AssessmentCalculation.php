@@ -112,6 +112,7 @@ final class AssessmentCalculation
         if ($total === 0) {
             return null;
         }
+
         return $sum / ($total * 100);
     }
 
