@@ -618,10 +618,10 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $payload = $this->offlinePayload($device);
         $this->travel(1)->days();
         app(TwoFactorSession::class)->markVerified(request(), auth()->user());
-        $this->tenant(fn () => StudentEnrollment::query()->where('student_id', $this->students[0])
+        $this->tenant(fn () => StudentEnrollment::query()->where('student_id', $this->students[0])->sole()
             ->update(['status' => 'transferred', 'ended_at' => '2027-04-15']));
         $new = $this->student('Novo aluno fictício');
-        $this->tenant(fn () => StudentEnrollment::query()->where('student_id', $new)->update(['started_at' => '2027-04-16']));
+        $this->tenant(fn () => StudentEnrollment::query()->where('student_id', $new)->sole()->update(['started_at' => '2027-04-16']));
         $roster = $this->getJson($this->url().'/lista-offline?device_id='.$device['device']['id'], [
             'X-Astuti-Device-Key' => $device['device_key'],
         ])->assertOk()->json('days');
