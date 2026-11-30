@@ -2,20 +2,29 @@
 
 namespace Tests\Feature\Schools;
 
+use App\Models\Platform\TeacherDevice;
+use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AttendanceMark;
+use App\Models\Tenant\AttendanceOperation;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
+use App\Models\Tenant\ClassTeacherAssignment;
+use App\Models\Tenant\ClassYearClosure;
+use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
+use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\Totp;
+use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\TwoMunicipalityTestCase;
 
 class SchoolAttendanceTest extends TwoMunicipalityTestCase
@@ -63,10 +72,23 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         return app(TenantContext::class)->runFor($this->municipioA, $callback);
     }
 
-    private function login(string $role, array $schools = [self::ESCOLA_A1]): void
+    private function login(string $role, array $schools = [self::ESCOLA_A1], bool $assigned = true): void
     {
         $user = $this->criarUsuario((string) Str::uuid().'@example.invalid');
         $this->vincular($user, $this->municipioA, $role, $schools);
+        if ($role === 'teacher' && $assigned && in_array(self::ESCOLA_A1, $schools, true)) {
+            $this->tenant(function () use ($user): void {
+                $staff = StaffMember::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_id' => self::ESCOLA_A1,
+                    'full_name' => 'Docente Fictício Chamada', 'role' => 'teacher', 'status' => 'active',
+                    'institutional_email' => $user->email,
+                ]);
+                ClassTeacherAssignment::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $this->classId,
+                    'staff_member_id' => $staff->id, 'starts_on' => '2027-02-01', 'is_main' => false,
+                ]);
+            });
+        }
         $user->forceFill(['two_factor_secret' => self::SECRET, 'two_factor_confirmed_at' => now()])->save();
         $this->actingAs($user)->post('/seguranca/segundo-fator/desafio', [
             'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
@@ -167,21 +189,23 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame('justified', $this->tenant(fn (): string => AttendanceMark::query()->where('student_id', $this->students[0])->sole()->status));
     }
 
-    public function test_outra_escola_nao_pode_consultar_nem_gravar_e_professor_da_escola_pode(): void
+    public function test_outra_escola_nao_consulta_e_professor_sem_atribuicao_so_consulta(): void
     {
         $this->login('teacher', [self::ESCOLA_A2]);
         $this->get($this->url())->assertForbidden();
         $this->post($this->url(), $this->payload())->assertForbidden();
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
 
-        $this->login('teacher', [self::ESCOLA_A1]);
-        $this->get($this->url())->assertOk();
+        $this->login('teacher', [self::ESCOLA_A1], assigned: false);
+        $this->get($this->url())->assertOk()->assertDontSee('Salvar chamada');
+        $this->post($this->url(), $this->payload())->assertForbidden();
+        $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
         $this->get($this->url(self::ESCOLA_A2))->assertForbidden();
     }
 
     public function test_data_futura_e_aluno_de_outra_turma_sao_recusados(): void
     {
-        $this->login('school_secretary');
+        $this->login('school_director');
         $this->post($this->url(), $this->payload(date: '2027-04-16'))->assertSessionHasErrors('data');
         $this->get($this->url().'?data=2027-04-16')->assertSessionHasErrors('data');
 
@@ -218,7 +242,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
             ->assertForbidden();
         $this->post($this->url(), $past)->assertSessionHasErrors('data');
 
-        $this->login('school_secretary');
+        $this->login('school_director');
         $this->get($this->url().'?data=2027-04-14')->assertOk()->assertSee('Motivo da correção');
         $this->post($this->url().'/corrigir', $past)->assertSessionHasErrors('motivo');
         $this->post($this->url().'/corrigir', [...$past, 'motivo' => 'curto'])->assertSessionHasErrors('motivo');
@@ -323,5 +347,503 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
             return preg_match('/from\\s+"?attendance_(?:sessions|marks)"?/i', $sql) === 1;
         });
         $this->assertLessThanOrEqual(4, count($attendanceQueries));
+    }
+
+    private function device(): array
+    {
+        return $this->postJson('/m/municipio-a/diario/aparelhos', ['name' => 'Celular fictício'])->assertCreated()->json();
+    }
+
+    private function offlinePayload(array $device, int $version = 0, ?string $operation = null): array
+    {
+        return [
+            'operation_id' => $operation ?? (string) Str::uuid(), 'device_id' => $device['device']['id'],
+            'known_version' => $version, 'declared_at' => now()->toIso8601String(),
+            'data' => today()->toDateString(), 'presencas' => array_fill_keys($this->students, ['situacao' => 'present']),
+        ];
+    }
+
+    private function sync(array $device, array $payload): TestResponse
+    {
+        return $this->postJson($this->url().'/sincronizar', $payload, ['X-Astuti-Device-Key' => $device['device_key']]);
+    }
+
+    public function test_offline_idempotencia_conflito_e_versao_online_sem_observacoes(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $payload = $this->offlinePayload($device);
+        $response = $this->sync($device, $payload)->assertOk()->assertJsonPath('status', 'applied')->assertJsonPath('result_version', 1);
+        $before = $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray(), AuditLog::query()->count()]);
+        $this->sync($device, $payload)->assertOk()->assertExactJson($response->json());
+        $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray(), AuditLog::query()->count()]));
+        $note = 'Observação fictícia não sincronizável';
+        $this->post($this->url(), $this->payload(statuses: [$this->students[0] => 'absent'], notes: [$this->students[0] => $note]))->assertRedirect();
+        $this->assertSame(2, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
+        $conflict = $this->offlinePayload($device, 1);
+        $before = $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]);
+        $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2)->assertJsonMissingPath('review_marks');
+        $this->sync($device, $conflict)->assertConflict()->assertExactJson($result->json());
+        $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]));
+        $bad = $this->offlinePayload($device, 2);
+        $bad['presencas'][$this->students[0]]['observacao'] = 'Não pode entrar no endpoint';
+        $this->sync($device, $bad)->assertUnprocessable();
+        $bad = $this->offlinePayload($device, 2);
+        $bad['presencas']['Texto fictício não permitido'] = ['situacao' => 'present'];
+        $this->sync($device, $bad)->assertUnprocessable();
+        $this->tenant(function () use ($payload, $device, $note, $conflict): void {
+            $this->assertSame(2, AttendanceOperation::query()->count());
+            $this->assertNull(AttendanceOperation::query()->findOrFail($payload['operation_id'])->review_marks);
+            $this->assertEqualsCanonicalizing(collect($conflict['presencas'])->map(fn (array $mark, string $id): array => ['student_id' => $id, 'status' => $mark['situacao']])->values()->all(), AttendanceOperation::query()->findOrFail($conflict['operation_id'])->review_marks);
+            $this->assertArrayNotHasKey('review_marks', AuditLog::query()->where('action', 'attendance_operation.review')->sole()->after);
+            $event = AuditLog::query()->where('action', 'attendance_operation.applied')->sole();
+            $this->assertSame($payload['operation_id'], $event->after['operation_id']);
+            $this->assertSame($device['device']['id'], $event->after['device_id']);
+            $this->assertSame(auth()->id(), $event->user_id);
+            $this->assertStringNotContainsString($note, AuditLog::query()->get()->toJson());
+            $this->assertStringNotContainsString($device['device_key'], AuditLog::query()->get()->toJson());
+            $this->assertArrayNotHasKey('presencas', $event->after);
+        });
+    }
+
+    public function test_offline_aparelhos_proprios_revogacao_expiracao_e_desativacao(): void
+    {
+        $this->login('teacher');
+        $this->travel(16)->minutes();
+        $this->postJson('/m/municipio-a/diario/aparelhos', ['name' => 'Celular fictício'])->assertForbidden();
+        $this->assertSame(0, TeacherDevice::query()->count());
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $firstUser = auth()->user();
+        $first = $this->device();
+        $this->getJson('/m/municipio-a/diario/aparelhos')->assertOk()->assertJsonCount(1, 'devices')->assertJsonMissingPath('devices.0.key_hash');
+        $this->login('teacher');
+        $this->postJson('/m/municipio-a/diario/aparelhos/'.$first['device']['id'].'/revogar')->assertNotFound();
+        $this->sync($first, $this->offlinePayload($first))->assertForbidden();
+        $second = $this->device();
+        $this->postJson('/m/municipio-a/diario/aparelhos/'.$second['device']['id'].'/revogar')->assertOk();
+        $this->sync($second, $this->offlinePayload($second))->assertForbidden();
+        $third = $this->device();
+        $this->travel(73)->hours();
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
+        $this->sync($third, $this->offlinePayload($third))->assertForbidden();
+        $firstUser->update(['status' => 'inactive']);
+        $this->assertNotNull(TeacherDevice::query()->findOrFail($first['device']['id'])->revoked_at);
+        $this->assertSame('user_disabled', TeacherDevice::query()->findOrFail($first['device']['id'])->revoke_reason);
+        $firstUser->update(['status' => 'active']);
+        $this->assertNotNull(TeacherDevice::query()->findOrFail($first['device']['id'])->revoked_at);
+        $this->assertSame(0, $this->tenant(fn () => AttendanceSession::query()->count()));
+    }
+
+    public function test_offline_captura_passada_validade_e_rechecagem_da_atribuicao(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $payload = $this->offlinePayload($device);
+        $this->travel(1)->days();
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
+        $this->sync($device, $payload)->assertOk();
+        $this->post($this->url(), $this->payload('2027-04-15'))->assertSessionHasErrors('data');
+        $next = $this->offlinePayload($device);
+        $this->tenant(fn () => ClassTeacherAssignment::query()->update(['ends_on' => '2027-04-15']));
+        $this->sync($device, $next)->assertForbidden()->assertJsonPath('status', 'refused')->assertJsonMissingPath('review_marks');
+        $this->assertNull($this->tenant(fn () => AttendanceOperation::query()->findOrFail($next['operation_id'])->review_marks));
+        $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->count()));
+        $this->tenant(fn () => ClassTeacherAssignment::query()->update(['starts_on' => today()->toDateString(), 'ends_on' => null]));
+        $past = $payload;
+        $past['operation_id'] = (string) Str::uuid();
+        $past['known_version'] = 1;
+        $this->sync($device, $past)->assertForbidden()->assertJsonPath('status', 'refused');
+        $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
+    }
+
+    public function test_offline_recusa_periodo_ano_fechado_e_captura_fora_do_prazo(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $future = $this->offlinePayload($device);
+        $future['data'] = today()->addDay()->toDateString();
+        $this->sync($device, $future)->assertUnprocessable();
+        $past = $this->offlinePayload($device);
+        $past['data'] = '2027-01-31';
+        $past['declared_at'] = now()->setDate(2027, 1, 31)->toIso8601String();
+        $this->sync($device, $past)->assertUnprocessable();
+        $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->update(['end_date' => '2027-04-14']));
+        $this->sync($device, $this->offlinePayload($device))->assertUnprocessable()->assertJsonPath('status', 'refused');
+        $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->update(['end_date' => '2027-12-18']));
+        $this->tenant(fn () => AcademicPeriod::query()->where('school_year_id', $this->yearId)
+            ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())->update([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício',
+            ]));
+        $this->sync($device, $this->offlinePayload($device))->assertUnprocessable()->assertJsonPath('status', 'refused');
+        $this->tenant(function (): void {
+            AcademicPeriod::query()->where('school_year_id', $this->yearId)->update(['closed_at' => null, 'closed_by' => null, 'close_reason' => null]);
+            ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Ano fictício fechado',
+            ])->save();
+        });
+        $this->sync($device, $this->offlinePayload($device))->assertUnprocessable()->assertJsonPath('status', 'refused');
+        $this->assertSame(0, $this->tenant(fn () => AttendanceSession::query()->count()));
+        $this->assertSame(0, $this->tenant(fn () => AttendanceMark::query()->count()));
+    }
+
+    public function test_casca_diario_turmas_hoje_manifesto_e_isolamento(): void
+    {
+        $this->login('teacher');
+        $teacher = auth()->user();
+        $this->tenant(function () use ($teacher): void {
+            $staff = StaffMember::query()->where('institutional_email', $teacher->email)->sole();
+            foreach ([
+                ['Turma futura fictícia', self::ESCOLA_A1, '2027-04-16', null],
+                ['Turma encerrada fictícia', self::ESCOLA_A1, '2027-02-01', '2027-04-14'],
+                ['Turma alheia fictícia', self::ESCOLA_A2, '2027-02-01', null],
+            ] as [$name, $school, $start, $end]) {
+                $class = SchoolClass::query()->create([
+                    'id' => (string) Str::uuid(), 'school_id' => $school, 'school_year_id' => $this->yearId,
+                    'name' => $name, 'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
+                ]);
+                ClassTeacherAssignment::query()->create([
+                    'id' => (string) Str::uuid(), 'school_class_id' => $class->id, 'staff_member_id' => $staff->id,
+                    'starts_on' => $start, 'ends_on' => $end, 'is_main' => false,
+                ]);
+            }
+        });
+        $url = '/m/municipio-a/diario';
+        $response = $this->get($url)->assertOk()->assertSee('Astuti Diário')->assertSee('2º A')
+            ->assertSee($this->url(), false)->assertSee('#conteudo-aula')
+            ->assertDontSee('Turma futura fictícia')->assertDontSee('Turma encerrada fictícia')->assertDontSee('Turma alheia fictícia')
+            ->assertDontSee('Álvaro Fictício')->assertDontSee('Bruna Fictícia')->assertSee('armazenamento persistente');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString("script-src 'self';", $response->headers->get('Content-Security-Policy'));
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/i', $response->getContent());
+        $this->assertCount(1, $response->viewData('classes'));
+        $manifest = $this->get('/diario-manifesto/municipio-a.webmanifest')->assertOk()
+            ->assertHeader('Content-Type', 'application/manifest+json')
+            ->assertJsonPath('name', 'Astuti Diário')->assertJsonPath('display', 'standalone')
+            ->assertJsonPath('start_url', $url)->assertJsonPath('scope', '/m/municipio-a/')->assertJsonCount(2, 'icons')->json();
+        foreach ($manifest['icons'] as $icon) {
+            $size = getimagesize(public_path(ltrim($icon['src'], '/')));
+            $this->assertSame($icon['sizes'], $size[0].'x'.$size[1]);
+            $this->assertSame('image/png', $size['mime']);
+        }
+        $this->login('teacher', assigned: false);
+        $this->get($url)->assertOk()->assertSee('Nenhuma turma atribuída para hoje')->assertDontSee('2º A');
+        $this->login('teacher', [self::ESCOLA_A2]);
+        $this->get($url)->assertOk()->assertDontSee('2º A')->assertDontSee('Turma alheia fictícia');
+        foreach (['school_director', 'school_secretary', 'municipal_manager'] as $role) {
+            $this->login($role);
+            $this->get($url)->assertForbidden();
+        }
+    }
+
+    public function test_casca_diario_retorna_apos_login_e_reconfirmacao_sem_repetir_post(): void
+    {
+        $this->login('teacher');
+        $user = auth()->user();
+        $url = '/m/municipio-a/diario';
+        $this->travel(16)->minutes();
+        $this->get($url.'/reconfirmar')->assertRedirect('/seguranca/segundo-fator/desafio');
+        $this->assertSame($url, session('url.intended'));
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect($url);
+        $this->get($url)->assertOk();
+        $this->travel(13)->hours();
+        $this->get($url)->assertRedirect('/seguranca/segundo-fator/desafio');
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect($url);
+        $this->post('/logout')->assertRedirect('/login');
+        $this->get($url)->assertRedirect('/login');
+        $this->post('/login', ['email' => $user->email, 'password' => 'SenhaForteDeTeste123!'])->assertRedirect('/seguranca/segundo-fator/desafio');
+        $this->travel(1)->minutes();
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect($url);
+        $this->get($url)->assertOk();
+        $this->assertSame(0, TeacherDevice::query()->count());
+        $this->assertSame(0, $this->tenant(fn () => AttendanceSession::query()->count()));
+    }
+
+    public function test_lista_offline_contrato_minimo_janela_versoes_e_escopo(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $this->seedAttendance('2027-04-15', array_fill_keys($this->students, 'present'));
+        $this->tenant(function (): void {
+            SchoolCalendarDay::query()->create([
+                'id' => (string) Str::uuid(), 'school_year_id' => $this->yearId,
+                'school_id' => self::ESCOLA_A1, 'date' => '2027-04-16',
+                'kind' => 'holiday', 'description' => 'Feriado fictício não exportado',
+            ]);
+            SchoolCalendarDay::query()->create([
+                'id' => (string) Str::uuid(), 'school_year_id' => $this->yearId,
+                'school_id' => null, 'date' => '2027-04-17',
+                'kind' => 'extra_school_day', 'description' => 'Reposição fictícia não exportada',
+            ]);
+        });
+        $this->student('Aluno cancelado fictício', 'cancelled');
+        $url = $this->url().'/lista-offline?device_id='.$device['device']['id'];
+        $headers = ['X-Astuti-Device-Key' => $device['device_key']];
+        $response = $this->getJson($url, $headers)->assertOk();
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $json = $response->json();
+        // Contrato fechado: falha inclusive se for acrescentado qualquer
+        // campo proibido na seção 3 do desenho (CPF, foto, saúde, Censo,
+        // contatos, responsáveis, observação, deficiência e demais dados).
+        $this->assertSame(['school', 'class', 'timezone', 'valid_until', 'days'], array_keys($json));
+        $this->assertSame(['id', 'name'], array_keys($json['school']));
+        $this->assertSame(['id', 'name'], array_keys($json['class']));
+        $this->assertSame(self::ESCOLA_A1, $json['school']['id']);
+        $this->assertSame($this->classId, $json['class']['id']);
+        $this->assertSame(config('app.timezone'), $json['timezone']);
+        $this->assertSame($device['device']['offline_valid_until'], Carbon::parse($json['valid_until'])->toJSON());
+        $this->assertSame(['2027-04-15', '2027-04-16', '2027-04-17', '2027-04-18'], array_column($json['days'], 'date'));
+        $this->assertSame([1, 0, 0, 0], array_column($json['days'], 'version'));
+        $this->assertSame([true, false, true, false], array_column($json['days'], 'school_day'));
+        foreach ($json['days'] as $day) {
+            $this->assertSame(['date', 'school_day', 'closed', 'version', 'students'], array_keys($day));
+            $this->assertFalse($day['closed']);
+            $this->assertCount(2, $day['students']);
+            $this->assertEqualsCanonicalizing($this->students, array_column($day['students'], 'id'));
+            foreach ($day['students'] as $student) {
+                $this->assertSame(['id', 'name'], array_keys($student));
+                $this->assertContains($student['name'], ['Álvaro Fictício', 'Bruna Fictícia']);
+            }
+        }
+        $this->getJson($url)->assertForbidden();
+        $this->getJson($url, ['X-Astuti-Device-Key' => str_repeat('a', 64)])->assertForbidden();
+        $this->getJson($this->url(self::ESCOLA_A2).'/lista-offline?device_id='.$device['device']['id'], $headers)->assertForbidden();
+        $this->tenant(fn () => ClassTeacherAssignment::query()->update(['ends_on' => '2027-04-14']));
+        $this->getJson($url, $headers)->assertForbidden();
+        $this->login('teacher', assigned: false);
+        $other = $this->device();
+        $this->getJson($url, $headers)->assertForbidden();
+        $this->getJson($this->url().'/lista-offline?device_id='.$other['device']['id'], ['X-Astuti-Device-Key' => $other['device_key']])->assertForbidden();
+        $this->login('school_director');
+        $this->getJson($url, $headers)->assertForbidden();
+    }
+
+    public function test_lista_offline_exige_segundo_fator_e_retorna_json_sem_accept(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $this->travel(13)->hours();
+        $url = $this->url().'/lista-offline?device_id='.$device['device']['id'];
+        $this->get($url, ['X-Astuti-Device-Key' => $device['device_key']])->assertForbidden()
+            ->assertJsonStructure(['message']);
+    }
+
+    public function test_offline_matriculas_na_data_da_aula_e_divergencia_em_conferencia(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $payload = $this->offlinePayload($device);
+        $this->travel(1)->days();
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
+        $this->tenant(fn () => StudentEnrollment::query()->where('student_id', $this->students[0])->sole()
+            ->update(['status' => 'transferred', 'ended_at' => '2027-04-15']));
+        $new = $this->student('Novo aluno fictício');
+        $this->tenant(fn () => StudentEnrollment::query()->where('student_id', $new)->sole()->update(['started_at' => '2027-04-16']));
+        $roster = $this->getJson($this->url().'/lista-offline?device_id='.$device['device']['id'], [
+            'X-Astuti-Device-Key' => $device['device_key'],
+        ])->assertOk()->json('days');
+        $this->assertEqualsCanonicalizing($this->students, array_column($roster[0]['students'], 'id'));
+        $this->assertEqualsCanonicalizing([$this->students[1], $new], array_column($roster[1]['students'], 'id'));
+        $this->sync($device, $payload)->assertOk()->assertJsonPath('status', 'applied');
+        $this->tenant(function (): void {
+            $this->assertSame(2, AttendanceMark::query()->count());
+            $this->assertEqualsCanonicalizing($this->students, AttendanceMark::query()->pluck('student_id')->all());
+        });
+
+        $before = $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray(),
+            AuditLog::query()->whereIn('action', ['attendance_mark.created', 'attendance_mark.updated', 'attendance_session.created', 'attendance_session.corrected'])->count()]);
+        $wrong = $payload;
+        $wrong['operation_id'] = (string) Str::uuid();
+        $wrong['known_version'] = 1;
+        unset($wrong['presencas'][$this->students[0]]);
+        $wrong['presencas'][$new] = ['situacao' => 'absent'];
+        $receipt = $this->sync($device, $wrong)->assertConflict()->assertJsonPath('status', 'review')
+            ->assertJsonPath('result_code', 'roster_conflict')->assertJsonPath('result_version', 1);
+        $this->sync($device, $wrong)->assertConflict()->assertExactJson($receipt->json());
+        $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray(),
+            AuditLog::query()->whereIn('action', ['attendance_mark.created', 'attendance_mark.updated', 'attendance_session.created', 'attendance_session.corrected'])->count()]));
+        $this->tenant(function () use ($wrong): void {
+            $operation = AttendanceOperation::query()->findOrFail($wrong['operation_id']);
+            $this->assertSame('review', $operation->status);
+            $this->assertEqualsCanonicalizing(collect($wrong['presencas'])->map(fn (array $mark, string $id): array => ['student_id' => $id, 'status' => $mark['situacao']])->values()->all(), $operation->review_marks);
+            $event = AuditLog::query()->where('action', 'attendance_operation.review')->sole();
+            $this->assertSame($wrong['operation_id'], $event->after['operation_id']);
+            $this->assertSame('roster_conflict', $event->after['result_code']);
+            $this->assertArrayNotHasKey('review_marks', $event->after);
+            $this->assertArrayNotHasKey('presencas', $event->after);
+        });
+        // Online continua comparando a lista ativa atual, não a histórica.
+        $this->post($this->url(), $this->payload('2027-04-16'))->assertSessionHasErrors('presencas');
+        $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->count()));
+    }
+
+    private function managementUrl(?string $school = null): string
+    {
+        return $school === null ? '/m/municipio-a/diario/gestao' : '/m/municipio-a/escolas/'.$school.'/diario-offline';
+    }
+
+    public function test_painel_offline_escopo_revogacao_e_segundo_fator(): void
+    {
+        $this->login('teacher');
+        $owner = auth()->user();
+        $first = $this->postJson('/m/municipio-a/diario/aparelhos', ['name' => 'Aparelho da Unidade A'])->assertCreated()->json();
+        $this->login('teacher', [self::ESCOLA_A2], false);
+        $other = $this->postJson('/m/municipio-a/diario/aparelhos', ['name' => 'Aparelho da outra unidade'])->assertCreated()->json();
+        $this->get($this->managementUrl())->assertForbidden();
+        $this->login('school_secretary');
+        $this->get($this->managementUrl())->assertForbidden();
+        $this->get($this->managementUrl(self::ESCOLA_A1))->assertForbidden();
+
+        $this->login('school_director');
+        $director = auth()->id();
+        $school = $this->managementUrl(self::ESCOLA_A1);
+        $this->get($this->managementUrl())->assertOk()->assertSee('Unidade A')->assertDontSee('Outra Unidade A');
+        $page = $this->get($school)->assertOk()->assertSee('Aparelho da Unidade A')
+            ->assertDontSee('Aparelho da outra unidade')->assertDontSee($first['device_key'])->assertDontSee('Salvar validade');
+        $this->assertStringContainsString('no-store', $page->headers->get('Cache-Control'));
+        $this->get($this->managementUrl(self::ESCOLA_A2))->assertForbidden();
+        $this->postJson($school.'/aparelhos/'.$other['device']['id'].'/revogar', ['motivo' => 'Perda do aparelho fictício'])->assertNotFound();
+        $this->postJson($this->managementUrl().'/validade', ['hours' => 24])->assertForbidden();
+        $this->postJson($school.'/aparelhos/'.$first['device']['id'].'/revogar', ['motivo' => 'curto'])->assertUnprocessable();
+        $this->travel(16)->minutes();
+        $this->postJson($school.'/aparelhos/'.$first['device']['id'].'/revogar', ['motivo' => 'Perda do aparelho fictício'])->assertForbidden();
+        $this->assertNull(TeacherDevice::query()->findOrFail($first['device']['id'])->revoked_at);
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
+        $this->post($school.'/aparelhos/'.$first['device']['id'].'/revogar', ['motivo' => 'Perda do aparelho fictício'])->assertRedirect($school);
+        $revoked = TeacherDevice::query()->findOrFail($first['device']['id']);
+        $this->assertSame($director, $revoked->revoked_by);
+        $this->assertSame('Perda do aparelho fictício', $revoked->revoke_detail);
+        $this->assertNotNull($revoked->revoked_at);
+        $this->assertNull(TeacherDevice::query()->findOrFail($other['device']['id'])->revoked_at);
+        $this->assertDatabaseHas('platform_audit_logs', ['action' => 'teacher_device.revoked', 'auditable_id' => $revoked->id, 'user_id' => $director], 'platform');
+        $this->actingAs($owner);
+        app(TwoFactorSession::class)->markVerified(request(), $owner);
+        $this->sync($first, $this->offlinePayload($first))->assertForbidden();
+
+        $this->login('municipal_manager');
+        $this->get($this->managementUrl())->assertOk()->assertSee('Aparelho da Unidade A')->assertSee('Aparelho da outra unidade')->assertSee('Revogado');
+        $this->post($this->managementUrl().'/aparelhos/'.$other['device']['id'].'/revogar', ['motivo' => 'Revogação municipal fictícia'])->assertRedirect();
+        $this->assertNotNull(TeacherDevice::query()->findOrFail($other['device']['id'])->revoked_at);
+    }
+
+    public function test_validade_offline_configuravel_somente_novas_habilitacoes(): void
+    {
+        $this->login('teacher');
+        $old = $this->device();
+        $oldDevice = TeacherDevice::query()->findOrFail($old['device']['id']);
+        $this->assertEquals(72, $oldDevice->created_at->diffInHours($oldDevice->offline_valid_until));
+        $this->login('municipal_manager');
+        $url = $this->managementUrl().'/validade';
+        foreach ([23, 169, 24.5] as $invalid) {
+            $this->postJson($url, ['hours' => $invalid])->assertUnprocessable();
+        }
+        $this->travel(16)->minutes();
+        $this->postJson($url, ['hours' => 24])->assertForbidden();
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
+        $this->post($url, ['hours' => 24])->assertRedirect();
+        $this->assertDatabaseHas('platform_audit_logs', ['action' => 'municipality.diary_offline_policy', 'auditable_id' => $this->municipioA->id], 'platform');
+        $this->login('teacher');
+        $short = TeacherDevice::query()->findOrFail($this->device()['device']['id']);
+        $this->assertEquals(24, $short->created_at->diffInHours($short->offline_valid_until));
+        $this->login('municipal_manager');
+        $this->post($url, ['hours' => 168])->assertRedirect();
+        $this->login('teacher');
+        $long = TeacherDevice::query()->findOrFail($this->device()['device']['id']);
+        $this->assertEquals(168, $long->created_at->diffInHours($long->offline_valid_until));
+        $this->assertTrue($oldDevice->offline_valid_until->equalTo($oldDevice->fresh()->offline_valid_until));
+        $this->assertTrue($short->offline_valid_until->equalTo($short->fresh()->offline_valid_until));
+    }
+
+    public function test_conferencia_offline_aplicacao_total_parcial_descarte_e_recibo_idempotente(): void
+    {
+        $this->login('teacher');
+        $teacher = auth()->user();
+        $device = $this->device();
+        $this->post($this->url(), $this->payload(statuses: [$this->students[0] => 'absent', $this->students[1] => 'absent'], notes: [$this->students[0] => 'Observação fictícia preservada']))->assertRedirect();
+        $conflicts = [];
+        foreach (range(1, 3) as $index) {
+            $payload = $this->offlinePayload($device);
+            $payload['presencas'][$this->students[1]] = ['situacao' => 'justified'];
+            $receipt = $this->sync($device, $payload)->assertConflict()->assertJsonPath('status', 'review')->json();
+            $conflicts[] = [$payload, $receipt];
+        }
+        $url = $this->managementUrl(self::ESCOLA_A1).'/conferencia/';
+        $first = $url.$conflicts[0][0]['operation_id'];
+        $this->get($first)->assertForbidden();
+        $this->login('school_director', [self::ESCOLA_A2]);
+        $this->get($first)->assertForbidden();
+        $this->postJson($first, ['decision' => 'all', 'version' => 1, 'motivo' => 'Conferência fictícia'])->assertForbidden();
+        $this->login('municipal_manager');
+        $this->postJson($first, ['decision' => 'all', 'version' => 1, 'motivo' => 'Conferência fictícia'])->assertForbidden();
+        $this->login('school_director');
+        $director = auth()->id();
+        $this->get($first)->assertOk()->assertSee('Álvaro Fictício')->assertSee('Bruna Fictícia')
+            ->assertSee('Recebida:')->assertSee('Atual:')->assertDontSee('Observação fictícia preservada')->assertDontSee($device['device_key']);
+        $reason = 'Conferência fictícia da direção';
+        $data = ['decision' => 'partial', 'version' => 1, 'students' => [$this->students[0]], 'motivo' => $reason];
+        $this->postJson($first, [...$data, 'students' => [(string) Str::uuid()]])->assertUnprocessable();
+        $this->postJson($first, [...$data, 'version' => 0])->assertUnprocessable();
+        $this->travel(16)->minutes();
+        $this->postJson($first, $data)->assertForbidden();
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
+        $this->post($first, $data)->assertRedirect();
+        $this->tenant(function () use ($conflicts, $director): void {
+            $op = AttendanceOperation::query()->findOrFail($conflicts[0][0]['operation_id']);
+            $this->assertSame('resolved_applied', $op->status);
+            $this->assertSame($director, $op->resolved_by);
+            $this->assertNotNull($op->resolved_at);
+            $this->assertNull($op->review_marks);
+            $this->assertSame('present', AttendanceMark::query()->where('student_id', $this->students[0])->sole()->status);
+            $this->assertSame('Observação fictícia preservada', AttendanceMark::query()->where('student_id', $this->students[0])->sole()->observation);
+            $this->assertSame('absent', AttendanceMark::query()->where('student_id', $this->students[1])->sole()->status);
+            $this->assertSame(2, AttendanceSession::query()->sole()->version);
+        });
+        $this->postJson($first, $data)->assertConflict();
+        $second = $url.$conflicts[1][0]['operation_id'];
+        $this->post($second, ['decision' => 'all', 'version' => 2, 'motivo' => $reason])->assertRedirect();
+        $third = $url.$conflicts[2][0]['operation_id'];
+        $this->post($third, ['decision' => 'discard', 'version' => 3, 'motivo' => $reason])->assertRedirect();
+        $this->tenant(function () use ($conflicts, $director, $reason): void {
+            $this->assertSame('justified', AttendanceMark::query()->where('student_id', $this->students[1])->sole()->status);
+            $this->assertSame(3, AttendanceSession::query()->sole()->version);
+            foreach ([1 => 'resolved_applied', 2 => 'resolved_discarded'] as $index => $status) {
+                $op = AttendanceOperation::query()->findOrFail($conflicts[$index][0]['operation_id']);
+                $this->assertSame($status, $op->status);
+                $this->assertSame($director, $op->resolved_by);
+                $this->assertNull($op->review_marks);
+                $audit = AuditLog::query()->where('action', 'attendance_operation.'.$status)->where('auditable_id', $op->operation_id)->sole();
+                $this->assertArrayNotHasKey('review_marks', $audit->after);
+                $this->assertSame('[REDACTED]', $audit->after['resolution_reason']);
+                $this->assertStringNotContainsString($reason, $audit->toJson());
+            }
+        });
+        $this->actingAs($teacher);
+        app(TwoFactorSession::class)->markVerified(request(), $teacher);
+        $this->sync($device, $conflicts[0][0])->assertConflict()->assertExactJson($conflicts[0][1]);
+        $this->assertSame(3, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
+    }
+
+    public function test_conferencia_offline_periodo_fechado_e_ano_encerrado(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $this->seedAttendance(today()->toDateString(), array_fill_keys($this->students, 'absent'));
+        $first = $this->offlinePayload($device);
+        $second = $this->offlinePayload($device);
+        $this->sync($device, $first)->assertConflict();
+        $this->sync($device, $second)->assertConflict();
+        $this->tenant(fn () => AcademicPeriod::query()->where('school_year_id', $this->yearId)
+            ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())->update([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício',
+            ]));
+        $this->login('school_director');
+        $url = $this->managementUrl(self::ESCOLA_A1).'/conferencia/';
+        $this->post($url.$first['operation_id'], ['decision' => 'all', 'version' => 1, 'motivo' => 'Correção após fechamento'])->assertRedirect();
+        $this->tenant(fn () => ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
+            'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Ano fictício fechado',
+        ])->save());
+        $this->postJson($url.$second['operation_id'], ['decision' => 'all', 'version' => 2, 'motivo' => 'Correção após fechamento'])->assertUnprocessable();
+        $this->assertSame('review', $this->tenant(fn () => AttendanceOperation::query()->findOrFail($second['operation_id'])->status));
+        $this->assertNotNull($this->tenant(fn () => AttendanceOperation::query()->findOrFail($second['operation_id'])->review_marks));
     }
 }

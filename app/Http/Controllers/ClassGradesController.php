@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
+use App\Academics\LessonAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
@@ -10,6 +12,7 @@ use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,22 +72,21 @@ class ClassGradesController extends Controller
                 ->keyBy('student_enrollment_id');
 
         $yearIsClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
-        $isManagement = $access->isManagement($request->user(), $municipality, $school);
-        $assigned = $access->isAssignedTeacher($request->user(), $municipality, $school, $class);
-        $canWrite = ! $yearIsClosed
-            && $access->canWrite($request->user(), $municipality, $school, $class)
-            && $period !== null && $component !== null
-            && ($period->closed_at === null || $isManagement);
+        $permissions = app(LessonAccess::class)->forGrades($request->user(), $municipality, $school, $class);
+        $isManagement = $permissions['director'];
+        $canWrite = $period !== null && $component !== null && app(DiaryCalendar::class)->allowsWrite([
+            'dateAllowed' => true, 'yearClosed' => $yearIsClosed, 'periodClosed' => $period->closed_at !== null,
+        ], $permissions);
 
         $readOnlyReason = null;
         if (! $canWrite) {
             $readOnlyReason = $yearIsClosed
                 ? 'Ano letivo encerrado. Somente a gestão municipal pode reabrir a turma para correção de notas.'
                 : ($period?->closed_at !== null
-                    ? 'Período fechado: professores só consultam. A direção, a secretaria e a gestão podem corrigir mediante motivo e segundo fator recente.'
-                    : ($isManagement || $assigned
+                    ? 'Período fechado: professores só consultam, assim como a secretaria escolar. A direção e a coordenação podem corrigir mediante motivo e segundo fator recente.'
+                    : ($permissions['write']
                         ? 'Cadastre os períodos e componentes para iniciar os lançamentos.'
-                        : 'Sua conta está em consulta. Para lançar, é necessário vínculo teacher nesta escola e o mesmo e-mail institucional do servidor com atribuição vigente à turma.'));
+                        : 'Sua conta está em consulta. Para professores, é necessário vínculo teacher nesta escola e o mesmo e-mail institucional do servidor com atribuição vigente à turma. A direção e a coordenação podem lançar; a secretaria escolar, somente quando autorizada pela Prefeitura neste ano letivo.'));
         }
 
         return response()->view('academics.grades', [
@@ -132,10 +134,9 @@ class ClassGradesController extends Controller
         bool $override,
     ): RedirectResponse {
         [$municipality, $school, $class] = $this->authorizedClass($request, $escola, $turma, $access);
-        abort_unless($access->canWrite($request->user(), $municipality, $school, $class), 403);
-        if ($override) {
-            abort_unless($access->isManagement($request->user(), $municipality, $school), 403);
-        }
+        $diaryAccess = app(LessonAccess::class);
+        $permissions = $diaryAccess->forGrades($request->user(), $municipality, $school, $class);
+        abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
 
         $data = $request->validate([
             'periodo' => ['required', 'uuid'],
@@ -149,7 +150,12 @@ class ClassGradesController extends Controller
             'grades.*.grade.regex' => 'Informe nota entre 0 e 10, com no máximo uma casa decimal.',
         ]);
 
-        $changed = DB::connection('tenant')->transaction(function () use ($request, $class, $school, $data, $override): int {
+        $changed = DB::connection('tenant')->transaction(function () use ($request, $municipality, $class, $school, $data, $override, $diaryAccess): int {
+            SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+            // Serializa a autorização com a alteração da opção, mesmo quando ainda não existe registro.
+            SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $permissions = $diaryAccess->forGrades($request->user(), $municipality, $school, $class);
+            abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
             $period = AcademicPeriod::query()
                 ->where('school_year_id', $class->school_year_id)
                 ->lockForUpdate()->findOrFail($data['periodo']);
@@ -239,6 +245,7 @@ class ClassGradesController extends Controller
                         'curricular_component_id' => $component->id,
                         'change_reason' => $override ? trim($data['reason']) : null,
                     ],
+                    role: $permissions['secretary'] ? 'school_secretary' : null,
                 );
                 $changed++;
             }

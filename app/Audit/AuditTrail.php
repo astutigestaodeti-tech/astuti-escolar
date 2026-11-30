@@ -6,6 +6,7 @@ use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
 use App\Models\Platform\PlatformAuditLog;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\ActiveSearchContact;
 use App\Models\Tenant\ActiveSearchParameter;
@@ -80,9 +81,12 @@ class AuditTrail
         ClassCouncilStudent::class => ['changed_fields'],
         ClassYearClosure::class => ['school_class_id', 'closed_at', 'closed_by', 'close_reason', 'reopened_at', 'reopened_by', 'reopen_reason'],
         StudentFinalResult::class => ['id', 'school_class_id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at'],
+        AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
         GradeEntry::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'grade', 'absences', 'recorded_by', 'updated_by', 'change_reason'],
+        'teacher_device' => ['id', 'user_id', 'municipality_id', 'offline_valid_until', 'revoked_at', 'revoked_by', 'revoke_reason', 'revoke_detail'],
+        'attendance_operation' => ['operation_id', 'device_id', 'school_class_id', 'attendance_date', 'user_id', 'status', 'known_version', 'declared_at', 'received_at', 'result_version', 'result_code', 'http_status', 'resolved_by', 'resolved_at', 'resolution_reason'],
         AttendanceSession::class => ['id', 'school_class_id', 'attendance_date', 'recorded_by', 'recorded_at', 'last_corrected_by', 'last_corrected_at', 'correction_reason', 'present_count', 'absent_count', 'justified_count'],
         ClassTeacherAssignment::class => ['id', 'school_class_id', 'staff_member_id', 'subject', 'is_main', 'starts_on', 'ends_on'],
         StaffMember::class => ['id', 'school_id', 'full_name', 'registration_number', 'role', 'institutional_email', 'phone', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'created_at', 'updated_at'],
@@ -110,12 +114,13 @@ class AuditTrail
         Student::class => ['id', 'full_name', 'birth_date', 'ra', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'postal_code', 'residence_zone', 'social_name', 'sex', 'race_color', 'nationality', 'birthplace_city', 'birthplace_state', 'cpf', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at', 'photo_updated_at', 'rg_number', 'rg_issuer', 'rg_state', 'rg_issued_at', 'birth_certificate', 'latitude', 'longitude', 'geo_source', 'geo_updated_at', 'printed_groups', 'print_purpose'],
         StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'destination_note', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         WaitlistRequest::class => ['id', 'status', 'stage', 'intake_year', 'requested_at', 'cpf', 'guardian_phone', 'priority_criteria', 'status_reason', 'deleted_at', 'student_id', 'enrollment_id', 'school_id', 'school_class_id'],
+        'student_pickup_restriction' => ['student_id', 'blocked_type', 'blocked_id', 'verified_type', 'verified_id', 'recorded_at', 'closed_at', 'verified_count'],
         'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count'],
         'student_import_receipt' => ['id', 'school_id', 'school_year_id', 'student_count', 'ignored_count', 'address_completed_count'],
         PresenceRegistration::class => ['id', 'school_id', 'school_year_id', 'student_id', 'period'],
         'educacenso_return' => ['file_sha256', 'census_year', 'schools', 'linked', 'skipped', 'students', 'staff', 'classes', 'enrollments', 'conflicts', 'mismatches', 'not_found'],
         'transport_import_receipt' => ['id', 'school_id', 'school_year_id', 'row_count', 'changed_count'],
-        Municipality::class => ['status'],
+        Municipality::class => ['status', 'diary_offline_hours'],
     ];
 
     /**
@@ -197,8 +202,21 @@ class AuditTrail
 
                 continue;
             }
+            // Observações de retirada podem mencionar saúde ou restrições familiares.
+            if ($value !== null && $entity === StudentPickupAuthorization::class && $key === 'notes') {
+                $values[$key] = '[REDACTED]';
+
+                continue;
+            }
+            // A origem da informação de saúde é texto livre e pode conter
+            // dados familiares ou de saúde. Preservar apenas a presença do campo.
+            if ($value !== null && $entity === StudentHealthProfile::class && $key === 'informed_by') {
+                $values[$key] = '[REDACTED]';
+
+                continue;
+            }
             // Dados sensíveis: a auditoria registra que mudou, sem guardar o valor.
-            if ($value !== null && preg_match('/\A(?:password|senha|token|secret|segredo|laudo|medical|saude|saúde|diagnos(?:tico)?|cid|access_key|race_color|cpf|document|phone|institutional_email|phone_secondary|work_phone|transport_stop|transport_adapted_vehicle|guardian_phone|priority_criteria|status_reason|correction_reason|cancel_reason|revoke_reason|verification_code|blood_type|alert_text|care_instructions|rg_number|birth_certificate)\z/iu', (string) $key)) {
+            if ($value !== null && preg_match('/\A(?:password|senha|token|secret|segredo|laudo|medical|saude|saúde|diagnos(?:tico)?|cid|access_key|race_color|cpf|document|phone|institutional_email|phone_secondary|work_phone|transport_stop|transport_adapted_vehicle|guardian_phone|priority_criteria|status_reason|correction_reason|cancel_reason|revoke_reason|revoke_detail|resolution_reason|verification_code|blood_type|alert_text|care_instructions|rg_number|birth_certificate)\z/iu', (string) $key)) {
                 $values[$key] = '[REDACTED]';
             } elseif (is_array($value)) {
                 $values[$key] = '[REDACTED]';

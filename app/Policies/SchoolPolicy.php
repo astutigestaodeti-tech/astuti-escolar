@@ -104,6 +104,12 @@ class SchoolPolicy
             ->where('scope.school_id', $school->id)->exists();
     }
 
+    /** Impedimentos de retirada: mesma abrangência restrita à direção e gestão municipal. */
+    public function managePickupRestrictions(User $user, School $school, Municipality $municipality): bool
+    {
+        return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);
+    }
+
     public function deleteEnrollment(User $user, School $school, Municipality $municipality): bool
     {
         return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Audit\AuditTrail;
+use App\Models\Tenant\Guardian;
 use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentExit;
 use App\Models\Tenant\StudentGuardian;
 use App\Models\Tenant\StudentPickupAuthorization;
+use App\Students\PickupRestriction;
 use App\Students\StudentSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +50,18 @@ class StudentExitController extends Controller
         $authorizations = StudentPickupAuthorization::query()->whereIn('student_id', $ids)
             ->where(fn ($valid) => $valid->whereNull('expires_at')->orWhereDate('expires_at', '>=', today()))
             ->orderBy('full_name')->get()->groupBy('student_id');
+        $restrictionsByStudent = app(PickupRestriction::class)->activeFor($ids);
+        $pickupEligibility = [];
+        foreach ($students as $student) {
+            $active = $restrictionsByStudent->get($student->id, collect());
+            foreach ($guardians->get($student->id, collect()) as $link) {
+                $pickupEligibility[$link->id] = app(PickupRestriction::class)->allowsIn($student->id, $link, $active);
+            }
+            foreach ($authorizations->get($student->id, collect()) as $person) {
+                $pickupEligibility[$person->id] = app(PickupRestriction::class)->allowsIn($student->id, $person, $active);
+            }
+        }
+        $restrictedStudents = $restrictionsByStudent->keys()->flip();
         $lastExits = StudentExit::query()->valid()->whereIn('student_id', $ids)->where('school_id', $school->id)
             ->where('exited_at', '>=', today())->orderByDesc('exited_at')->get()->unique('student_id')->keyBy('student_id');
 
@@ -60,48 +74,63 @@ class StudentExitController extends Controller
 
         $validExitCount = $todayExits->whereNull('cancelled_at')->count();
 
-        return view('exit.index', compact('municipality', 'school', 'search', 'students', 'tooMany', 'guardians', 'authorizations', 'lastExits', 'todayExits', 'undoable', 'validExitCount'));
+        return view('exit.index', compact('municipality', 'school', 'search', 'students', 'tooMany', 'guardians', 'authorizations', 'pickupEligibility', 'restrictedStudents', 'lastExits', 'todayExits', 'undoable', 'validExitCount'));
     }
 
     public function store(Request $request, string $municipio, string $escola, string $aluno): RedirectResponse
     {
         [$municipality, $school] = $this->school($request, $escola);
-        $student = Student::query()->whereHas('enrollments', fn ($enrollments) => $enrollments->where('school_id', $school->id)->where('status', 'active'))->findOrFail($aluno);
-
         $person = (string) $request->validate(['pessoa' => ['required', 'string', 'regex:/\A(guardian|authorization):[0-9a-f-]{36}\z/']], [
             'pessoa.required' => 'Escolha quem está levando o aluno.',
             'pessoa.regex' => 'Escolha quem está levando o aluno.',
         ])['pessoa'];
         [$type, $id] = explode(':', $person, 2);
-
-        if ($type === 'guardian') {
-            $link = StudentGuardian::query()->where('student_id', $student->id)->where('guardian_id', $id)->with('guardian')->first();
-            $name = $link?->guardian?->full_name;
-            $relationship = $link === null ? null : (GuardianController::RELATIONSHIPS[$link->relationship] ?? 'Responsável');
-        } else {
-            $authorization = StudentPickupAuthorization::query()->where('student_id', $student->id)->find($id);
-            $name = $authorization !== null && ! $authorization->isExpired() ? $authorization->full_name : null;
-            $relationship = $authorization?->relationship ?: 'Pessoa autorizada';
-        }
-        if ($name === null) {
-            throw ValidationException::withMessages(['pessoa' => 'Esta pessoa não está autorizada a buscar o aluno. Não entregue e procure a secretaria.']);
+        if (! Str::isUuid($id)) {
+            throw ValidationException::withMessages(['pessoa' => 'Escolha quem está levando o aluno.']);
         }
 
-        $exit = StudentExit::query()->create([
-            'id' => (string) Str::uuid(),
-            'student_id' => $student->id,
-            'school_id' => $school->id,
-            'person_type' => $type,
-            'person_id' => $id,
-            'person_name' => $name,
-            'person_relationship' => $relationship,
-            'recorded_by' => $request->user()?->getAuthIdentifier(),
-            'exited_at' => now(),
-        ]);
-        app(AuditTrail::class)->record('tenant', 'student_exit.recorded', StudentExit::class, $exit->id, null, $exit->only(['id', 'student_id', 'school_id', 'person_type', 'person_id', 'person_name', 'person_relationship', 'exited_at']));
+        // Mesma ordem de locks do cadastro de responsáveis e autorizações:
+        // primeiro o aluno, depois o vínculo. A saída e a auditoria são atômicas.
+        [$student, $exit] = DB::connection('tenant')->transaction(function () use ($request, $school, $aluno, $type, $id): array {
+            $student = Student::query()->whereHas('enrollments', fn ($enrollments) => $enrollments->where('school_id', $school->id)->where('status', 'active'))
+                ->lockForUpdate()->findOrFail($aluno);
+
+            if ($type === 'guardian') {
+                $link = StudentGuardian::query()->where('student_id', $student->id)->where('guardian_id', $id)->with('guardian')->lockForUpdate()->first();
+                if ($link !== null) {
+                    $link->setRelation('guardian', Guardian::query()->lockForUpdate()->find($link->guardian_id));
+                }
+                $candidate = $link;
+                $name = $link?->guardian?->full_name;
+                $relationship = $link === null ? null : (GuardianController::RELATIONSHIPS[$link->relationship] ?? 'Responsável');
+            } else {
+                $authorization = StudentPickupAuthorization::query()->where('student_id', $student->id)->lockForUpdate()->find($id);
+                $candidate = $authorization;
+                $name = $authorization !== null && ! $authorization->isExpired() ? $authorization->full_name : null;
+                $relationship = $authorization?->relationship ?: 'Pessoa autorizada';
+            }
+            if ($name === null || $candidate === null || ! app(PickupRestriction::class)->allows($student->id, $candidate)) {
+                throw ValidationException::withMessages(['pessoa' => 'Esta pessoa não está autorizada a buscar o aluno. Não entregue e procure a secretaria.']);
+            }
+
+            $exit = StudentExit::query()->create([
+                'id' => (string) Str::uuid(),
+                'student_id' => $student->id,
+                'school_id' => $school->id,
+                'person_type' => $type,
+                'person_id' => $id,
+                'person_name' => $name,
+                'person_relationship' => $relationship,
+                'recorded_by' => $request->user()?->getAuthIdentifier(),
+                'exited_at' => now(),
+            ]);
+            app(AuditTrail::class)->record('tenant', 'student_exit.recorded', StudentExit::class, $exit->id, null, $exit->only(['id', 'student_id', 'school_id', 'person_type', 'person_id', 'person_name', 'person_relationship', 'exited_at']));
+
+            return [$student, $exit];
+        });
 
         return redirect()->route('school.exits.index', ['municipio' => $municipality->slug, 'escola' => $school->id])
-            ->with('status', 'Saída registrada: '.$student->full_name.' entregue a '.$name.' ('.$relationship.') às '.$exit->exited_at->format('H:i').'. Registrou por engano? Desfaça em até '.StudentExit::UNDO_MINUTES.' minutos em "Saídas de hoje".');
+            ->with('status', 'Saída registrada: '.$student->full_name.' entregue a '.$exit->person_name.' ('.$exit->person_relationship.') às '.$exit->exited_at->format('H:i').'. Registrou por engano? Desfaça em até '.StudentExit::UNDO_MINUTES.' minutos em "Saídas de hoje".');
     }
 
     /**

@@ -20,6 +20,7 @@ use App\Models\Tenant\StudentSpecialEducation;
 use App\Multiprofessional\TeamAccess;
 use App\Multiprofessional\TeamIndicators;
 use App\Security\TwoFactorSession;
+use App\Students\PickupRestriction;
 use App\Students\StudentNavigation;
 use App\Students\StudentSelection;
 use Illuminate\Database\Eloquent\Builder;
@@ -72,7 +73,8 @@ class SchoolStudentController extends Controller
         $transportCounts = (clone $query)->join('student_enrollments as transporte_matricula', function ($join) use ($school): void {
             $join->on('transporte_matricula.student_id', '=', 'students.id')
                 ->where('transporte_matricula.school_id', $school->id)
-                ->where('transporte_matricula.status', 'active');
+                ->where('transporte_matricula.status', 'active')
+                ->whereNull('transporte_matricula.deleted_at');
         })->selectRaw("coalesce(transporte_matricula.transport_status, 'sem_informacao') as situacao, count(distinct students.id) as total")
             ->groupBy('situacao')->pluck('total', 'situacao')->map(fn ($total): int => (int) $total)->all();
         $transportCounts['adaptado'] = (clone $query)->whereHas('enrollments', function (Builder $enrollments) use ($activeHere): void {
@@ -81,7 +83,9 @@ class SchoolStudentController extends Controller
         })->count();
 
         StudentSelection::filterTransport($query, $school, $transport);
-        $students = StudentSelection::ordered($query)->with(['enrollments' => $activeHere])->paginate(25)->withQueryString();
+        $students = StudentSelection::ordered($query)
+            ->with(['enrollments' => fn ($enrollments) => StudentSelection::matchingTransport($enrollments, $school, $transport)])
+            ->paginate(25)->withQueryString();
 
         $canManage = Gate::allows('manageStudents', [$school, $municipality]);
         $transportFilters = self::TRANSPORT_FILTERS;
@@ -143,6 +147,17 @@ class SchoolStudentController extends Controller
             ->sortBy(fn (StudentPickupAuthorization $person): array => [$person->isExpired() ? 1 : 0, $person->full_name])
             ->values();
 
+        $activeRestrictions = app(PickupRestriction::class)->activeFor([$student->id])->get($student->id, collect());
+        $pickupEligibility = [];
+        foreach ($guardianLinks as $link) {
+            $pickupEligibility[$link->id] = app(PickupRestriction::class)->allowsIn($student->id, $link, $activeRestrictions);
+        }
+        foreach ($pickupAuthorizations as $person) {
+            $pickupEligibility[$person->id] = app(PickupRestriction::class)->allowsIn($student->id, $person, $activeRestrictions);
+        }
+        $hasPickupRestriction = $activeRestrictions->isNotEmpty();
+        $canManagePickupRestrictions = Gate::allows('managePickupRestrictions', [$school, $municipality]);
+
         // Saúde: a gestão vê tudo; quem só consulta vê apenas os alertas graves.
         // Saúde completa e deficiência exigem o segundo fator confirmado nesta sessão;
         // sem ele, a gestão vê só os alertas graves (segurança do aluno) e o convite para ativar.
@@ -203,6 +218,6 @@ class SchoolStudentController extends Controller
             $distanciaRuas !== null ? 'pelas ruas' : 'em linha reta',
         );
 
-        return response()->view('students.show', compact('municipality', 'school', 'student', 'enrollments', 'canManage', 'canDeleteEnrollment', 'guardianLinks', 'pickupAuthorizations', 'distanciaEscola', 'distanciaRuas', 'avisoTransporte', 'lastExit', 'canManageHealth', 'healthLocked', 'healthAlerts', 'healthProfile', 'specialEducation', 'studentCensus', 'declarations', 'teamPanels', 'teamVerified', 'navigation', 'studentNavigationLinks', 'studentListUrl', 'studentSearchUrl', 'studentSearchValue', 'studentSearchFilters', 'studentSelectionLabel'))->header('Cache-Control', 'private, no-store');
+        return response()->view('students.show', compact('municipality', 'school', 'student', 'enrollments', 'canManage', 'canDeleteEnrollment', 'guardianLinks', 'pickupAuthorizations', 'pickupEligibility', 'hasPickupRestriction', 'canManagePickupRestrictions', 'distanciaEscola', 'distanciaRuas', 'avisoTransporte', 'lastExit', 'canManageHealth', 'healthLocked', 'healthAlerts', 'healthProfile', 'specialEducation', 'studentCensus', 'declarations', 'teamPanels', 'teamVerified', 'navigation', 'studentNavigationLinks', 'studentListUrl', 'studentSearchUrl', 'studentSearchValue', 'studentSearchFilters', 'studentSelectionLabel'))->header('Cache-Control', 'private, no-store');
     }
 }
