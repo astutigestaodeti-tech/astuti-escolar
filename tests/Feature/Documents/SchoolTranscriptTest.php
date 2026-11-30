@@ -388,6 +388,27 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         }
     }
 
+    public function test_h02_turma_sem_registro_censo_usa_codigo_16_da_matricula(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+            $class = SchoolClass::query()->create([
+                'id' => (string) Str::uuid(), 'school_id' => $entry->school_id, 'school_year_id' => $entry->school_year_id,
+                'name' => 'Turma fictícia sem Censo', 'stage' => 'Educação Infantil', 'modality' => 'Regular',
+                'shift' => 'Manhã', 'status' => 'active',
+            ]);
+            $this->assertNull(SchoolClassCensus::query()->find($class->id));
+            $entry->update(['school_class_id' => $class->id, 'inep_stage_code' => 16]);
+        });
+        $page = $this->get($this->url())->assertOk()->assertSee('3º ano do Ensino Fundamental');
+        $data = $page->viewData('data');
+        $this->assertSame([2027], $data['inProgress']);
+        $this->assertSame([], $data['warnings']);
+        $this->assertSame(16, $data['previewYears'][1]['segments'][0]['inep_stage_code']);
+        $this->assertSame('3º ano do Ensino Fundamental', $data['previewYears'][1]['stage']);
+    }
+
     private function transferCurrent(bool $linked): string
     {
         return $this->tenant(function () use ($linked): string {
