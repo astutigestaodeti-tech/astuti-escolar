@@ -28,9 +28,7 @@ class SchoolTranscriptBuilder
     public function stage(StudentEnrollment $entry): array
     {
         $classCode = $entry->schoolClass === null ? null : AssessmentStage::classCode($entry->schoolClass);
-        // Só turmas multi e de correção de fluxo usam a etapa individual.
-        // EJA vem do Censo da turma; sem código da turma não há classificação.
-        $code = in_array($classCode, [22, 23, 56], true) ? $entry->inep_stage_code : $classCode;
+        $code = AssessmentStage::enrollmentCode($classCode, $entry);
         if ($code === null) {
             return ['state' => 'pending', 'label' => 'Etapa Inep não informada', 'code' => null];
         }
@@ -212,6 +210,8 @@ class SchoolTranscriptBuilder
                     if ($terminal->status === 'transferred' && $chain?->last()?->id === $terminal->id) {
                         $warnings[$year][] = 'Transferência sem matrícula de destino comprovada.';
                     }
+                } elseif ($terminal->schoolClass === null) {
+                    $warnings[$year][] = 'Matrícula sem turma vinculada para conferir o fechamento anual.';
                 } else {
                     $data = $this->results->forClass($terminal->schoolClass);
                     $record = $data['records']->firstWhere('enrollment.id', $terminal->id);

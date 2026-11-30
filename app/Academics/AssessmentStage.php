@@ -32,14 +32,16 @@ final class AssessmentStage
         return SchoolClassCensus::query()->find($class->id)?->inep_stage_code;
     }
 
-    public static function forEnrollment(?int $classCode, StudentEnrollment $enrollment): ?string
+    public static function enrollmentCode(?int $classCode, StudentEnrollment $enrollment): ?int
     {
         // Multi e correção de fluxo exigem a etapa individual. Turmas
         // regulares usam o código da turma; quando ausente, o da matrícula.
-        if (in_array($classCode, [22, 23, 56], true) || $classCode === null) {
-            return self::group($enrollment->inep_stage_code);
-        }
+        return in_array($classCode, [22, 23, 56], true) || $classCode === null
+            ? $enrollment->inep_stage_code : $classCode;
+    }
 
-        return self::group($classCode);
+    public static function forEnrollment(?int $classCode, StudentEnrollment $enrollment): ?string
+    {
+        return self::group(self::enrollmentCode($classCode, $enrollment));
     }
 }

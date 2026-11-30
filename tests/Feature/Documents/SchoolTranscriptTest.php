@@ -349,6 +349,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             [23, 41, '9º ano do Ensino Fundamental'],
             [56, 17, '4º ano do Ensino Fundamental'],
             [18, 16, '5º ano do Ensino Fundamental'],
+            [null, 16, '3º ano do Ensino Fundamental'],
         ];
         foreach ($cases as [$classCode, $individualCode, $label]) {
             $this->tenant(function () use ($classCode, $individualCode): void {
@@ -360,7 +361,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             $data = $page->viewData('data');
             $this->assertSame([2027], $data['inProgress']);
             $this->assertSame($label, $data['previewYears'][1]['stage']);
-            $this->assertSame(in_array($classCode, [22, 23, 56], true) ? $individualCode : $classCode, $data['previewYears'][1]['segments'][0]['inep_stage_code']);
+            $this->assertSame(in_array($classCode, [22, 23, 56], true) || $classCode === null ? $individualCode : $classCode, $data['previewYears'][1]['segments'][0]['inep_stage_code']);
         }
 
         foreach ([[1, 17], [56, 2], [67, null], [71, null], [74, null]] as [$classCode, $individualCode]) {
@@ -374,7 +375,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             $this->assertSame([2026], array_column($data['previewYears'], 'year'));
         }
 
-        foreach ([[22, null], [null, 17]] as [$classCode, $individualCode]) {
+        foreach ([[22, null], [null, null]] as [$classCode, $individualCode]) {
             $this->tenant(function () use ($classCode, $individualCode): void {
                 $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
                 SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $classCode]);
@@ -439,7 +440,10 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
 
         $this->login('school_director', [self::ESCOLA_A2]);
         $url = $this->url(self::ESCOLA_A2);
-        $page = $this->get($url)->assertOk();
+        $page = $this->get($url)->assertOk()
+            ->assertSee('01/02/2027 a 01/06/2027')->assertSee('desde 01/06/2027')
+            ->assertDontSee('Matrícula:')->assertDontSee('Início não informado')->assertDontSee('Término não informado')
+            ->assertDontSee($this->currentEnrollmentId)->assertDontSee($destination)->assertDontSee($this->closedEnrollmentId);
         $data = $page->viewData('data');
         $this->assertSame([2027], $data['inProgress']);
         $this->assertSame([2026, 2027], array_column($data['previewYears'], 'year'));
@@ -450,7 +454,11 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertNull($row['result']);
         $this->assertSame([], $row['grades']);
         $this->assertSame([], $row['segments'][0]['grades']);
-        $this->post($url.'/emitir', [])->assertRedirect();
+        $issued = $this->post($url.'/emitir', [])->assertRedirect();
+        $this->get($issued->headers->get('Location'))->assertOk()
+            ->assertSee('01/02/2027 a 01/06/2027')->assertSee('desde 01/06/2027')
+            ->assertDontSee('Matrícula:')->assertDontSee('Início não informado')->assertDontSee('Término não informado')
+            ->assertDontSee($this->currentEnrollmentId)->assertDontSee($destination)->assertDontSee($this->closedEnrollmentId);
         $this->get($url.'/documentos/'.$oldDocument['id'])->assertNotFound();
         $this->get(str_replace($this->studentId, (string) Str::uuid(), $url))->assertNotFound();
         $otherStudent = $this->tenant(function (): string {
@@ -514,6 +522,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             $this->assertSame($label, $data['years'][0]['situation']);
             $this->assertNull($data['years'][0]['result']);
             $this->assertSame([], $data['years'][0]['grades']);
+            $this->get($this->url())->assertOk()->assertSee('até 16/12/2026')->assertDontSee('Início não informado');
         }
     }
 
