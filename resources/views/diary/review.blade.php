@@ -38,9 +38,11 @@
                     <textarea class="entrada" name="motivo" id="motivo" required minlength="10" maxlength="500" rows="3">{{ old('motivo') }}</textarea>
                 </div>
                 <p>Aplicar parcialmente preserva as marcações atuais não selecionadas. Depois de resolver, as marcações recebidas são apagadas do registro de conferência.</p>
-                <p><button type="submit" class="botao" name="decision" value="all">Aplicar todas</button></p>
-                <p><button type="submit" class="botao secundario" name="decision" value="partial">Aplicar selecionadas</button></p>
-                <p><button type="submit" class="botao secundario" name="decision" value="discard">Descartar operação</button></p>
+                <div class="diario-conferencia-acoes" role="group" aria-label="Resolver operação">
+                    <button type="submit" class="botao" name="decision" value="all">Aplicar todas</button>
+                    <button type="submit" class="botao secundario" name="decision" value="partial">Aplicar selecionadas</button>
+                    <button type="submit" class="botao secundario" name="decision" value="discard">Descartar operação</button>
+                </div>
             </form>
         </div>
     </section>

@@ -982,3 +982,5 @@ select.entrada{cursor:pointer}
 .diario-painel-item p{margin:6px 0}
 .diario-painel-campo{display:grid;gap:8px;max-width:620px;margin:12px 0}
 .diario-painel-campo textarea{resize:vertical;font:inherit}
+.diario-conferencia-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+.diario-conferencia-acoes .botao{max-width:100%}
