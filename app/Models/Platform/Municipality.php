@@ -19,4 +19,9 @@ class Municipality extends Model
         'db_key',
         'status',
     ];
+
+    protected function casts(): array
+    {
+        return ['diary_offline_hours' => 'integer'];
+    }
 }

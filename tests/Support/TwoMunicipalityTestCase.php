@@ -107,6 +107,10 @@ abstract class TwoMunicipalityTestCase extends TestCase
             ['id' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'legal_name' => 'Municipio B', 'db_key' => 'municipio_b', 'status' => 'active'],
         );
 
+        // Cada cenário começa com a política padrão, inclusive após o teste de configuração.
+        $this->municipioA->forceFill(['diary_offline_hours' => 72])->save();
+        $this->municipioB->forceFill(['diary_offline_hours' => 72])->save();
+
         $context = app(TenantContext::class);
 
         foreach ([

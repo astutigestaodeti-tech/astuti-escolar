@@ -35,6 +35,7 @@ use App\Http\Controllers\MultiprofessionalController;
 use App\Http\Controllers\MultiprofessionalIndicatorsController;
 use App\Http\Controllers\NetworkPanelController;
 use App\Http\Controllers\OfflineAttendanceController;
+use App\Http\Controllers\OfflineDiaryManagementController;
 use App\Http\Controllers\PedagogicalPanelController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
@@ -359,6 +360,20 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/turmas/{turma}/chamada/sincronizar', [OfflineAttendanceController::class, 'sync'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.sync');
     Route::get('/diario', [DiaryHomeController::class, 'index'])->name('diary.home');
+    Route::get('/diario/gestao', [OfflineDiaryManagementController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class)->name('diary.management.index');
+    Route::post('/diario/gestao/validade', [OfflineDiaryManagementController::class, 'policy'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.policy');
+    Route::post('/diario/gestao/aparelhos/{aparelho}/revogar', [OfflineDiaryManagementController::class, 'revokeNetwork'])
+        ->whereUuid('aparelho')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.revoke-network');
+    Route::get('/escolas/{escola}/diario-offline', [OfflineDiaryManagementController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('diary.management.school');
+    Route::post('/escolas/{escola}/diario-offline/aparelhos/{aparelho}/revogar', [OfflineDiaryManagementController::class, 'revokeSchool'])
+        ->whereUuid('escola')->whereUuid('aparelho')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.revoke-school');
+    Route::get('/escolas/{escola}/diario-offline/conferencia/{operacao}', [OfflineDiaryManagementController::class, 'review'])
+        ->whereUuid('escola')->whereUuid('operacao')->middleware(RequireConfirmedTwoFactor::class)->name('diary.management.review');
+    Route::post('/escolas/{escola}/diario-offline/conferencia/{operacao}', [OfflineDiaryManagementController::class, 'resolve'])
+        ->whereUuid('escola')->whereUuid('operacao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.resolve');
     Route::get('/diario/reconfirmar', [DiaryHomeController::class, 'reconfirm'])->name('diary.reconfirm');
     Route::get('/diario/aparelhos', [TeacherDeviceController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('diary.devices.index');

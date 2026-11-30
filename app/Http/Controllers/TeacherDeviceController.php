@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Audit\AuditTrail;
 use App\Models\Platform\Membership;
+use App\Models\Platform\Municipality;
 use App\Models\Platform\TeacherDevice;
 use App\Models\User;
 use App\Security\TwoFactorSession;
@@ -32,11 +33,12 @@ class TeacherDeviceController extends Controller
             $user = User::query()->sharedLock()->findOrFail($request->user()->id);
             abort_unless(app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $user), 403);
             $this->teacher($request);
+            $municipality = Municipality::query()->sharedLock()->findOrFail($request->attributes->get('astuti.municipality')->id);
             $device = TeacherDevice::query()->create([
                 'id' => (string) Str::uuid(), 'user_id' => $user->id,
                 'municipality_id' => $request->attributes->get('astuti.municipality')->id,
                 'name' => $data['name'], 'key_hash' => hash('sha256', $key),
-                'created_at' => now(), 'offline_valid_until' => now()->addHours(config('diario.offline_hours')),
+                'created_at' => now(), 'offline_valid_until' => now()->addHours($municipality->diary_offline_hours),
             ]);
             app(AuditTrail::class)->record('platform', 'teacher_device.enabled', 'teacher_device', $device->id, null,
                 $device->only(['id', 'user_id', 'municipality_id', 'offline_valid_until']), role: 'teacher');

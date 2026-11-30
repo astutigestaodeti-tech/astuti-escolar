@@ -57,7 +57,7 @@ final class OfflineClassRoster
                 ->whereNotNull('closed_at')->get(['starts_on', 'ends_on']);
             $yearClosed = ClassYearClosure::query()->findOrFail($class->id)->closed_at !== null;
 
-            // Janela de 72h: no máximo quatro datas civis. Inclui somente as
+            // Janela de até 168h: no máximo oito datas civis. Inclui somente as
             // datas cobertas pela atribuição vigente hoje e naquele dia.
             for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
                 if (! app(GradeAccess::class)->isAssignedTeacher($user, $municipality, $school, $class, $date)) {
