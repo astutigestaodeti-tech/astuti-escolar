@@ -163,9 +163,6 @@ class SchoolTranscriptBuilder
     public function forStudent(Student $student, Municipality $municipality, ?string $onlySchool = null): array
     {
         $enrollments = $this->enrollments($student);
-        if ($onlySchool !== null) {
-            $enrollments = $enrollments->where('school_id', $onlySchool);
-        }
         $network = $enrollments->filter(fn (StudentEnrollment $entry): bool => $this->stage($entry)['state'] !== 'excluded')
             ->groupBy(fn (StudentEnrollment $entry): int => (int) $entry->schoolYear->year);
         $years = [];
@@ -173,8 +170,16 @@ class SchoolTranscriptBuilder
         $inProgress = [];
         $warnings = [];
 
-        foreach ($network as $year => $entries) {
-            $ordered = $this->ordered($entries);
+        foreach ($network as $year => $allEntries) {
+            $entries = $onlySchool === null ? $allEntries : $allEntries->where('school_id', $onlySchool)->values();
+            if ($entries->isEmpty()) {
+                continue;
+            }
+
+            // Valida a cadeia inteira, mas não devolve segmentos de outras
+            // escolas na consulta de uma unidade que não é a última.
+            $chain = $this->ordered($allEntries);
+            $ordered = $onlySchool === null ? $chain : $chain?->where('school_id', $onlySchool)->values();
             $terminal = $ordered?->last();
             $segments = ($ordered ?? $entries->sortBy('started_at')->values())->map(fn (StudentEnrollment $entry): array => $this->segment($entry))->all();
             $row = [
@@ -200,12 +205,10 @@ class SchoolTranscriptBuilder
             if ($terminal !== null && ! isset($warnings[$year])) {
                 $exit = YearEndResults::EXIT_LABELS[$terminal->status] ?? null;
                 if ($exit !== null && $terminal->status !== 'completed') {
+                    // Situação do vínculo não é decisão acadêmica anual.
                     $row['situation'] = $exit;
-                    if ($terminal->status === 'transferred' && $onlySchool === null) {
+                    if ($terminal->status === 'transferred' && $chain?->last()?->id === $terminal->id) {
                         $warnings[$year][] = 'Transferência sem matrícula de destino comprovada.';
-                    } else {
-                        // Situação do vínculo não é decisão acadêmica anual.
-                        $row['situation'] = $exit;
                     }
                 } else {
                     $data = $this->results->forClass($terminal->schoolClass);
@@ -234,7 +237,7 @@ class SchoolTranscriptBuilder
                             $row['situation'] = 'Concluído';
                             $row['grades'] = $row['segments'][count($segments) - 1]['grades'];
                             // A frequência consolidada de múltiplos segmentos é objeto do PR3.
-                            $row['frequency'] = count($segments) === 1 ? $record['frequency'] : null;
+                            $row['frequency'] = $allEntries->count() === 1 ? $record['frequency'] : null;
                             $row['assessment_policy_id'] = $record['policy_id'];
                             $row['assessment_input_hash'] = $record['input_hash'];
                             $row['final_result_id'] = $confirmed->id;
@@ -246,6 +249,14 @@ class SchoolTranscriptBuilder
             if (isset($warnings[$year])) {
                 $row['segments'] = $segments;
                 $row['situation'] = 'Pendente';
+                // Não esconde a existência de um vínculo em curso, mesmo
+                // quando falta etapa ou ligação comprovada com outro segmento.
+                if ($entries->contains(fn (StudentEnrollment $entry): bool => $entry->status === 'active'
+                    && $entry->schoolYear->end_date->gte(today())
+                    && ($entry->school_class_id === null || ClassYearClosure::query()->find($entry->school_class_id)?->closed_at === null))) {
+                    $row['situation'] = 'Cursando (pendente)';
+                    $inProgress[$year] = (int) $year;
+                }
             } elseif ($row['result'] !== null || in_array($row['situation'], YearEndResults::EXIT_LABELS, true)) {
                 $years[$year] = $row;
             }
@@ -257,7 +268,7 @@ class SchoolTranscriptBuilder
             : collect();
         foreach ($previous as $item) {
             $year = (int) $item->school_year;
-            if (isset($preview[$year])) {
+            if ($enrollments->contains(fn (StudentEnrollment $entry): bool => (int) $entry->schoolYear->year === $year)) {
                 $warnings[$year][] = 'Ano anterior digitado coincide com vínculo da rede. Resolva a sobreposição antes de emitir.';
                 unset($years[$year]);
 

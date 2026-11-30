@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Documents;
 
+use App\Academics\AssessmentCalculation;
 use App\Documents\TranscriptFingerprint;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
@@ -344,11 +346,12 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                 SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $code]);
             });
             $page = $this->get($this->url())->assertOk();
-            $this->assertSame([], $page->viewData('data')['inProgress']);
             if ($code === null) {
-                $page->assertSee('Turma ou matrícula sem código Inep');
+                $this->assertSame([2027], $page->viewData('data')['inProgress']);
+                $page->assertSee('Turma ou matrícula sem código Inep')->assertSee('Cursando (pendente)');
                 $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
             } else {
+                $this->assertSame([], $page->viewData('data')['inProgress']);
                 $this->assertSame([2026], array_column($page->viewData('data')['previewYears'], 'year'));
             }
         }
@@ -538,5 +541,69 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             ->assertSee('Histórico escolar - Ensino Fundamental')->assertSee('Escola Legada Fictícia')
             ->assertSee('Ano em curso:')->assertSee('Matemática: 8,0')->assertDontSee('Matrícula:');
         $this->assertSame($issued['transcript_sha256'], $this->tenant(fn (): string => IssuedDocument::query()->findOrFail($issued['id'])->transcript_sha256));
+    }
+
+    private function nextTransfer(string $originId, string $schoolId, string $date): string
+    {
+        return $this->tenant(function () use ($originId, $schoolId, $date): string {
+            $origin = StudentEnrollment::query()->findOrFail($originId);
+            $origin->update(['status' => 'transferred', 'ended_at' => $date]);
+            $class = SchoolClass::query()->create([
+                'id' => (string) Str::uuid(), 'school_id' => $schoolId, 'school_year_id' => $origin->school_year_id,
+                'name' => 'Retorno fictício '.$date, 'stage' => 'Ensino Fundamental', 'modality' => 'Regular',
+                'shift' => 'Manhã', 'status' => 'active',
+            ]);
+            SchoolClassCensus::query()->create(['school_class_id' => $class->id, 'inep_stage_code' => 17]);
+            $destination = StudentEnrollment::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $origin->student_id, 'school_id' => $schoolId,
+                'school_year_id' => $origin->school_year_id, 'school_class_id' => $class->id,
+                'started_at' => $date, 'status' => 'active',
+            ]);
+            DB::connection('tenant')->table('enrollment_transfer_links')->insert([
+                'source_enrollment_id' => $origin->id, 'destination_enrollment_id' => $destination->id,
+                'transfer_date' => $date,
+            ]);
+
+            return $destination->id;
+        });
+    }
+
+    public function test_h03_retorno_e_nova_transferencia_preservam_ordem_sem_expor_outros_segmentos(): void
+    {
+        $second = $this->transferCurrent(true);
+        $third = $this->nextTransfer($second, self::ESCOLA_A1, '2027-07-01');
+        $this->login('school_director');
+        $data = $this->get($this->url())->assertOk()->viewData('data');
+        $this->assertSame([$this->currentEnrollmentId, $second, $third], array_column($data['previewYears'][1]['segments'], 'enrollment_id'));
+        $this->assertSame('Cursando', $data['previewYears'][1]['situation']);
+        $fourth = $this->nextTransfer($third, self::ESCOLA_A2, '2027-08-01');
+        $page = $this->get($this->url())->assertOk()->assertDontSee($second)->assertDontSee($fourth);
+        $data = $page->viewData('data');
+        $this->assertSame([$this->currentEnrollmentId, $third], array_column($data['previewYears'][1]['segments'], 'enrollment_id'));
+        $this->assertSame([], $data['warnings']);
+        $this->assertNull($data['previewYears'][1]['result']);
+        $this->post($this->url().'/emitir', [])->assertForbidden();
+
+        $this->login('school_director', [self::ESCOLA_A2]);
+        $data = $this->get($this->url(self::ESCOLA_A2))->assertOk()->viewData('data');
+        $this->assertSame([$this->currentEnrollmentId, $second, $third, $fourth], array_column($data['previewYears'][1]['segments'], 'enrollment_id'));
+        $this->assertSame([2027], $data['inProgress']);
+        $this->assertSame([], $data['warnings']);
+    }
+
+    public function test_h06_politica_divergente_bloqueia_emissao_mesmo_sem_marcacao_de_revisao(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            AssessmentPolicy::query()->create([
+                ...AssessmentCalculation::compatible('early'),
+                'id' => (string) Str::uuid(), 'school_year_id' => $entry->school_year_id,
+                'stage_group' => 'early', 'version' => 1, 'compatible' => false,
+                'created_by' => $this->auditFixtureUser->id, 'created_at' => now(),
+            ]);
+        });
+        $this->get($this->url())->assertOk()->assertSee('Resultado anual sem fechamento confirmado ou a revisar');
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
     }
 }
