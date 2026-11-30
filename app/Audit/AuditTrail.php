@@ -6,6 +6,7 @@ use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
 use App\Models\Platform\PlatformAuditLog;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\ActiveSearchContact;
 use App\Models\Tenant\ActiveSearchParameter;
@@ -80,6 +81,7 @@ class AuditTrail
         ClassCouncilStudent::class => ['changed_fields'],
         ClassYearClosure::class => ['school_class_id', 'closed_at', 'closed_by', 'close_reason', 'reopened_at', 'reopened_by', 'reopen_reason'],
         StudentFinalResult::class => ['id', 'school_class_id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at'],
+        AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
         GradeEntry::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'grade', 'absences', 'recorded_by', 'updated_by', 'change_reason'],
