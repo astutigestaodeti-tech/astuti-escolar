@@ -18,3 +18,6 @@
     .pagina-diario .diario-tabela th,.pagina-diario .diario-tabela td{font-size:12px;padding:8px 3px}
     .pagina-diario .diario-tabela th:first-child{width:25%}
 }
+
+.pagina-diario .diario-mes th{background:var(--caneta-clara);font-weight:700;padding-block:10px}
+.pagina-diario .diario-pendente{display:inline-block;color:#803319;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:2px 3px;overflow-wrap:anywhere}

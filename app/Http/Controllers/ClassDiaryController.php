@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\ClassDiary;
+use App\Academics\ClassDiaryReport;
 use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
@@ -21,16 +22,8 @@ class ClassDiaryController extends Controller
 {
     public function index(Request $request, string $municipio, string $escola, string $turma, ClassDiary $diary, LessonAccess $access, DiaryCalendar $calendar, GradeAccess $grades): Response
     {
-        $municipality = $request->attributes->get('astuti.municipality');
-        $school = School::query()->where('status', 'active')->findOrFail($escola);
-        Gate::authorize('view', [$school, $municipality]);
-        $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->with('schoolYear')->findOrFail($turma);
-        $selection = $request->validate(['periodo' => ['nullable', 'uuid']]);
-        $periods = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->orderBy('number')->get();
+        [$municipality, $school, $class, $periods, $period] = $this->context($request, $escola, $turma);
         $today = today();
-        $period = isset($selection['periodo']) ? $periods->firstWhere('id', $selection['periodo'])
-            : ($periods->first(fn ($p) => $today->betweenIncluded($p->starts_on, $p->ends_on)) ?? $periods->first());
-        abort_if(isset($selection['periodo']) && $period === null, 404);
 
         $permissions = $access->forClass($request->user(), $municipality, $school, $class, $today);
         $viewContent = $permissions['view'];
@@ -58,5 +51,33 @@ class ClassDiaryController extends Controller
             'municipality', 'school', 'class', 'periods', 'period', 'data', 'viewContent', 'viewGrades',
             'yearClosed', 'periodClosed', 'inSelectedPeriod', 'canAttendance', 'canContent', 'canGrades',
         ))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function report(Request $request, string $municipio, string $escola, string $turma, ClassDiaryReport $report, LessonAccess $access): Response
+    {
+        [$municipality, $school, $class, $periods, $period] = $this->context($request, $escola, $turma);
+        abort_if($period === null, 404);
+        $viewContent = $access->forClass($request->user(), $municipality, $school, $class)['view'];
+        $yearClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
+        $data = $report->forPeriod($class, $period, $viewContent, today());
+
+        return response()->view('classes.diary-report', compact(
+            'municipality', 'school', 'class', 'period', 'viewContent', 'yearClosed', 'data',
+        ))->header('Cache-Control', 'private, no-store');
+    }
+
+    private function context(Request $request, string $escola, string $turma): array
+    {
+        $municipality = $request->attributes->get('astuti.municipality');
+        $school = School::query()->where('status', 'active')->findOrFail($escola);
+        Gate::authorize('view', [$school, $municipality]);
+        $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->with('schoolYear')->findOrFail($turma);
+        $selection = $request->validate(['periodo' => ['nullable', 'uuid']]);
+        $periods = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->orderBy('number')->get();
+        $period = isset($selection['periodo']) ? $periods->firstWhere('id', $selection['periodo'])
+            : ($periods->first(fn ($p) => today()->betweenIncluded($p->starts_on, $p->ends_on)) ?? $periods->first());
+        abort_if(isset($selection['periodo']) && $period === null, 404);
+
+        return [$municipality, $school, $class, $periods, $period];
     }
 }
