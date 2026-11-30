@@ -87,7 +87,21 @@
                     <label class="rotulo" for="instrumentos">Instrumentos de avaliação
                         <select class="entrada" id="instrumentos" name="instruments">
                             <option value="0" @selected(! old('instruments', $policy['instruments']))>Somente nota consolidada</option>
-                            <option value="1" @selected(old('instruments', $policy['instruments']))>Instrumentos com pesos (configuração)</option>
+                            <option value="1" @selected(old('instruments', $policy['instruments']))>Instrumentos com pesos</option>
+                        </select>
+                    </label>
+                    @foreach (['parallel_recovery' => 'Recuperação paralela (por período)', 'final_recovery' => 'Recuperação final (anual)'] as $field => $label)
+                        <label class="rotulo" for="{{ $field }}">{{ $label }}
+                            <select class="entrada" id="{{ $field }}" name="{{ $field }}">
+                                <option value="0" @selected(! old($field, $policy[$field]))>Desligada</option>
+                                <option value="1" @selected(old($field, $policy[$field]))>Ligada</option>
+                            </select>
+                        </label>
+                    @endforeach
+                    <label class="rotulo" for="recovery-rule">Regra de substituição
+                        <select class="entrada" id="recovery-rule" name="recovery_rule">
+                            <option value="highest" @selected(old('recovery_rule', $policy['recovery_rule']) === 'highest')>Maior entre original e recuperação</option>
+                            <option value="average" @selected(old('recovery_rule', $policy['recovery_rule']) === 'average')>Média entre original e recuperação</option>
                         </select>
                     </label>
                 </div>
@@ -102,7 +116,7 @@
                 <label class="rotulo" for="conceitos">Escala de conceitos (um por linha, na ordem definida pela rede)
                     <textarea class="entrada" id="conceitos" name="concepts_text" rows="4" maxlength="1000">{{ old('concepts_text', implode("\n", $policy['concepts'])) }}</textarea>
                 </label>
-                <p class="texto-ajuda">Nesta etapa, conceitos, pareceres e instrumentos são apenas configurações; os registros próprios serão entregues nas próximas etapas. Não há conversão automática em notas.</p>
+                <p class="texto-ajuda">Conceitos e pareceres permanecem como configuração. Instrumentos e recuperação exigem forma numérica. As notas originais e todas as tentativas ficam preservadas; a última revisão é vigente.</p>
                 @if ($frozen)
                     <label class="rotulo" for="motivo-recalculo">Motivo da nova versão
                         <textarea class="entrada" id="motivo-recalculo" name="reason" rows="3" minlength="10" maxlength="500" required>{{ old('reason') }}</textarea>

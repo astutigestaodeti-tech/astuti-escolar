@@ -9,6 +9,8 @@ use App\Academics\ReportCard;
 use App\Academics\YearEndResults;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AcademicYearParameter;
+use App\Models\Tenant\AssessmentAttempt;
+use App\Models\Tenant\AssessmentInstrument;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
@@ -182,6 +184,119 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             'weights' => ['1', '3', '1', '1'], 'rounding' => 'half',
             'instruments' => '0', ...$changes,
         ];
+    }
+
+    public function test_instrumentos_e_recuperacao_preservam_original_e_compartilham_gabarito(): void
+    {
+        $this->tenant(fn () => SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]));
+        $period1 = $this->periodId();
+        $component = $this->componentId();
+        $url = $this->gradeUrl().'/complementares';
+        $scope = ['periodo' => $period1, 'componente' => $component, 'matricula' => $this->enrollmentId];
+        $this->login('school_director');
+        $this->post($this->gradeUrl(), $this->payload([$this->enrollmentId => ['grade' => '5,0']]))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('não habilita');
+        $manager = $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload([
+            'instruments' => '1', 'parallel_recovery' => '1', 'final_recovery' => '1',
+            'recovery_rule' => 'highest', 'formula' => 'arithmetic', 'rounding' => 'none',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $policyId = $this->tenant(fn (): string => AssessmentPolicy::query()->where('stage_group', 'early')->sole()->id);
+        $scope += ['policy_id' => $policyId, 'data' => '2027-04-10'];
+        $teacher = $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Cadastrar instrumento');
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Prova fictícia', 'weight' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Trabalho fictício', 'weight' => '3'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $instruments = $this->tenant(fn (): array => AssessmentInstrument::query()->pluck('id', 'name')->all());
+        $record = fn (array $fields) => $this->post($url, [...$scope, ...$fields])->assertRedirect()->assertSessionHasNoErrors();
+        $gabarito = function () use ($component, $period1): array {
+            return $this->tenant(function () use ($component, $period1): array {
+                $class = SchoolClass::query()->findOrFail($this->classId);
+                $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
+                $card = app(ReportCard::class)->build(School::query()->findOrFail(self::ESCOLA_A1), $class->schoolYear, $entry);
+                $result = app(YearEndResults::class)->forClass($class)['records']->keyBy('enrollment.id');
+                $council = collect(app(CouncilRoster::class)->forPeriod($class, AcademicPeriod::query()->findOrFail($period1), null))->keyBy('enrollment.id');
+                $row = $card['rows']->firstWhere('component.id', $component);
+
+                return [$row['marks'][$period1], $row['mean'], $result[$this->enrollmentId]['averages'][$component], $council[$this->enrollmentId]['periodGrades'][$component], $result[$this->secondEnrollmentId]['averages'][$component]];
+            });
+        };
+        $this->assertSame([5.0, 5.0, 5.0, '5,00', 7.0], $gabarito());
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Prova fictícia'], 'grade' => '0,00', 'revision' => '0']);
+        $this->assertSame([0.0, 0.0, 0.0, '0', 7.0], $gabarito());
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Trabalho fictício'], 'grade' => '8,00', 'revision' => '0']);
+        $this->assertSame([6.0, 6.0, 6.0, '6', 7.0], $gabarito());
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Trabalho fictício'], 'grade' => '', 'revision' => '1']);
+        $this->assertSame([0.0, 0.0, 0.0, '0', 7.0], $gabarito());
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Trabalho fictício'], 'grade' => '8,00', 'revision' => '2']);
+        $this->assertSame([6.0, 6.0, 6.0, '6', 7.0], $gabarito());
+        $record(['kind' => 'parallel', 'grade' => '4,00', 'revision' => '0']);
+        $this->assertSame([6.0, 6.0, 6.0, '6', 7.0], $gabarito());
+        $record(['kind' => 'parallel', 'grade' => '9,00', 'revision' => '1']);
+        $this->assertSame([9.0, 9.0, 9.0, '9', 7.0], $gabarito());
+        $this->postJson($url, [...$scope, 'kind' => 'parallel', 'grade' => '10,00', 'revision' => '1'])
+            ->assertUnprocessable()->assertJsonValidationErrors('revision');
+        $this->assertSame(6, $this->tenant(fn (): int => AssessmentAttempt::query()->count()));
+        $this->assertSame('5.0', $this->tenant(fn (): string => GradeEntry::query()->where('student_enrollment_id', $this->enrollmentId)->sole()->grade));
+
+        $this->travel(31)->seconds();
+        $this->actingAs($manager);
+        // Nova sessão de 2FA após trocar de perfil.
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->post($this->policyUrl(), $this->policyPayload([
+            'version' => '1', 'instruments' => '1', 'parallel_recovery' => '1', 'final_recovery' => '1',
+            'recovery_rule' => 'average', 'formula' => 'arithmetic', 'rounding' => 'none',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $scope['policy_id'] = $this->tenant(fn (): string => AssessmentPolicy::query()->where('stage_group', 'early')->where('version', 2)->sole()->id);
+        $this->assertSame([7.5, 7.5, 7.5, '7,5', 7.0], $gabarito());
+        $this->post('/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/parametros-notas', ['secretary_can_record_grades' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->login('school_secretary');
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertDontSee('Registrar recuperação paralela');
+        $this->postJson($url, [...$scope, 'kind' => 'parallel', 'grade' => '8,00', 'revision' => '2'])->assertForbidden();
+        $this->login('teacher');
+        $this->get($url.'?'.http_build_query($scope))->assertForbidden();
+        $this->postJson($url, [...$scope, 'kind' => 'parallel', 'grade' => '8,00', 'revision' => '2'])->assertForbidden();
+        $this->travel(31)->seconds();
+        $this->actingAs($manager);
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $close = '/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos/';
+        $this->post($close.$period1.'/fechar', ['reason' => 'Fechamento fictício'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->travel(31)->seconds();
+        $this->actingAs($teacher);
+        $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->postJson($url, [...$scope, 'kind' => 'parallel', 'grade' => '8,00', 'revision' => '2'])->assertUnprocessable()->assertJsonValidationErrors('periodo');
+        $director = $this->login('school_director');
+        $this->postJson($url, [...$scope, 'kind' => 'parallel', 'grade' => '8,00', 'revision' => '2'])->assertUnprocessable()->assertJsonValidationErrors('motivo');
+        $this->travel(16)->minutes();
+        $correction = [...$scope, 'kind' => 'parallel', 'grade' => '8,00', 'revision' => '2', 'motivo' => 'Correção fictícia conferida'];
+        $this->postJson($url, $correction)->assertForbidden();
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->post($url, $correction)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([7.0, 7.0, 7.0, '7', 7.0], $gabarito());
+        $this->assertSame('Correção fictícia conferida', $this->tenant(fn (): string => AssessmentAttempt::query()->where('kind', 'parallel')->where('revision', 3)->sole()->reason));
+
+        $this->travelTo(Carbon::parse('2027-12-10 09:00:00'));
+        $period4 = $this->periodId(4);
+        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->post($url, [...$scope, 'periodo' => $period4, 'data' => '2027-12-10', 'kind' => 'final', 'grade' => '9,00', 'revision' => '0'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([7.0, 7.0, 7.0, '7', 7.0], $gabarito());
+        $this->actingAs($manager)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        foreach ([2, 3, 4] as $number) {
+            $this->post($close.$this->periodId($number).'/fechar', ['reason' => 'Fechamento fictício'])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $this->assertSame([7.0, 8.0, 8.0, '7', 7.0], $gabarito());
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $this->tenant(fn () => ClassYearClosure::query()->findOrFail($this->classId)->forceFill([
+            'closed_at' => now(), 'closed_by' => $director->id, 'close_reason' => 'Encerramento fictício',
+        ])->save());
+        $this->postJson($url, [...$scope, 'periodo' => $period4, 'data' => '2027-12-10', 'kind' => 'final', 'grade' => '10,00', 'revision' => '1', 'motivo' => 'Correção fictícia depois do fechamento'])
+            ->assertUnprocessable()->assertJsonValidationErrors('periodo');
+        $this->assertSame(8, $this->tenant(fn (): int => AssessmentAttempt::query()->count()));
     }
 
     public function test_politica_por_inep_calculo_unico_e_versoes_congeladas(): void

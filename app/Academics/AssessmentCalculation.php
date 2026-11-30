@@ -3,6 +3,8 @@
 namespace App\Academics;
 
 use App\Audit\AuditTrail;
+use App\Models\Tenant\AssessmentAttempt;
+use App\Models\Tenant\AssessmentInstrument;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Support\Collection;
@@ -20,6 +22,7 @@ final class AssessmentCalculation
             'attendance_minimum' => max(0, min(100, (float) config('academics.minimum_attendance', 75))),
             'formula' => 'arithmetic', 'weights' => [], 'rounding' => 'tenth',
             'concepts' => [], 'instruments' => false,
+            'parallel_recovery' => false, 'final_recovery' => false, 'recovery_rule' => 'highest',
         ];
     }
 
@@ -86,6 +89,11 @@ final class AssessmentCalculation
     /** Chaves: número do período. Ausência não entra no denominador; zero entra. */
     public function mean(array $marks, array $policy, bool $final): ?float
     {
+        return $this->roundMean($this->rawMean($marks, $policy), $policy, $final);
+    }
+
+    private function rawMean(array $marks, array $policy): ?float
+    {
         if (! self::numeric($policy)) {
             return null;
         }
@@ -96,13 +104,23 @@ final class AssessmentCalculation
                 continue;
             }
             $weight = $policy['formula'] === 'weighted' ? (int) round(100 * ($policy['weights'][$number - 1] ?? 0)) : 100;
-            $sum += (int) round(100 * (float) $mark) * $weight;
+            // A política compatível mantém o algoritmo anterior. Médias
+            // derivadas dos instrumentos podem ter frações de centésimo.
+            $sum += ($policy['compatible'] ? (int) round(100 * (float) $mark) : 100 * (float) $mark) * $weight;
             $total += $weight;
         }
         if ($total === 0) {
             return null;
         }
-        $mean = $sum / ($total * 100);
+        return $sum / ($total * 100);
+    }
+
+    private function roundMean(?float $mean, array $policy, bool $final): ?float
+    {
+        if ($mean === null) {
+            return null;
+        }
+
         // Compatibilidade reproduz inclusive o arredondamento da média parcial.
         // Configurações explícitas arredondam apenas a média anual final.
         if (! $final && ! $policy['compatible']) {
@@ -126,6 +144,94 @@ final class AssessmentCalculation
         }
 
         return $marks;
+    }
+
+    /** Carregamento em lote, limitado à turma, matrículas e períodos solicitados. */
+    public function supplemental(string $classId, Collection $enrollmentIds, Collection $periods): array
+    {
+        $periodIds = $periods->pluck('id');
+        $instruments = AssessmentInstrument::query()->where('school_class_id', $classId)
+            ->whereIn('academic_period_id', $periodIds)->orderBy('id')->get();
+        $attempts = AssessmentAttempt::query()->where('school_class_id', $classId)
+            ->whereIn('student_enrollment_id', $enrollmentIds)->whereIn('academic_period_id', $periodIds)
+            ->orderBy('revision')->orderBy('id')->get();
+
+        return ['instruments' => $instruments, 'attempts' => $attempts->groupBy('student_enrollment_id')];
+    }
+
+    /** A última revisão é vigente; nulo retira a tentativa do cálculo, não do histórico. */
+    public function substitute(?float $original, ?float $recovery, string $rule): ?float
+    {
+        if ($original === null || $recovery === null) {
+            return $original;
+        }
+
+        return $rule === 'average' ? ($original + $recovery) / 2 : max($original, $recovery);
+    }
+
+    /** Valores originais separados das médias efetivas. Nenhuma gravação. */
+    public function componentResult(Collection $entries, Collection $periods, array $policy, Collection $instruments, Collection $attempts, bool $final): array
+    {
+        $group = $policy['stage_group'] ?? null;
+        $instruments = $instruments->where('stage_group', $group);
+        $attempts = $attempts->where('stage_group', $group);
+        $originals = $this->periodMarks($entries, $periods);
+        $marks = $originals;
+        $details = [];
+        $rule = $policy['recovery_rule'] ?? 'highest';
+        foreach ($periods as $period) {
+            $current = $attempts->where('academic_period_id', $period->id);
+            $latest = $current->keyBy('target_key');
+            $original = $originals[$period->number];
+            $instrumentMean = null;
+            if (($policy['instruments'] ?? false) && self::numeric($policy)) {
+                $sum = 0.0;
+                $weight = 0.0;
+                foreach ($instruments->where('academic_period_id', $period->id) as $instrument) {
+                    $grade = $latest->get('instrument:'.$instrument->id)?->grade;
+                    if ($grade !== null) {
+                        $sum += (float) $grade * (float) $instrument->weight;
+                        $weight += (float) $instrument->weight;
+                    }
+                }
+                if ($weight > 0) {
+                    $instrumentMean = $sum / $weight;
+                }
+            }
+            $base = $instrumentMean ?? $original;
+            $parallel = ($policy['parallel_recovery'] ?? false) && self::numeric($policy) ? $latest->get('parallel')?->grade : null;
+            $effective = $this->substitute($base, $parallel === null ? null : (float) $parallel, $rule);
+            $marks[$period->number] = $effective;
+            $details[$period->number] = [
+                'consolidated' => $original, 'instrumentMean' => $instrumentMean, 'original' => $base,
+                'recovery' => $parallel === null ? null : (float) $parallel, 'effective' => $effective,
+            ];
+        }
+        $annualOriginal = $this->rawMean($marks, $policy);
+        $last = $periods->last();
+        $annualRecovery = $final && ($policy['final_recovery'] ?? false) && $last !== null
+            ? $attempts->where('academic_period_id', $last->id)->where('kind', 'final')->last()?->grade : null;
+        $annualRecovery = $annualOriginal === null || $annualRecovery === null ? null : (float) $annualRecovery;
+        $mean = $this->roundMean($this->substitute($annualOriginal, $annualRecovery, $rule), $policy, $final);
+
+        return compact('marks', 'details', 'annualOriginal', 'annualRecovery', 'mean');
+    }
+
+    /** Marca revisão de decisão humana após mudança nas entradas complementares. */
+    public function inputHash(Collection $grades, Collection $instruments, Collection $attempts, array $policy): ?string
+    {
+        $group = $policy['stage_group'] ?? null;
+        $attempts = $attempts->where('stage_group', $group);
+        if ($attempts->isEmpty()) {
+            return null;
+        }
+        $used = $attempts->pluck('assessment_instrument_id')->filter()->unique();
+
+        return hash('sha256', json_encode([
+            $grades->sortBy('id')->map(fn ($grade) => [$grade->id, $grade->grade])->values()->all(),
+            $instruments->whereIn('id', $used)->sortBy('id')->map(fn ($instrument) => [$instrument->id, $instrument->weight, $instrument->assessment_date->toDateString()])->values()->all(),
+            $attempts->sortBy('id')->pluck('id')->values()->all(),
+        ], JSON_THROW_ON_ERROR));
     }
 
     public static function display(?float $value, array $policy, bool $mean = false): string

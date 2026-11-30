@@ -60,10 +60,12 @@
                         <tr>
                             <th scope="row">{{ $row['component']->name }}</th>
                             @foreach ($data['periods'] as $period)
-                                <td class="numero">{{ ($row['marks'][$period->id] ?? null) === null ? '-' : \App\Academics\AssessmentCalculation::display($row['marks'][$period->id], $data['policy']) }}</td>
+                                <td class="numero">{{ ($row['marks'][$period->id] ?? null) === null ? '-' : \App\Academics\AssessmentCalculation::display($row['marks'][$period->id], $data['policy'], $row['calculation']['details'][$period->number]['instrumentMean'] !== null || $row['calculation']['details'][$period->number]['recovery'] !== null) }}</td>
                             @endforeach
                             <td class="numero {{ $row['below'] ? 'boletim-abaixo' : '' }}">{{ $row['mean'] === null ? '-' : \App\Academics\AssessmentCalculation::display($row['mean'], $data['policy'], true) }}</td>
-                            <td class="{{ $row['below'] ? 'boletim-abaixo' : '' }}">{{ $row['status'] }}</td>
+                            <td class="{{ $row['below'] ? 'boletim-abaixo' : '' }}">{{ $row['status'] }}
+                                @if ($row['calculation']['annualRecovery'] !== null)<small>Recuperação final aplicada</small>@endif
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
