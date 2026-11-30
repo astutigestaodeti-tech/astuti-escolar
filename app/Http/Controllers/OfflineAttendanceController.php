@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -56,6 +57,11 @@ class OfflineAttendanceController extends Controller
             'presencas.*.situacao' => ['required', Rule::in(['present', 'absent', 'justified'])],
             'motivo' => ['prohibited'],
         ]);
+        foreach (array_keys($data['presencas']) as $studentId) {
+            if (! is_string($studentId) || ! Str::isUuid($studentId)) {
+                throw ValidationException::withMessages(['presencas' => 'Identificador de aluno inválido.']);
+            }
+        }
         $received = now();
         $declared = Carbon::parse($data['declared_at'])->setTimezone(config('app.timezone'));
         $operation = DB::connection('platform')->transaction(function () use ($request, $escola, $turma, $recorder, $data, $received, $declared): AttendanceOperation {
@@ -102,9 +108,11 @@ class OfflineAttendanceController extends Controller
                     'attendance_date' => $data['data'], 'user_id' => $device->user_id, 'status' => $status,
                     'known_version' => (int) $data['known_version'], 'declared_at' => $declared, 'received_at' => $received,
                     'result_version' => $version, 'result_code' => $code, 'http_status' => $http,
+                    'review_marks' => $status === 'review' ? collect($data['presencas'])
+                        ->map(fn (array $mark, string $id): array => ['student_id' => $id, 'status' => $mark['situacao']])->values()->all() : null,
                 ]);
                 app(AuditTrail::class)->record('tenant', 'attendance_operation.'.$status, 'attendance_operation',
-                    $operation->operation_id, null, $operation->getAttributes(), role: 'teacher');
+                    $operation->operation_id, null, $operation->getAttributesWithoutReviewMarks(), role: 'teacher');
 
                 return $operation;
             });

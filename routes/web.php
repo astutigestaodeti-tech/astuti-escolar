@@ -355,7 +355,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/turmas/{turma}/chamada', [SchoolAttendanceController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.store');
     Route::get('/escolas/{escola}/turmas/{turma}/chamada/lista-offline', [OfflineAttendanceController::class, 'roster'])
-        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.attendance.roster');
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.roster');
     Route::post('/escolas/{escola}/turmas/{turma}/chamada/sincronizar', [OfflineAttendanceController::class, 'sync'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.sync');
     Route::get('/diario', [DiaryHomeController::class, 'index'])->name('diary.home');

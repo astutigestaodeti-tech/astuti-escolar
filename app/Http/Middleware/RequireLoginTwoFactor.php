@@ -22,7 +22,7 @@ class RequireLoginTwoFactor
 
             if ($user->two_factor_confirmed_at !== null
                 && ! app(TwoFactorSession::class)->isVerified($request, $user)) {
-                if ($request->expectsJson() || $request->routeIs('school.classes.attendance.sync', 'diary.devices.*')) {
+                if ($request->expectsJson() || $request->routeIs('school.classes.attendance.sync', 'school.classes.attendance.roster', 'diary.devices.*')) {
                     return response()->json([
                         'message' => 'Confirme o segundo fator antes de consultar os dados.',
                     ], 403);

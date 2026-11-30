@@ -382,14 +382,20 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(2, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
         $conflict = $this->offlinePayload($device, 1);
         $before = $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]);
-        $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2);
+        $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2)->assertJsonMissingPath('review_marks');
         $this->sync($device, $conflict)->assertConflict()->assertExactJson($result->json());
         $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]));
         $bad = $this->offlinePayload($device, 2);
         $bad['presencas'][$this->students[0]]['observacao'] = 'Não pode entrar no endpoint';
         $this->sync($device, $bad)->assertUnprocessable();
-        $this->tenant(function () use ($payload, $device, $note): void {
+        $bad = $this->offlinePayload($device, 2);
+        $bad['presencas']['Texto fictício não permitido'] = ['situacao' => 'present'];
+        $this->sync($device, $bad)->assertUnprocessable();
+        $this->tenant(function () use ($payload, $device, $note, $conflict): void {
             $this->assertSame(2, AttendanceOperation::query()->count());
+            $this->assertNull(AttendanceOperation::query()->findOrFail($payload['operation_id'])->review_marks);
+            $this->assertEqualsCanonicalizing(collect($conflict['presencas'])->map(fn (array $mark, string $id): array => ['student_id' => $id, 'status' => $mark['situacao']])->values()->all(), AttendanceOperation::query()->findOrFail($conflict['operation_id'])->review_marks);
+            $this->assertArrayNotHasKey('review_marks', AuditLog::query()->where('action', 'attendance_operation.review')->sole()->after);
             $event = AuditLog::query()->where('action', 'attendance_operation.applied')->sole();
             $this->assertSame($payload['operation_id'], $event->after['operation_id']);
             $this->assertSame($device['device']['id'], $event->after['device_id']);
@@ -439,7 +445,8 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->post($this->url(), $this->payload('2027-04-15'))->assertSessionHasErrors('data');
         $next = $this->offlinePayload($device);
         $this->tenant(fn () => ClassTeacherAssignment::query()->update(['ends_on' => '2027-04-15']));
-        $this->sync($device, $next)->assertForbidden()->assertJsonPath('status', 'refused');
+        $this->sync($device, $next)->assertForbidden()->assertJsonPath('status', 'refused')->assertJsonMissingPath('review_marks');
+        $this->assertNull($this->tenant(fn () => AttendanceOperation::query()->findOrFail($next['operation_id'])->review_marks));
         $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->count()));
         $this->tenant(fn () => ClassTeacherAssignment::query()->update(['starts_on' => today()->toDateString(), 'ends_on' => null]));
         $past = $payload;
@@ -611,6 +618,16 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->getJson($url, $headers)->assertForbidden();
     }
 
+    public function test_lista_offline_exige_segundo_fator_e_retorna_json_sem_accept(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $this->travel(13)->hours();
+        $url = $this->url().'/lista-offline?device_id='.$device['device']['id'];
+        $this->get($url, ['X-Astuti-Device-Key' => $device['device_key']])->assertForbidden()
+            ->assertJsonStructure(['message']);
+    }
+
     public function test_offline_matriculas_na_data_da_aula_e_divergencia_em_conferencia(): void
     {
         $this->login('teacher');
@@ -646,10 +663,13 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray(),
             AuditLog::query()->whereIn('action', ['attendance_mark.created', 'attendance_mark.updated', 'attendance_session.created', 'attendance_session.corrected'])->count()]));
         $this->tenant(function () use ($wrong): void {
-            $this->assertSame('review', AttendanceOperation::query()->findOrFail($wrong['operation_id'])->status);
+            $operation = AttendanceOperation::query()->findOrFail($wrong['operation_id']);
+            $this->assertSame('review', $operation->status);
+            $this->assertEqualsCanonicalizing(collect($wrong['presencas'])->map(fn (array $mark, string $id): array => ['student_id' => $id, 'status' => $mark['situacao']])->values()->all(), $operation->review_marks);
             $event = AuditLog::query()->where('action', 'attendance_operation.review')->sole();
             $this->assertSame($wrong['operation_id'], $event->after['operation_id']);
             $this->assertSame('roster_conflict', $event->after['result_code']);
+            $this->assertArrayNotHasKey('review_marks', $event->after);
             $this->assertArrayNotHasKey('presencas', $event->after);
         });
         // Online continua comparando a lista ativa atual, não a histórica.

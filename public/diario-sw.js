@@ -1,11 +1,12 @@
 /* Cache fechado: somente arquivos públicos, estáticos e sem credenciais.
    Alterar a versão quando qualquer arquivo da casca mudar. */
-const CACHE = 'astuti-diario-casca-v1';
+const CACHE = 'astuti-diario-casca-v5';
 const SHELL = '/diario-estatico/sem-conexao.html';
 const ASSETS = Object.freeze({
     '/diario-estatico/sem-conexao.html': ['text/html'],
     '/diario-estatico/diario.css': ['text/css'],
     '/diario-estatico/diario.js': ['text/javascript', 'application/javascript'],
+    '/diario-estatico/cofre.js': ['text/javascript', 'application/javascript'],
     '/diario-estatico/icone-192.png': ['image/png'],
     '/diario-estatico/icone-512.png': ['image/png'],
 });

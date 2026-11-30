@@ -20,3 +20,15 @@
 .diario-casca img{width:64px;height:64px;border-radius:12px}
 .diario-casca button{font:inherit;font-weight:700;padding:12px 18px;border:0;border-radius:6px;color:white;background:#13243b;cursor:pointer}
 .diario-casca button:focus-visible{outline:3px solid #2463a6;outline-offset:3px}
+
+#diario-offline{display:grid;gap:12px;min-width:0}
+#diario-offline>*{margin:0;min-width:0}
+#diario-offline form,#diario-offline .offline-lista{display:grid;gap:12px}
+#diario-offline label{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+#diario-offline input,#diario-offline select{font:inherit;box-sizing:border-box;max-width:100%;width:100%;padding:10px;border:1px solid #aab5c4;border-radius:6px;background:#fff;color:#13243b}
+#diario-offline button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#diario-offline .offline-item{display:grid;gap:8px;border:1px solid #c8d0db;border-radius:8px;padding:12px;overflow-wrap:anywhere}
+#diario-offline .offline-item>*{margin:0}
+#diario-offline [hidden]{display:none!important}
+.diario-casca main{max-width:42rem}
+.diario-casca #diario-reconectar{margin-top:16px}
