@@ -828,3 +828,24 @@ Revisão técnica complementar: pendência de responsável ambíguo recebe códi
 ## 2026-11-29 | Fase 2/07 - Diário da turma em consulta (#262 PR3)
 
 - Composição em lote do calendário, chamadas agregadas e presença de conteúdo por componente, com seleção de período e pendências dos dias vencidos. A visibilidade mantém as políticas atuais e os atalhos respeitam a autorização e fechamento. Sem nova tabela, lançamento ou alteração de dados; regressões e ensaio visual exigidos antes de integração.
+
+## 2026-11-29 | Sessão do programador-chefe (Claude) - retomada da coordenação, Fase 2/01 fechada e diário online
+
+- Coordenação: por decisão do proprietário, o Claude volta a ser programador-chefe e fiscalizador e o ChatGPT codifica sem integrar (#333). Prioridades aprovadas e registradas no AGENTS.md (#335): infraestrutura de implantação congelada, corte da Fase 2/01, depois diário online, offline e notas, com correções miúdas agrupadas.
+- Fase 2/01 (cadastros) encerrada:
+  - correções finais na importação e no Censo (#332, #334 e #336);
+  - matriz de escopo das rotas da ficha do aluno (#337);
+  - segundo fator e auditoria mascarada (#338);
+  - homologação feita pelo proprietário em Monte Sereno, sem pendências, e #256 fechado;
+  - pendência transversal no #339 (escola de contexto na auditoria).
+- Fase 2/07 (diário online, #262):
+  - inventário D01 a D16 e decisões de política registrados no #262;
+  - escrita do diário só por professor atribuído e dentro das datas da atribuição (#340);
+  - travas de ano, período e fechamento para chamada e conteúdo (#341);
+  - opção anual da Prefeitura para a secretaria escolar lançar notas, migração 000063 (#342);
+  - tela "Diário da turma" (#343);
+  - relatório A4 do diário em andamento com o ChatGPT.
+- Revisão: todos os PRs integrados nesta sessão tiveram revisão registrada, testes rodados localmente (PostgreSQL 16, com a falha conhecida de locale `datlocale`), conferência de margens quando havia tela e CI verde no SHA exato.
+- Limites:
+  - as branches `qa/` temporárias não puderam ser apagadas, porque o acesso ao GitHub não permite excluir branches; o ChatGPT passa a usar uma única branch de ensaio;
+  - o trabalho local antigo do diário offline (stash de 24/11, migração 000062) ficou desatualizado em relação a #340 e #341 e não será reaproveitado diretamente, servindo só de referência para a Fase 2/08.
