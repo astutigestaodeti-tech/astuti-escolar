@@ -83,10 +83,10 @@ class ClassGradesController extends Controller
             $readOnlyReason = $yearIsClosed
                 ? 'Ano letivo encerrado. Somente a gestão municipal pode reabrir a turma para correção de notas.'
                 : ($period?->closed_at !== null
-                    ? 'Período fechado: professores e secretaria escolar só consultam. A direção e a coordenação podem corrigir mediante motivo e segundo fator recente.'
+                    ? 'Período fechado: professores só consultam, assim como a secretaria escolar. A direção e a coordenação podem corrigir mediante motivo e segundo fator recente.'
                     : ($permissions['write']
                         ? 'Cadastre os períodos e componentes para iniciar os lançamentos.'
-                        : 'Sua conta está em consulta. O lançamento é permitido à direção, à coordenação, ao professor atribuído ou à secretaria escolar quando autorizada pela Prefeitura neste ano letivo.'));
+                        : 'Sua conta está em consulta. Para professores, é necessário vínculo teacher nesta escola e o mesmo e-mail institucional do servidor com atribuição vigente à turma. A direção e a coordenação podem lançar; a secretaria escolar, somente quando autorizada pela Prefeitura neste ano letivo.'));
         }
 
         return response()->view('academics.grades', [
