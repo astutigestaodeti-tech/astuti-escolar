@@ -6,6 +6,8 @@ use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
 use App\Academics\ReportCard;
+use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\ReportCardPublication;
 use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
@@ -43,14 +45,39 @@ class StudentReportCardController extends Controller
         abort_if($enrollment === null, 404);
         abort_unless(app(LessonAccess::class)->canViewReport($request->user(), $municipality, $school, $enrollment), 403);
 
-        $data = $report->build($school, $enrollment->schoolYear, $enrollment);
+        $selection = $request->validate(['periodo' => ['nullable', 'uuid'], 'versao' => ['nullable', 'integer', 'min:1'], 'previa' => ['nullable', 'boolean']]);
+        $periods = AcademicPeriod::query()->where('school_year_id', $enrollment->school_year_id)->orderBy('number')->get();
+        $period = isset($selection['periodo']) ? $periods->firstWhere('id', $selection['periodo']) : null;
+        abort_if(isset($selection['periodo']) && $period === null, 404);
+        abort_if(isset($selection['versao']) && ($period === null || ($selection['previa'] ?? false)), 404);
+        $publications = ReportCardPublication::query()->where('school_class_id', $enrollment->school_class_id)->whereNotNull('sealed_at')
+            ->whereHas('snapshots', fn ($query) => $query->where('student_enrollment_id', $enrollment->id))
+            ->orderByDesc('version')->get()->groupBy('academic_period_id');
+        if (! ($selection['previa'] ?? false)) {
+            $period ??= $periods->reverse()->first(fn (AcademicPeriod $item): bool => $publications->has($item->id));
+            $versions = $publications->get($period?->id, collect());
+            $publication = isset($selection['versao']) ? $versions->firstWhere('version', (int) $selection['versao']) : $versions->first();
+            abort_if(isset($selection['versao']) && $publication === null, 404);
+            if ($publication !== null) {
+                $snapshot = $publication->snapshots()->where('student_enrollment_id', $enrollment->id)->sole();
+                $superseded = ReportCardPublication::query()->where('school_class_id', $enrollment->school_class_id)
+                    ->where('academic_period_id', $period->id)->whereNotNull('sealed_at')->where('version', '>', $publication->version)->exists();
+
+                return response()->view('academics.report-card-published', [
+                    'municipality' => $municipality, 'school' => $school, 'student' => $student, 'enrollment' => $enrollment,
+                    'content' => $snapshot->content, 'publication' => $publication, 'superseded' => $superseded,
+                    'periods' => $periods, 'period' => $period, 'publications' => $publications,
+                ])->header('Cache-Control', 'private, no-store');
+            }
+        }
+        $data = $report->build($school, $enrollment->schoolYear, $enrollment, true, $period);
 
         return response()->view('academics.report-card', [
             'municipality' => $municipality,
             'school' => $school,
             'student' => $student,
             'enrollment' => $enrollment,
-            'data' => $data,
+            'data' => $data, 'periods' => $periods, 'period' => $period, 'publications' => $publications,
         ])->header('Cache-Control', 'private, no-store');
     }
 }

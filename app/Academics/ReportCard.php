@@ -16,10 +16,15 @@ class ReportCard
      * Média aritmética apenas das notas efetivamente lançadas, sem zeros para
      * períodos não avaliados. Nunca confundir resultado parcial com aprovação.
      */
-    public function build(School $school, SchoolYear $year, StudentEnrollment $enrollment, bool $includeTransfers = true): array
+    public function build(School $school, SchoolYear $year, StudentEnrollment $enrollment, bool $includeTransfers = true, ?AcademicPeriod $through = null): array
     {
         $periods = AcademicPeriod::query()->where('school_year_id', $year->id)
             ->orderBy('number')->get();
+        $final = $periods->isNotEmpty() && $periods->every(fn (AcademicPeriod $period): bool => $period->closed_at !== null)
+            && ($through === null || $periods->last()?->id === $through->id);
+        if ($through !== null) {
+            $periods = $periods->where('number', '<=', $through->number)->values();
+        }
 
         $entries = GradeEntry::query()->where('student_enrollment_id', $enrollment->id)
             ->where('school_class_id', $enrollment->school_class_id)
@@ -40,8 +45,6 @@ class ReportCard
         $classCode = $enrollment->schoolClass === null ? null : AssessmentStage::classCode($enrollment->schoolClass);
         $policy = $calculation->forEnrollment($calculation->policies($year->id), $classCode, $enrollment);
         $minimum = $policy['minimum'];
-        $final = $periods->isNotEmpty() && $periods->every(fn (AcademicPeriod $period): bool => $period->closed_at !== null);
-
         $rows = $components->map(function (CurricularComponent $component) use ($periods, $gradeMap, $minimum, $policy, $final, $calculation, $supplemental, $attempts): array {
             $calculated = $calculation->componentResult($gradeMap->get($component->id, collect()), $periods, $policy,
                 $supplemental['instruments']->where('curricular_component_id', $component->id), $attempts->where('curricular_component_id', $component->id), $final);
@@ -73,7 +76,7 @@ class ReportCard
             ->where('turma.school_year_id', $year->id)
             ->whereBetween('sessao.attendance_date', [
                 $year->start_date->toDateString(),
-                min(today()->toDateString(), $year->end_date->toDateString()),
+                min(today()->toDateString(), $year->end_date->toDateString(), $through?->ends_on->toDateString() ?? $year->end_date->toDateString()),
             ])
             ->selectRaw("count(*) as total, sum(case when marca.status = 'present' then 1 else 0 end) as presentes")
             ->first();
@@ -84,7 +87,7 @@ class ReportCard
         return [
             'periods' => $periods,
             'descriptive' => app(AssessmentProvenance::class)->descriptive($enrollment, $periods, $policy),
-            'internalTransfers' => $includeTransfers ? app(AssessmentProvenance::class)->internal($enrollment, $year, $this) : collect(),
+            'internalTransfers' => $includeTransfers ? app(AssessmentProvenance::class)->internal($enrollment, $year, $this, $through) : collect(),
             'externalTransfers' => app(AssessmentProvenance::class)->external($enrollment, $periods),
             'rows' => $rows,
             'minimum' => $minimum,

@@ -57,6 +57,15 @@ class GradeAccess
             ->first();
     }
 
+    public function isSchoolDirector(User $user, Municipality $municipality, School $school): bool
+    {
+        return $user->status === 'active' && $municipality->status === 'active'
+            && DB::connection('platform')->table('memberships as m')
+                ->join('school_scopes as scope', 'scope.membership_id', '=', 'm.id')
+                ->where('m.user_id', $user->id)->where('m.municipality_id', $municipality->id)
+                ->where('m.status', 'active')->where('m.role', 'school_director')->where('scope.school_id', $school->id)->exists();
+    }
+
     public function isMunicipalManager(User $user, Municipality $municipality): bool
     {
         return $this->access->managesMunicipality($user, $municipality);

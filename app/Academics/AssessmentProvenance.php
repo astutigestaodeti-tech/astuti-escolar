@@ -2,6 +2,7 @@
 
 namespace App\Academics;
 
+use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\DescriptiveAssessment;
 use App\Models\Tenant\ExternalAssessment;
@@ -45,14 +46,15 @@ final class AssessmentProvenance
     }
 
     /** Só percorre vínculos explícitos da movimentação, jamais outras matrículas da criança. */
-    public function internal(StudentEnrollment $destination, SchoolYear $year, ReportCard $report): Collection
+    public function internal(StudentEnrollment $destination, SchoolYear $year, ReportCard $report, ?AcademicPeriod $through = null): Collection
     {
         $history = collect();
         $seen = [$destination->id];
         $current = $destination;
         while (true) {
             $link = DB::connection('tenant')->table('enrollment_transfer_links')->where('destination_enrollment_id', $current->id)->first();
-            if ($link === null || in_array($link->source_enrollment_id, $seen, true)) {
+            if ($link === null || in_array($link->source_enrollment_id, $seen, true)
+                || ($through !== null && $link->transfer_date > $through->ends_on->toDateString())) {
                 break;
             }
             $source = StudentEnrollment::query()->where('student_id', $destination->student_id)
@@ -65,7 +67,7 @@ final class AssessmentProvenance
             $seen[] = $source->id;
             if ($source->school !== null && $source->schoolClass !== null
                 && $source->schoolClass->school_id === $source->school_id && $source->schoolClass->school_year_id === $year->id) {
-                $data = $report->build($source->school, $year, $source, false);
+                $data = $report->build($source->school, $year, $source, false, $through);
                 $history->push(['school' => $source->school->name, 'class' => $source->schoolClass->name,
                     'date' => $link->transfer_date, 'data' => $data]);
             }
