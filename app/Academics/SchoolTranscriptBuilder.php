@@ -236,7 +236,7 @@ class SchoolTranscriptBuilder
                             $row['segments'][$index] = array_merge($row['segments'][$index], $academic);
                         }
                         if (collect($row['segments'])->every(fn (array $segment): bool => array_key_exists('components', $segment))) {
-                            $frequency = $this->sources->frequency($ordered, $row['segments']);
+                            $frequency = $this->sources->frequency($ordered);
                             $warnings[$year] = array_merge($warnings[$year] ?? [], $frequency['warnings']);
                             unset($frequency['warnings']);
                             $row['frequency'] = $frequency['frequency'];

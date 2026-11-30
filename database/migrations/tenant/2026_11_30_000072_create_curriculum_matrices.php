@@ -8,37 +8,6 @@ return new class extends Migration
     public function up(): void
     {
         DB::connection('tenant')->unprepared(<<<'SQL'
--- Contagem real de aulas por componente, período e janela do vínculo.
--- Dados legados continuam nulos, sem reconstrução por calendário ou carga.
-ALTER TABLE grade_entries
-    ADD COLUMN attendance_lessons integer,
-    ADD COLUMN attendance_from date,
-    ADD COLUMN attendance_to date,
-    ADD CONSTRAINT grade_entries_component_frequency_chk CHECK (
-        (attendance_lessons IS NULL AND attendance_from IS NULL AND attendance_to IS NULL)
-        OR (attendance_lessons IS NOT NULL AND attendance_lessons BETWEEN 0 AND 32767 AND attendance_from IS NOT NULL
-            AND attendance_to IS NOT NULL AND attendance_from <= attendance_to
-            AND absences IS NOT NULL AND absences BETWEEN 0 AND attendance_lessons)
-    );
-
-CREATE FUNCTION mark_component_frequency_review() RETURNS trigger LANGUAGE plpgsql AS $frequency$
-BEGIN
-    IF (TG_OP = 'INSERT' AND NEW.attendance_lessons IS NOT NULL)
-        OR (TG_OP = 'UPDATE' AND
-            (NEW.attendance_lessons IS DISTINCT FROM OLD.attendance_lessons
-             OR NEW.attendance_from IS DISTINCT FROM OLD.attendance_from
-             OR NEW.attendance_to IS DISTINCT FROM OLD.attendance_to
-             OR (NEW.absences IS DISTINCT FROM OLD.absences AND NEW.attendance_lessons IS NOT NULL))) THEN
-        UPDATE student_final_results SET assessment_needs_review = true
-        WHERE student_enrollment_id = NEW.student_enrollment_id AND school_class_id = NEW.school_class_id
-            AND NOT assessment_needs_review;
-    END IF;
-    RETURN NEW;
-END;
-$frequency$;
-CREATE TRIGGER grade_entries_component_frequency_review AFTER INSERT OR UPDATE ON grade_entries
-    FOR EACH ROW EXECUTE FUNCTION mark_component_frequency_review();
-
 CREATE TABLE curriculum_matrices (
     id uuid PRIMARY KEY,
     school_year_id uuid NOT NULL REFERENCES school_years(id) ON DELETE RESTRICT,
@@ -91,15 +60,10 @@ SQL);
 
     public function down(): void
     {
-        if (DB::connection('tenant')->table('curriculum_matrices')->exists()
-            || DB::connection('tenant')->table('grade_entries')->whereNotNull('attendance_lessons')->exists()) {
+        if (DB::connection('tenant')->table('curriculum_matrices')->exists()) {
             throw new RuntimeException('Preserve as versões das matrizes curriculares.');
         }
         DB::connection('tenant')->unprepared(<<<'SQL'
-DROP TRIGGER grade_entries_component_frequency_review ON grade_entries;
-DROP FUNCTION mark_component_frequency_review();
-ALTER TABLE grade_entries DROP CONSTRAINT grade_entries_component_frequency_chk,
-    DROP COLUMN attendance_lessons, DROP COLUMN attendance_from, DROP COLUMN attendance_to;
 DROP TABLE curriculum_matrices;
 DROP FUNCTION validate_curriculum_matrix();
 DROP FUNCTION protect_curriculum_matrix();

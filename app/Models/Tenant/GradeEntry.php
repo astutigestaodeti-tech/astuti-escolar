@@ -12,12 +12,12 @@ class GradeEntry extends TenantModel
 
     protected $fillable = [
         'id', 'student_enrollment_id', 'school_class_id', 'academic_period_id',
-        'curricular_component_id', 'grade', 'absences', 'attendance_lessons', 'attendance_from', 'attendance_to', 'recorded_by', 'updated_by',
+        'curricular_component_id', 'grade', 'absences', 'recorded_by', 'updated_by',
     ];
 
     protected function casts(): array
     {
-        return ['absences' => 'integer', 'attendance_lessons' => 'integer', 'attendance_from' => 'date', 'attendance_to' => 'date'];
+        return ['absences' => 'integer'];
     }
 
     public static function normalizedGrade(float $value): string

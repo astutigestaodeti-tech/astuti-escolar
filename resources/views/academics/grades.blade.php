@@ -108,10 +108,6 @@
                                     $policy = $assessmentPolicies[$enrollment->id];
                                     $numeric = \App\Academics\AssessmentCalculation::numeric($policy);
                                     $gradeValue = old('grades.'.$enrollment->id.'.grade', $entry?->grade === null ? '' : number_format((float) $entry->grade, $policy['decimals'], ',', ''));
-                                    $stageCode = \App\Academics\AssessmentStage::enrollmentCode($classCode, $enrollment);
-                                    $componentFrequency = \App\Academics\TranscriptAttendanceWindow::byComponent($stageCode);
-                                    $window = $componentFrequency ? \App\Academics\TranscriptAttendanceWindow::forPeriod($enrollment, $period) : null;
-                                    $sameWindow = $window && $entry?->attendance_from?->toDateString() === $window[0] && $entry?->attendance_to?->toDateString() === $window[1];
                                 @endphp
                                 <tr>
                                     <th scope="row">{{ $enrollment->student?->full_name }}
@@ -136,17 +132,6 @@
                                                id="faltas-{{ $enrollment->id }}"
                                                name="grades[{{ $enrollment->id }}][absences]" value="{{ old('grades.'.$enrollment->id.'.absences', $entry?->absences) }}"
                                                placeholder="Opcional" @disabled(! $canWrite)>
-                                        @if ($componentFrequency && $window)
-                                            <input type="hidden" name="grades[{{ $enrollment->id }}][attendance_from]" value="{{ $window[0] }}">
-                                            <input type="hidden" name="grades[{{ $enrollment->id }}][attendance_to]" value="{{ $window[1] }}">
-                                            <label for="aulas-{{ $enrollment->id }}">Aulas contabilizadas no componente
-                                                <input class="entrada" type="number" min="0" max="32767" step="1" id="aulas-{{ $enrollment->id }}"
-                                                       name="grades[{{ $enrollment->id }}][attendance_lessons]" value="{{ old('grades.'.$enrollment->id.'.attendance_lessons', $sameWindow ? $entry?->attendance_lessons : null) }}"
-                                                       placeholder="Não informado" @disabled(! $canWrite)>
-                                            </label>
-                                            @if ($entry?->attendance_lessons !== null && ! $sameWindow)<small>O intervalo mudou. Confira as aulas antes de informar nova contagem.</small>@endif
-                                            <small>Intervalo: {{ \Illuminate\Support\Carbon::parse($window[0])->format('d/m/Y') }} a {{ \Illuminate\Support\Carbon::parse($window[1])->format('d/m/Y') }}. Informe aulas efetivamente contabilizadas, não a carga prevista.</small>
-                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

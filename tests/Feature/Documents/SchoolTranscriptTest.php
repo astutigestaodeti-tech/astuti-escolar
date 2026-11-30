@@ -3,7 +3,7 @@
 namespace Tests\Feature\Documents;
 
 use App\Academics\AssessmentCalculation;
-use App\Academics\TranscriptAttendanceWindow;
+use App\Academics\TranscriptAcademicSources;
 use App\Academics\YearEndResults;
 use App\Documents\TranscriptFingerprint;
 use App\Models\Tenant\AcademicPeriod;
@@ -553,7 +553,8 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                 ]);
             }
             foreach ([[$origin, '2027-05-31', 'present'], [$origin, '2027-06-01', 'absent'],
-                [$entry, '2027-06-01', 'present'], [$entry, '2027-06-02', 'justified']] as [$segment, $date, $status]) {
+                [$entry, '2027-06-01', 'present'], [$entry, '2027-06-02', 'justified'],
+                [$origin, '2027-06-03', 'absent'], [$entry, '2027-05-30', 'absent']] as [$segment, $date, $status]) {
                 $session = AttendanceSession::query()->create([
                     'id' => Str::uuid()->toString(), 'school_class_id' => $segment->school_class_id,
                     'attendance_date' => $date, 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id,
@@ -585,7 +586,29 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertArrayHasKey('assessment_input_hash', $data['years'][1]);
         $this->assertSame(66.7, $data['years'][1]['frequency']);
         $this->assertSame(3, $data['years'][1]['frequency_source']['recorded_days']);
-        $this->assertSame(200.0, $data['years'][1]['workload_hours']);
+        $this->assertEquals(200, $data['years'][1]['workload_hours']);
+        $this->assertSame(2, $data['years'][1]['frequency_source']['present_days']);
+        $this->assertSame('chamada_diaria', $data['years'][1]['frequency_source']['source']);
+        $this->tenant(function () use ($destination): void {
+            $origin = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
+            $entry = StudentEnrollment::query()->findOrFail($destination);
+            $sources = app(TranscriptAcademicSources::class);
+
+            // Se apenas a origem lançou no dia de transferência, sua marca permanece.
+            $origin->ended_at = '2027-06-01';
+            $entry->started_at = '2027-06-02';
+            $frequency = $sources->frequency(collect([$origin, $entry]));
+            $this->assertSame(3, $frequency['recorded_days']);
+            $this->assertSame(1, $frequency['present_days']);
+            $this->assertSame(33.3, $frequency['frequency']);
+
+            // Uma janela inteira sem marca não pode gerar percentual anual parcial.
+            $entry->started_at = '2027-07-01';
+            $frequency = $sources->frequency(collect([$origin, $entry]));
+            $this->assertSame(2, $frequency['recorded_days']);
+            $this->assertNull($frequency['frequency']);
+            $this->assertNotEmpty($frequency['warnings']);
+        });
     }
 
     public function test_h03_h12_vinculos_sem_ligacao_e_ano_manual_sobreposto_bloqueiam_emissao(): void
@@ -1096,77 +1119,36 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertSame(66.7, $row['frequency']);
     }
 
-    public function test_h10_frequencia_por_componente_usa_aulas_registradas_e_nao_chamada_diaria(): void
+    public function test_h10_chamada_diaria_em_anos_finais_e_eja_sem_somar_faltas_por_componente(): void
     {
         $this->login('school_director');
-        $this->tenant(function (): void {
-            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
-            $this->reopenAcademicFixture($entry);
-            SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => 19]);
-            $component = CurricularComponent::query()->where('code', 'matematica')->sole();
-            $this->matrix($entry->school_year_id, 19, $component, 200);
-            $periods = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->get();
-            foreach ($periods as $index => $period) {
-                $window = TranscriptAttendanceWindow::forPeriod($entry, $period);
-                GradeEntry::query()->updateOrCreate([
-                    'student_enrollment_id' => $entry->id, 'academic_period_id' => $period->id, 'curricular_component_id' => $component->id,
-                ], [
-                    'school_class_id' => $entry->school_class_id, 'grade' => '8.0',
-                    'absences' => $index === 0 ? 0 : 2, 'attendance_lessons' => 20,
-                    'attendance_from' => $window[0], 'attendance_to' => $window[1],
-                    'recorded_by' => $this->auditFixtureUser->id, 'updated_by' => $this->auditFixtureUser->id,
-                    ...($index > 1 ? ['id' => Str::uuid()->toString()] : []),
-                ]);
-            }
-            $this->confirmAcademicFixture($entry);
-        });
-        $row = $this->issue()['transcript_snapshot']['years'][0];
-        $this->assertNull($row['frequency']);
-        $this->assertSame('faltas_por_componente', $row['frequency_source']['source']);
-        $this->assertSame(0, $row['frequency_source']['recorded_days']);
-        $this->assertEquals(92.5, $row['frequency_source']['component_totals'][0]['percentage']);
-        $this->tenant(function (): void {
-            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
-            $this->reopenAcademicFixture($entry);
-            GradeEntry::query()->where('student_enrollment_id', $entry->id)->where('absences', 0)
-                ->update(['attendance_lessons' => null, 'attendance_from' => null, 'attendance_to' => null, 'absences' => null]);
-            $this->confirmAcademicFixture($entry);
-        });
-        $page = $this->get($this->url())->assertOk()->assertSee('Frequência por componente sem aulas ou faltas comprovadas');
-        $this->assertNull($page->viewData('data')['previewYears'][0]['frequency_source']['component_totals'][0]['percentage']);
-        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
+        foreach ([19, 69, 70, 72, 73] as $code) {
+            $this->tenant(function () use ($code): void {
+                $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+                $this->reopenAcademicFixture($entry);
+                SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => $code]);
+                $component = CurricularComponent::query()->where('code', 'matematica')->sole();
+                $this->matrix($entry->school_year_id, $code, $component, 200);
+                GradeEntry::query()->where('student_enrollment_id', $entry->id)->update(['absences' => 99]);
+                $this->confirmAcademicFixture($entry);
+            });
+            $row = $this->get($this->url())->assertOk()->viewData('data')['years'][0];
+            $this->assertSame(66.7, $row['frequency']);
+            $this->assertSame('chamada_diaria', $row['frequency_source']['source']);
+            $this->assertSame(3, $row['frequency_source']['recorded_days']);
+            $this->assertSame(2, $row['frequency_source']['present_days']);
+        }
     }
 
-    public function test_h10_lancamento_de_aulas_exige_faltas_e_intervalo_exato(): void
+    public function test_h09_sem_chamada_no_periodo_do_vinculo_bloqueia_definitivo(): void
     {
         $this->login('school_director');
-        [$classId, $periodId, $componentId, $window] = $this->tenant(function (): array {
-            $entry = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
-            SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => 19]);
-            $period = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->firstOrFail();
-
-            return [$entry->school_class_id, $period->id, CurricularComponent::query()->where('code', 'matematica')->sole()->id,
-                TranscriptAttendanceWindow::forPeriod($entry, $period)];
-        });
-        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$classId.'/notas';
-        $data = [
-            'periodo' => $periodId, 'componente' => $componentId,
-            'grades' => [$this->currentEnrollmentId => [
-                'grade' => '8', 'absences' => '0', 'attendance_lessons' => '20',
-                'attendance_from' => $window[0], 'attendance_to' => $window[1],
-            ]],
-        ];
-        $this->get($url.'?periodo='.$periodId.'&componente='.$componentId)->assertOk()->assertSee('Aulas contabilizadas no componente');
-        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
-        $this->tenant(function (): void {
-            $entry = GradeEntry::query()->where('student_enrollment_id', $this->currentEnrollmentId)->sole();
-            $this->assertSame(20, $entry->attendance_lessons);
-            $this->assertSame(0, $entry->absences);
-        });
-        $data['grades'][$this->currentEnrollmentId]['attendance_from'] = '2027-02-02';
-        $this->post($url, $data)->assertSessionHasErrors('grades.'.$this->currentEnrollmentId.'.attendance_lessons');
-        $data['grades'][$this->currentEnrollmentId]['attendance_from'] = $window[0];
-        $data['grades'][$this->currentEnrollmentId]['absences'] = null;
-        $this->post($url, $data)->assertSessionHasErrors('grades.'.$this->currentEnrollmentId.'.attendance_lessons');
+        $this->tenant(fn () => StudentEnrollment::query()->findOrFail($this->closedEnrollmentId)->update(['started_at' => '2026-11-01']));
+        $page = $this->get($this->url())->assertOk()->assertSee('Frequência diária não informada no período do vínculo');
+        $row = $page->viewData('data')['previewYears'][0];
+        $this->assertNull($row['frequency']);
+        $this->assertSame(0, $row['frequency_source']['recorded_days']);
+        $this->assertSame([], $page->viewData('data')['years']);
+        $this->post($this->url().'/emitir', [])->assertSessionHasErrors('observations');
     }
 }

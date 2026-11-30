@@ -8,7 +8,6 @@ use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
-use App\Academics\TranscriptAttendanceWindow;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
@@ -60,7 +59,7 @@ class ClassGradesController extends Controller
             ->where('school_class_id', $class->id)
             ->where('status', 'active')
             ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
-            ->with(['student:id,full_name', 'schoolYear'])
+            ->with('student:id,full_name')
             ->get()
             ->sortBy(fn (StudentEnrollment $enrollment): string => Str::lower(Str::ascii($enrollment->student?->full_name ?? '')).'|'.$enrollment->id)
             ->values();
@@ -122,7 +121,6 @@ class ClassGradesController extends Controller
             'enrollments' => $enrollments,
             'grades' => $grades,
             'assessmentPolicies' => $assessmentPolicies,
-            'classCode' => $classCode,
             'supplementalHistory' => $supplementalHistory,
             'isManagement' => $isManagement,
             'canWrite' => $canWrite,
@@ -167,12 +165,9 @@ class ClassGradesController extends Controller
             'periodo' => ['required', 'uuid'],
             'componente' => ['required', 'uuid'],
             'grades' => ['required', 'array', 'max:2000'],
-            'grades.*' => ['required', 'array:grade,absences,attendance_lessons,attendance_from,attendance_to'],
+            'grades.*' => ['required', 'array:grade,absences'],
             'grades.*.grade' => ['nullable', 'string', 'max:6'],
             'grades.*.absences' => ['nullable', 'integer', 'between:0,32767'],
-            'grades.*.attendance_lessons' => ['nullable', 'integer', 'between:0,32767'],
-            'grades.*.attendance_from' => ['nullable', 'date_format:Y-m-d'],
-            'grades.*.attendance_to' => ['nullable', 'date_format:Y-m-d'],
             'reason' => $override ? ['required', 'string', 'min:10', 'max:500'] : ['nullable', 'string', 'max:500'],
         ]);
 
@@ -206,7 +201,7 @@ class ClassGradesController extends Controller
                 ->where('school_class_id', $class->id)
                 ->where('status', 'active')
                 ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
-                ->with('schoolYear')->lockForUpdate()->get()
+                ->lockForUpdate()->get(['id', 'inep_stage_code'])
                 ->keyBy('id');
             if ($enrollments->count() !== count($ids)) {
                 throw ValidationException::withMessages([
@@ -240,48 +235,19 @@ class ClassGradesController extends Controller
                     ? (int) $value['absences'] : null;
                 $entry = $existing->get($enrollmentId);
                 $isNew = $entry === null;
-                $lessons = $entry?->attendance_lessons;
-                $from = $entry?->attendance_from?->toDateString();
-                $to = $entry?->attendance_to?->toDateString();
-                if (array_key_exists('attendance_lessons', $value)) {
-                    $lessons = isset($value['attendance_lessons']) && $value['attendance_lessons'] !== ''
-                        ? (int) $value['attendance_lessons'] : null;
-                    $from = $to = null;
-                    if ($lessons !== null) {
-                        $enrollment = $enrollments->get($enrollmentId);
-                        $code = AssessmentStage::enrollmentCode($classCode, $enrollment);
-                        $window = TranscriptAttendanceWindow::forPeriod($enrollment, $period);
-                        if (! TranscriptAttendanceWindow::byComponent($code) || $window === null || $absences === null || $absences > $lessons) {
-                            throw ValidationException::withMessages(['grades.'.$enrollmentId.'.attendance_lessons' => 'Informe aulas contabilizadas e faltas válidas no intervalo do vínculo, somente para frequência por componente.']);
-                        }
-                        [$from, $to] = $window;
-                        if (($value['attendance_from'] ?? null) !== $from || ($value['attendance_to'] ?? null) !== $to) {
-                            throw ValidationException::withMessages(['grades.'.$enrollmentId.'.attendance_lessons' => 'O intervalo da matrícula mudou. Atualize a página e confira a contagem.']);
-                        }
-                    }
-                }
-                if ($lessons !== null && ($absences === null || $absences > $lessons)) {
-                    throw ValidationException::withMessages(['grades.'.$enrollmentId.'.absences' => 'Faltas não podem exceder aulas contabilizadas; não deixe faltas em branco quando informar aulas.']);
-                }
                 $old = $entry === null ? ['grade' => null, 'absences' => null] : [
                     'grade' => $entry->grade, 'absences' => $entry->absences,
                 ];
 
-                if ($old['grade'] === $grade && $old['absences'] === $absences
-                    && $entry?->attendance_lessons === $lessons
-                    && $entry?->attendance_from?->toDateString() === $from
-                    && $entry?->attendance_to?->toDateString() === $to) {
+                if ($old['grade'] === $grade && $old['absences'] === $absences) {
                     continue;
                 }
-                if ($entry === null && $grade === null && $absences === null && $lessons === null) {
+                if ($entry === null && $grade === null && $absences === null) {
                     continue;
                 }
 
-                $frequencyChanged = $entry?->attendance_lessons !== $lessons
-                    || $entry?->attendance_from?->toDateString() !== $from || $entry?->attendance_to?->toDateString() !== $to;
                 $fields = [
                     'grade' => $grade, 'absences' => $absences,
-                    'attendance_lessons' => $lessons, 'attendance_from' => $from, 'attendance_to' => $to,
                     'updated_by' => $request->user()->id,
                 ];
                 if ($entry === null) {
@@ -304,7 +270,6 @@ class ClassGradesController extends Controller
                     ['grade' => $old['grade'], 'absences' => $old['absences']],
                     [
                         'grade' => $grade, 'absences' => $absences,
-                        'component_frequency_changed' => $frequencyChanged,
                         'student_enrollment_id' => $enrollmentId,
                         'academic_period_id' => $period->id,
                         'curricular_component_id' => $component->id,
