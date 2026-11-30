@@ -1291,7 +1291,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             }
         });
         $issued = $this->issue();
-        $this->assertSame(1, $issued['transcript_snapshot']['template_version']);
+        $this->assertSame(2, $issued['transcript_snapshot']['template_version']);
         $this->assertNull($issued['transcript_snapshot']['institution']['authorization_act']);
         $this->tenant(function (): void {
             InstitutionProfile::query()->findOrFail(1)->update(['department_name' => 'Secretaria Fictícia Nova']);
@@ -1306,6 +1306,38 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $paper = substr($paper, 0, strpos($paper, '</section>'));
         $this->assertStringNotContainsString('Secretaria Fictícia Nova', $paper);
         $this->assertStringNotContainsString('Escola Fictícia Nova', $paper);
+    }
+
+    public function test_modelos_antigos_preservam_visualizacao_e_hash_com_modelo_2_nas_novas_vias(): void
+    {
+        $this->login('school_director');
+        $issued = $this->issue();
+        $this->assertSame(2, $issued['transcript_snapshot']['template_version']);
+        $url = $this->url().'/documentos/';
+        $this->get($url.$issued['id'])->assertOk()->assertViewIs('transcripts.show-v2')
+            ->assertSee('Quadro curricular do histórico')->assertSee('Estabelecimentos de ensino por ano');
+        foreach ([null, 1] as $version) {
+            $legacy = $this->tenant(function () use ($issued, $version): IssuedDocument {
+                $snapshot = $issued['transcript_snapshot'];
+                if ($version === null) {
+                    unset($snapshot['template_version'], $snapshot['institution']);
+                } else {
+                    $snapshot['template_version'] = $version;
+                }
+
+                return IssuedDocument::query()->create([
+                    ...collect($issued)->only(['kind', 'student_id', 'school_id', 'enrollment_id', 'issued_by', 'issued_at',
+                        'snapshot_student_name', 'snapshot_school_name', 'snapshot_municipality_name', 'snapshot_school_year', 'snapshot_stage'])->all(),
+                    'id' => Str::uuid()->toString(), 'verification_code' => $version === null ? 'CDEFGH2345' : 'DEFGHJ2345',
+                    'transcript_snapshot' => $snapshot, 'transcript_sha256' => TranscriptFingerprint::fromSnapshot($snapshot),
+                ]);
+            });
+            $this->get($url.$legacy->id)->assertOk()->assertViewIs('transcripts.show')
+                ->assertSee('Notas ou conceitos finais')->assertSee('Matemática: 8,0')
+                ->assertSee($legacy->verification_code)->assertSee($legacy->transcript_sha256)
+                ->assertDontSee('Quadro curricular do histórico')->assertDontSee('historico-escolar-v2.css');
+            $this->assertSame($legacy->transcript_sha256, $this->tenant(fn (): string => IssuedDocument::query()->findOrFail($legacy->id)->transcript_sha256));
+        }
     }
 
     public function test_h15_transacao_reverte_retificacao_se_auditoria_falhar(): void
@@ -1369,7 +1401,8 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             $other->prepare('UPDATE grade_entries SET grade = 6 WHERE student_enrollment_id = ?')->execute([$this->closedEnrollmentId]);
             $this->post($this->url().'/emitir', ['operation_id' => (string) Str::uuid()])->assertSessionHasErrors('observations');
             $this->assertSame('8,0', $issued['transcript_snapshot']['years'][0]['grades']['Matemática']);
-            $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()->assertSee('Matemática: 8,0');
+            $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()
+                ->assertSee('Quadro curricular do histórico')->assertSee('Matemática')->assertSee('8,0');
         } finally {
             $armed = false;
             DB::purge('transcript_contender');

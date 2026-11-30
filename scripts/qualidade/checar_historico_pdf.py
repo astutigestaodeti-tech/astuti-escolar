@@ -14,6 +14,13 @@ def check_transcript(source: Path, target: Path):
         page.goto(source.as_uri(), wait_until="load")
         page.evaluate("document.fonts.ready")
         page.emulate_media(media="print")
+        backgrounds = page.evaluate("""() => ({
+            html: getComputedStyle(document.documentElement).backgroundColor,
+            body: getComputedStyle(document.body).backgroundColor
+        })""")
+        assert backgrounds == {"html": "rgb(255, 255, 255)", "body": "rgb(255, 255, 255)"}, (
+            f"Fundo da impressão não é branco: {backgrounds}"
+        )
         qr = page.locator(".historico-qr svg")
         assert qr.count() == 1 and qr.is_visible(), "QR ausente na via impressa"
         box = qr.bounding_box()
@@ -22,12 +29,18 @@ def check_transcript(source: Path, target: Path):
         browser.close()
     mm = 72 / 25.4
     with fitz.open(target) as doc:
-        assert len(doc) >= 2, "Histórico longo deve ocupar várias páginas"
+        assert 1 <= len(doc) <= 2, f"Histórico de nove anos deve ocupar no máximo duas páginas: {len(doc)}"
+        first = " ".join(doc[0].get_text().split())
+        assert "Componentes curriculares" in first, "Primeira página sem quadro curricular"
+        for number in range(1, 13):
+            assert f"Componente {number:02d}" in first, f"Quadro não coube na primeira página: componente {number:02d}"
+        for year in range(2017, 2026):
+            assert str(year) in first, f"Ano {year} ausente do quadro da primeira página"
         normalized = " ".join(" ".join(page.get_text() for page in doc).split())
-        for year in range(1, 10):
-            for component in range(1, 13):
-                marker = f"Componente {year:02d}-{component:02d}"
-                assert marker in normalized, f"Componente ausente: {marker}"
+        for marker in ("Carga horária total anual", "Frequência", "Resultado",
+                       "Estabelecimentos de ensino por ano", "01/02/2020 a 01/06/2020",
+                       "escala original 0 a 20", "Equivalência: 8,0", "DOC-FICTICIO"):
+            assert marker in normalized, f"Informação ausente: {marker}"
         for marker in ("Escola Fictícia Aurora", "Escola Fictícia Horizonte", "Escola Fictícia Esperança",
                        "Diretora Fictícia de Almeida", "Secretário Fictício de Oliveira",
                        "Direção escolar", "Secretaria escolar", "BCDEFG2345",
@@ -61,8 +74,14 @@ def check_transcript(source: Path, target: Path):
                     assert rect.y0 >= 20 * mm - 2.5 and rect.y1 <= page.rect.height - 20 * mm + 2.5
                 qr_pages.append(index)
         assert len(signature_pages) == 1, "Assinaturas ausentes ou repetidas"
-        assert len(qr_pages) >= 1, "Código e QR ausentes"
-        print(f"PDF real histórico: {len(doc)} páginas A4 paisagem, 9 anos, 108 componentes, 3 escolas, assinaturas e código; margens físicas conferidas.")
+        assert signature_pages == qr_pages, "Assinaturas e autenticidade devem ficar juntas"
+        for page in doc:
+            for drawing in page.get_drawings():
+                color = drawing.get("fill")
+                rect = drawing["rect"]
+                if color is not None and max(color) - min(color) < 0.05 and 0.1 < max(color) < 0.99:
+                    assert rect.get_area() < page.rect.get_area() * 0.18, "Bloco cinza de fundo no impresso"
+        print(f"PDF real histórico: {len(doc)} páginas A4 paisagem, quadro de 9 anos e 12 componentes na primeira página, 3 escolas, transferência, assinaturas e código juntos; margens físicas conferidas.")
 
 
 if __name__ == "__main__":

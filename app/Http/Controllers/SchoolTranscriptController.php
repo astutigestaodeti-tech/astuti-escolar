@@ -389,14 +389,15 @@ class SchoolTranscriptController extends Controller
         $verificationUrl = route('documents.verify', ['codigo' => $document->verification_code]);
         $qrSvg = str_replace('QR Code para verificar a declaração de matrícula', 'QR Code para verificar o histórico escolar', $qr->svg($verificationUrl));
         abort_unless(hash_equals($document->transcript_sha256, TranscriptFingerprint::fromSnapshot($document->transcript_snapshot)), 500);
-        abort_unless(! isset($document->transcript_snapshot['template_version'])
-            || $document->transcript_snapshot['template_version'] === TranscriptInstitution::TEMPLATE_VERSION, 500);
+        $templateVersion = $document->transcript_snapshot['template_version'] ?? null;
+        abort_unless(in_array($templateVersion, [null, 1, 2], true), 500);
+        $view = $templateVersion === 2 ? 'transcripts.show-v2' : 'transcripts.show';
         $document->load(['predecessor', 'successor']);
         $canRevoke = $this->canWrite($request, $municipality->id, $school->id, true)
             && $document->revoked_at === null && $document->successor === null;
         $canRectify = $canRevoke && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id;
 
-        return response()->view('transcripts.show', compact(
+        return response()->view($view, compact(
             'municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg', 'canRevoke', 'canRectify',
         ))->header('Cache-Control', 'private, no-store');
     }
