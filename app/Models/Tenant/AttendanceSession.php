@@ -13,13 +13,14 @@ class AttendanceSession extends TenantModel
 
     protected $fillable = [
         'id', 'school_class_id', 'attendance_date', 'recorded_by', 'recorded_at',
-        'last_corrected_by', 'last_corrected_at', 'correction_reason',
+        'last_corrected_by', 'last_corrected_at', 'correction_reason', 'version',
     ];
 
     protected function casts(): array
     {
         return [
             'attendance_date' => 'date',
+            'version' => 'integer',
             'recorded_at' => 'datetime',
             'last_corrected_at' => 'datetime',
         ];
