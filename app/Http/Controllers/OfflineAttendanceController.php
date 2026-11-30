@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\GradeAccess;
 use App\Attendance\AttendanceRecorder;
+use App\Attendance\OfflineClassRoster;
 use App\Audit\AuditTrail;
 use App\Models\Platform\TeacherDevice;
 use App\Models\Tenant\AttendanceOperation;
@@ -18,6 +20,28 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class OfflineAttendanceController extends Controller
 {
+    public function roster(Request $request, string $municipio, string $escola, string $turma, AttendanceRecorder $recorder, OfflineClassRoster $roster): JsonResponse
+    {
+        $data = $request->validate(['device_id' => ['required', 'uuid']]);
+        $payload = DB::connection('platform')->transaction(function () use ($request, $escola, $turma, $recorder, $roster, $data): array {
+            $device = $this->authorizedDevice($request, $data['device_id']);
+            [$municipality, $school, $class] = $recorder->schoolClass($request, $escola, $turma);
+            abort_unless(app(GradeAccess::class)->isAssignedTeacher($request->user(), $municipality, $school, $class), 403);
+
+            return DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $device, $roster): array {
+                // Mesma ordem de locks da gravação. O servidor revalida o
+                // escopo, a atribuição e a lista de matrículas no envio.
+                $class = $class->newQuery()->where('school_id', $school->id)->where('status', 'active')
+                    ->with('schoolYear')->lockForUpdate()->findOrFail($class->id);
+                abort_unless(app(GradeAccess::class)->isAssignedTeacher($request->user(), $municipality, $school, $class), 403);
+
+                return $roster->snapshot($request->user(), $municipality, $school, $class, $device);
+            });
+        });
+
+        return response()->json($payload)->header('Cache-Control', 'private, no-store');
+    }
+
     public function sync(Request $request, string $municipio, string $escola, string $turma, AttendanceRecorder $recorder): JsonResponse
     {
         abort_unless($request->isJson() && $request->expectsJson(), 415);
@@ -32,21 +56,12 @@ class OfflineAttendanceController extends Controller
             'presencas.*.situacao' => ['required', Rule::in(['present', 'absent', 'justified'])],
             'motivo' => ['prohibited'],
         ]);
-        $key = $request->header('X-Astuti-Device-Key');
-        abort_unless(is_string($key) && preg_match('/\A[0-9a-f]{64}\z/', $key) === 1, 403);
         $received = now();
         $declared = Carbon::parse($data['declared_at'])->setTimezone(config('app.timezone'));
-        $operation = DB::connection('platform')->transaction(function () use ($request, $escola, $turma, $recorder, $data, $key, $received, $declared): AttendanceOperation {
+        $operation = DB::connection('platform')->transaction(function () use ($request, $escola, $turma, $recorder, $data, $received, $declared): AttendanceOperation {
             // Ordem de locks: usuário, aparelho, operação municipal, turma.
             // Desativar a conta e revogar o aparelho serializam com a sincronização.
-            $user = User::query()->sharedLock()->findOrFail($request->user()->id);
-            abort_unless($user->status === 'active' && app(TwoFactorSession::class)->isVerifiedWithoutBypass($request, $user), 403);
-            $request->setUserResolver(fn () => $user);
-            $device = TeacherDevice::query()->where('user_id', $user->id)
-                ->where('municipality_id', $request->attributes->get('astuti.municipality')->id)
-                ->lockForUpdate()->find($data['device_id']);
-            abort_unless($device !== null && hash_equals($device->key_hash, hash('sha256', $key))
-                && $device->revoked_at === null && $received->lt($device->offline_valid_until), 403);
+            $device = $this->authorizedDevice($request, $data['device_id']);
             [, , $class] = $recorder->schoolClass($request, $escola, $turma);
             $operation = DB::connection('tenant')->transaction(function () use ($request, $escola, $turma, $recorder, $data, $device, $received, $declared, $class): AttendanceOperation {
                 // Serializa inclusive colisões do UUID em turmas/aparelhos diferentes.
@@ -70,7 +85,7 @@ class OfflineAttendanceController extends Controller
                         $result = $recorder->record($request, $escola, $turma, historical: false, knownVersion: (int) $data['known_version']);
                         $status = $result['conflict'] ? 'review' : 'applied';
                         $http = $result['conflict'] ? 409 : 200;
-                        $code = $result['conflict'] ? 'version_conflict' : 'recorded';
+                        $code = $result['conflict'] ? $result['code'] : 'recorded';
                         $version = $result['version'];
                     } catch (ValidationException) {
                         $code = 'attendance_invalid';
@@ -99,5 +114,21 @@ class OfflineAttendanceController extends Controller
         });
 
         return response()->json($operation->result(), $operation->http_status)->header('Cache-Control', 'private, no-store');
+    }
+
+    private function authorizedDevice(Request $request, string $deviceId): TeacherDevice
+    {
+        $key = $request->header('X-Astuti-Device-Key');
+        abort_unless(is_string($key) && preg_match('/\A[0-9a-f]{64}\z/', $key) === 1, 403);
+        $user = User::query()->sharedLock()->findOrFail($request->user()->id);
+        abort_unless($user->status === 'active' && app(TwoFactorSession::class)->isVerifiedWithoutBypass($request, $user), 403);
+        $request->setUserResolver(fn () => $user);
+        $device = TeacherDevice::query()->where('user_id', $user->id)
+            ->where('municipality_id', $request->attributes->get('astuti.municipality')->id)
+            ->lockForUpdate()->find($deviceId);
+        abort_unless($device !== null && hash_equals($device->key_hash, hash('sha256', $key))
+            && $device->revoked_at === null && now()->lt($device->offline_valid_until), 403);
+
+        return $device;
     }
 }
