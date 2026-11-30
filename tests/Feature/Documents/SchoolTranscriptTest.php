@@ -304,8 +304,16 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $page = $this->get($this->url())->assertOk()->assertSee('Anos anteriores arquivados')->assertSee('Revisão 3');
         $this->assertSame([2026, 2027], array_column($page->viewData('data')['previewYears'], 'year'));
         $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()->assertSee('Escola Externa Fictícia');
-        $log = $this->tenant(fn () => AuditLog::query()->where('action', 'school_transcript.prior.archived')->sole()->after);
-        $this->assertStringNotContainsString('Registro anterior lançado', json_encode($log));
+        $log = $this->tenant(fn () => AuditLog::query()->where('action', 'school_transcript.prior.archived')->sole());
+        $this->assertSame(2, $log->before['revision_number']);
+        $this->assertSame(3, $log->after['revision_number']);
+        $this->assertFalse($log->before['source_identified']);
+        $this->assertFalse($log->after['source_identified']);
+        $this->assertTrue($log->before['confirmed']);
+        $this->assertTrue($log->after['confirmed']);
+        $this->assertNull($log->before['deleted_at']);
+        $this->assertNotNull($log->after['deleted_at']);
+        $this->assertStringNotContainsString('Registro anterior lançado', json_encode([$log->before, $log->after]));
         $this->assertSame(1, $this->tenant(fn (): int => AuditLog::query()->where('action', 'school_transcript.issued')->count()));
     }
 
@@ -739,9 +747,26 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             $this->assertSame(3, $current->revision_number);
             $this->assertNotNull($current->confirmed_at);
             $this->assertSame(2, $current->revisions->first()->previous_revision_number);
+            $created = AuditLog::query()->where('action', 'school_transcript.prior.created')->sole();
+            $updated = AuditLog::query()->where('action', 'school_transcript.prior.updated')->sole();
             $audit = AuditLog::query()->where('action', 'school_transcript.prior.confirmed')->sole();
-            $this->assertTrue($audit->after['confirmed']);
-            $this->assertStringNotContainsString('Conferência expressa fictícia', json_encode($audit->after));
+            $this->assertNull($created->before);
+            foreach ([
+                [$created->after, 1, true, false],
+                [$updated->before, 1, true, false],
+                [$updated->after, 2, false, false],
+                [$audit->before, 2, false, false],
+                [$audit->after, 3, false, true],
+            ] as [$metadata, $revision, $source, $confirmed]) {
+                $this->assertSame($revision, $metadata['revision_number']);
+                $this->assertSame($source, $metadata['source_identified']);
+                $this->assertSame($confirmed, $metadata['confirmed']);
+                foreach (['component_grades', 'source_reference', 'source_type', 'original_scale', 'workload_hours', 'attendance_percent', 'result', 'school_stage', 'revision_reason', 'reason'] as $field) {
+                    $this->assertArrayNotHasKey($field, $metadata);
+                }
+            }
+            $this->assertStringNotContainsString('Conferência expressa fictícia', json_encode([$audit->before, $audit->after]));
+            $this->assertStringNotContainsString('Referência fictícia 42', json_encode([$created->after, $updated->before, $updated->after]));
         });
         $issued = $this->issue();
         $row = $issued['transcript_snapshot']['years'][0];

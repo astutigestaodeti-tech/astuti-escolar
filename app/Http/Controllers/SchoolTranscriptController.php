@@ -132,7 +132,7 @@ class SchoolTranscriptController extends Controller
                 'confirmed_at' => null,
                 'updated_by' => $request->user()->id,
             ];
-            $before = $record?->only(['school_year', 'revision_number']);
+            $before = $record === null ? null : $this->priorAuditMetadata($record);
 
             if ($record === null) {
                 $record = StudentPriorSchoolYear::query()->create([
@@ -153,9 +153,7 @@ class SchoolTranscriptController extends Controller
                 $before === null ? 'school_transcript.prior.created' : 'school_transcript.prior.updated',
                 StudentPriorSchoolYear::class, $record->id,
                 $before, [
-                    ...$record->only(['school_year', 'revision_number']),
-                    'source_identified' => $record->source_type !== null,
-                    'confirmed' => false,
+                    ...$this->priorAuditMetadata($record),
                     'grades_changed' => true,
                 ]);
         });
@@ -183,7 +181,7 @@ class SchoolTranscriptController extends Controller
             $prior = StudentPriorSchoolYear::query()->where('student_id', $student->id)
                 ->lockForUpdate()->findOrFail($registro);
             $this->assertExpectedRevision($prior, (int) $input['expected_revision']);
-            $before = $prior->revision_number;
+            $before = $this->priorAuditMetadata($prior);
             $prior->forceFill([
                 'revision_reason' => $reason,
                 'revision_author_name' => $request->user()->name,
@@ -195,8 +193,7 @@ class SchoolTranscriptController extends Controller
             $prior->refresh();
             app(AuditTrail::class)->record('tenant', 'school_transcript.prior.archived',
                 StudentPriorSchoolYear::class, $prior->id,
-                ['school_year' => $prior->school_year, 'revision_number' => $before],
-                $prior->only(['school_year', 'revision_number', 'deleted_at']));
+                $before, $this->priorAuditMetadata($prior));
         });
 
         return redirect()->route('school.students.transcripts.index', $this->params($municipality->slug, $school->id, $student->id))
@@ -225,7 +222,7 @@ class SchoolTranscriptController extends Controller
             if ($prior->confirmed_at !== null) {
                 throw ValidationException::withMessages(['confirmation' => 'Esta revisão já foi conferida pela direção.']);
             }
-            $before = $prior->revision_number;
+            $before = $this->priorAuditMetadata($prior);
             $prior->forceFill([
                 'confirmed_by' => $request->user()->id,
                 'confirmed_at' => now(),
@@ -236,15 +233,20 @@ class SchoolTranscriptController extends Controller
             $prior->refresh();
             app(AuditTrail::class)->record('tenant', 'school_transcript.prior.confirmed',
                 StudentPriorSchoolYear::class, $prior->id,
-                ['revision_number' => $before], [
-                    'revision_number' => $prior->revision_number,
-                    'source_identified' => $prior->source_type !== null,
-                    'confirmed' => true,
-                ]);
+                $before, $this->priorAuditMetadata($prior));
         });
 
         return redirect()->route('school.students.transcripts.index', $this->params($municipality->slug, $school->id, $student->id))
             ->with('status', 'Ano anterior conferido pela direção e auditado.');
+    }
+
+    private function priorAuditMetadata(StudentPriorSchoolYear $record): array
+    {
+        return [
+            ...$record->only(['school_year', 'revision_number', 'deleted_at']),
+            'source_identified' => $record->source_type !== null,
+            'confirmed' => $record->confirmed_at !== null,
+        ];
     }
 
     private function assertExpectedRevision(StudentPriorSchoolYear $record, int $expected): void

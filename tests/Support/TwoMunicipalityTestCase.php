@@ -139,7 +139,12 @@ abstract class TwoMunicipalityTestCase extends TestCase
 
                 // As duas tabelas referenciam-se; limpeza exclusivamente nas bases
                 // descartáveis já verificadas, sem suspender os triggers de revisão.
-                DB::connection('tenant')->statement('TRUNCATE TABLE student_prior_school_year_revisions, student_prior_school_years');
+                if (Schema::connection('tenant')->hasTable('student_prior_school_year_revisions')
+                    && Schema::connection('tenant')->hasTable('student_prior_school_years')) {
+                    DB::connection('tenant')->statement('TRUNCATE TABLE student_prior_school_year_revisions, student_prior_school_years');
+                } elseif (Schema::connection('tenant')->hasTable('student_prior_school_years')) {
+                    DB::connection('tenant')->table('student_prior_school_years')->delete();
+                }
 
                 // Apagar primeiro os vinculos de teste, antes das FKs de
                 // escolas e anos, sem desativar a integridade referencial.
