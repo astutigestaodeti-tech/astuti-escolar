@@ -235,6 +235,77 @@ class StudentRecordWriteTest extends TwoMunicipalityTestCase
         $this->assertSame(0, $this->noMunicipio($this->municipioA, fn (): int => Student::query()->count()));
     }
 
+    public function test_grafias_validas_e_nome_social_persistem_e_sao_localizados_na_busca(): void
+    {
+        $user = $this->conta('nomes-ficticios@example.invalid', 'school_secretary', [self::ESCOLA_A1]);
+        $this->entrarComSegundoFator($user);
+
+        $this->post($this->url(), $this->dados(['full_name' => 'Ana', 'social_name' => 'Lu']))
+            ->assertSessionHasErrors(['full_name', 'social_name']);
+        $this->assertSame(0, $this->noMunicipio($this->municipioA, fn (): int => Student::query()->count()));
+
+        $this->post($this->url(), $this->dados([
+            'full_name' => "  Éva   D'Ávila-Souza ",
+            'social_name' => '  Lua   Fictícia ',
+        ]))->assertRedirect();
+
+        [$id, $version] = $this->noMunicipio($this->municipioA, function (): array {
+            $student = Student::query()->sole();
+            $this->assertSame(["Éva D'Ávila-Souza", 'Lua Fictícia'], [$student->full_name, $student->social_name]);
+
+            return [$student->id, DB::connection('tenant')->table('students')->where('id', $student->id)->selectRaw('xmin::text AS token')->first()->token];
+        });
+        foreach (["eva d'avila-souza", 'lua ficticia'] as $search) {
+            $this->get($this->url().'?'.http_build_query(['busca' => $search]))->assertOk()
+                ->assertViewHas('students', fn ($students): bool => $students->pluck('id')->all() === [$id]);
+        }
+
+        $payload = ['full_name' => "Íris D'Ávila-Luz", 'social_name' => 'Luz Ávila', 'birth_date' => '2019-05-10', 'versao' => $version];
+        $this->put($this->url('/'.$id), array_replace($payload, ['full_name' => 'Ana', 'social_name' => 'Lu']))
+            ->assertSessionHasErrors(['full_name', 'social_name']);
+        $this->noMunicipio($this->municipioA, function () use ($id): void {
+            $student = Student::query()->findOrFail($id);
+            $this->assertSame(["Éva D'Ávila-Souza", 'Lua Fictícia'], [$student->full_name, $student->social_name]);
+        });
+
+        $this->put($this->url('/'.$id), $payload)->assertRedirect($this->url('/'.$id));
+        $this->noMunicipio($this->municipioA, function () use ($id): void {
+            $student = Student::query()->findOrFail($id);
+            $this->assertSame(["Íris D'Ávila-Luz", 'Luz Ávila'], [$student->full_name, $student->social_name]);
+        });
+        foreach (["iris d'avila-luz", 'luz avila'] as $search) {
+            $this->get($this->url().'?'.http_build_query(['busca' => $search]))->assertOk()
+                ->assertViewHas('students', fn ($students): bool => $students->pluck('id')->all() === [$id]);
+        }
+        $this->get($this->url().'?'.http_build_query(['busca' => 'lua ficticia']))->assertOk()
+            ->assertViewHas('students', fn ($students): bool => $students->isEmpty());
+    }
+
+    public function test_nascimento_no_dia_atual_e_aceito_e_data_futura_e_recusada(): void
+    {
+        $user = $this->conta('nascimento-atual@example.invalid', 'school_secretary', [self::ESCOLA_A1]);
+        $this->entrarComSegundoFator($user);
+        $today = now()->format('Y-m-d');
+        $tomorrow = now()->addDay()->format('Y-m-d');
+
+        $this->get($this->url('/novo'))->assertOk()->assertSee('max="'.$today.'"', false);
+        $this->from($this->url('/novo'))->post($this->url(), $this->dados(['birth_date' => $tomorrow]))
+            ->assertSessionHasErrors(['birth_date' => 'A data de nascimento não pode ser no futuro.']);
+        $this->assertSame(0, $this->noMunicipio($this->municipioA, fn (): int => Student::query()->count()));
+
+        $this->post($this->url(), $this->dados(['birth_date' => $today]))->assertRedirect();
+        [$id, $version, $birth] = $this->noMunicipio($this->municipioA, function (): array {
+            $student = Student::query()->sole();
+
+            return [$student->id, DB::connection('tenant')->table('students')->where('id', $student->id)->selectRaw('xmin::text AS token')->first()->token, $student->birth_date->format('Y-m-d')];
+        });
+        $this->assertSame($today, $birth);
+        $this->put($this->url('/'.$id), [
+            'full_name' => 'Lívia Fictícia de Souza', 'birth_date' => $tomorrow, 'versao' => $version,
+        ])->assertSessionHasErrors('birth_date');
+        $this->assertSame($today, $this->noMunicipio($this->municipioA, fn (): string => Student::query()->findOrFail($id)->birth_date->format('Y-m-d')));
+    }
+
     public function test_possivel_duplicidade_exige_confirmacao_e_nunca_funde(): void
     {
         $user = $this->conta('duplicado@example.invalid', 'school_secretary', [self::ESCOLA_A1]);
@@ -687,6 +758,63 @@ class StudentRecordWriteTest extends TwoMunicipalityTestCase
         // Certidão antiga: livro, folha e termo, como texto.
         $this->post($this->url(), $this->dados(['full_name' => 'Outra Criança Fictícia', 'ra' => null, 'birth_certificate' => 'Livro A-12, folha 34, termo 5678']))->assertRedirect();
         $this->assertSame('Livro A-12, folha 34, termo 5678', $this->noMunicipio($this->municipioA, fn (): string => Student::query()->where('full_name', 'Outra Criança Fictícia')->firstOrFail()->birth_certificate));
+    }
+
+    public function test_dados_cadastrais_invalidos_nao_sao_convertidos_em_nulos_ou_documentos_validos(): void
+    {
+        $user = $this->conta('documentos-invalidos@example.invalid', 'school_director', [self::ESCOLA_A1]);
+        $this->entrarComSegundoFator($user);
+
+        $invalidos = [
+            'sex' => ['female'],
+            'race_color' => ['parda'],
+            'nationality' => ['brasileira'],
+            'birthplace_state' => ['SP'],
+            'cpf' => ['529.982.247-25'],
+            'rg_number' => 'ABC123456789',
+            'rg_issuer' => ['SSP'],
+            'rg_state' => ['SP'],
+            'rg_issued_at' => ['2024-03-15'],
+            'birth_certificate' => ['Livro A-12'],
+        ];
+        $this->post($this->url(), $this->dados($invalidos))
+            ->assertSessionHasErrors(array_keys($invalidos));
+        $this->assertSame(0, $this->noMunicipio($this->municipioA, fn (): int => Student::query()->count()));
+
+        $validos = [
+            'sex' => 'female',
+            'race_color' => 'parda',
+            'nationality' => 'brasileira',
+            'birthplace_state' => 'SP',
+            'cpf' => '529.982.247-25',
+            'rg_number' => '12.345.678-9',
+            'rg_issuer' => 'SSP',
+            'rg_state' => 'SP',
+            'rg_issued_at' => '2024-03-15',
+            'birth_certificate' => 'Livro A-12, folha 34, termo 5678',
+        ];
+        $this->post($this->url(), $this->dados($validos))->assertRedirect();
+
+        [$aluno, $versao] = $this->noMunicipio($this->municipioA, function (): array {
+            $student = Student::query()->sole();
+
+            return [$student, DB::connection('tenant')->table('students')->where('id', $student->id)->selectRaw('xmin::text AS token')->first()->token];
+        });
+
+        $this->put($this->url('/'.$aluno->id), [
+            'full_name' => $aluno->full_name,
+            'versao' => $versao,
+            ...$invalidos,
+        ])->assertSessionHasErrors(array_keys($invalidos));
+
+        $this->put($this->url('/'.$aluno->id), [
+            'full_name' => $aluno->full_name,
+            'versao' => $versao,
+            'birth_certificate' => '---',
+        ])->assertSessionHasErrors('birth_certificate');
+
+        $atual = $this->noMunicipio($this->municipioA, fn (): Student => Student::query()->sole());
+        $this->assertSame($aluno->getAttributes(), $atual->getAttributes());
     }
 
     public function test_formulario_tem_o_grupo_do_censo_com_as_opcoes_do_educacenso(): void

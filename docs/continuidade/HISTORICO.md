@@ -745,3 +745,82 @@ Integração de menu, rota, autorização por UUID local e 2FA real, auditoria d
 ## 26/11/2026 - Astuti Maintenance: contrato offline (#249, proposta)
 
 Primeiro bloco: validador de pedido declarativo v1, Ed25519, escopo local, validade, sequência monotônica e catálogo somente diagnóstico, com testes negativos. Sem execução, endpoint, mudança de VPS, privilégio ou chave privada real. Estado durável, antirreplay completo, idempotência, inventário local e instalador ficam para as próximas unidades. CI e revisão pendentes antes de integração.
+
+## 27/11/2026 - Auditoria cadastral: segurança e acessibilidade (#256)
+
+Frentes independentes sobre main 2e57e67: #293 propõe mascarar observações livres de retirada nos novos eventos de auditoria, mantendo o cadastro autorizado e os motivos já exigidos; sem alteração de histórico imutável. Nesta unidade, teste estrutural do formulário de responsáveis e registro das lacunas de acessibilidade em docs/planejamento/fase-2/01-acessibilidade-cadastros.md. Não altera telas, permissões ou dados reais. CI e revisão pendentes; teclado, leitor de tela, correção da associação de erros e homologação ainda necessários. Não integrar apenas por aprovação de teste estrutural.
+
+
+## 28/11/2026 - Auditoria #256: retirada e prévia de importação (propostas)
+
+Base b363d3b. Frentes independentes F02/F03: transação tenant com lock de aluno e vínculo e auditoria atômica no registro de saída, validação de UUID e regressões de revogação/rollback; aviso de nome de responsável inválido na prévia, sem bloquear matrícula por campo opcional ou guardar valor rejeitado na mensagem. Sem ampliar perfis, coletar dados judiciais, mudar schema ou tocar dados reais. A presunção de autorização e restrições judiciais estruturadas exigem decisão funcional; corrida real exige ensaio dedicado. CI e homologação pendentes, sem testes locais. #309 integrado, CI push aprovado, implantação a confirmar.
+
+
+## 28/11/2026 - Auditoria #256: foto de responsável sem vínculo (proposta)
+
+F01, base 6dd5bce. Desvínculo preserva foto compartilhada enquanto houver outro aluno; último vínculo limpa referência e audita sob lock da pessoa, excluindo arquivo após commit. Alteração de foto revalida escopo após adquirir lock. Regressões de irmãos em escolas distintas, tentativa inválida, remoção final e rollback. Sem mudar schema, permissões ou regra de guarda. Concorrência real e falhas de disco continuam pendentes; CI e homologação a verificar. #311 QA isolado aprovado no head 69c84a5, sem margem, CI geral a confirmar.
+
+
+## 28/11/2026 - Auditoria #256: contagem cadastral de transporte (proposta)
+
+F04, base 9dcf42c. A junção SQL de contagem de transporte ignorava a exclusão lógica de matrícula, divergindo do filtro Eloquent. Exclui deleted_at não nulo na junção e inclui regressão de aluno ativo com vínculo arquivado de outro ano, vínculo ativo de outra escola, transferido/encerrado e concordância de filtro, contagem e ficha. Mantém o universo de vínculos ativos de qualquer ano; precedência de transporte entre dois vínculos ativos e regra geral de ano cabem à revisão #257/#258, sem alteração automática. LGPD: sem ampliar escopo ou coleta, sem schema, tela ou dados reais. CI pendente, sem teste local.
+
+
+Validação complementar: a matrícula exibida deve corresponder ao filtro selecionado, sem redefinir a precedência anual da lista geral. Ensaio de lista filtrada incluído na cobertura de layout, CI e QA no head sincronizado pendentes.
+
+
+## 28/11/2026 - Auditoria #256: isolamento de localização residencial (proposta)
+
+F05/F06, base da0c8b1. Regressão de acesso direto ao mapa e gravação de coordenadas por secretaria autorizada somente em outra unidade: aluno fora do vínculo escolar retorna 404, escola sem escopo 403, nenhum envio ao geocodificador, coordenadas intactas e sem evento de atualização de aluno. Rota, Gate manageStudents, escopo de matrícula ativa e segundo fator confirmado na gravação existentes; sem mudança de política, schema ou dados reais. CI pendente; matriz integral F05/F06 permanece aberta.
+
+Complemento F06: gravação sem segundo fator configurado e sem verificação na sessão deve ser proibida; após confirmação TOTP, a mesma operação salva coordenadas e mascara ambos os valores na auditoria. Sem modificar política; CI pendente.
+
+
+## 28/11/2026 - Auditoria #256: responsáveis divergentes em linhas repetidas (proposta)
+
+F03, base 1c963ff. A consolidação escolhia o primeiro responsável válido mesmo com divergência posterior. Compara nome normalizado, parentesco, CPF e telefone quando ambos presentes; conflito deixa o vínculo pendente sem reintroduzi-lo pela terceira linha. Dados complementares compatíveis podem preencher o campo ausente. Prévia exibe aviso genérico, sem nomes divergentes, e matrícula continua após conferência; teste de regressão e dump visual. Sem schema, permissões ou dados reais. CI e QA pendentes.
+
+Complemento da revisão por eventos: CPF e telefone complementares em linhas sem identificador comum não autorizam unir dados de homônimos. Mantém pendência sem vínculo, preserva complemento quando há identificador coincidente. Regressão dedicada, novo CI/QA necessários.
+
+
+## 28/11/2026 - Auditoria #256: autoria e máscara da localização residencial (proposta)
+
+F06, base 1bc92bb. Complementa recomendação do revisor por eventos: identifica conta e perfil do operador no evento 2FA; duas gravações fictícias por secretaria e direção comprovam eventos distintos, valores antigos e novos mascarados e posição efetivamente atualizada. Sem alterações de comportamento, schema, dados ou permissões. CI pendente; matriz de auditoria permanece aberta.
+
+
+## 28/11/2026 - Auditoria #256: falha de escrita da foto privada (proposta)
+
+F01/F06, base 1bc92bb. Regressão de disco recusando put na troca da foto de responsável: preserva bytes, caminho, data, auditoria e consulta privada da foto anterior. Verifica autoria, perfil e ausência de caminho no evento. Falha simulada antes de escrita; não comprova exclusão com falha, escrita parcial, crash ou concorrência real. Sem alteração de comportamento, schema, dados ou permissões. CI pendente, sem testes locais.
+
+Complemento da revisão por eventos: conferir todos os eventos do responsável, não apenas photo.updated, antes e após falha de put. Novo CI necessário.
+
+
+## 28/11/2026 - Auditoria #256: acessibilidade dos erros de responsáveis (proposta)
+
+F08/16.1. Associa mensagens de erro individuais aos campos de criação/edição e desvínculo por aria-invalid/aria-describedby, preserva ajudas e disponibiliza foco inicial no resumo somente quando houver erro. AllSchoolPagesOpenTest passa por respostas reais de validação e renderiza três telas de erro. Sem alteração de regras, coleta, autorização ou banco. CI e ensaio de teclado/margens necessários; nenhum teste local.
+
+
+## 28/11/2026 - Auditoria #256: isolamento e confirmação recente em educação especial (proposta)
+
+F05/12.2 e F06/13.1. Regressão fictícia: escola ofertante de AEE não herda acesso cadastral; direção com escopo duplo não pode trocar escola na URL sem matrícula ativa; consulta autorizada após 16 minutos, gravação JSON bloqueada por 2FA recente. Preserva atributos e único evento de auditoria. Sem mudança de comportamento, schema, permissões ou dados; CI pendente, sem teste local. Não encerra as matrizes integrais.
+
+Complemento da revisão por eventos: comparação do hash dos atributos completos do evento único antes/depois, para detectar também alterações com mesmo ID sem expor conteúdo nos logs. Novo CI necessário.
+
+
+## 28/11/2026 - Auditoria #256: responsáveis ambíguos no cadastro municipal (proposta)
+
+F03/09.1. A seleção por nome/telefone anteriormente usava o primeiro candidato compatível, mesmo com dois CPFs distintos e ausência de CPF na planilha. Prévia deixa vínculo pendente quando há mais de um candidato e preserva matrícula; confirmação revalida candidatos sob lock e reverte o lote se surgir ambiguidade. CPF exato continua prevalecendo. Testes fictícios de candidatos preexistentes e ambiguidade após prévia. Sem schema, alteração de tela ou ampliação de dados/permissões; CI pendente. Não garante exclusão de candidatos inseridos simultaneamente sem lock comum.
+
+Complemento da revisão por eventos: a prévia combina os CPFs do próprio lote e os candidatos persistidos por nome/telefone, sem depender da ordem, para não repetir rollback em todo reenvio. Regressão com dois grupos, linha sem CPF antes/depois, seis matrículas e quatro vínculos por CPF. Mantém rollback para nova ambiguidade após a prévia. A análise é conservadora e considera inclusive linhas que podem ser ignoradas na confirmação. Novo CI necessário.
+
+Revisão técnica complementar: pendência de responsável ambíguo recebe código próprio e aviso na linha do aluno, além do resumo. Teste confirma HTML e gera dump de dados fictícios para Chromium. Novo CI/QA obrigatórios; não encerra matriz integral.
+
+
+## 2026-11-29 | Fase 2/01 - Segundo fator recente na remoção de alerta de saúde (#256)
+
+- A remoção exige confirmação recente, após autorização da escola e do aluno; confirmação expirada recusa JSON e encaminha a interface ao desafio sem guardar motivo sensível nem repetir a gravação automaticamente. A edição e os perfis de acesso permanecem como antes.
+- Regressão HTTP verifica alerta grave preservado com confirmação expirada, retorno ao formulário, remoção após confirmação e auditoria mascarada com autoria. CI a validar antes da integração. Sem alteração de banco ou servidor.
+
+## 2026-11-29 | CI #328 - eliminar leitura OCR repetida
+
+- Duas execuções do head 1be58aec canceladas no limite de 15 minutos, embora os testes PHP completos anteriores tenham passado. A leitura real da lista escaneada de 58 alunos já ocorre no teste de fidelidade e na tela de importação. A verificação de limpeza no sucesso passa a ocorrer nessa mesma leitura real, sem repetir a leitura de todas as páginas apenas para verificar diretório vazio. O teste separado agora verifica limpeza após falha simulada com arquivo temporário criado. Mantidos os demais casos, OCR real, as duas rodadas da suíte, todos os checks e o workflow autorizado. Sem mudanças na aplicação, banco, VPS ou proteção. Novo CI necessário; redução esperada de cerca de 70 segundos nas duas rodadas, sem garantia de duração do runner.

@@ -14,6 +14,7 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
 use App\Students\DuplicateStudents;
+use App\Students\StudentIdentityConflict;
 use App\Validation\Cpf;
 use App\Validation\IdentityDocuments;
 use App\Validation\SedRa;
@@ -39,7 +40,7 @@ class StudentRecordController extends Controller
 {
     private const NAME_RULES = ['required', 'string', 'min:5', 'max:180', 'regex:/\A\p{L}[\p{L}\p{M}\' .-]*\z/u'];
 
-    private const BIRTH_RULES = ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before:today'];
+    private const BIRTH_RULES = ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:today'];
 
     private const ADDRESS_FIELDS = ['address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'postal_code', 'residence_zone'];
 
@@ -67,6 +68,7 @@ class StudentRecordController extends Controller
     public const NATIONALITY_LABELS = ['brasileira' => 'Brasileira', 'naturalizada' => 'Brasileira nascida no exterior ou naturalizada', 'estrangeira' => 'Estrangeira'];
 
     private const VALIDATION_MESSAGES = [
+        'birth_date.before_or_equal' => 'A data de nascimento não pode ser no futuro.',
         'social_name.regex' => 'O nome social aceita letras, espaços, apóstrofo, ponto e hífen.',
         'sex.in' => 'Selecione o sexo na lista.',
         'race_color.in' => 'Selecione a cor/raça na lista. Se a família não declarou, escolha "Não declarada".',
@@ -224,7 +226,7 @@ class StudentRecordController extends Controller
                 return $student;
             });
         } catch (QueryException $exception) {
-            $this->rethrowRaConflict($exception);
+            StudentIdentityConflict::rethrow($exception);
         }
 
         return redirect()
@@ -367,7 +369,7 @@ class StudentRecordController extends Controller
                 return $studentDirty || $classDirty;
             });
         } catch (QueryException $exception) {
-            $this->rethrowRaConflict($exception);
+            StudentIdentityConflict::rethrow($exception);
         }
 
         return redirect()
@@ -477,26 +479,13 @@ class StudentRecordController extends Controller
         }
     }
 
-    /** Preserva a mensagem de cadastro em corridas concorrentes pelo mesmo RA. */
-    private function rethrowRaConflict(QueryException $exception): never
-    {
-        if ($exception->getCode() === '23505'
-            && str_contains($exception->getMessage(), 'students_ra_normalized_unique')) {
-            throw ValidationException::withMessages([
-                'ra' => 'Este RA já está cadastrado. Confira o registro existente antes de prosseguir.',
-            ]);
-        }
-
-        throw $exception;
-    }
-
     private function censusRules(): array
     {
         return [
             'social_name' => ['nullable', 'string', 'min:3', 'max:180', 'regex:/\A\p{L}[\p{L}\p{M}\' .-]*\z/u'],
-            'sex' => ['nullable', 'in:'.implode(',', array_keys(self::SEX_LABELS))],
-            'race_color' => ['nullable', 'in:'.implode(',', array_keys(self::RACE_LABELS))],
-            'nationality' => ['nullable', 'in:'.implode(',', array_keys(self::NATIONALITY_LABELS))],
+            'sex' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::SEX_LABELS))],
+            'race_color' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::RACE_LABELS))],
+            'nationality' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::NATIONALITY_LABELS))],
             'birthplace_city' => ['nullable', 'string', 'max:120'],
             'birthplace_state' => ['nullable', 'string', 'size:2', BrazilianStates::VALIDATION_RULE],
             'cpf' => ['nullable', 'string', 'max:20', new Cpf],
@@ -529,32 +518,35 @@ class StudentRecordController extends Controller
         foreach (['sex', 'race_color', 'nationality'] as $field) {
             if ($request->exists($field)) {
                 $value = $request->input($field);
-                $merge[$field] = is_string($value) && trim($value) !== '' ? trim($value) : null;
+                $merge[$field] = is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value;
             }
         }
         if ($request->exists('birthplace_state')) {
             $value = $request->input('birthplace_state');
-            $merge['birthplace_state'] = is_string($value) && trim($value) !== '' ? strtoupper(trim($value)) : null;
+            $merge['birthplace_state'] = is_string($value) ? (trim($value) === '' ? null : strtoupper(trim($value))) : $value;
         }
         if ($request->exists('cpf')) {
             $value = $request->input('cpf');
-            $merge['cpf'] = is_string($value) && trim($value) !== '' ? (Cpf::normalize($value) ?? trim($value)) : null;
+            $merge['cpf'] = is_string($value) ? (trim($value) === '' ? null : (Cpf::normalize($value) ?? trim($value))) : $value;
         }
         if ($request->exists('rg_number')) {
-            $merge['rg_number'] = IdentityDocuments::normalizeRg(is_string($request->input('rg_number')) ? $request->input('rg_number') : null);
+            $value = $request->input('rg_number');
+            $merge['rg_number'] = is_string($value) && preg_match('/\A[0-9Xx.\s\/-]*\z/u', $value) === 1 ? IdentityDocuments::normalizeRg($value) : $value;
         }
         if ($request->exists('rg_issuer')) {
             $value = $request->input('rg_issuer');
-            $merge['rg_issuer'] = is_string($value) && trim($value) !== '' ? strtoupper(trim($value)) : null;
+            $merge['rg_issuer'] = is_string($value) ? (trim($value) === '' ? null : strtoupper(trim($value))) : $value;
         }
         foreach (['rg_state', 'rg_issued_at'] as $field) {
             if ($request->exists($field)) {
                 $value = $request->input($field);
-                $merge[$field] = is_string($value) && trim($value) !== '' ? ($field === 'rg_state' ? strtoupper(trim($value)) : trim($value)) : null;
+                $merge[$field] = is_string($value) ? (trim($value) === '' ? null : ($field === 'rg_state' ? strtoupper(trim($value)) : trim($value))) : $value;
             }
         }
         if ($request->exists('birth_certificate')) {
-            $merge['birth_certificate'] = IdentityDocuments::normalizeBirthCertificate(is_string($request->input('birth_certificate')) ? $request->input('birth_certificate') : null);
+            $value = $request->input('birth_certificate');
+            $normalized = is_string($value) ? IdentityDocuments::normalizeBirthCertificate($value) : $value;
+            $merge['birth_certificate'] = $normalized === '' ? $value : $normalized;
         }
         $request->merge($merge);
     }

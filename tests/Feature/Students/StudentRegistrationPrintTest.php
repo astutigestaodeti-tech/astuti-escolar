@@ -4,6 +4,7 @@ namespace Tests\Feature\Students;
 
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\Guardian;
+use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
@@ -12,7 +13,9 @@ use App\Models\Tenant\StudentHealthAlert;
 use App\Models\Tenant\StudentPickupAuthorization;
 use App\Models\Tenant\StudentSpecialEducation;
 use App\Security\Totp;
+use App\Students\PickupRestriction;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\TwoMunicipalityTestCase;
 
@@ -83,6 +86,49 @@ class StudentRegistrationPrintTest extends TwoMunicipalityTestCase
             ->assertDontSee('Rua Sintética de Teste')->assertDontSee('Responsável Fictício')->assertDontSee('Sem foto');
     }
 
+    public function test_impressao_respeita_conferencia_e_nao_expoe_impedimentos(): void
+    {
+        $this->signIn();
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $blocked = StudentPickupAuthorization::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $this->student,
+                'full_name' => 'Pessoa Impedida Fictícia', 'phone' => '11955554444',
+            ]);
+            $allowed = StudentPickupAuthorization::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $this->student,
+                'full_name' => 'Pessoa Conferida Fictícia', 'phone' => '11955554444',
+            ]);
+            StudentPickupAuthorization::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $this->student,
+                'full_name' => 'Pessoa Não Conferida Fictícia', 'phone' => '11955554444',
+            ]);
+            DB::connection('tenant')->table('student_pickup_restrictions')->insert([
+                'id' => (string) Str::uuid(), 'student_id' => $this->student,
+                'blocked_type' => 'authorization', 'blocked_id' => $blocked->id,
+                'recorded_by' => auth()->id(), 'recorded_at' => now(),
+                'verified_candidates' => json_encode([app(PickupRestriction::class)->fingerprint($this->student, $allowed)], JSON_THROW_ON_ERROR),
+            ]);
+        });
+
+        $this->post($this->url(), ['grupos' => ['retirada']])->assertOk()
+            ->assertSee('Pessoa Conferida Fictícia')
+            ->assertDontSee('Pessoa Impedida Fictícia')->assertDontSee('Pessoa Não Conferida Fictícia')
+            ->assertDontSee('Pessoa Vencida')->assertDontSee('Responsável Fictício')
+            ->assertDontSee('Restrição vigente')
+            ->assertSee('Esta ficha não autoriza a entrega.');
+
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            DB::connection('tenant')->table('student_pickup_restrictions')->insert([
+                'id' => (string) Str::uuid(), 'student_id' => $this->student,
+                'recorded_by' => auth()->id(), 'recorded_at' => now(),
+            ]);
+        });
+        $this->post($this->url(), ['grupos' => ['retirada']])->assertOk()
+            ->assertDontSee('Pessoa Conferida Fictícia')
+            ->assertSee('Nenhuma pessoa adicional liberada na geração.')
+            ->assertSee('Esta ficha não autoriza a entrega.');
+    }
+
     public function test_dados_sensiveis_exigem_selecao_e_finalidade_e_sao_minimizados(): void
     {
         $this->signIn();
@@ -120,6 +166,53 @@ class StudentRegistrationPrintTest extends TwoMunicipalityTestCase
             ->assertSee('Turma:')->assertDontSee('Transporte:');
         $this->post($this->url(), ['grupos' => ['transporte']])->assertOk()
             ->assertSee('Transporte:')->assertDontSee('Turma:');
+    }
+
+    public function test_consulta_da_ficha_preserva_numero_zero_no_endereco(): void
+    {
+        $this->signIn();
+        $url = str_replace('/imprimir', '', $this->url());
+        app(TenantContext::class)->runFor($this->municipioA, fn () => Student::query()->findOrFail($this->student)->update(['address_number' => '0']));
+        $this->get($url)->assertOk()->assertSee('Rua Sintética de Teste, 0');
+
+        app(TenantContext::class)->runFor($this->municipioA, fn () => Student::query()->findOrFail($this->student)->update([
+            'address_street' => null, 'address_number' => '0', 'address_complement' => null,
+            'address_district' => null, 'address_city' => null, 'address_state' => null,
+            'postal_code' => null, 'residence_zone' => null,
+        ]));
+        $this->get($url)->assertOk()->assertSee('<dt>Logradouro e número</dt><dd>0</dd>', false);
+    }
+
+    public function test_impressao_preserva_numero_zero_e_etapa_individual_da_matricula(): void
+    {
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $student = Student::query()->findOrFail($this->student);
+            $student->update(['address_number' => '0']);
+            $enrollment = $student->enrollments()->sole();
+            $class = SchoolClass::query()->create([
+                'id' => (string) Str::uuid(),
+                'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $enrollment->school_year_id,
+                'name' => 'Turma Multi Fictícia',
+                'stage' => 'Ensino fundamental multisseriado',
+                'modality' => 'regular',
+                'shift' => 'morning',
+                'status' => 'active',
+            ]);
+            $enrollment->update(['school_class_id' => $class->id, 'inep_stage_code' => 15]);
+        });
+        $this->signIn();
+        $this->post($this->url(), ['grupos' => ['endereco', 'matricula']])->assertOk()
+            ->assertSee('Rua Sintética de Teste, 0')
+            ->assertSee('Etapa: 2º ano')
+            ->assertDontSee('Etapa: Ensino fundamental multisseriado');
+
+        app(TenantContext::class)->runFor($this->municipioA, fn () => Student::query()->findOrFail($this->student)->update(['address_street' => null]));
+        $this->post($this->url(), ['grupos' => ['endereco']])->assertOk()
+            ->assertSee('<dd>0</dd>', false);
+        $this->post($this->url(), ['grupos' => ['foto']])->assertOk()
+            ->assertDontSee('Rua Sintética de Teste, 0')
+            ->assertDontSee('Etapa: 2º ano');
     }
 
     public function test_rejeita_grupos_invalidos_e_nao_amplia_acesso(): void
