@@ -5,8 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         Schema::connection('tenant')->create('assessment_policies', function (Blueprint $table): void {
@@ -32,9 +31,9 @@ return new class extends Migration
             $table->unique(['school_year_id', 'stage_group', 'version'], 'assessment_policies_version_unique');
         });
         $db = DB::connection('tenant');
-        $db->statement("ALTER TABLE assessment_policies ADD CONSTRAINT assessment_policies_group_check CHECK (stage_group IN ('infant', 'early', 'late', 'eja') AND version >= 1)");
-        $db->statement("ALTER TABLE assessment_policies ADD CONSTRAINT assessment_policies_values_check CHECK (form IN ('numeric', 'concept', 'opinion', 'numeric_opinion') AND maximum IN (10, 100) AND decimals BETWEEN 0 AND 2 AND minimum BETWEEN 0 AND maximum AND attendance_minimum BETWEEN 0 AND 100 AND formula IN ('arithmetic', 'weighted') AND rounding IN ('none', 'tenth', 'half') AND jsonb_typeof(weights) = 'array' AND jsonb_typeof(concepts) = 'array')");
-        $db->statement("ALTER TABLE assessment_policies ADD CONSTRAINT assessment_policies_revision_check CHECK (NOT recalculated OR (reason IS NOT NULL AND length(btrim(reason)) >= 10))");
+        $db->statement('ALTER TABLE assessment_policies ADD CONSTRAINT assessment_policies_group_check CHECK (stage_group IN (\'infant\', \'early\', \'late\', \'eja\') AND version >= 1)');
+        $db->statement('ALTER TABLE assessment_policies ADD CONSTRAINT assessment_policies_values_check CHECK (form IN (\'numeric\', \'concept\', \'opinion\', \'numeric_opinion\') AND maximum IN (10, 100) AND decimals BETWEEN 0 AND 2 AND minimum BETWEEN 0 AND maximum AND attendance_minimum BETWEEN 0 AND 100 AND formula IN (\'arithmetic\', \'weighted\') AND rounding IN (\'none\', \'tenth\', \'half\') AND jsonb_typeof(weights) = \'array\' AND jsonb_typeof(concepts) = \'array\')');
+        $db->statement('ALTER TABLE assessment_policies ADD CONSTRAINT assessment_policies_revision_check CHECK (NOT recalculated OR (reason IS NOT NULL AND length(btrim(reason)) >= 10))');
         // Alargamento sem perda dos valores existentes. A política de entrada
         // limita a escala e precisão por matrícula; o banco mantém o teto absoluto.
         $db->statement('ALTER TABLE grade_entries DROP CONSTRAINT grade_entries_value_check');
