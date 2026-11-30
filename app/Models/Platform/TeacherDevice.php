@@ -19,7 +19,7 @@ class TeacherDevice extends Model
         'offline_valid_until', 'revoked_at', 'revoked_by', 'revoke_reason',
     ];
 
-    protected $hidden = ['key_hash'];
+    protected $hidden = ['key_hash', 'revoke_detail'];
 
     protected function casts(): array
     {

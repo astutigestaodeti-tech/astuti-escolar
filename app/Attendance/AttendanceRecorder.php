@@ -25,7 +25,7 @@ final class AttendanceRecorder
 {
     private const STATUSES = ['present', 'absent', 'justified'];
 
-    public function record(Request $request, string $escola, string $turma, bool $historical, ?int $knownVersion = null): array
+    public function record(Request $request, string $escola, string $turma, bool $historical, ?int $knownVersion = null, ?array $review = null): array
     {
         [$municipality, $school, $class] = $this->schoolClass($request, $escola, $turma);
         $offline = $knownVersion !== null;
@@ -62,14 +62,14 @@ final class AttendanceRecorder
         $date = Carbon::parse($validated['data'])->startOfDay();
         $this->assertNotFuture($date);
         abort_unless($access->forClass($request->user(), $municipality, $school, $class, $date)['write'], 403);
-        if ($historical && ! $date->lt(today())) {
+        if ($historical && $review === null && ! $date->lt(today())) {
             throw ValidationException::withMessages(['data' => 'Esta opção corrige somente uma chamada de dia anterior.']);
         }
         if (! $offline && ! $historical && ! $date->isSameDay(today())) {
             throw ValidationException::withMessages(['data' => 'A chamada comum só pode ser registrada hoje. Para dias anteriores, use Corrigir chamada.']);
         }
 
-        $counts = DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $validated, $date, $historical, $access, $offline, $knownVersion): array {
+        $counts = DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $validated, $date, $historical, $access, $offline, $knownVersion, $review): array {
             // A turma serializa chamadas concorrentes e a lista é rechecada no lock.
             SchoolClass::query()
                 ->where('school_id', $school->id)
@@ -88,14 +88,14 @@ final class AttendanceRecorder
             if ($reason === null && filled($validated['motivo'] ?? null)) {
                 throw ValidationException::withMessages(['motivo' => 'O motivo é permitido somente em correções históricas ou de período fechado.']);
             }
-            $enrollments = $offline
+            $enrollments = $offline || $review !== null
                 ? app(OfflineClassRoster::class)->enrollmentsOn($class, $date)
                 : $this->activeEnrollments($school, $class);
             $activeIds = $enrollments->lockForUpdate()->pluck('student_id')->unique()->values()->all();
             $receivedIds = array_keys($validated['presencas']);
             sort($activeIds);
             sort($receivedIds);
-            if (! $offline && ($activeIds === [] || $activeIds !== $receivedIds)) {
+            if (! $offline && $review === null && ($activeIds === [] || $activeIds !== $receivedIds)) {
                 throw ValidationException::withMessages([
                     'presencas' => 'A lista de alunos mudou ou contém alguém de outra turma. Abra a chamada novamente.',
                 ]);
@@ -112,10 +112,28 @@ final class AttendanceRecorder
             if ($offline && ($session?->version ?? 0) !== $knownVersion) {
                 return ['conflict' => true, 'version' => $session?->version ?? 0, 'code' => 'version_conflict'];
             }
-            if ($historical && $session === null) {
+            if ($historical && $review === null && $session === null) {
                 throw ValidationException::withMessages([
                     'data' => 'Não existe chamada registrada nessa data para corrigir.',
                 ]);
+            }
+
+            if ($review !== null) {
+                // Somente marcações selecionadas e pertencentes à matrícula na data.
+                // A versão vista na conferência deve ser a que ainda está no servidor.
+                if (($session?->version ?? 0) !== $review['version']) {
+                    throw ValidationException::withMessages(['version' => 'A chamada mudou. Abra a conferência novamente.']);
+                }
+                if ($activeIds === [] || array_diff($receivedIds, $activeIds) !== []) {
+                    throw ValidationException::withMessages(['presencas' => 'A lista mudou. Selecione apenas alunos matriculados na data.']);
+                }
+                $current = $session === null ? collect() : AttendanceMark::query()
+                    ->where('attendance_session_id', $session->id)->lockForUpdate()->get()->keyBy('student_id');
+                foreach (array_diff($activeIds, $receivedIds) as $id) {
+                    if (! $current->has($id)) {
+                        throw ValidationException::withMessages(['presencas' => 'Há aluno sem marcação atual. Complete a chamada antes de aplicar parcialmente.']);
+                    }
+                }
             }
 
             $created = $session === null;
@@ -144,7 +162,7 @@ final class AttendanceRecorder
                 $observation = $status === 'present' ? null : (trim((string) ($input['observacao'] ?? '')) ?: null);
                 $mark = $existing->get($studentId);
                 // O aparelho não recebe nem modifica observações existentes no servidor.
-                if ($offline) {
+                if ($offline || $review !== null) {
                     $observation = $mark?->observation;
                 }
                 if ($mark === null) {
@@ -167,7 +185,9 @@ final class AttendanceRecorder
                 }
             }
 
-            $afterCounts = $this->counts(array_values($validated['presencas']), validatedInput: true);
+            $afterCounts = $review === null
+                ? $this->counts(array_values($validated['presencas']), validatedInput: true)
+                : $this->counts(AttendanceMark::query()->where('attendance_session_id', $session->id)->get()->all());
             if ($created) {
                 app(AuditTrail::class)->record('tenant', 'attendance_session.created', AttendanceSession::class, $session->id, null,
                     $this->sessionSnapshot($session, $afterCounts));

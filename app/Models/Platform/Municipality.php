@@ -12,6 +12,11 @@ class Municipality extends Model
 
     public $incrementing = false;
 
+    protected function casts(): array
+    {
+        return ['diary_offline_hours' => 'integer'];
+    }
+
     protected $fillable = [
         'id',
         'slug',

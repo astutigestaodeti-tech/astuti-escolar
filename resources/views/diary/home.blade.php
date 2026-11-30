@@ -58,7 +58,7 @@
         data-endpoint="{{ route('diary.devices.index', $params, absolute: false) }}"
         data-retorno="{{ route('diary.home', $params, absolute: false) }}"
         data-reconfirmar="{{ route('diary.reconfirm', $params, absolute: false) }}">
-        <div class="folha-cabecalho"><div><h2 id="diario-aparelhos-titulo">Meus aparelhos</h2><p>Autorização de 72 horas. Habilitar exige segundo fator recente.</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="diario-aparelhos-titulo">Meus aparelhos</h2><p>Novas autorizações de {{ $municipality->diary_offline_hours }} horas. Habilitar exige segundo fator recente.</p></div></div>
         <div class="folha-corpo">
             <p>Se perder um aparelho, revogue-o. Um aparelho desconectado não recebe a revogação até voltar à internet.</p>
             <p>Escolha um PIN local de seis dígitos. Ele protege a chave e os dados deste aparelho, mas não substitui o segundo fator. Após cinco PINs errados, os dados locais serão apagados, inclusive chamadas não enviadas.</p>
