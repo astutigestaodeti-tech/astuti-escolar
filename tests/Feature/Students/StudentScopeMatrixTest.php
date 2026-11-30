@@ -243,7 +243,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
         $this->putJson($studentUrl, $this->payload('school.students.update', $ids))->assertForbidden();
         $this->assertSame($before, $this->snapshot());
 
-        $this->login('school_secretary', self::ESCOLA_A1);
+        $this->login('school_director', self::ESCOLA_A1);
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$ids['aluno'].'/censo')->assertOk();
         app(TenantContext::class)->runFor($this->municipioA, function () use ($ids): void {
             ClassYearClosure::query()->findOrFail($ids['turma'])->forceFill([

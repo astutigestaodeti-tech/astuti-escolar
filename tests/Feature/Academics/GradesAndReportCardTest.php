@@ -171,7 +171,7 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
 
     public function test_lancamento_em_lote_aceita_virgula_ponto_e_audita_apenas_alteracoes(): void
     {
-        $this->login('school_secretary');
+        $this->login('school_director');
         $this->get($this->gradeUrl())->assertOk()->assertSee('Notas da turma')
             ->assertSee('Alice Estudante Fictícia')->assertSee('Bruno Estudante Fictício');
         $this->post($this->gradeUrl(), $this->payload())->assertRedirect();
@@ -223,7 +223,7 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->post($this->gradeUrl(), $this->payload())->assertForbidden();
     }
 
-    public function test_direcao_e_gestao_podem_lancar_e_turma_infantil_nao_tem_notas(): void
+    public function test_direcao_lanca_gestao_so_consulta_e_turma_infantil_nao_tem_notas(): void
     {
         $this->login('school_director');
         $this->post($this->gradeUrl(), $this->payload())->assertRedirect();
@@ -231,6 +231,8 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->get($this->gradeUrl($this->infantClassId, self::ESCOLA_A2))->assertForbidden();
 
         $this->login('municipal_manager', []);
+        $this->get($this->gradeUrl())->assertOk()->assertDontSee('Salvar alterações');
+        $this->post($this->gradeUrl(), $this->payload())->assertForbidden();
         $this->get($this->gradeUrl($this->infantClassId, self::ESCOLA_A2))->assertNotFound();
 
         $infant = $this->tenant(function (): string {

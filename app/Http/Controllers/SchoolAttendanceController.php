@@ -52,8 +52,9 @@ class SchoolAttendanceController extends Controller
             ->first();
         $marks = $session !== null ? $session->marks->keyBy('student_id') : collect();
         $historical = $date->lt(today());
-        $canManage = Gate::allows('manageStudents', [$school, $municipality]);
-        $canSubmit = ! $historical || ($canManage && $session !== null);
+        $lessonPermissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class, $date);
+        $canManage = $lessonPermissions['director'];
+        $canSubmit = $lessonPermissions['write'] && (! $historical || ($canManage && $session !== null));
         $calendarNotice = app(SchoolCalendar::class)->nonSchoolNotice($class->school_year_id, $school->id, $date);
         $present = $marks->where('status', 'present')->count();
         $justified = $marks->where('status', 'justified')->count();
@@ -63,7 +64,6 @@ class SchoolAttendanceController extends Controller
         $healthAlerts = StudentHealthAlert::query()->whereIn('student_id', $students->pluck('id'))
             ->where('severity', 'critical')->orderBy('created_at')->get()->groupBy('student_id');
 
-        $lessonPermissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class);
         $lessonRecords = collect();
         $lessonComponents = collect();
         $lessonPolivalent = $lessonClosed = $lessonDateAllowed = $lessonCanEdit = false;
@@ -110,9 +110,9 @@ class SchoolAttendanceController extends Controller
     private function save(Request $request, string $escola, string $turma, bool $historical): RedirectResponse
     {
         [$municipality, $school, $class] = $this->schoolClass($request, $escola, $turma);
-        if ($historical) {
-            Gate::authorize('manageStudents', [$school, $municipality]);
-        }
+        $access = app(LessonAccess::class);
+        $permissions = $access->forClass($request->user(), $municipality, $school, $class);
+        abort_unless($permissions['write'] && (! $historical || $permissions['director']), 403);
 
         if (is_string($request->input('motivo'))) {
             $request->merge(['motivo' => trim($request->input('motivo'))]);
@@ -139,6 +139,7 @@ class SchoolAttendanceController extends Controller
 
         $date = Carbon::parse($validated['data'])->startOfDay();
         $this->assertNotFuture($date);
+        abort_unless($access->forClass($request->user(), $municipality, $school, $class, $date)['write'], 403);
         if ($historical && ! $date->lt(today())) {
             throw ValidationException::withMessages(['data' => 'Esta opção corrige somente uma chamada de dia anterior.']);
         }
@@ -146,13 +147,15 @@ class SchoolAttendanceController extends Controller
             throw ValidationException::withMessages(['data' => 'A chamada comum só pode ser registrada hoje. Para dias anteriores, use Corrigir chamada.']);
         }
 
-        $counts = DB::connection('tenant')->transaction(function () use ($request, $school, $class, $validated, $date, $historical): array {
+        $counts = DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $validated, $date, $historical, $access): array {
             // A turma serializa chamadas concorrentes e a lista é rechecada no lock.
             SchoolClass::query()
                 ->where('school_id', $school->id)
                 ->where('status', 'active')
                 ->lockForUpdate()
                 ->findOrFail($class->id);
+            $permissions = $access->forClass($request->user(), $municipality, $school, $class, $date);
+            abort_unless($permissions['write'] && (! $historical || $permissions['director']), 403);
             $activeIds = $this->activeEnrollments($school, $class)
                 ->lockForUpdate()->pluck('student_id')->unique()->values()->all();
             $receivedIds = array_keys($validated['presencas']);
