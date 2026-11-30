@@ -65,3 +65,21 @@
 
 .historico-frequencia{white-space:normal;overflow-wrap:anywhere}
 .historico-frequencia small{display:block}
+
+.historico-retificar-form{display:flex;flex-direction:column;gap:12px}
+.historico-assinaturas strong,.historico-assinaturas span{display:block;overflow-wrap:anywhere}
+.historico-retificacao p{overflow-wrap:anywhere}
+.historico-verificacao>div:first-child{min-width:0;overflow-wrap:anywhere}
+@media print{
+    .pagina-historico-emitido .historico-modelo-v1>.folha-corpo{padding:0!important}
+    .pagina-historico-emitido .historico-modelo-v1{overflow:visible!important}
+    .pagina-historico-emitido .historico-verificacao,.pagina-historico-emitido .historico-assinaturas{break-inside:avoid;page-break-inside:avoid}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela{table-layout:fixed}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(1){width:7%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(2){width:23%;min-width:0}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(3){width:13%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(4){width:35%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(5){width:10%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(6){width:12%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela td,.pagina-historico-emitido .historico-modelo-v1 .historico-tabela th{overflow-wrap:anywhere!important}
+}

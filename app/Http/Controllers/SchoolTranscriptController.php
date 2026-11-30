@@ -6,6 +6,7 @@ use App\Academics\GradeAccess;
 use App\Academics\SchoolTranscriptBuilder;
 use App\Audit\AuditTrail;
 use App\Documents\TranscriptFingerprint;
+use App\Documents\TranscriptInstitution;
 use App\Documents\VerificationCode;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\School;
@@ -39,7 +40,7 @@ class SchoolTranscriptController extends Controller
         }
         $documents = IssuedDocument::query()->where('kind', 'school_transcript')
             ->where('student_id', $student->id)->where('school_id', $school->id)
-            ->orderByDesc('issued_at')->get();
+            ->with('successor')->orderByDesc('issued_at')->get();
 
         return response()->view('transcripts.index', [
             'municipality' => $municipality,
@@ -258,16 +259,41 @@ class SchoolTranscriptController extends Controller
 
     public function issue(
         Request $request, string $municipio, string $escola, string $aluno,
-        SchoolTranscriptBuilder $builder,
+        SchoolTranscriptBuilder $builder, ?string $documento = null,
     ): RedirectResponse {
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
         abort_unless($this->canWrite($request, $municipality->id, $school->id, true), 403);
-        $input = $request->validate(['observations' => ['nullable', 'string', 'max:2000']]);
+        $input = $request->validate([
+            'observations' => ['nullable', 'string', 'max:2000'],
+            'operation_id' => ['required', 'uuid'],
+            'reason' => $documento === null ? ['prohibited'] : ['required', 'string', 'min:10', 'max:500'],
+        ]);
+        $reason = $documento === null ? null : trim($input['reason']);
+        $input['operation_id'] = strtolower($input['operation_id']);
 
         $document = DB::connection('tenant')->transaction(function () use (
-            $request, $student, $school, $municipality, $builder, $input,
+            $request, $student, $school, $municipality, $builder, $input, $documento, $reason,
         ): IssuedDocument {
-            Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+            // Serializa reenvios inclusive quando a chave é usada fora do escopo.
+            DB::connection('tenant')->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['school_transcript:'.$input['operation_id']]);
+            $student = Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+            abort_unless($this->canWrite($request, $municipality->id, $school->id, true), 403);
+            $existing = IssuedDocument::query()->where('transcript_operation_id', $input['operation_id'])->first();
+            if ($existing !== null) {
+                abort_unless($existing->kind === 'school_transcript' && $existing->student_id === $student->id
+                    && $existing->school_id === $school->id && $existing->issued_by === $request->user()->id, 403);
+                if ($existing->previous_transcript_id !== $documento || $existing->transcript_revision_reason !== $reason
+                    || $existing->transcript_snapshot['observations'] !== trim((string) ($input['observations'] ?? ''))) {
+                    throw ValidationException::withMessages(['operation_id' => 'Esta chave de emissão já foi usada com outros dados. Reabra o formulário.']);
+                }
+
+                return $existing;
+            }
+            $previous = $documento === null ? null : IssuedDocument::query()->where('kind', 'school_transcript')
+                ->where('school_id', $school->id)->where('student_id', $student->id)->lockForUpdate()->findOrFail($documento);
+            if ($previous !== null && ($previous->revoked_at !== null || $previous->successor()->exists())) {
+                throw ValidationException::withMessages(['reason' => 'Via revogada ou já substituída. Consulte a versão vigente.']);
+            }
             $enrollment = $builder->latestEnrollment($student);
             if ($enrollment === null) {
                 throw ValidationException::withMessages(['observations' => 'Não foi possível identificar o último vínculo escolar. Resolva as pendências do percurso.']);
@@ -276,6 +302,7 @@ class SchoolTranscriptController extends Controller
                 && $this->canWrite($request, $municipality->id, $school->id, true), 403);
 
             $builder->lockSources($student);
+            $school = School::query()->whereKey($school->id)->sharedLock()->firstOrFail();
             $history = $builder->forStudent($student, $municipality);
             if ($history['warnings'] !== []) {
                 throw ValidationException::withMessages(['observations' => 'Resolva as pendências do percurso por ano antes de emitir o histórico definitivo.']);
@@ -297,6 +324,8 @@ class SchoolTranscriptController extends Controller
                     // O schema atual não registra INEP do aluno: nunca inventar.
                     'student_inep' => $student->inep_code ?? null,
                 ],
+                'institution' => TranscriptInstitution::capture($school, $municipality->slug),
+                'template_version' => TranscriptInstitution::TEMPLATE_VERSION,
                 'years' => $history['years'],
                 'in_progress' => $history['inProgress'],
                 'in_progress_rows' => $history['inProgressRows'],
@@ -327,20 +356,26 @@ class SchoolTranscriptController extends Controller
                     'snapshot_stage' => $builder->stage($enrollment)['label'],
                     'transcript_snapshot' => $snapshot,
                     'transcript_sha256' => $fingerprint,
+                    'transcript_version' => $previous === null ? 1 : $previous->versionNumber() + 1,
+                    'previous_transcript_id' => $previous?->id,
+                    'transcript_revision_reason' => $reason,
+                    'transcript_operation_id' => $input['operation_id'],
                 ]);
-                app(AuditTrail::class)->record('tenant', 'school_transcript.issued',
-                    IssuedDocument::class, $document->id, null,
-                    $document->only(['id', 'student_id', 'school_id', 'enrollment_id', 'issued_at', 'verification_code']));
+                app(AuditTrail::class)->record('tenant', $previous === null ? 'school_transcript.issued' : 'school_transcript.rectified',
+                    IssuedDocument::class, $document->id,
+                    $previous?->only(['id', 'transcript_version']),
+                    [...$document->only(['id', 'student_id', 'school_id', 'enrollment_id', 'issued_at', 'transcript_version', 'previous_transcript_id']),
+                        'reason_changed' => $previous !== null]);
 
                 return $document;
             }
 
             throw new RuntimeException('Não foi possível gerar código único para o histórico escolar.');
-        });
+        }, 3);
 
         return redirect()->route('school.students.transcripts.show', [
             ...$this->params($municipality->slug, $school->id, $student->id), 'documento' => $document->id,
-        ])->with('status', 'Histórico emitido com snapshot imutável e código de verificação.');
+        ])->with('status', $documento === null ? 'Histórico emitido com snapshot imutável e código de verificação.' : 'Retificação emitida; via anterior substituída.');
     }
 
     public function show(
@@ -352,12 +387,17 @@ class SchoolTranscriptController extends Controller
             ->where('school_id', $school->id)->where('student_id', $student->id)
             ->findOrFail($documento);
         $verificationUrl = route('documents.verify', ['codigo' => $document->verification_code]);
-        $qrSvg = $qr->svg($verificationUrl);
+        $qrSvg = str_replace('QR Code para verificar a declaração de matrícula', 'QR Code para verificar o histórico escolar', $qr->svg($verificationUrl));
         abort_unless(hash_equals($document->transcript_sha256, TranscriptFingerprint::fromSnapshot($document->transcript_snapshot)), 500);
-        $canRevoke = $this->canWrite($request, $municipality->id, $school->id, true);
+        abort_unless(! isset($document->transcript_snapshot['template_version'])
+            || $document->transcript_snapshot['template_version'] === TranscriptInstitution::TEMPLATE_VERSION, 500);
+        $document->load(['predecessor', 'successor']);
+        $canRevoke = $this->canWrite($request, $municipality->id, $school->id, true)
+            && $document->revoked_at === null && $document->successor === null;
+        $canRectify = $canRevoke && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id;
 
         return response()->view('transcripts.show', compact(
-            'municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg', 'canRevoke',
+            'municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg', 'canRevoke', 'canRectify',
         ))->header('Cache-Control', 'private, no-store');
     }
 
@@ -372,8 +412,8 @@ class SchoolTranscriptController extends Controller
             $document = IssuedDocument::query()->where('kind', 'school_transcript')
                 ->where('school_id', $school->id)->where('student_id', $student->id)
                 ->lockForUpdate()->findOrFail($documento);
-            if ($document->revoked_at !== null) {
-                throw ValidationException::withMessages(['reason' => 'Este histórico já foi revogado.']);
+            if ($document->revoked_at !== null || $document->successor()->exists()) {
+                throw ValidationException::withMessages(['reason' => 'Via revogada ou substituída não pode ser revogada novamente.']);
             }
             $document->forceFill([
                 'revoked_at' => now(), 'revoked_by' => $request->user()->id,
@@ -382,7 +422,7 @@ class SchoolTranscriptController extends Controller
             app(AuditTrail::class)->record('tenant', 'school_transcript.revoked',
                 IssuedDocument::class, $document->id,
                 ['revoked_at' => null],
-                $document->only(['id', 'revoked_at', 'revoked_by', 'revoke_reason']));
+                [...$document->only(['id', 'revoked_at', 'revoked_by']), 'reason_changed' => true]);
         });
 
         return redirect()->route('school.students.transcripts.show', [

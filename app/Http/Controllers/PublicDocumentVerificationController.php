@@ -31,6 +31,7 @@ final class PublicDocumentVerificationController extends Controller
     public function __invoke(Request $request, string $codigo): Response
     {
         $codigo = self::normalize($codigo);
+        $hash = $request->isMethod('POST') ? $request->input('hash') : null;
         $connections = config('tenancy.connections', []);
         $key = config('tenancy.deployed_db_key');
         // Sem a chave do município (notebook de teste), vale a única conexão configurada.
@@ -48,7 +49,7 @@ final class PublicDocumentVerificationController extends Controller
             return $this->notFound();
         }
 
-        $info = app(TenantContext::class)->runFor($municipality, function () use ($codigo): ?array {
+        $info = app(TenantContext::class)->runFor($municipality, function () use ($codigo, $hash): ?array {
             $document = IssuedDocument::query()->where('verification_code', $codigo)->first();
             if ($document === null) {
                 return null;
@@ -66,7 +67,14 @@ final class PublicDocumentVerificationController extends Controller
             if ($document->kind === 'school_transcript') {
                 return [
                     'kind' => 'school_transcript',
-                    'status' => $document->revoked_at === null ? 'Documento válido' : 'Documento revogado',
+                    'status' => match ($document->transcriptStatus()) {
+                        'Revogado' => 'Documento revogado',
+                        'Substituído' => 'Documento substituído',
+                        default => 'Documento válido',
+                    },
+                    'hash_matches' => $hash === null ? null : (is_string($hash)
+                        && preg_match('/\\A[0-9a-fA-F]{64}\\z/D', trim($hash)) === 1
+                        && hash_equals($document->transcript_sha256, strtolower(trim($hash)))),
                     'school' => $document->snapshot_school_name,
                     'issued' => $document->issued_at->format('d/m/Y'),
                 ];
@@ -91,7 +99,7 @@ final class PublicDocumentVerificationController extends Controller
             return $this->notFound();
         }
 
-        return response()->view('documents.verify', ['info' => $info])->header('X-Robots-Tag', 'noindex, nofollow')->header('Cache-Control', 'private, no-store');
+        return response()->view('documents.verify', ['info' => $info, 'codigo' => $codigo])->header('X-Robots-Tag', 'noindex, nofollow')->header('Cache-Control', 'private, no-store');
     }
 
     private function notFound(): Response
