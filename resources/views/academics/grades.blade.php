@@ -98,7 +98,7 @@
                     <table class="tabela notas-tabela">
                         <thead><tr>
                             <th scope="col">Aluno</th>
-                            <th scope="col">Nota / escala</th>
+                            <th scope="col">Nota consolidada / escala</th>
                             <th scope="col">Faltas no componente</th>
                         </tr></thead>
                         <tbody>
@@ -110,7 +110,11 @@
                                     $gradeValue = old('grades.'.$enrollment->id.'.grade', $entry?->grade === null ? '' : number_format((float) $entry->grade, $policy['decimals'], ',', ''));
                                 @endphp
                                 <tr>
-                                    <th scope="row">{{ $enrollment->student?->full_name }}</th>
+                                    <th scope="row">{{ $enrollment->student?->full_name }}
+                                        @if ($policy['instruments'] || $policy['parallel_recovery'] || $policy['final_recovery'] || $supplementalHistory[$enrollment->id])
+                                            <div><a href="{{ route('school.classes.supplemental.index', [...$params, 'matricula' => $enrollment->id, 'periodo' => $period->id, 'componente' => $component->id]) }}">Instrumentos e recuperação</a></div>
+                                        @endif
+                                    </th>
                                     <td>
                                         @if ($numeric)
                                         <label class="sr-only" for="nota-{{ $enrollment->id }}">Nota de {{ $enrollment->student?->full_name }}</label>

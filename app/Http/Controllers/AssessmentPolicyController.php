@@ -7,6 +7,7 @@ use App\Academics\AssessmentStage;
 use App\Academics\GradeAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AssessmentAttempt;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\GradeEntry;
@@ -60,6 +61,9 @@ final class AssessmentPolicyController extends Controller
             'rounding' => ['required', Rule::in(['none', 'tenth', 'half'])],
             'concepts_text' => ['nullable', 'string', 'max:1000'],
             'instruments' => ['required', 'boolean'],
+            'parallel_recovery' => ['sometimes', 'required', 'boolean'],
+            'final_recovery' => ['sometimes', 'required', 'boolean'],
+            'recovery_rule' => ['sometimes', 'required', Rule::in(['highest', 'average'])],
             'recalculate' => ['nullable', 'boolean'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
@@ -78,7 +82,14 @@ final class AssessmentPolicyController extends Controller
             'weights' => $data['formula'] === 'weighted' ? array_map('floatval', array_values($data['weights'] ?? [])) : [],
             'rounding' => $data['rounding'], 'concepts' => $data['form'] === 'concept' ? $concepts : [],
             'instruments' => (bool) $data['instruments'],
+            'parallel_recovery' => (bool) ($data['parallel_recovery'] ?? false),
+            'final_recovery' => (bool) ($data['final_recovery'] ?? false),
+            'recovery_rule' => $data['recovery_rule'] ?? 'highest',
         ];
+        if (! AssessmentCalculation::numeric($values)
+            && ($values['instruments'] || $values['parallel_recovery'] || $values['final_recovery'])) {
+            throw ValidationException::withMessages(['form' => 'Instrumentos e recuperação numéricos exigem avaliação numérica ou numérica com parecer.']);
+        }
         $group = $data['stage_group'];
 
         DB::connection('tenant')->transaction(function () use ($ano, $request, $access, $municipality, $calculation, $data, $group, $values): void {
@@ -119,12 +130,29 @@ final class AssessmentPolicyController extends Controller
                     || (float) $grade->grade !== round((float) $grade->grade, $values['decimals'])))) {
                 throw ValidationException::withMessages(['maximum' => 'As notas existentes não podem ser convertidas de escala, precisão ou forma automaticamente. Preserve os registros originais.']);
             }
+            $attempts = AssessmentAttempt::query()->whereIn('student_enrollment_id', $enrollments->pluck('id'))
+                ->where('stage_group', $group)->whereNotNull('grade')->get();
+            if ($attempts->isNotEmpty() && ($current['maximum'] !== $values['maximum'] || ! AssessmentCalculation::numeric($values)
+                || $attempts->contains(fn (AssessmentAttempt $attempt): bool => (float) $attempt->grade > $values['maximum']
+                    || (float) $attempt->grade !== round((float) $attempt->grade, $values['decimals'])))) {
+                throw ValidationException::withMessages(['maximum' => 'Preserve a escala e precisão das tentativas existentes.']);
+            }
             // Gabarito recalculado no servidor antes de ativar a nova versão.
             // Médias não são persistidas; boletim e resultado leem esta política.
             $recalculated = 0;
-            foreach ($grades->groupBy(fn (GradeEntry $grade): string => $grade->student_enrollment_id.'|'.$grade->curricular_component_id) as $entries) {
-                $calculation->mean($calculation->periodMarks($entries, $periods), $values, $periods->every(fn (AcademicPeriod $period): bool => $period->closed_at !== null));
-                $recalculated++;
+            foreach ($enrollments->groupBy('school_class_id') as $classId => $classEnrollments) {
+                $supplemental = $calculation->supplemental($classId, $classEnrollments->pluck('id'), $periods);
+                foreach ($classEnrollments as $enrollment) {
+                    $entries = $grades->where('student_enrollment_id', $enrollment->id);
+                    $studentAttempts = $supplemental['attempts']->get($enrollment->id, collect());
+                    $componentIds = $entries->pluck('curricular_component_id')->merge($studentAttempts->pluck('curricular_component_id'))->unique();
+                    foreach ($componentIds as $componentId) {
+                        $calculation->componentResult($entries->where('curricular_component_id', $componentId), $periods,
+                            [...$values, 'stage_group' => $group], $supplemental['instruments']->where('curricular_component_id', $componentId),
+                            $studentAttempts->where('curricular_component_id', $componentId), $periods->every(fn (AcademicPeriod $period): bool => $period->closed_at !== null));
+                        $recalculated++;
+                    }
+                }
             }
             $policy = AssessmentPolicy::query()->create([
                 'id' => Str::uuid()->toString(), 'school_year_id' => $year->id, 'stage_group' => $group,

@@ -38,6 +38,18 @@ class AssessmentCalculationTest extends TestCase
         $this->assertSame(0.0, $service->mean([1 => 0, 2 => null], $policy, true));
     }
 
+    public function test_recuperacao_preserva_ausencia_e_zero_e_aplica_as_duas_regras(): void
+    {
+        $service = new AssessmentCalculation;
+        $this->assertNull($service->substitute(null, 10.0, 'highest'));
+        $this->assertSame(0.0, $service->substitute(0.0, null, 'highest'));
+        $this->assertSame(7.0, $service->substitute(7.0, 3.0, 'highest'));
+        $this->assertSame(9.0, $service->substitute(7.0, 9.0, 'highest'));
+        $this->assertSame(5.0, $service->substitute(7.0, 3.0, 'average'));
+        $this->assertSame(8.0, $service->substitute(7.0, 9.0, 'average'));
+        $this->assertSame(4.0, $service->substitute(8.0, 0.0, 'average'));
+    }
+
     public function test_grupo_usa_apenas_codigos_inep_e_valida_nota_por_forma(): void
     {
         $entry = new StudentEnrollment(['inep_stage_code' => 19]);

@@ -7,6 +7,8 @@ use App\Academics\GradeAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AcademicYearParameter;
+use App\Models\Tenant\AssessmentAttempt;
+use App\Models\Tenant\AssessmentInstrument;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\ClassCouncil;
 use App\Models\Tenant\CurricularComponent;
@@ -150,6 +152,12 @@ class AcademicConfigController extends Controller
                 if ($changeType || $changedDates) {
                     throw ValidationException::withMessages(['periods' => 'Já existem conselhos vinculados. As datas e o formato dos períodos devem ser preservados.']);
                 }
+            }
+            if ((AssessmentInstrument::query()->whereIn('academic_period_id', $old->pluck('id'))->exists()
+                || AssessmentAttempt::query()->whereIn('academic_period_id', $old->pluck('id'))->exists())
+                && ($changeType || $old->contains(fn (AcademicPeriod $period): bool => $period->starts_on->toDateString() !== $data['periods'][$period->number]['starts_on']
+                    || $period->ends_on->toDateString() !== $data['periods'][$period->number]['ends_on']))) {
+                throw ValidationException::withMessages(['periods' => 'Há instrumentos ou recuperações vinculados. Preserve as datas e a quantidade de períodos.']);
             }
             if ($changeType && AssessmentPolicy::query()->where('school_year_id', $year->id)->where('formula', 'weighted')->exists()) {
                 throw ValidationException::withMessages(['kind' => 'Há versões com pesos por período. Preserve a quantidade de períodos deste ano.']);

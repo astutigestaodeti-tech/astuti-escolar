@@ -81,6 +81,17 @@ class ClassGradesController extends Controller
             $entry->id => $calculation->forEnrollment($policies, $classCode, $entry),
         ]);
 
+        $supplemental = $period === null || $component === null
+            ? ['instruments' => collect(), 'attempts' => collect()]
+            : $calculation->supplemental($class->id, $enrollments->pluck('id'), collect([$period]));
+        $supplementalHistory = $enrollments->mapWithKeys(function (StudentEnrollment $entry) use ($assessmentPolicies, $supplemental, $component): array {
+            $group = $assessmentPolicies[$entry->id]['stage_group'] ?? null;
+            $attempts = $supplemental['attempts']->get($entry->id, collect());
+
+            return [$entry->id => $attempts->where('curricular_component_id', $component?->id)->where('stage_group', $group)->isNotEmpty()
+                || $supplemental['instruments']->where('curricular_component_id', $component?->id)->where('stage_group', $group)->isNotEmpty()];
+        });
+
         $yearIsClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
         $permissions = app(LessonAccess::class)->forGrades($request->user(), $municipality, $school, $class);
         $isManagement = $permissions['director'];
@@ -110,6 +121,7 @@ class ClassGradesController extends Controller
             'enrollments' => $enrollments,
             'grades' => $grades,
             'assessmentPolicies' => $assessmentPolicies,
+            'supplementalHistory' => $supplementalHistory,
             'isManagement' => $isManagement,
             'canWrite' => $canWrite,
             'readOnlyReason' => $readOnlyReason,

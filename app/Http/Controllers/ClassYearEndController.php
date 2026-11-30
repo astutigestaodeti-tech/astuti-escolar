@@ -121,12 +121,13 @@ class ClassYearEndController extends Controller
                     ]);
                 }
 
-                $before = $existing?->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id']);
+                $before = $existing?->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash']);
                 $values = [
                     'suggested_result' => $suggestion, 'result' => $decision,
                     'override_reason' => $override,
                     'confirmed_by' => $request->user()->id, 'confirmed_at' => now(),
                     'assessment_policy_id' => $row['policy_id'],
+                    'assessment_input_hash' => $row['input_hash'],
                 ];
 
                 if ($existing === null) {
@@ -146,7 +147,7 @@ class ClassYearEndController extends Controller
                 app(AuditTrail::class)->record('tenant',
                     $before === null ? 'academic.final_result.confirmed' : 'academic.final_result.corrected',
                     StudentFinalResult::class, $record->id,
-                    $before, $record->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id']));
+                    $before, $record->only(['id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash']));
                 $changed++;
             }
 

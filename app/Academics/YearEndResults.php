@@ -53,7 +53,10 @@ class YearEndResults
             ->whereIn('student_enrollment_id', $ids)
             ->whereIn('academic_period_id', $periods->pluck('id'))
             ->get();
-        $usedComponentIds = $grades->pluck('curricular_component_id')->unique();
+        $calculation = app(AssessmentCalculation::class);
+        $supplemental = $calculation->supplemental($class->id, $ids, $periods);
+        $usedComponentIds = $grades->pluck('curricular_component_id')
+            ->merge($supplemental['attempts']->flatten(1)->pluck('curricular_component_id'))->unique();
 
         $components = CurricularComponent::query()
             ->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $usedComponentIds))
@@ -86,7 +89,6 @@ class YearEndResults
             ->where('school_class_id', $class->id)
             ->whereIn('student_enrollment_id', $ids)->get()->keyBy('student_enrollment_id');
 
-        $calculation = app(AssessmentCalculation::class);
         $policies = $calculation->policies($class->school_year_id);
         $classCode = AssessmentStage::classCode($class);
         $classPolicy = $calculation->forGroup($policies, AssessmentStage::group($classCode));
@@ -97,7 +99,7 @@ class YearEndResults
         $noRetention = app(Literacy::class)->noRetention($class);
 
         $records = $enrollments->map(function (StudentEnrollment $enrollment) use (
-            $byEnrollment, $components, $marks, $confirmed, $noRetention, $infant, $class, $calculation, $policies, $classCode, $periods, $final
+            $byEnrollment, $components, $marks, $confirmed, $noRetention, $infant, $class, $calculation, $policies, $classCode, $periods, $final, $supplemental
         ): array {
             $group = AssessmentStage::forEnrollment($classCode, $enrollment);
             $policy = $calculation->forGroup($policies, $group);
@@ -107,13 +109,16 @@ class YearEndResults
                 ? ($infant || (RenewalStage::isMulti($class) && in_array($enrollment->inep_stage_code, [1, 2], true)))
                 : $group === 'infant';
             $entries = $byEnrollment->get($enrollment->id, collect())->groupBy('curricular_component_id');
+            $studentAttempts = $supplemental['attempts']->get($enrollment->id, collect());
             $averages = [];
             $below = [];
             $pending = [];
 
             foreach ($infantEntry ? collect() : $components as $component) {
-                $values = $calculation->periodMarks($entries->get($component->id, collect()), $periods);
-                $average = $calculation->mean($values, $policy, $final);
+                $computed = $calculation->componentResult($entries->get($component->id, collect()), $periods, $policy,
+                    $supplemental['instruments']->where('curricular_component_id', $component->id),
+                    $studentAttempts->where('curricular_component_id', $component->id), $final);
+                $average = $computed['mean'];
                 $averages[$component->id] = $average;
 
                 if ($average !== null && $average < $minGrade) {
@@ -164,12 +169,14 @@ class YearEndResults
 
             $record = $confirmed->get($enrollment->id);
             $policyId = $policy['compatible'] ? null : $policy['id'];
+            $inputHash = $calculation->inputHash($byEnrollment->get($enrollment->id, collect()), $supplemental['instruments'], $studentAttempts, $policy);
 
             return [
                 'enrollment' => $enrollment,
                 'policy' => $policy,
                 'policy_id' => $policyId,
-                'needsReview' => $record !== null && $record->assessment_policy_id !== $policyId,
+                'input_hash' => $inputHash,
+                'needsReview' => $record !== null && ($record->assessment_policy_id !== $policyId || $record->assessment_input_hash !== $inputHash),
                 'infant' => $infantEntry,
                 'averages' => $averages,
                 'frequency' => $frequency,

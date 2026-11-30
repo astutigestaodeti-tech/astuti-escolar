@@ -26,37 +26,36 @@ class ReportCard
             ->whereIn('academic_period_id', $periods->pluck('id'))
             ->get();
 
-        $componentIds = $entries->pluck('curricular_component_id')->unique();
+        $calculation = app(AssessmentCalculation::class);
+        $supplemental = $calculation->supplemental($enrollment->school_class_id, collect([$enrollment->id]), $periods);
+        $attempts = $supplemental['attempts']->get($enrollment->id, collect());
+        $componentIds = $entries->pluck('curricular_component_id')->merge($attempts->pluck('curricular_component_id'))->unique();
         $components = CurricularComponent::query()
             ->where(function ($query) use ($componentIds): void {
                 $query->where('active', true)->orWhereIn('id', $componentIds);
             })
             ->orderBy('display_order')->orderBy('name')->get();
 
-        $gradeMap = $entries->keyBy(fn (GradeEntry $entry): string => $entry->curricular_component_id.'|'.$entry->academic_period_id);
-        $calculation = app(AssessmentCalculation::class);
+        $gradeMap = $entries->groupBy('curricular_component_id');
         $classCode = $enrollment->schoolClass === null ? null : AssessmentStage::classCode($enrollment->schoolClass);
         $policy = $calculation->forEnrollment($calculation->policies($year->id), $classCode, $enrollment);
         $minimum = $policy['minimum'];
         $final = $periods->isNotEmpty() && $periods->every(fn (AcademicPeriod $period): bool => $period->closed_at !== null);
 
-        $rows = $components->map(function (CurricularComponent $component) use ($periods, $gradeMap, $minimum, $policy, $final, $calculation): array {
+        $rows = $components->map(function (CurricularComponent $component) use ($periods, $gradeMap, $minimum, $policy, $final, $calculation, $supplemental, $attempts): array {
+            $calculated = $calculation->componentResult($gradeMap->get($component->id, collect()), $periods, $policy,
+                $supplemental['instruments']->where('curricular_component_id', $component->id), $attempts->where('curricular_component_id', $component->id), $final);
             $marks = [];
-            $values = [];
-
             foreach ($periods as $period) {
-                $entry = $gradeMap->get($component->id.'|'.$period->id);
-                $mark = $entry?->grade === null ? null : (float) $entry->grade;
-                $marks[$period->id] = $mark;
-                $values[$period->number] = $mark;
+                $marks[$period->id] = $calculated['marks'][$period->number];
             }
-
-            $mean = $calculation->mean($values, $policy, $final);
+            $mean = $calculated['mean'];
 
             return [
                 'component' => $component,
                 'marks' => $marks,
                 'mean' => $mean,
+                'calculation' => $calculated,
                 'below' => $mean !== null && $mean < $minimum,
                 'status' => $mean === null ? 'Sem lançamento' : (
                     $mean < $minimum ? 'Abaixo da média' : 'Em acompanhamento'

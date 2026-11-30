@@ -68,6 +68,7 @@ use App\Http\Controllers\StudentRegistrationPrintController;
 use App\Http\Controllers\StudentReportCardController;
 use App\Http\Controllers\StudentsCensusController;
 use App\Http\Controllers\StudentSpecialEducationController;
+use App\Http\Controllers\SupplementalAssessmentController;
 use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
 use App\Http\Controllers\WaitlistController;
@@ -321,6 +322,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('turma')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.classes.grades.correct');
+    Route::get('/escolas/{escola}/turmas/{turma}/notas/complementares', [SupplementalAssessmentController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.supplemental.index');
+    Route::post('/escolas/{escola}/turmas/{turma}/notas/complementares', [SupplementalAssessmentController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.supplemental.store');
     // Fechamento final, sempre com confirmação humana da escola.
     Route::get('/escolas/{escola}/turmas/{turma}/renovacao', [EnrollmentRenewalController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.renewal.index');
