@@ -20,6 +20,7 @@
         <div class="folha-corpo">
             @if($summary)
                 <p>Faltas não justificadas no ano letivo: <strong>{{ $summary['absences'] }}</strong>. Faltas justificadas: {{ $summary['justified'] }}. Sequência atual: {{ $summary['streak'] }}. Frequência mensal: {{ $summary['monthly'] === null ? 'Sem chamada' : number_format($summary['monthly'], 2, ',', '.').'%' }}.</p>
+                @include('active-search.alert-layers', ['summary' => $summary])
             @endif
             <p>Situação: <strong>{{ $case ? $statuses[$case->status] : 'Sem caso aberto' }}</strong>@if($case) | Abertura: {{ $case->opened_at->format('d/m/Y') }}@endif.</p>
             <form method="POST" action="{{ route('school.active-search.save', $params) }}" class="busca-ativa-form">

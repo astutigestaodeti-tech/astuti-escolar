@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Academics\GradeAccess;
 use App\Attendance\ActiveSearchAlerts;
+use App\Attendance\AttendanceAlertPolicy;
+use App\Attendance\AttendanceConferenceAccess;
 use App\Audit\AuditTrail;
 use App\Documents\VerificationCode;
 use App\Models\Tenant\ActiveSearchCase;
@@ -39,7 +41,9 @@ class ActiveSearchController extends Controller
         $settings = $year ? $this->alerts->parameters($year) : null;
         $cases = $year ? ActiveSearchCase::query()->where('school_year_id', $year->id)->get() : collect();
         $schools = School::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']);
-        $rows = $schools->map(function (School $school) use ($cases): array {
+        $versions = $year ? app(AttendanceAlertPolicy::class)->versions($year, $settings) : collect();
+        $rows = $schools->map(function (School $school) use ($cases, $year): array {
+            $alerts = $year ? collect($this->alerts->summaries($school, $year, $this->alerts->enrollments($school, $year, summaryOnly: true), today())) : collect();
             $items = $cases->where('school_id', $school->id);
             $returned = $items->filter(fn (ActiveSearchCase $item): bool => $item->returned_at !== null);
             $monthReturns = $returned->filter(fn (ActiveSearchCase $item): bool => $item->returned_at->isSameMonth(today()));
@@ -47,6 +51,9 @@ class ActiveSearchController extends Controller
 
             return [
                 'school' => $school,
+                'pedagogical' => $alerts->where('pedagogical_alert', true)->count(),
+                'annual_risk' => $alerts->where('annual_risk', true)->count(),
+                'legal' => $alerts->where('legal_trigger', true)->count(),
                 'open' => $items->whereIn('status', ['open', 'referred'])->count(),
                 'returns' => $monthReturns->count(),
                 'average' => $average === null ? null : round($average, 1),
@@ -56,7 +63,7 @@ class ActiveSearchController extends Controller
         $returned = $cases->filter(fn (ActiveSearchCase $item): bool => $item->returned_at !== null);
         $networkAverage = $returned->avg(fn (ActiveSearchCase $item): float => $item->opened_at->diffInDays($item->returned_at));
 
-        return response()->view('active-search.network', compact('municipality', 'years', 'year', 'settings', 'rows', 'networkAverage'))
+        return response()->view('active-search.network', compact('municipality', 'years', 'year', 'settings', 'versions', 'rows', 'networkAverage'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -68,8 +75,17 @@ class ActiveSearchController extends Controller
             'ano_id' => ['required', 'uuid'],
             'dias' => ['required', 'integer', 'between:1,30'],
             'frequencia' => ['required', 'integer', 'between:1,100'],
+            'modalidade' => ['nullable', Rule::in(array_keys(AttendanceAlertPolicy::MODALITIES))],
+            'percentual_legal' => ['required_with:modalidade', 'integer', 'between:1,30'],
+            'minimo_eja' => ['required_if:modalidade,eja', 'nullable', 'integer', 'between:1,100'],
         ]);
         $year = SchoolYear::query()->findOrFail($input['ano_id']);
+        if (isset($input['modalidade'])) {
+            app(AttendanceAlertPolicy::class)->append($year, $input['modalidade'], $input, (string) $request->user()->id);
+
+            return redirect()->route('active-search.network', ['municipio' => $municipality->slug, 'ano' => $year->year])
+                ->with('status', 'Nova versão dos parâmetros registrada.');
+        }
 
         DB::connection('tenant')->transaction(function () use ($year, $input, $request): void {
             SchoolYear::query()->whereKey($year->id)->lockForUpdate()->firstOrFail();
@@ -79,6 +95,13 @@ class ActiveSearchController extends Controller
             $record->fill(['consecutive_days' => $input['dias'], 'monthly_percentage' => $input['frequencia'], 'updated_by' => $request->user()->id])->save();
             app(AuditTrail::class)->record('tenant', 'active_search.parameters.saved', ActiveSearchParameter::class,
                 $record->id, $before, $record->only(['school_year_id', 'consecutive_days', 'monthly_percentage', 'updated_by']));
+            // Clientes anteriores continuam atualizando a triagem geral, mas cada
+            // modalidade recebe uma nova versão sem alterar o gatilho legal vigente.
+            $policy = app(AttendanceAlertPolicy::class);
+            foreach ($policy->versions($year, ['days' => $input['dias'], 'percentage' => $input['frequencia']]) as $modality => $version) {
+                $policy->append($year, $modality, [...$input, 'percentual_legal' => $version['legal_percentage'],
+                    'minimo_eja' => $version['eja_minimum']], (string) $request->user()->id);
+            }
         });
 
         return redirect()->route('active-search.network', ['municipio' => $municipality->slug, 'ano' => $year->year])
@@ -87,24 +110,27 @@ class ActiveSearchController extends Controller
 
     public function school(Request $request, string $municipio, string $escola): Response
     {
-        [$municipality, $school] = $this->managedSchool($request, $escola);
+        $municipality = $request->attributes->get('astuti.municipality');
+        $school = School::query()->where('status', 'active')->findOrFail($escola);
+        $canManageCases = Gate::allows('manageStudents', [$school, $municipality]);
+        abort_unless($canManageCases || app(AttendanceConferenceAccess::class)->school($request->user(), $municipality, $school), 403);
         $years = SchoolYear::query()->orderByDesc('year')->get();
         $year = $this->selectedYear($request, $years);
         $settings = $year ? $this->alerts->parameters($year) : null;
         $enrollments = $year ? $this->alerts->enrollments($school, $year) : collect();
         $summaries = $year ? $this->alerts->summaries($school, $year, $enrollments, today()) : [];
-        $cases = $year ? ActiveSearchCase::query()->where('school_id', $school->id)
+        $cases = $year && $canManageCases ? ActiveSearchCase::query()->where('school_id', $school->id)
             ->where('school_year_id', $year->id)->get()->keyBy('enrollment_id') : collect();
-        $alerted = $enrollments->filter(fn ($entry): bool => $summaries[$entry->id]['alert'] ?? false);
-        $withoutContact = $request->boolean('sem_contato');
-        if ($withoutContact) {
+        $alerted = $enrollments->filter(fn ($entry): bool => $summaries[$entry->id]['requires_review'] ?? false);
+        $withoutContact = $canManageCases && $request->boolean('sem_contato');
+        if ($withoutContact && $canManageCases) {
             $contacted = ActiveSearchContact::query()->whereIn('active_search_case_id', $cases->pluck('id'))->pluck('active_search_case_id')->flip();
-            $alerted = $alerted->filter(fn ($entry): bool => ! $contacted->has($cases->get($entry->id)?->id ?? ''));
+            $alerted = $alerted->filter(fn ($entry): bool => ($summaries[$entry->id]['legal_trigger'] ?? false) || ($summaries[$entry->id]['legal_review'] ?? false) || ! $contacted->has($cases->get($entry->id)?->id ?? ''));
         }
         $caseEnrollments = StudentEnrollment::query()->where('school_id', $school->id)
             ->whereIn('id', $cases->keys())->with(['student', 'schoolClass'])->get()->keyBy('id');
 
-        return response()->view('active-search.school', compact('municipality', 'school', 'years', 'year', 'settings', 'summaries', 'alerted', 'cases', 'caseEnrollments', 'withoutContact'))
+        return response()->view('active-search.school', compact('municipality', 'school', 'years', 'year', 'settings', 'summaries', 'alerted', 'cases', 'caseEnrollments', 'withoutContact', 'canManageCases'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -115,12 +141,12 @@ class ActiveSearchController extends Controller
         $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->with('schoolYear')->findOrFail($turma);
         $access = app(GradeAccess::class);
         abort_unless($access->isManagement($request->user(), $municipality, $school)
-            || $access->isAssignedTeacher($request->user(), $municipality, $school, $class), 403);
+            || app(AttendanceConferenceAccess::class)->nominal($request->user(), $municipality, $school, $class), 403);
         $year = $class->schoolYear;
         $settings = $this->alerts->parameters($year);
         $enrollments = $this->alerts->enrollments($school, $year, $class->id);
         $summaries = $this->alerts->summaries($school, $year, $enrollments, today());
-        $alerted = $enrollments->filter(fn ($entry): bool => $summaries[$entry->id]['alert'] ?? false);
+        $alerted = $enrollments->filter(fn ($entry): bool => $summaries[$entry->id]['requires_review'] ?? false);
 
         return response()->view('active-search.class', compact('municipality', 'school', 'class', 'settings', 'summaries', 'alerted'))
             ->header('Cache-Control', 'no-store, private');
@@ -228,6 +254,8 @@ class ActiveSearchController extends Controller
             if ($summary === null || $summary['absences'] + $summary['justified'] === 0) {
                 throw ValidationException::withMessages(['confirmar' => 'Não existem faltas registradas no período para fundamentar o documento.']);
             }
+            // O documento legado mantém seu contrato; as novas camadas são apenas lista para revisão.
+            $summary = array_intersect_key($summary, array_flip(['streak', 'absences', 'justified', 'monthly', 'month', 'alert']));
             $code = null;
             for ($attempt = 0; $attempt < 12; $attempt++) {
                 $candidate = VerificationCode::generate();

@@ -20,27 +20,36 @@
     </section>
     @if($year)
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>Parâmetros dos alertas</h2><p>Uma sequência de faltas não justificadas ou frequência mensal abaixo do limite gera alerta.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Parâmetros dos alertas por modalidade</h2><p>Versões por ano letivo; a norma municipal pode antecipar o gatilho legal, nunca ultrapassar 30% da tolerância anual.</p></div></div>
             <div class="folha-corpo">
-                <form method="POST" action="{{ route('active-search.parameters', $params) }}" class="busca-ativa-form">
-                    @csrf
-                    <input type="hidden" name="ano_id" value="{{ $year->id }}">
-                    <label>Dias letivos consecutivos <input class="entrada" type="number" name="dias" min="1" max="30" value="{{ old('dias', $settings['days']) }}" required></label>
-                    <label>Frequência mensal mínima (%) <input class="entrada" type="number" name="frequencia" min="1" max="100" value="{{ old('frequencia', $settings['percentage']) }}" required></label>
-                    <button type="submit" class="botao">Salvar parâmetros</button>
-                </form>
-                <p class="texto-ajuda">O padrão é 5 dias letivos consecutivos e 75%. O alerta não é uma declaração de abandono e não aciona automaticamente o Conselho Tutelar.</p>
+                @foreach(\App\Attendance\AttendanceAlertPolicy::MODALITIES as $modality => $label)
+                    @php($policy = $versions->get($modality))
+                    <h3>{{ $label }} - {{ $policy['version'] ? 'Versão '.$policy['version'] : 'Parâmetros anteriores / padrão' }}</h3>
+                    <form method="POST" action="{{ route('active-search.parameters', $params) }}" class="busca-ativa-form">
+                        @csrf
+                        <input type="hidden" name="ano_id" value="{{ $year->id }}">
+                        <input type="hidden" name="modalidade" value="{{ $modality }}">
+                        <label>Dias letivos consecutivos <input class="entrada" type="number" name="dias" min="1" max="30" value="{{ $policy['days'] }}" required></label>
+                        <label>Frequência mensal mínima (%) <input class="entrada" type="number" name="frequencia" min="1" max="100" value="{{ $policy['percentage'] }}" required></label>
+                        <label>Gatilho (% da tolerância) <input class="entrada" type="number" name="percentual_legal" min="1" max="30" value="{{ $policy['legal_percentage'] }}" required></label>
+                        @if($modality === 'eja')
+                            <label>Mínimo anual EJA (%) <input class="entrada" type="number" name="minimo_eja" min="1" max="100" value="{{ $policy['eja_minimum'] }}" required></label>
+                        @endif
+                        <button type="submit" class="botao">Salvar parâmetros</button>
+                    </form>
+                @endforeach
+                <p class="texto-ajuda">Alerta pedagógico: sequência de F ou frequência mensal abaixo do limite. Risco anual: frequência registrada e projeção com dias letivos restantes. Gatilho legal: F + J acima do limite, independentemente de caso de busca ativa. Nenhuma comunicação automática.</p>
             </div>
         </section>
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>Casos por escola</h2><p>Retornos no mês corrente e média de dias corridos desde a abertura até o primeiro retorno informado.</p></div></div>
             <div class="rolagem busca-ativa-rolagem"><table class="tabela busca-ativa-tabela">
-                <thead><tr><th scope="col">Escola</th><th scope="col">Casos em acompanhamento</th><th scope="col">Retornos no mês</th><th scope="col">Tempo médio até o retorno</th></tr></thead>
+                <thead><tr><th scope="col">Escola</th><th scope="col">Alerta pedagógico</th><th scope="col">Risco de não atingir o mínimo anual</th><th scope="col">Gatilho legal</th><th scope="col">Casos em acompanhamento</th><th scope="col">Retornos no mês</th><th scope="col">Tempo médio até o retorno</th></tr></thead>
                 <tbody>
                 @foreach($rows as $row)
-                    <tr><th scope="row"><a href="{{ route('school.active-search.index', [...$params, 'escola' => $row['school']->id, 'ano' => $year->year]) }}">{{ $row['school']->name }}</a></th><td>{{ $row['open'] }}</td><td>{{ $row['returns'] }}</td><td>{{ $row['average'] === null ? 'Sem retorno' : number_format($row['average'], 1, ',', '.').' dias' }}</td></tr>
+                    <tr><th scope="row"><a href="{{ route('school.active-search.index', [...$params, 'escola' => $row['school']->id, 'ano' => $year->year]) }}">{{ $row['school']->name }}</a></th><td>{{ $row['pedagogical'] }}</td><td>{{ $row['annual_risk'] }}</td><td>{{ $row['legal'] }}</td><td>{{ $row['open'] }}</td><td>{{ $row['returns'] }}</td><td>{{ $row['average'] === null ? 'Sem retorno' : number_format($row['average'], 1, ',', '.').' dias' }}</td></tr>
                 @endforeach
-                <tr><th scope="row">Total</th><td>{{ $rows->sum('open') }}</td><td>{{ $rows->sum('returns') }}</td><td>{{ $networkAverage === null ? 'Sem retorno' : number_format($networkAverage, 1, ',', '.').' dias' }}</td></tr>
+                <tr><th scope="row">Total</th><td>{{ $rows->sum('pedagogical') }}</td><td>{{ $rows->sum('annual_risk') }}</td><td>{{ $rows->sum('legal') }}</td><td>{{ $rows->sum('open') }}</td><td>{{ $rows->sum('returns') }}</td><td>{{ $networkAverage === null ? 'Sem retorno' : number_format($networkAverage, 1, ',', '.').' dias' }}</td></tr>
                 </tbody>
             </table></div>
             <div class="folha-corpo"><p class="texto-ajuda">Casos em acompanhamento incluem os abertos e encaminhados. O painel não exibe nomes ou motivos familiares.</p></div>

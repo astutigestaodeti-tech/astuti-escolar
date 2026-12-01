@@ -24,7 +24,8 @@
         <x-icon name="escudo" />
         <div>
             <strong>Uso restrito à equipe de gestão escolar</strong>
-            <p>Use estas informações somente para apoio à frequência. Faltas justificadas aparecem separadas e não reduzem os percentuais desta triagem, que não substituem o registro oficial de frequência.</p>
+            <p>Triagem pedagógica auxiliar (critérios anteriores). Faltas justificadas aparecem separadas e não reduzem os percentuais desta triagem, que não substituem o registro oficial de frequência.</p>
+            <p><a href="{{ route('school.active-search.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $year?->year]) }}">Consultar alerta pedagógico, risco anual e gatilho legal na busca ativa</a>.</p>
         </div>
     </div>
 

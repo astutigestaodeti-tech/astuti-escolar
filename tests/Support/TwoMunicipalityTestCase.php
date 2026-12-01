@@ -163,6 +163,9 @@ abstract class TwoMunicipalityTestCase extends TestCase
                 // Marcas e revisões de justificativa têm FKs em ambas as
                 // direções. Limpeza atômica somente nestas bases *_test, sem
                 // CASCADE, sem desativar FKs ou gatilhos de imutabilidade.
+                if (Schema::connection('tenant')->hasTable('attendance_alert_policies')) {
+                    DB::connection('tenant')->statement('TRUNCATE TABLE attendance_alert_policies');
+                }
                 if (Schema::connection('tenant')->hasTable('absence_justification_effects')) {
                     DB::connection('tenant')->statement('TRUNCATE TABLE absence_justification_effects, attendance_marks, absence_justification_revisions, absence_justifications');
                 }
