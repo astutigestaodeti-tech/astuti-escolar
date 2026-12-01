@@ -32,7 +32,7 @@ class SchoolTranscriptController extends Controller
         $latest = $builder->latestEnrollment($student);
         $lastSchool = $latest?->school_id === $school->id;
         $municipal = app(GradeAccess::class)->isMunicipalManager($request->user(), $municipality);
-        $data = $builder->forStudent($student, $municipality, $lastSchool || $municipal ? null : $school->id);
+        $data = $builder->forStudent($student, $municipality, $lastSchool || $municipal ? null : $school->id, $request->user(), $school);
         if ($latest === null) {
             $year = $builder->latestYear($student);
             $key = $municipal || in_array($year, array_column($data['previewYears'], 'year'), true) ? $year : 'Percurso';
@@ -303,7 +303,7 @@ class SchoolTranscriptController extends Controller
 
             $builder->lockSources($student);
             $school = School::query()->whereKey($school->id)->sharedLock()->firstOrFail();
-            $history = $builder->forStudent($student, $municipality);
+            $history = $builder->forStudent($student, $municipality, null, $request->user(), $school);
             if ($history['warnings'] !== []) {
                 throw ValidationException::withMessages(['observations' => 'Resolva as pendências do percurso por ano antes de emitir o histórico definitivo.']);
             }

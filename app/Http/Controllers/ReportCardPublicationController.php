@@ -52,7 +52,7 @@ final class ReportCardPublicationController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
         DB::connection('tenant')->transaction(function () use ($request, $escola, $turma, $report, $content, $access, $data): void {
-            [, $school, $class] = $this->scope($request, $escola, $turma);
+            [$municipality, $school, $class] = $this->scope($request, $escola, $turma);
             // Mesmo ordenamento dos lançamentos. Lock exclusivo do ano
             // também estabiliza notas de outras turmas da cadeia de origem.
             SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
@@ -88,7 +88,7 @@ final class ReportCardPublicationController extends Controller
             ]);
             foreach ($entries as $entry) {
                 $publication->snapshots()->create(['id' => Str::uuid()->toString(), 'student_enrollment_id' => $entry->id,
-                    'content' => $content->capture($school, $entry, $period, $report)]);
+                    'content' => $content->capture($school, $entry, $period, $report, $request->user(), $municipality)]);
             }
             $publication->forceFill(['sealed_at' => now()])->save();
             app(AuditTrail::class)->record('tenant', 'academic.report_card.published', ReportCardPublication::class,

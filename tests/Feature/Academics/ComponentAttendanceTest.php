@@ -3,14 +3,24 @@
 namespace Tests\Feature\Academics;
 
 use App\Academics\ComponentAttendance;
+use App\Academics\ReportCard;
+use App\Academics\ReportCardContent;
+use App\Academics\YearEndResults;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AttendanceMark;
+use App\Models\Tenant\AttendanceOperation;
+use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassTeacherAssignment;
+use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\CurriculumMatrix;
 use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\GradeEntry;
+use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\LessonConfirmation;
 use App\Models\Tenant\LessonRecord;
+use App\Models\Tenant\ReportCardPublication;
+use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
@@ -18,8 +28,10 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
+use App\Models\Tenant\StudentFinalResult;
 use App\Models\Tenant\WeeklyLessonSchedule;
 use App\Models\User;
+use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -260,6 +272,144 @@ class ComponentAttendanceTest extends TwoMunicipalityTestCase
             $data = $this->calculate($actor, $entry);
             $this->assertNull($data['percentage']);
             $this->assertSame(['untracked_class_change'], $data['pending_reasons']);
+        });
+    }
+
+    public function test_a17_a20_boletim_destino_contribuicao_numerica_snapshot_e_offline(): void
+    {
+        $director = $this->actor('school_director', [self::ESCOLA_A2]);
+        $secret = app(Totp::class)->generateSecret();
+        $director->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at($secret, now()->getTimestamp())])->assertRedirect();
+
+        [$studentId, $originId, $destinationId, $oldContent, $inputHash] = $this->tenant(function () use ($director): array {
+            [$origin, $destination] = $this->transfer();
+            $destination->update(['status' => 'active', 'ended_at' => null]);
+            $period = AcademicPeriod::query()->findOrFail($this->ids['period']);
+            $period->update(['ends_on' => $this->day(11)]);
+            $school = School::query()->findOrFail(self::ESCOLA_A2);
+            $service = app(ComponentAttendance::class);
+            $map = [$this->ids['component'] => 'Matemática'];
+            $projection = $service->forDocument($director, $this->municipioA, $school, $destination, collect([$period]), $map);
+            $value = $projection[$this->ids['component']];
+            $this->assertEquals(85, $value['percentage']);
+            $this->assertSame(20, $value['given']);
+            $this->assertSame(3, $value['absences']);
+            $this->assertSame(['name', 'source', 'version', 'state', 'given', 'absences', 'percentage'], array_keys($value));
+            $this->assertStringNotContainsString($origin->id, json_encode($projection));
+            try {
+                $service->forPath($director, $this->municipioA, $destination->id, $this->ids['component'], $period->id);
+                $this->fail('Consulta nominal da origem indevidamente permitida.');
+            } catch (HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+
+            $period->forceFill(['closed_at' => now(), 'closed_by' => $director->id, 'close_reason' => 'Fechamento fictício para boletim.'])->save();
+            // Simula uma publicação anterior à introdução do complemento.
+            $old = app(ReportCardContent::class)->capture($school, $destination, $period, app(ReportCard::class));
+            $publication = ReportCardPublication::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $destination->school_class_id, 'academic_period_id' => $period->id,
+                'version' => 1, 'published_by' => $director->id, 'published_at' => now(),
+            ]);
+            $publication->snapshots()->create(['id' => Str::uuid()->toString(), 'student_enrollment_id' => $destination->id, 'content' => $old]);
+            $publication->forceFill(['sealed_at' => now()])->save();
+            $hash = app(YearEndResults::class)->forClass($destination->schoolClass)['records']->firstWhere('enrollment.id', $destination->id)['input_hash'];
+            AttendanceOperation::query()->create([
+                'operation_id' => Str::uuid()->toString(), 'school_class_id' => $destination->school_class_id,
+                'attendance_date' => $this->day(8), 'user_id' => $director->id, 'status' => 'review',
+                'known_version' => 0, 'declared_at' => now(), 'received_at' => now(), 'result_code' => 'conflict',
+                'http_status' => 409, 'review_marks' => [$destination->student_id => ['status' => 'absent']],
+            ]);
+
+            return [$destination->student_id, $origin->id, $destination->id, $old, $hash];
+        });
+        $schoolUrl = '/m/municipio-a/escolas/'.self::ESCOLA_A2;
+        $url = $schoolUrl.'/alunos/'.$studentId.'/boletim?periodo='.$this->ids['period'];
+        $publish = $schoolUrl.'/turmas/'.$this->ids['classes']['destination'].'/publicacoes-boletim';
+        $this->get($url.'&versao=1')->assertOk()->assertDontSee('Frequência complementar');
+        $this->get($url.'&previa=1')->assertOk()->assertSee('Frequência complementar')->assertSee('85,0%')->assertSee('Não informado');
+        $this->post($publish, ['periodo' => $this->ids['period'], 'version' => 1, 'reason' => 'Nova versão fictícia com complemento.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($url.'&versao=2')->assertOk()->assertSee('85,0%')->assertSee('Frequência complementar');
+        $this->tenant(function () use ($destinationId, $originId, $oldContent, $inputHash): void {
+            $versions = ReportCardPublication::query()->orderBy('version')->get();
+            $old = $versions[0]->snapshots()->sole()->content;
+            $new = $versions[1]->snapshots()->sole()->content;
+            $this->assertEquals($oldContent, $old);
+            $this->assertArrayNotHasKey('component_frequency', $old);
+            $this->assertEquals(85, $new['component_frequency'][$this->ids['component']]['percentage']);
+            $this->assertSame('complete', $new['component_frequency'][$this->ids['component']]['state']);
+            $this->assertStringNotContainsString($originId, json_encode($new['component_frequency']));
+            $this->assertSame($old['frequency'], $new['frequency']);
+            $entry = StudentEnrollment::query()->findOrFail($destinationId);
+            $this->assertSame($inputHash, app(YearEndResults::class)->forClass($entry->schoolClass)['records']->firstWhere('enrollment.id', $entry->id)['input_hash']);
+        });
+        // Reenvio da mesma versão não cria uma publicação adicional.
+        $this->post($publish, ['periodo' => $this->ids['period'], 'version' => 1, 'reason' => 'Nova versão fictícia com complemento.'])->assertSessionHasErrors('version');
+        $this->tenant(fn () => $this->assertSame(2, ReportCardPublication::query()->count()));
+    }
+
+    public function test_a17_historico_destino_consolida_sem_expor_segmentos_na_frequencia(): void
+    {
+        $director = $this->actor('school_director', [self::ESCOLA_A2]);
+        $previousDirector = $this->actor('school_director', [self::ESCOLA_A1]);
+        $secret = app(Totp::class)->generateSecret();
+        $director->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at($secret, now()->getTimestamp())])->assertRedirect();
+        [$studentId, $originId] = $this->tenant(function () use ($director, $previousDirector): array {
+            [$origin, $destination] = $this->transfer();
+            $period = AcademicPeriod::query()->findOrFail($this->ids['period']);
+            $service = app(ComponentAttendance::class);
+            $map = [$this->ids['component'] => 'Matemática'];
+            $school = School::query()->findOrFail(self::ESCOLA_A2);
+            $value = $service->forDocument($director, $this->municipioA, $school, $destination, collect([$period]), $map, true)[$this->ids['component']];
+            $this->assertEquals(85, $value['percentage']);
+            $previous = $service->forDocument($previousDirector, $this->municipioA, School::query()->findOrFail(self::ESCOLA_A1), $origin, collect([$period]), $map, true);
+            $this->assertSame('pending', $previous[$this->ids['component']]['state']);
+            $this->assertNull($previous[$this->ids['component']]['given']);
+            foreach ([$origin, $destination] as $entry) {
+                GradeEntry::query()->where('student_enrollment_id', $entry->id)->update(['grade' => 8]);
+                $session = AttendanceSession::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $entry->school_class_id,
+                    'attendance_date' => $entry->started_at->toDateString(), 'recorded_at' => now(), 'recorded_by' => $director->id,
+                ]);
+                AttendanceMark::query()->create([
+                    'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id,
+                    'student_id' => $entry->student_id, 'status' => 'present',
+                ]);
+            }
+            AcademicPeriod::query()->where('school_year_id', $this->ids['year'])->update([
+                'closed_at' => now(), 'closed_by' => $director->id, 'close_reason' => 'Fechamento fictício do período.',
+            ]);
+            foreach ([$origin, $destination] as $entry) {
+                $record = app(YearEndResults::class)->forClass($entry->schoolClass)['records']->firstWhere('enrollment.id', $entry->id);
+                StudentFinalResult::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $entry->school_class_id, 'student_enrollment_id' => $entry->id,
+                    'suggested_result' => 'aprovado', 'result' => 'aprovado', 'confirmed_by' => $director->id,
+                    'confirmed_at' => now(), 'assessment_policy_id' => $record['policy_id'], 'assessment_input_hash' => $record['input_hash'],
+                ]);
+                ClassYearClosure::query()->whereKey($entry->school_class_id)->update([
+                    'closed_at' => now(), 'closed_by' => $director->id, 'close_reason' => 'Fechamento fictício da turma.',
+                ]);
+            }
+
+            return [$destination->student_id, $origin->id];
+        });
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A2.'/alunos/'.$studentId.'/historico-escolar';
+        $preview = $this->get($url)->assertOk()->assertSee('85,0%')->viewData('data');
+        $this->assertSame([], $preview['warnings']);
+        $this->assertEquals(100, $preview['years'][0]['frequency']);
+        $payload = ['operation_id' => Str::uuid()->toString()];
+        $response = $this->post($url.'/emitir', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url.'/emitir', $payload)->assertRedirect($response->headers->get('Location'));
+        $this->get($response->headers->get('Location'))->assertOk()->assertSee('85,0%')->assertSee('Frequência diária oficial');
+        $this->tenant(function () use ($originId): void {
+            $snapshot = IssuedDocument::query()->where('kind', 'school_transcript')->sole()->transcript_snapshot;
+            $value = $snapshot['years'][0]['component_frequency'][$this->ids['component']];
+            $this->assertEquals(85, $value['percentage']);
+            $this->assertStringNotContainsString($originId, json_encode($value));
+            $this->assertEquals(100, $snapshot['years'][0]['frequency']);
         });
     }
 

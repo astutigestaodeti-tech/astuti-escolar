@@ -6,6 +6,8 @@ use App\Models\Platform\Municipality;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
+use App\Models\Tenant\School;
+use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -91,6 +93,92 @@ final class ComponentAttendance
         return $this->complete($result);
     }
 
+    /**
+     * Projeção de documento, não uma autorização de ficha da escola de origem.
+     * Revalida o documento nominal e devolve apenas totais por componente.
+     * Nenhuma data, matrícula, revisão individual ou escola de origem sai daqui.
+     */
+    public function forDocument(User $actor, Municipality $municipality, School $school, StudentEnrollment $entry, Collection $periods, array $components, bool $transcript = false): ?array
+    {
+        abort_unless(app(TenantContext::class)->current()?->id === $municipality->id, 403);
+        $school = School::query()->where('status', 'active')->findOrFail($school->id);
+        $entry = StudentEnrollment::query()->with(['school', 'schoolClass', 'schoolYear'])->findOrFail($entry->id);
+        $student = Student::query()->whereHas('enrollments', fn ($query) => $query->where('school_id', $school->id))->findOrFail($entry->student_id);
+        $full = false;
+        if ($transcript) {
+            abort_unless(Gate::forUser($actor)->allows('manageStudents', [$school, $municipality]), 403);
+            $full = app(GradeAccess::class)->isMunicipalManager($actor, $municipality)
+                || app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id;
+            abort_unless($full || $entry->school_id === $school->id, 403);
+        } else {
+            abort_unless($entry->school_id === $school->id && $this->access->canViewReport($actor, $municipality, $school, $entry), 403);
+            $full = true;
+        }
+        $class = $entry->schoolClass;
+        $stage = AssessmentStage::enrollmentCode($class === null ? null : AssessmentStage::classCode($class), $entry);
+        if (! in_array(AssessmentStage::group($stage), ['late', 'eja'], true)) {
+            return null;
+        }
+
+        $entries = StudentEnrollment::query()->where('student_id', $student->id)->where('school_year_id', $entry->school_year_id)
+            ->with(['school', 'schoolClass', 'schoolYear'])->get();
+        $chain = $this->ordered($entries);
+        $valid = $chain !== null && $chain->last()->id === $entry->id
+            && ($full || $chain->every(fn (StudentEnrollment $item): bool => $item->school_id === $school->id))
+            && $chain->every(fn (StudentEnrollment $item): bool => $item->school !== null && ! $item->school->trashed()
+                && $item->schoolYear !== null && ! $item->schoolYear->trashed()
+                && $item->schoolClass !== null && ! $item->schoolClass->trashed()
+                && $item->schoolClass->school_id === $item->school_id && $item->schoolClass->school_year_id === $item->school_year_id)
+            && $periods->every(fn (AcademicPeriod $period): bool => $period->school_year_id === $entry->school_year_id);
+        $sources = $valid && $periods->isNotEmpty()
+            ? $this->lessons->sources($chain->pluck('schoolClass')->unique('id')->values(), $periods->first(), today()) : [];
+        $grades = $valid ? GradeEntry::query()->whereIn('student_enrollment_id', $chain->pluck('id'))
+            ->whereIn('academic_period_id', $periods->pluck('id'))->whereIn('curricular_component_id', array_keys($components))
+            ->get(['student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'absences', 'updated_at'])
+            ->groupBy('student_enrollment_id') : collect();
+        $changed = $valid ? $chain->mapWithKeys(fn (StudentEnrollment $item): array => [$item->id => $this->untrackedClassChange($item)]) : collect();
+        $results = [];
+        foreach ($components as $id => $name) {
+            $given = $absences = 0;
+            $pending = ! $valid;
+            $included = false;
+            foreach ($periods as $period) {
+                if (! $valid) {
+                    break;
+                }
+                $dates = [];
+                foreach ($chain as $item) {
+                    $segment = $this->segment($item, $id, $period, $sources[$item->school_class_id], $grades->get($item->id, collect()), $changed[$item->id]);
+                    if ($segment['state'] === 'outside_window') {
+                        continue;
+                    }
+                    $included = true;
+                    if ($segment['state'] !== 'complete' || $segment['stage_code'] !== $stage) {
+                        $pending = true;
+
+                        continue;
+                    }
+                    foreach ($segment['given_by_date'] as $date => $count) {
+                        if ($count > 0 && isset($dates[$date])) {
+                            $pending = true;
+                        }
+                        $dates[$date] = $count;
+                    }
+                    $given += $segment['given'];
+                    $absences += $segment['absences'];
+                }
+            }
+            $complete = $included && ! $pending && $given > 0;
+            $results[$id] = [
+                'name' => $name, 'source' => self::SOURCE, 'version' => self::VERSION,
+                'state' => $complete ? 'complete' : 'pending', 'given' => $complete ? $given : null,
+                'absences' => $complete ? $absences : null, 'percentage' => $complete ? 100 * ($given - $absences) / $given : null,
+            ];
+        }
+
+        return $results;
+    }
+
     private function context(User $actor, Municipality $municipality, string $id, string $component, string $periodId): array
     {
         abort_unless(app(TenantContext::class)->current()?->id === $municipality->id, 403);
@@ -126,14 +214,14 @@ final class ComponentAttendance
         ];
     }
 
-    private function segment(StudentEnrollment $entry, string $component, AcademicPeriod $period): array
+    private function segment(StudentEnrollment $entry, string $component, AcademicPeriod $period, ?array $source = null, ?Collection $grades = null, ?bool $changed = null): array
     {
         $result = $this->result($entry, $component, $period);
         $year = $entry->schoolYear;
         $class = $entry->schoolClass;
-        $stage = AssessmentStage::enrollmentCode(AssessmentStage::classCode($class), $entry);
+        $stage = AssessmentStage::enrollmentCode($source === null ? AssessmentStage::classCode($class) : $source['census']?->inep_stage_code, $entry);
         $result['stage_code'] = $stage;
-        if (! in_array(AssessmentStage::group($stage), ['late', 'eja'], true) || app(LessonDiary::class)->polivalent($class)) {
+        if (! in_array(AssessmentStage::group($stage), ['late', 'eja'], true) || ($source === null ? app(LessonDiary::class)->polivalent($class) : app(LessonDiary::class)->polivalentFromCensus($class, $source['census']))) {
             return $this->pending($result, ['component_not_applicable']);
         }
         if ($year === null || $year->trashed() || $entry->started_at === null
@@ -146,15 +234,14 @@ final class ComponentAttendance
         $until = min($year->end_date->toDateString(), $entry->ended_at?->toDateString() ?? $year->end_date->toDateString(),
             $period->ends_on->toDateString(), today()->toDateString());
         $result['window'] = ['from' => $from, 'until' => $until];
-        if ($this->untrackedClassChange($entry)) {
+        if ($changed ?? $this->untrackedClassChange($entry)) {
             return $this->pending($result, ['untracked_class_change']);
         }
         if ($from > $until) {
             return [...$result, 'state' => 'outside_window', 'pending_reasons' => ['empty_window']];
         }
 
-        $sources = $this->lessons->sources(collect([$class]), $period, today());
-        $source = $sources[$class->id];
+        $source ??= $this->lessons->sources(collect([$class]), $period, today())[$class->id];
         if (! isset($source['options'][$component])) {
             return $this->pending($result, ['component_not_applicable']);
         }
@@ -179,9 +266,11 @@ final class ComponentAttendance
             }
         }
         $result['given'] = (int) $rows->sum('given');
-        $grade = GradeEntry::query()->where('student_enrollment_id', $entry->id)->where('school_class_id', $class->id)
+        $grade = $grades === null ? GradeEntry::query()->where('student_enrollment_id', $entry->id)->where('school_class_id', $class->id)
             ->where('academic_period_id', $period->id)->where('curricular_component_id', $component)
-            ->first(['absences', 'updated_at']);
+            ->first(['absences', 'updated_at'])
+            : $grades->first(fn (GradeEntry $item): bool => $item->school_class_id === $class->id
+                && $item->academic_period_id === $period->id && $item->curricular_component_id === $component);
         $result['absences'] = $grade?->absences;
         $result['absences_updated_at'] = $grade?->updated_at?->toIso8601String();
         if ($result['absences'] === null) {
@@ -244,6 +333,13 @@ final class ComponentAttendance
         }
 
         return $ordered->count() === $entries->count() && $ordered->last()->status !== 'transferred' ? $ordered : null;
+    }
+
+    /** Arredondamento apenas para exibição de dados já capturados. */
+    public static function display(array $item): string
+    {
+        return ($item['state'] ?? null) === 'complete' && isset($item['percentage'])
+            ? number_format((float) $item['percentage'], 1, ',', '.').'%' : 'Não informado';
     }
 
     private function pending(array $result, array $reasons): array

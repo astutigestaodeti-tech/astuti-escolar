@@ -76,7 +76,9 @@
                             <td>
                                 @include('transcripts.segment-grades', ['year' => $year])
                             </td>
-                            <td class="{{ isset($year['frequency_source']) ? 'historico-frequencia' : 'historico-numero' }}">@include('transcripts.frequency', ['year' => $year])</td>
+                            <td class="{{ isset($year['frequency_source']) ? 'historico-frequencia' : 'historico-numero' }}">@include('transcripts.frequency', ['year' => $year])
+                                @isset($year['component_frequency'])<details><summary>Frequência complementar por componente</summary>@include('academics.partials.component-frequency', ['frequency' => $year['component_frequency']])</details>@endisset
+                            </td>
                             <td>{{ $year['result'] === 'acompanhado' ? 'Aprovado com acompanhamento' : ucfirst($year['result'] ?? $year['situation']) }}@if ($year['result'] !== null && $year['situation'] === 'Pendente')<small>Conferência pendente</small>@endif</td>
                             <td>{{ $year['source'] === 'rede' ? 'Sistema' : 'Anterior' }}</td>
                         </tr>

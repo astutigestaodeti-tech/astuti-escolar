@@ -40,18 +40,24 @@
                 <table class="tabela boletim-tabela">
                     <thead><tr><th scope="col">Componente curricular</th>
                         @foreach ($content['periods'] as $item)<th scope="col">{{ $item['label'] }}<small>{{ $item['closed'] ? 'Fechado' : 'Aberto' }}</small></th>@endforeach
-                        <th scope="col">Média</th><th scope="col">Situação</th></tr></thead>
+                        <th scope="col">Média</th><th scope="col">Situação</th>@isset($content['component_frequency'])<th scope="col">Frequência complementar</th>@endisset</tr></thead>
                     <tbody>
                         @foreach ($content['rows'] as $row)
                             <tr><th scope="row">{{ $row['component'] }}</th>
                                 @foreach ($row['marks'] as $mark)<td class="numero">{{ $mark }}</td>@endforeach
                                 <td class="numero">{{ $row['mean'] }}</td><td>{{ $row['status'] }} @if ($row['recovery'])<small>Recuperação final aplicada</small>@endif</td>
+                                @isset($content['component_frequency'])<td>{{ \App\Academics\ComponentAttendance::display($row['component_frequency'] ?? []) }}</td>@endisset
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
         @endif
+        @isset($content['component_frequency'])
+            <div class="folha-corpo"><p class="texto-ajuda">Frequência complementar por componente no período acumulado. Não substitui a frequência diária oficial.</p>
+                @unless($content['numeric'])@include('academics.partials.component-frequency', ['frequency' => $content['component_frequency']])@endunless
+            </div>
+        @endisset
         @if ($content['opinions'])
             <div class="folha-corpo boletim-pareceres">
                 <h3>Parecer descritivo por período</h3>

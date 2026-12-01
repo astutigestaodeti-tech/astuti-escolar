@@ -53,3 +53,7 @@
     .historico-modelo-v2 .historico-qr{flex:0 0 23mm;height:23mm}
     .historico-modelo-v2 .doc-rodape{font-size:7pt;margin:1mm 0 0;padding:1mm 0 0}
 }
+
+.historico-modelo-v2 .historico-v2-fc{display:block;font-size:.86em;overflow-wrap:normal}
+.historico-modelo-v2 .historico-v2-fc-legenda{font-size:11px;margin:4px 0}
+@media print{.historico-modelo-v2 .historico-v2-quadro:has(.historico-v2-fc) td,.historico-modelo-v2 .historico-v2-quadro:has(.historico-v2-fc) th{padding:.45mm .5mm}.historico-modelo-v2 .historico-v2-fc{font-size:6.5pt;line-height:1.05}.historico-modelo-v2 .historico-v2-fc-legenda{font-size:7pt;margin:1mm 0}}

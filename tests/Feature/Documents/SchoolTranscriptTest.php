@@ -1156,6 +1156,44 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         }
     }
 
+    public function test_a17_a20_historico_complemento_pendente_nao_bloqueia_e_via_antiga_permanece(): void
+    {
+        $this->login('school_director');
+        $old = $this->issue();
+        $this->assertArrayNotHasKey('component_frequency', $old['transcript_snapshot']['years'][0]);
+        $componentId = $this->tenant(function (): string {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $this->reopenAcademicFixture($entry);
+            SchoolClassCensus::query()->findOrFail($entry->school_class_id)->update(['inep_stage_code' => 19]);
+            $component = CurricularComponent::query()->where('code', 'matematica')->sole();
+            $this->matrix($entry->school_year_id, 19, $component, 200);
+            $this->confirmAcademicFixture($entry);
+
+            return $component->id;
+        });
+        $preview = $this->get($this->url())->assertOk()->assertSee('Frequência complementar por componente')->assertSee('Não informado')->viewData('data');
+        $this->assertSame([], $preview['warnings']);
+        $this->assertSame(66.7, $preview['years'][0]['frequency']);
+        $this->assertSame('pending', $preview['years'][0]['component_frequency'][$componentId]['state']);
+        $payload = ['operation_id' => Str::uuid()->toString(), 'reason' => 'Retificação fictícia com frequência complementar.'];
+        $url = $this->url().'/documentos/'.$old['id'].'/retificar';
+        $response = $this->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, $payload)->assertRedirect($response->headers->get('Location'));
+        $this->get($response->headers->get('Location'))->assertOk()->assertSee('frequência complementar por componente')->assertSee('Não informado');
+        $this->get($this->url().'/documentos/'.$old['id'])->assertOk()->assertDontSee('FC: frequência complementar');
+        $this->tenant(function () use ($old, $componentId): void {
+            $previous = IssuedDocument::query()->findOrFail($old['id']);
+            $this->assertEquals($old['transcript_snapshot'], $previous->transcript_snapshot);
+            $this->assertSame($old['transcript_sha256'], $previous->transcript_sha256);
+            $current = $previous->successor()->sole();
+            $value = $current->transcript_snapshot['years'][0]['component_frequency'][$componentId];
+            $this->assertSame('pending', $value['state']);
+            $this->assertNull($value['percentage']);
+            $this->assertSame(66.7, $current->transcript_snapshot['years'][0]['frequency']);
+            $this->assertSame(TranscriptFingerprint::fromSnapshot($current->transcript_snapshot), $current->transcript_sha256);
+        });
+    }
+
     public function test_h09_sem_chamada_no_periodo_do_vinculo_bloqueia_definitivo(): void
     {
         $this->login('school_director');

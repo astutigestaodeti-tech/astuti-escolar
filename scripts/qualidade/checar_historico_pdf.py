@@ -39,7 +39,7 @@ def check_transcript(source: Path, target: Path):
         normalized = " ".join(" ".join(page.get_text() for page in doc).split())
         for marker in ("Carga horária total anual", "Frequência", "Resultado",
                        "Estabelecimentos de ensino por ano", "01/02/2020 a 01/06/2020",
-                       "escala original 0 a 20", "Equivalência: 8,0", "DOC-FICTICIO"):
+                       "escala original 0 a 20", "Equivalência: 8,0", "DOC-FICTICIO", "FC: frequência complementar", "85,0%", "Não informado"):
             assert marker in normalized, f"Informação ausente: {marker}"
         for marker in ("Escola Fictícia Aurora", "Escola Fictícia Horizonte", "Escola Fictícia Esperança",
                        "Diretora Fictícia de Almeida", "Secretário Fictício de Oliveira",
@@ -101,6 +101,7 @@ def check_legacy(source: Path, target: Path):
         for marker in ("ABCDEF2345", "Matemática: 8,0", "DOCUMENTO SUBSTITUÍDO"):
             assert marker in normalized, f"Via legada sem {marker}"
         assert "Quadro curricular do histórico" not in normalized
+        assert "FC: frequência complementar" not in normalized
         for page in doc:
             assert abs(page.rect.width - 297 * mm) < 2 and abs(page.rect.height - 210 * mm) < 2
             for x0, y0, x1, y1, word, *_ in page.get_text("words"):

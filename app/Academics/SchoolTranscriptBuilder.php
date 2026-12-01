@@ -3,12 +3,15 @@
 namespace App\Academics;
 
 use App\Models\Platform\Municipality;
+use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
+use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentPriorSchoolYear;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -147,7 +150,7 @@ class SchoolTranscriptBuilder
      * A escola anterior recebe apenas os próprios vínculos. Anos manuais,
      * sem escola registradora no schema legado, ficam com a escola emissora.
      */
-    public function forStudent(Student $student, Municipality $municipality, ?string $onlySchool = null): array
+    public function forStudent(Student $student, Municipality $municipality, ?string $onlySchool = null, ?User $actor = null, ?School $documentSchool = null): array
     {
         $enrollments = $this->enrollments($student);
         $network = $enrollments->filter(fn (StudentEnrollment $entry): bool => $this->stage($entry)['state'] !== 'excluded')
@@ -257,6 +260,24 @@ class SchoolTranscriptBuilder
                         $row['assessment_policy_id'] = $record['policy_id'];
                         $row['assessment_input_hash'] = $record['input_hash'];
                         $row['final_result_id'] = $confirmed->id;
+                    }
+                }
+            }
+
+            // Complemento informativo, fora dos avisos impeditivos e do hash anual.
+            if ($actor !== null && $documentSchool !== null) {
+                $reference = $terminal ?? $entries->sortBy('started_at')->last();
+                if ($reference !== null && in_array(AssessmentStage::group($this->stage($reference)['code']), ['late', 'eja'], true)) {
+                    $components = collect($row['segments'])->last()['components'] ?? [];
+                    if ($components === []) {
+                        $code = $this->stage($reference)['code'];
+                        $components = app(CurriculumMatrices::class)->current($reference->school_year_id, $code)?->components ?? [];
+                    }
+                    $periods = AcademicPeriod::query()->where('school_year_id', $reference->school_year_id)->orderBy('number')->get();
+                    $frequency = app(ComponentAttendance::class)->forDocument($actor, $municipality, $documentSchool, $reference, $periods,
+                        array_column($components, 'name', 'component_id'), true);
+                    if ($frequency !== null) {
+                        $row['component_frequency'] = $frequency;
                     }
                 }
             }

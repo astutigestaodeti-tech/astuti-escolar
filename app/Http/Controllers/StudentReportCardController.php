@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\ComponentAttendance;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
@@ -71,6 +72,11 @@ class StudentReportCardController extends Controller
             }
         }
         $data = $report->build($school, $enrollment->schoolYear, $enrollment, true, $period);
+        $frequency = app(ComponentAttendance::class)->forDocument($request->user(), $municipality, $school, $enrollment, $data['periods'],
+            $data['rows']->mapWithKeys(fn (array $row): array => [$row['component']->id => $row['component']->name])->all());
+        if ($frequency !== null) {
+            $data['component_frequency'] = $frequency;
+        }
 
         return response()->view('academics.report-card', [
             'municipality' => $municipality,

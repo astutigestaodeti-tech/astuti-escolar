@@ -64,6 +64,7 @@
                             <th scope="col">{{ $period->number }}º {{ $period->kind }}<small>{{ $period->closed_at ? 'Fechado' : 'Aberto' }}</small></th>
                         @endforeach
                         <th scope="col">Média parcial</th><th scope="col">Situação parcial</th>
+                        @isset($data['component_frequency'])<th scope="col">Frequência complementar</th>@endisset
                     </tr>
                 </thead>
                 <tbody>
@@ -77,12 +78,18 @@
                             <td class="{{ $row['below'] ? 'boletim-abaixo' : '' }}">{{ $row['status'] }}
                                 @if ($row['calculation']['annualRecovery'] !== null)<small>Recuperação final aplicada</small>@endif
                             </td>
+                            @isset($data['component_frequency'])<td>{{ \App\Academics\ComponentAttendance::display($data['component_frequency'][$row['component']->id] ?? []) }}</td>@endisset
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
         @endif
+        @isset($data['component_frequency'])
+            <div class="folha-corpo"><p class="texto-ajuda">Frequência complementar por componente no período acumulado. Não substitui a frequência diária oficial.</p>
+                @unless(\App\Academics\AssessmentCalculation::numeric($data['policy']))@include('academics.partials.component-frequency', ['frequency' => $data['component_frequency']])@endunless
+            </div>
+        @endisset
         @if (\App\Academics\AssessmentProvenance::hasOpinion($data['policy']))
             <div class="folha-corpo boletim-pareceres">
                 <h3>Parecer descritivo por período</h3>
