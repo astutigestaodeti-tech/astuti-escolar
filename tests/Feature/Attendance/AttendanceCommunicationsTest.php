@@ -42,7 +42,7 @@ class AttendanceCommunicationsTest extends TwoMunicipalityTestCase
                 'inep_stage_code' => 14, 'status' => 'active', 'started_at' => '2027-02-01']);
             $ids = ['entry' => $entry->id, 'class' => $class->id, 'student' => $student->id];
             foreach (['authorized', 'restricted', 'unrelated', 'nonlegal'] as $key) {
-                $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável fictício '.$key]);
+                $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável fictício '.$key, 'phone' => '00000000000']);
                 $ids[$key] = $guardian->id;
                 if ($key !== 'unrelated') {
                     StudentGuardian::query()->create(['id' => (string) Str::uuid(), 'student_id' => $student->id,

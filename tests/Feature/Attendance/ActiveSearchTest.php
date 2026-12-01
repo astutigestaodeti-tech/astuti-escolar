@@ -143,7 +143,7 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
         $recipient = $this->tenant(function (): string {
             $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
             $entry->update(['started_at' => '2027-02-01', 'inep_stage_code' => 16]);
-            $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável Fictício']);
+            $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável Fictício', 'phone' => '00000000000']);
             StudentGuardian::query()->create(['id' => (string) Str::uuid(), 'student_id' => $entry->student_id,
                 'guardian_id' => $guardian->id, 'relationship' => 'mother', 'is_legal_guardian' => true]);
 

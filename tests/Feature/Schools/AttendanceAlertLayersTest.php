@@ -122,7 +122,7 @@ class AttendanceAlertLayersTest extends TwoMunicipalityTestCase
         $this->get($url.'?ano=2027')->assertOk()->assertSee('Gatilho legal');
         $this->post($url.'/'.$this->ids['entry'], ['situacao' => 'open'])->assertRedirect()->assertSessionHasNoErrors();
         $recipient = $this->tenant(function (): string {
-            $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável Fictício F14']);
+            $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável Fictício F14', 'phone' => '00000000000']);
             StudentGuardian::query()->create(['id' => (string) Str::uuid(), 'student_id' => $this->ids['student'],
                 'guardian_id' => $guardian->id, 'relationship' => 'mother', 'is_legal_guardian' => true]);
 
