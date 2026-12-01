@@ -104,7 +104,7 @@ class AttendanceConsolidatedTest extends TwoMunicipalityTestCase
         $response = $this->get($url.'?'.http_build_query($query))->assertOk()
             ->assertSee('Frequência registrada: 10/12 (83,3%)')->assertSee('Cobertura: 12/20 (60,0%)')
             ->assertSee('P: 10 | F: 1 | J: 1 | Marcas: 12')->assertSee('Sem chamada: 8')
-            ->assertDontSee('Aluno reservado')->assertDontSee('Texto clínico fictício')->assertHeader('Cache-Control', 'private, no-store');
+            ->assertDontSee('Aluno reservado')->assertDontSee('Texto clínico fictício')->assertHeader('Cache-Control', 'no-store, private');
         $this->assertCount(2, $response->viewData('rows'));
         $this->assertNull($response->viewData('detail'));
         $totals = $response->viewData('totals');
@@ -157,7 +157,15 @@ class AttendanceConsolidatedTest extends TwoMunicipalityTestCase
             $year = SchoolYear::query()->findOrFail($this->ids['year']);
             $one = SchoolClass::query()->whereKey($this->ids['a'])->get();
             for ($index = 0; $index < 30; $index++) {
-                $this->createClass($year->id, self::ESCOLA_A1, 'Turma fictícia de escala '.$index, 14);
+                $class = $this->createClass($year->id, self::ESCOLA_A1, 'Turma fictícia de escala '.$index, 14);
+                $student = Student::query()->create(['id' => Str::uuid()->toString(), 'full_name' => 'Aluno de escala '.$index]);
+                StudentEnrollment::query()->create(['id' => Str::uuid()->toString(), 'student_id' => $student->id,
+                    'school_id' => self::ESCOLA_A1, 'school_year_id' => $year->id, 'school_class_id' => $class->id,
+                    'inep_stage_code' => 14, 'status' => 'active', 'started_at' => '2027-04-05']);
+                $session = AttendanceSession::query()->create(['id' => Str::uuid()->toString(), 'school_class_id' => $class->id,
+                    'attendance_date' => '2027-04-05', 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id]);
+                AttendanceMark::query()->create(['id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id,
+                    'student_id' => $student->id, 'status' => 'present']);
             }
             $many = SchoolClass::query()->where('school_year_id', $year->id)->get();
             $this->assertCount(32, $many);
@@ -171,6 +179,7 @@ class AttendanceConsolidatedTest extends TwoMunicipalityTestCase
                         Carbon::parse('2027-04-05'), Carbon::parse('2027-04-30'), today(), false);
                     $counts[] = count($db->getQueryLog());
                     $this->assertCount($classes->count(), $reports);
+                    $this->assertSame($classes->count() === 1 ? 10 : 42, DailyAttendanceReconciliation::aggregate($reports)['marks']);
                     $this->assertStringNotContainsString('Aluno reservado', json_encode($reports, JSON_THROW_ON_ERROR));
                 } finally {
                     $db->disableQueryLog();
