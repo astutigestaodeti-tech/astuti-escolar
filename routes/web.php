@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\AbsenceJustificationController;
+use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
