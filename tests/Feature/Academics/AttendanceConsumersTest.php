@@ -3,6 +3,7 @@
 namespace Tests\Feature\Academics;
 
 use App\Academics\ReportCard;
+use App\Academics\TranscriptAcademicSources;
 use App\Academics\YearEndResults;
 use App\Attendance\AttendanceReview;
 use App\Attendance\DailyAttendancePath;
@@ -106,7 +107,7 @@ class AttendanceConsumersTest extends TwoMunicipalityTestCase
             $this->assertSame(50.0, $report['frequency']);
             $row = app(YearEndResults::class)->forClass($entry->schoolClass)['records']->sole();
             $this->assertSame(50.0, $row['frequency']);
-            $history = app(\App\Academics\TranscriptAcademicSources::class)->frequency(collect([$entry]));
+            $history = app(TranscriptAcademicSources::class)->frequency(collect([$entry]));
             $this->assertSame(2, $history['recorded_days']);
             $this->assertSame(50.0, $history['frequency']);
             $marks = app(DailyAttendancePath::class)->localMarks($entry->schoolYear, collect([$entry]), today());
@@ -175,6 +176,67 @@ class AttendanceConsumersTest extends TwoMunicipalityTestCase
             $this->assertSame($frozen, $versions[0]->snapshots()->sole()->content);
             $this->assertEquals(100, $versions[1]->snapshots()->sole()->content['frequency']);
             $this->assertTrue(StudentFinalResult::query()->sole()->assessment_needs_review);
+        });
+    }
+
+    public function test_f23_troca_auditada_de_turma_preserva_frequencia_e_sinaliza_revisao(): void
+    {
+        $this->login('school_director');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->with(['schoolYear', 'schoolClass', 'school'])->findOrFail($this->ids['entry']);
+            $origin = $entry->schoolClass;
+            $destination = SchoolClass::query()->where('school_id', $origin->school_id)
+                ->where('school_year_id', $origin->school_year_id)->where('id', '<>', $origin->id)->sole();
+            // A edição do cadastro mantém o UUID e o evento de auditoria
+            // obrigatório de HasSchoolHistory, exatamente como na ficha.
+            $entry->update(['school_class_id' => $destination->id]);
+            $entry->refresh()->load(['schoolYear', 'schoolClass', 'school']);
+            $this->assertSame($this->ids['entry'], $entry->id);
+            $this->assertDatabaseHas('audit_logs', ['auditable_type' => StudentEnrollment::class, 'auditable_id' => $entry->id, 'action' => 'updated'], 'tenant');
+
+            // Duas chamadas na mesma data: uma só contribuição, a atual.
+            $sameDay = AttendanceSession::query()->create(['id' => Str::uuid()->toString(), 'school_class_id' => $destination->id,
+                'attendance_date' => '2027-04-05', 'recorded_by' => auth()->id(), 'recorded_at' => now()]);
+            AttendanceMark::query()->create(['id' => Str::uuid()->toString(), 'attendance_session_id' => $sameDay->id,
+                'student_id' => $entry->student_id, 'status' => 'absent']);
+            $report = app(ReportCard::class)->build($entry->school, $entry->schoolYear, $entry);
+            $this->assertSame(3, $report['sessions']);
+            $this->assertSame(1, $report['present']);
+            $this->assertSame(33.3, $report['frequency']);
+            $row = app(YearEndResults::class)->forClass($destination)['records']->sole();
+            $this->assertSame(33.3, $row['frequency']);
+            $history = app(TranscriptAcademicSources::class)->frequency(collect([$entry]));
+            $this->assertSame(2, $history['recorded_days']);
+            $this->assertSame(50.0, $history['frequency']);
+            $period = AcademicPeriod::query()->where('school_year_id', $entry->school_year_id)->orderBy('number')->firstOrFail();
+            $period->update(['closed_at' => now(), 'closed_by' => auth()->id(), 'close_reason' => 'Fechamento fictício F23']);
+            $result = StudentFinalResult::query()->create(['id' => Str::uuid()->toString(), 'school_class_id' => $destination->id,
+                'student_enrollment_id' => $entry->id, 'suggested_result' => 'retido', 'result' => 'aprovado',
+                'confirmed_by' => auth()->id(), 'confirmed_at' => now(), 'assessment_policy_id' => $row['policy_id'],
+                'assessment_input_hash' => $row['input_hash']]);
+            $publication = ReportCardPublication::query()->create(['id' => Str::uuid()->toString(), 'school_class_id' => $destination->id,
+                'academic_period_id' => $period->id, 'version' => 1, 'published_by' => auth()->id(), 'published_at' => now()]);
+            $snapshot = $publication->snapshots()->create(['id' => Str::uuid()->toString(), 'student_enrollment_id' => $entry->id,
+                'content' => ['frequency' => 33.3, 'present' => 1, 'sessions' => 3]]);
+            $publication->forceFill(['sealed_at' => now()])->save();
+            $frozen = $snapshot->refresh()->content;
+            $before = $result->only(['result', 'confirmed_at', 'confirmed_by', 'assessment_input_hash']);
+
+            // Simula a gravação autorizada da marca antiga, sob a mesma
+            // transação/lock da chamada, sem ampliar a guarda da rota.
+            DB::connection('tenant')->transaction(function () use ($origin, $entry): void {
+                SchoolClass::query()->lockForUpdate()->findOrFail($origin->id);
+                $mark = AttendanceMark::query()->lockForUpdate()->findOrFail($this->ids['mark']);
+                $mark->update(['status' => 'present']);
+                app(AttendanceReview::class)->changed($origin, Carbon::parse('2027-04-06'), [$entry->student_id]);
+            });
+            $this->assertTrue($result->refresh()->assessment_needs_review);
+            $this->assertEquals($before, $result->only(array_keys($before)));
+            $this->assertSame($frozen, $snapshot->refresh()->content);
+            $this->assertSame($publication->id, AuditLog::query()->where('action', AttendanceReview::PUBLICATION)->sole()->auditable_id);
+            $this->assertSame(66.7, app(ReportCard::class)->build($entry->school, $entry->schoolYear, $entry)['frequency']);
+            $this->assertSame(66.7, app(YearEndResults::class)->forClass($destination)['records']->sole()['frequency']);
+            $this->assertSame($history, app(TranscriptAcademicSources::class)->frequency(collect([$entry])));
         });
     }
 

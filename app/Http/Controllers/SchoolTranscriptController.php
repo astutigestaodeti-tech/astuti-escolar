@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Academics\GradeAccess;
 use App\Academics\SchoolTranscriptBuilder;
-use App\Audit\AuditTrail;
 use App\Attendance\AttendanceReview;
+use App\Audit\AuditTrail;
 use App\Documents\TranscriptFingerprint;
 use App\Documents\TranscriptInstitution;
 use App\Documents\VerificationCode;

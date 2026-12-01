@@ -27,18 +27,12 @@ final class AttendanceReview
     {
         $db = DB::connection('tenant');
         $day = $date->toDateString();
-        $entries = $db->table('student_enrollments')->where('school_class_id', $class->id)
-            ->where('school_id', $class->school_id)->where('school_year_id', $class->school_year_id)
-            ->whereIn('student_id', $students)->whereIn('status', DailyAttendancePath::STATUSES)
-            ->where(fn ($query) => $query->whereNull('started_at')->orWhereDate('started_at', '<=', $day))
-            ->where(fn ($query) => $query->whereNull('ended_at')->orWhereDate('ended_at', '>=', $day))
-            ->pluck('id');
+        $entries = app(DailyAttendancePath::class)->academicOwners($class, $date, $students);
         if ($entries->isEmpty()) {
             return;
         }
 
-        $results = StudentFinalResult::query()->where('school_class_id', $class->id)
-            ->whereIn('student_enrollment_id', $entries)->whereNotNull('confirmed_at')->where('assessment_needs_review', false)
+        $results = StudentFinalResult::query()->whereIn('student_enrollment_id', $entries)->whereNotNull('confirmed_at')->where('assessment_needs_review', false)
             ->lockForUpdate()->get(['id', 'student_enrollment_id', 'school_class_id', 'assessment_needs_review']);
         foreach ($results as $result) {
             $result->forceFill(['assessment_needs_review' => true])->save();
@@ -52,7 +46,7 @@ final class AttendanceReview
             WITH RECURSIVE percurso(id, student_id, school_year_id, through_day) AS (
                 SELECT e.id, e.student_id, e.school_year_id, CAST(? AS date)
                 FROM student_enrollments e
-                WHERE e.school_class_id = ? AND e.school_id = ? AND e.school_year_id = ?
+                WHERE e.school_id = ? AND e.school_year_id = ?
                   AND e.id IN (SELECT CAST(value AS uuid) FROM jsonb_array_elements_text(CAST(? AS jsonb)))
                 UNION
                 SELECT d.id, d.student_id, d.school_year_id, GREATEST(p.through_day, l.transfer_date)
@@ -77,15 +71,19 @@ final class AttendanceReview
                     AND newer.academic_period_id = pub.academic_period_id
                     AND newer.sealed_at IS NOT NULL AND newer.version > pub.version
               )
-            SQL, [$day, $class->id, $class->school_id, $class->school_year_id, $entries->values()->toJson()]);
+            SQL, [$day, $class->school_id, $class->school_year_id, $entries->values()->toJson()]);
         $this->flag(ReportCardPublication::class, self::PUBLICATION, collect($publications)->pluck('id'));
 
         // Vias com anos internos já emitidos. A correção não alcança ano
         // anterior de origem externa nem o documento de outro aluno.
+        $historyEntries = $db->table('student_enrollments')->whereIn('id', $entries)->where('school_class_id', $class->id)->pluck('id');
+        if ($historyEntries->isEmpty()) {
+            return;
+        }
         $year = $class->schoolYear->year;
         $documents = IssuedDocument::query()->where('kind', 'school_transcript')->whereIn('student_id', $students)
             ->whereNull('revoked_at')->whereDoesntHave('successor')
-            ->whereRaw("EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(CAST(transcript_snapshot AS jsonb)->'years', '[]'::jsonb)) AS y WHERE y->>'source' = 'rede' AND y->>'year' = ? AND (NOT jsonb_exists(y, 'segments') OR EXISTS (SELECT 1 FROM jsonb_array_elements(y->'segments') AS segment WHERE segment->>'enrollment_id' IN (SELECT value FROM jsonb_array_elements_text(CAST(? AS jsonb))))))", [(string) $year, $entries->values()->toJson()])
+            ->whereRaw("EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(CAST(transcript_snapshot AS jsonb)->'years', '[]'::jsonb)) AS y WHERE y->>'source' = 'rede' AND y->>'year' = ? AND (NOT jsonb_exists(y, 'segments') OR EXISTS (SELECT 1 FROM jsonb_array_elements(y->'segments') AS segment WHERE segment->>'enrollment_id' IN (SELECT value FROM jsonb_array_elements_text(CAST(? AS jsonb))))))", [(string) $year, $historyEntries->values()->toJson()])
             ->pluck('id');
         $this->flag(IssuedDocument::class, self::TRANSCRIPT, $documents);
     }

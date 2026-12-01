@@ -9,6 +9,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -134,10 +135,66 @@ final class DailyAttendancePath
     }
 
     /**
-     * Marcas oficiais dos vínculos explicitamente selecionados pelo consumidor
-     * autorizado. A junção restringe escola, turma, ano e aluno no SQL.
-     * Janelas legadas sem data mantêm o limite do ano, sem criar marcas.
-     * Não retorna dados nominais, conteúdo offline nem observações.
+     * A turma atual ou uma turma anterior comprovada pela auditoria do
+     * MESMO vínculo. Aliases internos fixos, nunca parâmetros do navegador.
+     */
+    private function academicClass(Builder $query, string $entry, string $class): void
+    {
+        $query->where(function (Builder $scope) use ($entry, $class): void {
+            $scope->whereColumn($entry.'.school_class_id', $class)
+                ->orWhereExists(function (Builder $audit) use ($entry, $class): void {
+                    $audit->selectRaw('1')->from('audit_logs as movement')
+                        ->where('movement.auditable_type', StudentEnrollment::class)
+                        ->where('movement.action', 'updated')
+                        ->whereColumn('movement.auditable_id', $entry.'.id')
+                        ->whereRaw("movement.before->>'school_class_id' = CAST(".$class." AS text)")
+                        ->whereRaw("jsonb_exists(CAST(movement.after AS jsonb), 'school_class_id')")
+                        ->whereRaw("movement.before->>'school_class_id' IS DISTINCT FROM movement.after->>'school_class_id'");
+                });
+        });
+    }
+
+    /**
+     * Titularidade de uma marca para boletim e resultado anual, sem
+     * redistribuir dados de outro vínculo nem de outra escola/ano.
+     * A mesma regra é usada para sinalizar revisão de correção.
+     */
+    private function academicOwnership(Builder $query): void
+    {
+        $this->academicClass($query, 'e', 's.school_class_id');
+        $query->whereNull('e.deleted_at')->whereIn('e.status', self::STATUSES)
+            ->where(fn ($window) => $window->whereNull('e.started_at')->orWhereColumn('e.started_at', '<=', 's.attendance_date'))
+            ->where(fn ($window) => $window->whereNull('e.ended_at')->orWhereColumn('e.ended_at', '>=', 's.attendance_date'))
+            ->whereNotExists(function (Builder $other): void {
+                $other->selectRaw('1')->from('student_enrollments as other')
+                    ->whereColumn('other.student_id', 'e.student_id')
+                    ->whereColumn('other.school_year_id', 'e.school_year_id')->whereColumn('other.school_id', 'e.school_id')
+                    ->whereColumn('other.id', '<>', 'e.id')->whereNull('other.deleted_at')->whereIn('other.status', self::STATUSES)
+                    ->where(fn ($window) => $window->whereNull('other.started_at')->orWhereColumn('other.started_at', '<=', 's.attendance_date'))
+                    ->where(fn ($window) => $window->whereNull('other.ended_at')->orWhereColumn('other.ended_at', '>=', 's.attendance_date'));
+                $this->academicClass($other, 'other', 's.school_class_id');
+            });
+    }
+
+    private function academicMarksQuery(): Builder
+    {
+        $query = DB::connection('tenant')->table('student_enrollments as e')
+            ->join('school_classes as c', function ($join): void {
+                $join->on('c.school_year_id', '=', 'e.school_year_id')->on('c.school_id', '=', 'e.school_id');
+            })
+            ->join('attendance_sessions as s', 's.school_class_id', '=', 'c.id')
+            ->join('attendance_marks as m', fn ($join) => $join->on('m.attendance_session_id', '=', 's.id')->on('m.student_id', '=', 'e.student_id'))
+            ->whereNull('c.deleted_at');
+        $this->academicOwnership($query);
+
+        return $query;
+    }
+
+    /**
+     * Projeção do boletim e resultado, inclusive troca de turma no mesmo
+     * vínculo. Histórico escolar conserva sua consulta própria por turma.
+     * Em duas chamadas no mesmo dia, a turma atual prevalece; nas demais,
+     * a ordem estável por UUID evita duplicação sem presumir presença.
      */
     public function localMarks(SchoolYear $year, Collection $entries, Carbon $until): Collection
     {
@@ -145,29 +202,13 @@ final class DailyAttendancePath
         if ($entries->isEmpty()) {
             return collect();
         }
-        $marks = DB::connection('tenant')->table('student_enrollments as e')
-            ->join('school_classes as c', 'c.id', '=', 'e.school_class_id')
-            ->join('attendance_sessions as s', 's.school_class_id', '=', 'c.id')
-            ->join('attendance_marks as m', fn ($join) => $join->on('m.attendance_session_id', '=', 's.id')->on('m.student_id', '=', 'e.student_id'))
+        $marks = $this->academicMarksQuery()
             ->whereIn('e.id', $entries->keys())->where('e.school_year_id', $year->id)
-            ->whereColumn('e.school_year_id', 'c.school_year_id')->whereColumn('e.school_id', 'c.school_id')
-            ->whereNull('c.deleted_at')
-            ->where(fn ($query) => $query->whereNull('e.started_at')->orWhereColumn('e.started_at', '<=', 's.attendance_date'))
-            ->where(fn ($query) => $query->whereNull('e.ended_at')->orWhereColumn('e.ended_at', '>=', 's.attendance_date'))
-            ->whereNotExists(function ($query): void {
-                $query->selectRaw('1')->from('student_enrollments as other')
-                    ->whereColumn('other.student_id', 'e.student_id')->whereColumn('other.school_class_id', 'e.school_class_id')
-                    ->whereColumn('other.school_year_id', 'e.school_year_id')->whereColumn('other.school_id', 'e.school_id')
-                    ->whereColumn('other.id', '<>', 'e.id')->whereIn('other.status', self::STATUSES)
-                    ->where(fn ($window) => $window->whereNull('other.started_at')->orWhereColumn('other.started_at', '<=', 's.attendance_date'))
-                    ->where(fn ($window) => $window->whereNull('other.ended_at')->orWhereColumn('other.ended_at', '>=', 's.attendance_date'));
-            })
             ->whereBetween('s.attendance_date', [$year->start_date->toDateString(), min($until->toDateString(), $year->end_date->toDateString(), today()->toDateString())])
-            ->orderBy('s.attendance_date')->orderBy('m.id')
+            ->orderBy('s.attendance_date')->orderByRaw('CASE WHEN s.school_class_id = e.school_class_id THEN 0 ELSE 1 END')->orderBy('m.id')
             ->get(['e.id as enrollment_id', 'e.student_id', 'c.school_id', 's.school_class_id', 's.attendance_date as day', 'm.status']);
 
-        return $marks->filter(fn ($mark): bool => $this->belongs($entries->get($mark->enrollment_id), $mark))
-            ->groupBy('enrollment_id')->map(fn (Collection $rows): Collection => $rows->unique('day')->values());
+        return $marks->groupBy('enrollment_id')->map(fn (Collection $rows): Collection => $rows->unique('day')->values());
     }
 
     public function localTotals(SchoolYear $year, Collection $entries, Carbon $until): Collection
@@ -175,6 +216,15 @@ final class DailyAttendancePath
         return $this->localMarks($year, $entries, $until)->map(fn (Collection $marks): object => (object) [
             'total' => $marks->count(), 'present' => $marks->where('status', 'present')->count(),
         ]);
+    }
+
+    /** IDs internos afetados por uma marca realmente gravada, nunca nomes. */
+    public function academicOwners(SchoolClass $class, Carbon $date, array $students): Collection
+    {
+        return $this->academicMarksQuery()->where('c.id', $class->id)
+            ->where('e.school_id', $class->school_id)->where('e.school_year_id', $class->school_year_id)
+            ->where('s.attendance_date', $date->toDateString())->whereIn('m.student_id', $students)
+            ->distinct()->pluck('e.id');
     }
 
     public function validWindow(StudentEnrollment $entry): bool
