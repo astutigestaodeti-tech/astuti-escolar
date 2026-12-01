@@ -37,7 +37,7 @@ class ActiveSearchAlerts
             ->whereHas('schoolClass', fn ($query) => $query->where('school_id', $school->id)
                 ->where('school_year_id', $year->id)->where('status', 'active')->whereNull('deleted_at'))
             ->when(! $summaryOnly, fn ($query) => $query->with(['student', 'schoolClass']))
-            ->get($summaryOnly ? ['id', 'student_id', 'school_class_id', 'started_at', 'ended_at'] : ['*']);
+            ->get($summaryOnly ? ['id', 'student_id', 'school_class_id', 'school_id', 'school_year_id', 'inep_stage_code', 'started_at', 'ended_at'] : ['*']);
     }
 
     public function summaries(School $school, SchoolYear $year, Collection $enrollments, Carbon $day): array
@@ -51,6 +51,8 @@ class ActiveSearchAlerts
             return [];
         }
         $settings = $this->parameters($year);
+        $versions = app(AttendanceAlertPolicy::class)->versions($year, $settings);
+        $annual = app(AnnualAttendanceAlerts::class)->summarize($year, $enrollments, $day, $versions);
         $calendar = app(SchoolCalendar::class)->entries($year->id, $school->id)
             ->groupBy(fn ($entry) => $entry->date->toDateString());
         $sessions = AttendanceSession::query()->whereIn('school_class_id', $enrollments->pluck('school_class_id')->unique())
@@ -109,13 +111,21 @@ class ActiveSearchAlerts
                 }
             }
             $percentage = $monthCount === 0 ? null : round(100 * $present / $monthCount, 2);
+            $layer = $annual[$entry->id] ?? null;
+            $entrySettings = $layer['settings'] ?? $settings;
+            $pedagogical = $streak >= $entrySettings['days'] || ($monthCount > 0 && 100 * $present < $entrySettings['percentage'] * $monthCount);
             $result[$entry->id] = [
                 'streak' => $streak,
                 'absences' => $absences,
                 'justified' => $justified,
                 'monthly' => $percentage,
                 'month' => substr($end, 0, 7),
-                'alert' => $streak >= $settings['days'] || ($monthCount > 0 && 100 * $present < $settings['percentage'] * $monthCount),
+                'alert' => $pedagogical,
+                'pedagogical_alert' => $pedagogical,
+                'annual_risk' => $layer['annual_risk'] ?? false,
+                'legal_trigger' => $layer['legal_trigger'] ?? false,
+                'annual' => $layer,
+                'requires_review' => $pedagogical || ($layer['annual_risk'] ?? false) || ($layer['legal_trigger'] ?? false),
             ];
         }
 

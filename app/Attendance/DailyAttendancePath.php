@@ -82,12 +82,33 @@ final class DailyAttendancePath
         return $results;
     }
 
+    /**
+     * Trajetória provada para a apuração dos alertas. Os vínculos de origem
+     * são internos ao serviço; apenas os totais numéricos podem sair dele.
+     */
+    public function alertChains(Collection $targets, array $source, SchoolYear $year): array
+    {
+        $chains = [];
+        foreach ($targets as $target) {
+            $chain = $this->ordered($source['entries']->get($target->student_id, collect()), $source['links']);
+            if ($chain === null || $chain->last()?->id !== $target->id
+                || $chain->first()->started_at === null || $chain->first()->started_at->gt($year->start_date)
+                || $source['external']->contains($target->student_id)
+                || $chain->contains(fn (StudentEnrollment $entry): bool => ! $this->validWindow($entry) || $source['changed']->contains($entry->id))) {
+                continue;
+            }
+            $chains[$target->id] = $chain;
+        }
+
+        return $chains;
+    }
+
     /** Fontes internas em lote. Não usar como DTO de resposta ou serializar em views. */
     public function evidence(SchoolYear $year, Collection $students, Carbon $from, Carbon $until): array
     {
         $entries = StudentEnrollment::query()->where('school_year_id', $year->id)->whereIn('student_id', $students)
             ->whereIn('status', self::STATUSES)->with(['schoolClass:id,school_id,school_year_id,deleted_at', 'school:id,deleted_at'])
-            ->get(['id', 'student_id', 'school_id', 'school_class_id', 'school_year_id', 'status', 'started_at', 'ended_at']);
+            ->get(['id', 'student_id', 'school_id', 'school_class_id', 'school_year_id', 'inep_stage_code', 'status', 'started_at', 'ended_at']);
         $ids = $entries->pluck('id');
         $db = DB::connection('tenant');
         $links = $db->table('enrollment_transfer_links')->where(fn ($q) => $q->whereIn('source_enrollment_id', $ids)
