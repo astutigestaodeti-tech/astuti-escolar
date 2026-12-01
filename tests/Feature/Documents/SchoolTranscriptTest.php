@@ -1534,6 +1534,22 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             }
         }
 
+        $otherStudent = $this->tenant(function (): string {
+            $entry = StudentEnrollment::query()->findOrFail($this->closedEnrollmentId);
+            $other = Student::query()->create(['id' => Str::uuid()->toString(), 'full_name' => 'Outro Estudante Fictício H17']);
+            StudentEnrollment::query()->create([
+                'id' => Str::uuid()->toString(), 'student_id' => $other->id, 'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $entry->school_year_id, 'school_class_id' => $entry->school_class_id, 'status' => 'completed',
+            ]);
+
+            return $other->id;
+        });
+        $otherUrl = str_replace($this->studentId, $otherStudent, $url);
+        $this->get($otherUrl)->assertOk();
+        $this->get($otherUrl.$document)->assertNotFound();
+        $this->post($otherUrl.$document.'/retificar', $writes[$document.'/retificar'])->assertNotFound();
+        $this->post($otherUrl.$document.'/revogar', $writes[$document.'/revogar'])->assertNotFound();
+
         $this->transferCurrent(true);
         $this->get($url)->assertOk();
         $this->get($url.$document)->assertOk();

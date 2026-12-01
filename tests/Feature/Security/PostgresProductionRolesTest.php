@@ -147,12 +147,12 @@ class PostgresProductionRolesTest extends TestCase
 
         // H18: a conta web real tenta mutar vias existentes, não WHERE false.
         $schoolId = Str::uuid()->toString();
-        $yearId = Str::uuid()->toString();
+        $yearId = $appTenant->query('SELECT id FROM school_years WHERE year = 2026')->fetchColumn();
+        $this->assertIsString($yearId);
         $enrollmentId = Str::uuid()->toString();
         $firstId = Str::uuid()->toString();
         $secondId = Str::uuid()->toString();
         $appTenant->prepare('INSERT INTO schools (id, name) VALUES (?, ?)')->execute([$schoolId, 'Escola Fictícia H18']);
-        $appTenant->prepare('INSERT INTO school_years (id, year, start_date, end_date) VALUES (?, 2026, ?, ?)')->execute([$yearId, '2026-02-01', '2026-12-18']);
         $appTenant->prepare('INSERT INTO student_enrollments (id, student_id, school_id, school_year_id) VALUES (?, ?, ?, ?)')->execute([$enrollmentId, $studentId, $schoolId, $yearId]);
         $snapshot = '{"years":[]}';
         $hash = hash('sha256', $snapshot);
