@@ -211,6 +211,15 @@ final class DailyAttendancePath
         return $marks->groupBy('enrollment_id')->map(fn (Collection $rows): Collection => $rows->unique('day')->values());
     }
 
+    /** Última chamada do próprio vínculo, inclusive turma anterior comprovada. */
+    public function lastAcademicMarkDate(StudentEnrollment $entry): ?string
+    {
+        return $this->academicMarksQuery()->where('e.id', $entry->id)
+            ->where('e.school_year_id', $entry->school_year_id)
+            ->whereBetween('s.attendance_date', [$entry->schoolYear->start_date->toDateString(), $entry->schoolYear->end_date->toDateString()])
+            ->max('s.attendance_date');
+    }
+
     public function localTotals(SchoolYear $year, Collection $entries, Carbon $until): Collection
     {
         return $this->localMarks($year, $entries, $until)->map(fn (Collection $marks): object => (object) [
