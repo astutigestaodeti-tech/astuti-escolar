@@ -26,15 +26,18 @@
     <div class="folha-titulo">
         <div>
             <span class="contexto">Frequência escolar</span>
-            <h1>{{ $historical ? 'Conferir chamada anterior' : ($session ? 'Corrigir chamada de hoje' : 'Fazer chamada de hoje') }}</h1>
-            <p>Turma {{ $class->name }} - {{ $date->format('d/m/Y') }}. Os alunos começam como presentes: marque apenas as faltas.</p>
+            <h1>{{ $contentOnly ? 'Registro de aulas' : ($historical ? 'Conferir chamada anterior' : ($session ? 'Corrigir chamada de hoje' : 'Fazer chamada de hoje')) }}</h1>
+            <p>Turma {{ $class->name }} - {{ $date->format('d/m/Y') }}. @unless ($contentOnly)Os alunos começam como presentes: marque apenas as faltas.@endunless</p>
         </div>
+        @unless ($contentOnly)
         <div class="acoes-titulo">
             <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', $params) }}">Relatório do mês</a>
             <a class="botao secundario" href="{{ route('school.classes.show', $params) }}">Voltar à turma</a>
         </div>
+        @endunless
     </div>
 
+    @unless ($contentOnly)
     <section class="folha chamada-painel" aria-labelledby="chamada-titulo">
         <div class="folha-cabecalho">
             <div>
@@ -138,5 +141,6 @@
         @endif
     </section>
 
+    @endunless
     @include('classes.lesson-block')
 @endsection

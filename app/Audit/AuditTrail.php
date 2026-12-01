@@ -33,6 +33,7 @@ use App\Models\Tenant\IntegralFundebExpense;
 use App\Models\Tenant\IntegralFundebFinance;
 use App\Models\Tenant\IntegralPactTarget;
 use App\Models\Tenant\IssuedDocument;
+use App\Models\Tenant\LessonConfirmation;
 use App\Models\Tenant\LessonRecord;
 use App\Models\Tenant\LiteracyAssessment;
 use App\Models\Tenant\LiteracyCycleSetting;
@@ -85,6 +86,7 @@ class AuditTrail
         IntegralPactTarget::class => ['id', 'school_year_id', 'stage', 'target_enrollments', 'updated_by'],
         VaarCondition::class => ['id', 'reference_year', 'condition_number', 'status', 'responsible', 'updated_by', 'has_evidence'],
         CensusParameter::class => ['id', 'reference_year', 'vaaf_base', 'source_note', 'updated_by'],
+        LessonConfirmation::class => ['version', 'review_state', 'school_class_id', 'curricular_component_id', 'lesson_date', 'replacement_count'],
         LessonRecord::class => ['version', 'changed_fields'],
         ClassCouncil::class => ['status', 'changed_fields'],
         ClassCouncilStudent::class => ['changed_fields'],
@@ -106,7 +108,7 @@ class AuditTrail
         'teacher_device' => ['id', 'user_id', 'municipality_id', 'offline_valid_until', 'revoked_at', 'revoked_by', 'revoke_reason', 'revoke_detail'],
         'attendance_operation' => ['operation_id', 'device_id', 'school_class_id', 'attendance_date', 'user_id', 'status', 'known_version', 'declared_at', 'received_at', 'result_version', 'result_code', 'http_status', 'resolved_by', 'resolved_at', 'resolution_reason'],
         AttendanceSession::class => ['id', 'school_class_id', 'attendance_date', 'recorded_by', 'recorded_at', 'last_corrected_by', 'last_corrected_at', 'correction_reason', 'present_count', 'absent_count', 'justified_count'],
-        ClassTeacherAssignment::class => ['id', 'school_class_id', 'staff_member_id', 'subject', 'is_main', 'starts_on', 'ends_on'],
+        ClassTeacherAssignment::class => ['id', 'school_class_id', 'staff_member_id', 'subject', 'curricular_component_id', 'is_main', 'starts_on', 'ends_on'],
         StaffMember::class => ['id', 'school_id', 'full_name', 'registration_number', 'role', 'institutional_email', 'phone', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'created_at', 'updated_at'],
         AttendanceMark::class => ['id', 'attendance_session_id', 'student_id', 'status'],
         Guardian::class => ['id', 'full_name', 'cpf', 'phone', 'email', 'phone_secondary', 'workplace', 'work_phone', 'photo_updated_at', 'rg_number', 'rg_state'],

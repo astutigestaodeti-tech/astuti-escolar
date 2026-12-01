@@ -137,6 +137,10 @@ abstract class TwoMunicipalityTestCase extends TestCase
                         ->update(['closed_at' => null, 'closed_by' => null, 'close_reason' => null]);
                 }
 
+                if (Schema::connection('tenant')->hasTable('lesson_confirmations')) {
+                    DB::connection('tenant')->statement('TRUNCATE TABLE lesson_confirmations');
+                }
+
                 if (Schema::connection('tenant')->hasTable('curriculum_matrices')) {
                     DB::connection('tenant')->statement(Schema::connection('tenant')->hasTable('weekly_lesson_schedules')
                         ? 'TRUNCATE TABLE weekly_lesson_schedules, curriculum_matrices' : 'TRUNCATE TABLE curriculum_matrices');

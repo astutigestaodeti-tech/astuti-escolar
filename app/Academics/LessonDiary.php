@@ -32,7 +32,7 @@ final class LessonDiary
         $stage = SchoolClassCensus::query()->find($class->id)?->inep_stage_code ?? SugestaoDeTurma::etapa($class);
 
         if ($stage !== null) {
-            return in_array((int) $stage, [1, 2, 14, 15, 16, 17, 18], true);
+            return in_array((int) $stage, [1, 2, 3, 14, 15, 16, 17, 18], true);
         }
 
         $text = Str::lower(Str::ascii($class->stage.' '.$class->modality));

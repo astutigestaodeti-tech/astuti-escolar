@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Audit\AuditTrail;
 use App\Models\Tenant\ClassTeacherAssignment;
+use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StaffMember;
@@ -22,6 +23,7 @@ class ClassTeacherAssignmentController extends Controller
         $data = $request->validate([
             'staff_member_id' => ['required', 'uuid'],
             'subject' => ['nullable', 'string', 'max:80'],
+            'curricular_component_id' => ['nullable', 'uuid'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'is_main' => ['nullable', 'boolean'],
         ], [
@@ -45,6 +47,11 @@ class ClassTeacherAssignmentController extends Controller
                 ]);
             }
 
+            $component = $data['curricular_component_id'] ?? null;
+            if ($component !== null && ! CurricularComponent::query()->whereKey($component)->where('active', true)->exists()) {
+                throw ValidationException::withMessages(['curricular_component_id' => 'Selecione um componente curricular ativo.']);
+            }
+
             $main = $request->boolean('is_main');
             if ($main && ClassTeacherAssignment::query()
                 ->where('school_class_id', $class->id)->where('is_main', true)
@@ -56,9 +63,10 @@ class ClassTeacherAssignmentController extends Controller
             if (ClassTeacherAssignment::query()
                 ->where('school_class_id', $class->id)
                 ->where('staff_member_id', $staff->id)
+                ->where('curricular_component_id', $component)
                 ->whereNull('ends_on')->exists()) {
                 throw ValidationException::withMessages([
-                    'staff_member_id' => 'Este professor já possui uma atribuição em aberto nesta turma.',
+                    'staff_member_id' => 'Este professor já possui uma atribuição em aberto neste componente da turma.',
                 ]);
             }
 
@@ -67,6 +75,7 @@ class ClassTeacherAssignmentController extends Controller
                 'school_class_id' => $class->id,
                 'staff_member_id' => $staff->id,
                 'subject' => isset($data['subject']) ? trim($data['subject']) : null,
+                'curricular_component_id' => $component,
                 'is_main' => $main,
                 'starts_on' => $data['starts_on'],
                 'ends_on' => null,
@@ -122,7 +131,7 @@ class ClassTeacherAssignmentController extends Controller
     private function snapshot(ClassTeacherAssignment $assignment): array
     {
         return $assignment->only([
-            'id', 'school_class_id', 'staff_member_id', 'subject',
+            'id', 'school_class_id', 'staff_member_id', 'subject', 'curricular_component_id',
             'is_main', 'starts_on', 'ends_on',
         ]);
     }

@@ -3,12 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Academics\DiaryCalendar;
+use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
+use App\Academics\LessonConfirmations;
 use App\Academics\LessonDiary;
+use App\Academics\PedagogicalAccess;
 use App\Attendance\AttendanceRecorder;
+use App\Auth\SchoolAccess;
 use App\Calendar\SchoolCalendar;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\LessonConfirmation;
+use App\Models\Tenant\School;
+use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentHealthAlert;
 use Illuminate\Http\RedirectResponse;
@@ -21,21 +28,29 @@ class SchoolAttendanceController extends Controller
 {
     public function index(Request $request, string $municipio, string $escola, string $turma): Response
     {
-        [$municipality, $school, $class] = app(AttendanceRecorder::class)->schoolClass($request, $escola, $turma);
+        $municipality = $request->attributes->get('astuti.municipality');
+        $contentOnly = ! app(SchoolAccess::class)->maySeeSchool($request->user(), $municipality, $escola)
+            && app(PedagogicalAccess::class)->directsSchool($request->user(), $municipality, $escola);
+        if ($contentOnly) {
+            $school = School::query()->where('status', 'active')->findOrFail($escola);
+            $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->with('schoolYear')->findOrFail($turma);
+        } else {
+            [$municipality, $school, $class] = app(AttendanceRecorder::class)->schoolClass($request, $escola, $turma);
+        }
         $validated = $request->validate(['data' => ['nullable', 'date_format:Y-m-d']], [
             'data.date_format' => 'Informe uma data válida no formato dia, mês e ano.',
         ]);
         $date = Carbon::parse($validated['data'] ?? today()->toDateString())->startOfDay();
         app(AttendanceRecorder::class)->assertNotFuture($date);
 
-        $enrollments = app(AttendanceRecorder::class)->activeEnrollments($school, $class)
+        $enrollments = $contentOnly ? collect() : app(AttendanceRecorder::class)->activeEnrollments($school, $class)
             ->with('student')
             ->get()
             ->sortBy(fn (StudentEnrollment $enrollment): string => Str::lower(Str::ascii((string) $enrollment->student?->full_name)).'|'.$enrollment->id)
             ->values();
         $students = $enrollments->pluck('student')->filter()->unique('id')->values();
 
-        $session = AttendanceSession::query()
+        $session = $contentOnly ? null : AttendanceSession::query()
             ->where('school_class_id', $class->id)
             ->whereDate('attendance_date', $date->toDateString())
             ->with('marks')
@@ -57,18 +72,21 @@ class SchoolAttendanceController extends Controller
         $absent = $marks->where('status', 'absent')->count() + $justified;
 
         // Só alertas graves de saúde, em uma consulta, para o professor saber o que fazer.
-        $healthAlerts = StudentHealthAlert::query()->whereIn('student_id', $students->pluck('id'))
+        $healthAlerts = $contentOnly ? collect() : StudentHealthAlert::query()->whereIn('student_id', $students->pluck('id'))
             ->where('severity', 'critical')->orderBy('created_at')->get()->groupBy('student_id');
 
         $lessonRecords = collect();
         $lessonComponents = collect();
         $lessonPolivalent = $lessonCanEdit = false;
-        $lessonComponent = $lessonSelected = null;
+        $lessonComponent = $lessonSelected = $lessonConfirmation = $lessonPlanned = null;
+        $lessonRequiresConfirmation = false;
+        $lessonAssignments = collect();
         if ($lessonPermissions['view']) {
             $diary = app(LessonDiary::class);
             $lessonRecords = $diary->day($class, $date);
+            $confirmedComponents = LessonConfirmation::query()->where('school_class_id', $class->id)->whereDate('lesson_date', $date->toDateString())->distinct()->pluck('curricular_component_id');
             $lessonComponents = CurricularComponent::query()
-                ->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $lessonRecords->pluck('curricular_component_id')->filter()))
+                ->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $lessonRecords->pluck('curricular_component_id')->filter()->merge($confirmedComponents)->unique()))
                 ->orderBy('display_order')->orderBy('name')->get();
             $lessonPolivalent = $diary->polivalent($class) || $lessonRecords->contains(fn ($r) => $r->curricular_component_id === null);
             $requested = $request->query('componente_aula');
@@ -79,6 +97,15 @@ class SchoolAttendanceController extends Controller
             }
             $lessonSelected = $lessonRecords->first(fn ($r) => $r->curricular_component_id === $lessonComponent);
             $lessonCanEdit = $canWriteDay && ($lessonPolivalent || $lessonComponent !== null);
+            $confirmations = app(LessonConfirmations::class);
+            $lessonRequiresConfirmation = $confirmations->applies($class, $lessonComponent);
+            if ($lessonRequiresConfirmation) {
+                $lessonConfirmation = $confirmations->current($class, $date, $lessonComponent);
+                $lessonPlanned = $lessonDateAllowed ? $confirmations->planned($class, $date, $lessonComponent) : null;
+                $lessonAssignments = $lessonPermissions['director'] ? $confirmations->assignments($class, $date, $lessonComponent) : collect();
+                $lessonCanEdit = $lessonCanEdit && ! app(GradeAccess::class)->isMunicipalManager($request->user(), $municipality)
+                    && ($lessonPermissions['director'] || $confirmations->actorAssignment($class, $date, $lessonComponent, $request->user()) !== null);
+            }
         }
 
         return response()->view('classes.attendance', compact(
@@ -87,6 +114,7 @@ class SchoolAttendanceController extends Controller
             'present', 'absent', 'justified', 'healthAlerts', 'calendarNotice',
             'lessonPermissions', 'lessonRecords', 'lessonComponents', 'lessonPolivalent', 'lessonComponent',
             'lessonSelected', 'lessonClosed', 'lessonDateAllowed', 'lessonCanEdit', 'periodClosed', 'attendanceNeedsReason',
+            'contentOnly', 'lessonRequiresConfirmation', 'lessonConfirmation', 'lessonPlanned', 'lessonAssignments',
         ))->header('Cache-Control', 'private, no-store');
     }
 

@@ -232,6 +232,49 @@ class PostgresProductionRolesTest extends TestCase
         $statement->execute([$scheduleId]);
         $this->assertSame(45, (int) $statement->fetchColumn());
 
+        // A10/A11: conta web real escreve a revisão aberta, mas não a altera,
+        // não lança normalmente em período fechado nem corrige ano fechado.
+        // O CI roda este teste mais de uma vez na mesma base descartável.
+        // Nunca reutilize um ano já fechado pelo cenário anterior.
+        $confirmationYear = min((int) date('Y') - 2, (int) $appTenant->query('SELECT COALESCE(min(year), 2099) FROM school_years')->fetchColumn() - 1);
+        $confirmationDay = $confirmationYear.'-06-15';
+        $appTenant->prepare('INSERT INTO school_years (id, year, start_date, end_date) VALUES (?, ?, ?, ?) ON CONFLICT (year) DO NOTHING')
+            ->execute([Str::uuid()->toString(), $confirmationYear, $confirmationYear.'-01-01', $confirmationYear.'-12-31']);
+        $statement = $appTenant->prepare('SELECT id FROM school_years WHERE year = ?');
+        $statement->execute([$confirmationYear]);
+        $confirmationYearId = $statement->fetchColumn();
+        $confirmationClass = Str::uuid()->toString();
+        $appTenant->prepare("INSERT INTO school_classes (id, school_id, school_year_id, name, stage, modality, shift, status) VALUES (?, ?, ?, 'Turma Fictícia A11', 'Fundamental', 'Regular', 'Manhã', 'active')")
+            ->execute([$confirmationClass, $schoolId, $confirmationYearId]);
+        $insertConfirmation = $appTenant->prepare("INSERT INTO lesson_confirmations (id, school_class_id, lesson_date, curricular_component_id, given_count, not_given_count, not_given_reason, recorded_by, version, operation_id, request_sha256, review_state, closed_period_correction_by, correction_reason) VALUES (?, ?, ?, ?, 0, 1, 'other', ?, ?, ?, ?, 'confirmed', ?, ?)");
+        $confirmationId = Str::uuid()->toString();
+        $insertConfirmation->execute([$confirmationId, $confirmationClass, $confirmationDay, $component['id'], $user->id, 1, Str::uuid()->toString(), str_repeat('a', 64), null, null]);
+        try {
+            $appTenant->prepare('UPDATE lesson_confirmations SET given_count = 2 WHERE id = ?')->execute([$confirmationId]);
+            $this->fail('Confirmação alterada pelo papel web.');
+        } catch (PDOException $exception) {
+            $this->assertContains($exception->getCode(), ['23514', '42501']);
+        }
+        $this->assertDenied($appTenant, "DELETE FROM lesson_confirmations WHERE id = '{$confirmationId}'");
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE lesson_confirmations');
+        $this->assertDenied($appTenant, 'ALTER TABLE lesson_confirmations DISABLE TRIGGER ALL');
+        $appTenant->prepare("UPDATE academic_periods SET closed_at = now(), closed_by = ?, close_reason = 'Fechamento fictício A11' WHERE school_year_id = ? AND ?::date BETWEEN starts_on AND ends_on")
+            ->execute([$user->id, $confirmationYearId, $confirmationDay]);
+        try {
+            $insertConfirmation->execute([Str::uuid()->toString(), $confirmationClass, $confirmationDay, $component['id'], $user->id, 2, Str::uuid()->toString(), str_repeat('b', 64), null, null]);
+            $this->fail('Lançamento comum em período fechado aceito pelo papel web.');
+        } catch (PDOException $exception) {
+            $this->assertSame('23514', $exception->getCode());
+        }
+        $appTenant->prepare("UPDATE class_year_closures SET closed_at = now(), closed_by = ?, close_reason = 'Encerramento fictício A11' WHERE school_class_id = ?")
+            ->execute([$user->id, $confirmationClass]);
+        try {
+            $insertConfirmation->execute([Str::uuid()->toString(), $confirmationClass, $confirmationDay, $component['id'], $user->id, 2, Str::uuid()->toString(), str_repeat('c', 64), $user->id, 'Correção fictícia indevida.']);
+            $this->fail('Ano fechado aceitou correção pelo papel web.');
+        } catch (PDOException $exception) {
+            $this->assertSame('23514', $exception->getCode());
+        }
+
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
             $exists = $appPlatform->query("SELECT to_regclass('public.{$table}')")->fetchColumn();

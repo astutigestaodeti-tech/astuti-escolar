@@ -137,7 +137,7 @@
                         @foreach ($assignments as $assignment)
                             <tr>
                                 <td><strong>{{ $assignment->staffMember?->full_name ?? 'Cadastro arquivado' }}</strong></td>
-                                <td>{{ $assignment->subject ?: 'Não informada' }}</td>
+                                <td>{{ $assignment->component?->name ?? ($assignment->subject ?: 'Não informada') }} @if ($assignment->component === null && $assignment->subject)<small>(texto legado)</small>@endif</td>
                                 <td>{{ $assignment->ends_on ? $assignment->starts_on->format('d/m/Y').' a '.$assignment->ends_on->format('d/m/Y') : 'Desde '.$assignment->starts_on->format('d/m/Y') }}</td>
                                 <td>{{ $assignment->is_main ? 'Principal' : 'Demais docentes' }}</td>
                                 @if ($canManage)
@@ -187,6 +187,16 @@
                                     <option value="{{ $teacher->id }}" @selected(old('staff_member_id') === $teacher->id)>{{ $teacher->full_name }}</option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="formulario-campo">
+                            <label class="rotulo" for="curricular_component_id">Componente curricular (opcional)</label>
+                            <select class="entrada" name="curricular_component_id" id="curricular_component_id">
+                                <option value="">Sem componente específico</option>
+                                @foreach ($assignmentComponents as $component)
+                                    <option value="{{ $component->id }}" @selected(old('curricular_component_id') === $component->id)>{{ $component->name }}</option>
+                                @endforeach
+                            </select>
+                            <p class="texto-ajuda">Para aulas por componente, selecione o componente explicitamente. A disciplina em texto não concede acesso.</p>
                         </div>
                         <div class="formulario-campo">
                             <label class="rotulo" for="subject">Disciplina (opcional)</label>
