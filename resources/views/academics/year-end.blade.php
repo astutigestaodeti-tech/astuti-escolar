@@ -135,7 +135,7 @@
                                 @elseif ($confirmed)
                                     <strong>{{ $row['infant'] && $confirmed->result === 'aprovado' ? 'Continuidade confirmada' : $statusNames[$confirmed->result] }}</strong>
                                     <small>Confirmado em {{ $confirmed->confirmed_at->format('d/m/Y H:i') }}</small>
-                                    @if ($row['needsReview'])<small>A revisar: notas, recuperação ou política alteradas. Confirme individualmente.</small>@endif
+                                    @if ($row['needsReview'])<small>A revisar: notas, recuperação ou política alteradas, ou frequência diária corrigida. Confirme individualmente.</small>@endif
                                 @else
                                     <span class="etiqueta conferir">Pendente</span>
                                 @endif

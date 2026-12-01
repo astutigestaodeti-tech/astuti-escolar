@@ -22,7 +22,7 @@
     <section class="folha" aria-labelledby="titulo-periodos-publicacao">
         <div class="folha-cabecalho"><div><h2 id="titulo-periodos-publicacao">Períodos e versões</h2><p>Somente a direção publica depois do fechamento, com segundo fator recente. O conselho não é requisito.</p></div></div>
         <div class="folha-corpo politica-avaliacao-form">
-            <p>O boletim congela as informações até o período escolhido. Correções nas notas não modificam a publicação; publique nova versão com motivo. As anteriores permanecem substituídas no histórico.</p>
+            <p>O boletim congela as informações até o período escolhido. Correções nas notas, chamadas ou justificativas não modificam a publicação; publique nova versão com motivo. As anteriores permanecem substituídas no histórico.</p>
             @foreach ($periods as $period)
                 @php
                     $versions = $publications->get($period->id, collect());
@@ -32,6 +32,7 @@
                     <h3>{{ $period->number }}º {{ $period->kind }} · {{ $period->closed_at ? 'Fechado' : 'Aberto' }}</h3>
                     @forelse ($versions as $version)
                         <p>Versão {{ $version->version }} · {{ $version->published_at->format('d/m/Y H:i') }} · {{ $version->snapshots_count }} boletim(ns) · {{ $version->id === $latest->id ? 'Vigente' : 'Substituída' }}.</p>
+                        @if ($version->id === $latest->id && $attendanceReview->contains($version->id))<p class="texto-ajuda" role="note">A revisar: frequência diária corrigida. Confira e publique nova versão com motivo.</p>@endif
                         @if ($version->reason)<p class="parecer-texto">Motivo: {{ $version->reason }}</p>@endif
                     @empty
                         <p>Ainda não publicado.</p>

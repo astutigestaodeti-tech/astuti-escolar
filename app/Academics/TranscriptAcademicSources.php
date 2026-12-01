@@ -2,11 +2,11 @@
 
 namespace App\Academics;
 
+use App\Attendance\DailyAttendancePath;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\ReportCardPublication;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 final class TranscriptAcademicSources
 {
@@ -117,22 +117,19 @@ final class TranscriptAcademicSources
     {
         $daily = [];
         $warnings = [];
+        // O construtor já validou e ordenou os segmentos do mesmo ano.
+        // Preserve a precedência histórica do destino na data de transferência.
+        $year = $entries->first()?->schoolYear;
+        $byEntry = $year === null ? collect() : app(DailyAttendancePath::class)->localMarks($year, $entries, $year->end_date);
         foreach ($entries as $entry) {
-            $from = max($entry->schoolYear->start_date->toDateString(), $entry->started_at?->toDateString() ?? $entry->schoolYear->start_date->toDateString());
-            $to = min($entry->schoolYear->end_date->toDateString(), $entry->ended_at?->toDateString() ?? $entry->schoolYear->end_date->toDateString(), today()->toDateString());
-            $marks = DB::connection('tenant')->table('attendance_marks as mark')
-                ->join('attendance_sessions as session', 'session.id', '=', 'mark.attendance_session_id')
-                ->where('session.school_class_id', $entry->school_class_id)->where('mark.student_id', $entry->student_id)
-                ->whereBetween('session.attendance_date', [$from, $to])
-                ->select('session.attendance_date', 'mark.status')->get();
-
+            $marks = $byEntry->get($entry->id, collect());
             if ($marks->isEmpty()) {
                 $warnings[] = 'Frequência diária não informada no período do vínculo: '.$entry->school->name.'.';
             }
             foreach ($marks as $mark) {
                 // Na data comum de transferência, a marca do destino prevalece.
                 // Se só uma escola lançou, preserva-se a marca existente.
-                $daily[$mark->attendance_date] = $mark->status;
+                $daily[$mark->day] = $mark->status;
             }
         }
         $total = count($daily);

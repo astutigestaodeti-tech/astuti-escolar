@@ -2,6 +2,7 @@
 
 namespace App\Academics;
 
+use App\Attendance\DailyAttendancePath;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
@@ -10,7 +11,6 @@ use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class YearEndResults
@@ -47,7 +47,6 @@ class YearEndResults
             ->values();
 
         $ids = $enrollments->pluck('id');
-        $studentIds = $enrollments->pluck('student_id');
         $grades = $ids->isEmpty() ? collect() : GradeEntry::query()
             ->where('school_class_id', $class->id)
             ->whereIn('student_enrollment_id', $ids)
@@ -68,22 +67,7 @@ class YearEndResults
         }
         $byEnrollment = $grades->groupBy('student_enrollment_id');
         $year = $class->schoolYear;
-        $marks = $studentIds->isEmpty() ? collect() : DB::connection('tenant')
-            ->table('attendance_marks as mark')
-            ->join('attendance_sessions as session', 'session.id', '=', 'mark.attendance_session_id')
-            ->join('school_classes as lesson', 'lesson.id', '=', 'session.school_class_id')
-            ->where('lesson.school_id', $class->school_id)
-            ->where('lesson.school_year_id', $class->school_year_id)
-            ->whereIn('mark.student_id', $studentIds)
-            ->whereBetween('session.attendance_date', [
-                $year->start_date->toDateString(),
-                min(today()->toDateString(), $year->end_date->toDateString()),
-            ])
-            ->groupBy('mark.student_id')
-            ->select('mark.student_id')
-            ->selectRaw('count(*) as total')
-            ->selectRaw("sum(case when mark.status = 'present' then 1 else 0 end) as present")
-            ->get()->keyBy('student_id');
+        $marks = app(DailyAttendancePath::class)->localTotals($year, $enrollments, $year->end_date);
 
         $confirmed = $ids->isEmpty() ? collect() : StudentFinalResult::query()
             ->where('school_class_id', $class->id)
@@ -130,7 +114,7 @@ class YearEndResults
                 }
             }
 
-            $attendance = $marks->get($enrollment->student_id);
+            $attendance = $marks->get($enrollment->id);
             $total = (int) ($attendance?->total ?? 0);
             $frequency = $total > 0 ? round(100 * (int) $attendance->present / $total, 1) : null;
 

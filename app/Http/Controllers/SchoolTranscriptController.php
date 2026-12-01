@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Academics\SchoolTranscriptBuilder;
 use App\Audit\AuditTrail;
+use App\Attendance\AttendanceReview;
 use App\Documents\TranscriptFingerprint;
 use App\Documents\TranscriptInstitution;
 use App\Documents\VerificationCode;
@@ -42,12 +43,15 @@ class SchoolTranscriptController extends Controller
             ->where('student_id', $student->id)->where('school_id', $school->id)
             ->with('successor')->orderByDesc('issued_at')->get();
 
+        $attendanceReview = app(AttendanceReview::class)->flagged(IssuedDocument::class, AttendanceReview::TRANSCRIPT, $documents->pluck('id'));
+
         return response()->view('transcripts.index', [
             'municipality' => $municipality,
             'school' => $school,
             'student' => $student,
             'data' => $data,
             'documents' => $documents,
+            'attendanceReview' => $attendanceReview,
             'canPrepare' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id),
             'canIssue' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id, true),
         ])->header('Cache-Control', 'private, no-store');

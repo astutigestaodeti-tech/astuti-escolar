@@ -133,6 +133,50 @@ final class DailyAttendancePath
             'external' => $external, 'marks' => $marks];
     }
 
+    /**
+     * Marcas oficiais dos vínculos explicitamente selecionados pelo consumidor
+     * autorizado. A junção restringe escola, turma, ano e aluno no SQL.
+     * Janelas legadas sem data mantêm o limite do ano, sem criar marcas.
+     * Não retorna dados nominais, conteúdo offline nem observações.
+     */
+    public function localMarks(SchoolYear $year, Collection $entries, Carbon $until): Collection
+    {
+        $entries = $entries->where('school_year_id', $year->id)->keyBy('id');
+        if ($entries->isEmpty()) {
+            return collect();
+        }
+        $marks = DB::connection('tenant')->table('student_enrollments as e')
+            ->join('school_classes as c', 'c.id', '=', 'e.school_class_id')
+            ->join('attendance_sessions as s', 's.school_class_id', '=', 'c.id')
+            ->join('attendance_marks as m', fn ($join) => $join->on('m.attendance_session_id', '=', 's.id')->on('m.student_id', '=', 'e.student_id'))
+            ->whereIn('e.id', $entries->keys())->where('e.school_year_id', $year->id)
+            ->whereColumn('e.school_year_id', 'c.school_year_id')->whereColumn('e.school_id', 'c.school_id')
+            ->whereNull('c.deleted_at')
+            ->where(fn ($query) => $query->whereNull('e.started_at')->orWhereColumn('e.started_at', '<=', 's.attendance_date'))
+            ->where(fn ($query) => $query->whereNull('e.ended_at')->orWhereColumn('e.ended_at', '>=', 's.attendance_date'))
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')->from('student_enrollments as other')
+                    ->whereColumn('other.student_id', 'e.student_id')->whereColumn('other.school_class_id', 'e.school_class_id')
+                    ->whereColumn('other.school_year_id', 'e.school_year_id')->whereColumn('other.school_id', 'e.school_id')
+                    ->whereColumn('other.id', '<>', 'e.id')->whereIn('other.status', self::STATUSES)
+                    ->where(fn ($window) => $window->whereNull('other.started_at')->orWhereColumn('other.started_at', '<=', 's.attendance_date'))
+                    ->where(fn ($window) => $window->whereNull('other.ended_at')->orWhereColumn('other.ended_at', '>=', 's.attendance_date'));
+            })
+            ->whereBetween('s.attendance_date', [$year->start_date->toDateString(), min($until->toDateString(), $year->end_date->toDateString(), today()->toDateString())])
+            ->orderBy('s.attendance_date')->orderBy('m.id')
+            ->get(['e.id as enrollment_id', 'e.student_id', 'c.school_id', 's.school_class_id', 's.attendance_date as day', 'm.status']);
+
+        return $marks->filter(fn ($mark): bool => $this->belongs($entries->get($mark->enrollment_id), $mark))
+            ->groupBy('enrollment_id')->map(fn (Collection $rows): Collection => $rows->unique('day')->values());
+    }
+
+    public function localTotals(SchoolYear $year, Collection $entries, Carbon $until): Collection
+    {
+        return $this->localMarks($year, $entries, $until)->map(fn (Collection $marks): object => (object) [
+            'total' => $marks->count(), 'present' => $marks->where('status', 'present')->count(),
+        ]);
+    }
+
     public function validWindow(StudentEnrollment $entry): bool
     {
         return $entry->schoolClass !== null && ! $entry->schoolClass->trashed() && $entry->school !== null && ! $entry->school->trashed()

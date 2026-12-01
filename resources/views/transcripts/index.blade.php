@@ -189,7 +189,8 @@
             @forelse ($documents as $document)
                 <div class="historico-documento">
                     <div><strong>Histórico de {{ $document->issued_at->format('d/m/Y H:i') }}</strong>
-                        <small>Versão {{ $document->versionNumber() }} · {{ $document->transcriptStatus() }}</small></div>
+                        <small>Versão {{ $document->versionNumber() }} · {{ $document->transcriptStatus() }}</small>
+                        @if ($document->transcriptStatus() === 'Válido' && $attendanceReview->contains($document->id))<small role="note">A revisar: frequência diária corrigida. A via permanece preservada; confira o percurso antes de retificar.</small>@endif</div>
                     <a class="botao secundario" href="{{ route('school.students.transcripts.show', [...$params, 'documento' => $document->id]) }}">Visualizar via emitida</a>
                 </div>
             @empty

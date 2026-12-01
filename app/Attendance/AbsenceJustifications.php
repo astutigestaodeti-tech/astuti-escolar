@@ -120,8 +120,9 @@ final class AbsenceJustifications
                     $session->only(['id', 'school_class_id', 'attendance_date', 'last_corrected_at', 'last_corrected_by']));
             }
             if ($marks->isNotEmpty()) {
-                $db->table('student_final_results')->where('student_enrollment_id', $entry->id)
-                    ->where('school_class_id', $class->id)->update(['assessment_needs_review' => true]);
+                foreach ($sessions->whereIn('id', $marks->pluck('attendance_session_id')) as $session) {
+                    app(AttendanceReview::class)->changed($class, $session->attendance_date, [$entry->student_id]);
+                }
             }
         }, 3);
     }
