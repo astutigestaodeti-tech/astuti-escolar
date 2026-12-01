@@ -29,7 +29,12 @@ final class LessonDiary
 
     public function polivalent(SchoolClass $class): bool
     {
-        $stage = SchoolClassCensus::query()->find($class->id)?->inep_stage_code ?? SugestaoDeTurma::etapa($class);
+        return $this->polivalentFromCensus($class, SchoolClassCensus::query()->find($class->id));
+    }
+
+    public function polivalentFromCensus(SchoolClass $class, ?SchoolClassCensus $census): bool
+    {
+        $stage = $census?->inep_stage_code ?? SugestaoDeTurma::etapa($class);
 
         if ($stage !== null) {
             return in_array((int) $stage, [1, 2, 3, 14, 15, 16, 17, 18], true);

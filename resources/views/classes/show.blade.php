@@ -34,6 +34,9 @@
                 <a class="botao secundario" href="{{ route('school.classes.weekly-schedule.index', $parametrosTurma) }}">Grade semanal</a>
             @endif
             <a class="botao secundario" href="{{ route('school.classes.diary.index', $parametrosTurma) }}">Diário da turma</a>
+            @if (app(\App\Academics\LessonReconciliationAccess::class)->components(auth()->user(), $municipality, $school, $class) !== [])
+                <a class="botao secundario" href="{{ route('school.classes.lesson-reconciliation.index', $parametrosTurma) }}">Apuração de aulas</a>
+            @endif
             @if (app(\App\Academics\GradeAccess::class)->isSchoolDirector(auth()->user(), $municipality, $school))
                 <a class="botao secundario" href="{{ route('school.classes.report-publications.index', $parametrosTurma) }}">Publicação de boletins</a>
             @endif

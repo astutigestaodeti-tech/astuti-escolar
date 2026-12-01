@@ -44,17 +44,22 @@ final class LessonForecast
 
     public function forRange(SchoolClass $class, ?string $component, Carbon $from, Carbon $until): array
     {
+        return $this->fromSources($class, $component, $from, $until,
+            $this->calendar->entries($class->school_year_id, $class->school_id), $this->versions($class),
+            $this->matrix($class), SchoolClassCensus::query()->find($class->id));
+    }
+
+    /** Mesma previsão com fontes carregadas em lote, sem consultas por componente. */
+    public function fromSources(SchoolClass $class, ?string $component, Carbon $from, Carbon $until, Collection $entries, Collection $versions, ?CurriculumMatrix $matrix, ?SchoolClassCensus $census, bool $explicitComponent = false): array
+    {
         $year = $class->schoolYear;
         $from = $from->copy()->max($year->start_date);
         $until = $until->copy()->min($year->end_date);
-        $entries = $this->calendar->entries($year->id, $class->school_id);
-        $versions = $this->versions($class);
-        $matrix = $this->matrix($class);
 
-        if ($matrix === null && $versions->isEmpty()) {
+        if (! $explicitComponent && $matrix === null && $versions->isEmpty()) {
             // Unidade diária, não aula por componente. Sem atribuir horas.
             $period = new AcademicPeriod(['starts_on' => $from, 'ends_on' => $until]);
-            $dates = $this->daily->datas($year, $period, $entries, SchoolClassCensus::query()->find($class->id));
+            $dates = $this->daily->datas($year, $period, $entries, $census);
 
             return [
                 'unit' => 'day', 'state' => 'known', 'dates' => array_fill_keys($dates, ['days' => 1]),
