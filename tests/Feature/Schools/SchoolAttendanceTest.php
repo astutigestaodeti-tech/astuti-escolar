@@ -455,7 +455,9 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
             $this->assertSame($sessionId, $mark->attendance_session_id);
             $this->assertSame(2, $mark->session->version);
         });
-        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        // A mesma conta retorna com código novo: TOTP anterior é de uso único.
+        $this->travel(31)->seconds();
+        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect()->assertSessionHasNoErrors();
         $stale = $this->offlinePayload($device, 1);
         $this->sync($device, $stale)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2);
         $this->assertSame('justified', $this->tenant(fn (): string => AttendanceMark::query()->findOrFail($markId)->status));
@@ -470,7 +472,9 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
             $this->assertSame($sessionId, $mark->attendance_session_id);
             $this->assertSame(3, $mark->session->version);
         });
-        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        // A mesma conta retorna com código novo: TOTP anterior é de uso único.
+        $this->travel(31)->seconds();
+        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect()->assertSessionHasNoErrors();
         $fresh = $this->offlinePayload($device, 3);
         $fresh['presencas'][$this->students[0]] = ['situacao' => 'justified'];
         $receipt = $this->sync($device, $fresh)->assertOk()->assertJsonPath('status', 'applied')->assertJsonPath('result_version', 4);
