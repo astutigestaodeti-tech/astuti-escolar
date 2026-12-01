@@ -425,7 +425,11 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
 
     public function test_justificativa_conferida_preserva_marca_na_sincronizacao_e_conferencia_offline(): void
     {
-        $this->tenant(fn () => StudentEnrollment::query()->whereIn('student_id', $this->students)->update(['started_at' => '2027-02-01']));
+        $this->tenant(function (): void {
+            foreach (StudentEnrollment::query()->whereIn('student_id', $this->students)->get() as $entry) {
+                $entry->update(['started_at' => '2027-02-01']);
+            }
+        });
         $this->login('teacher');
         $teacher = auth()->user();
         $device = $this->device();
