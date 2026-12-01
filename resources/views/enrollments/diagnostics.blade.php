@@ -2,6 +2,10 @@
 
 @section('title', 'Diagnóstico de matrículas')
 
+@push('head')
+    <link rel="stylesheet" href="{{ asset('css/diagnostico-matriculas.css') }}?v={{ filemtime(public_path('css/diagnostico-matriculas.css')) }}">
+@endpush
+
 @section('trilha')
     <a href="{{ route('schools.index', ['municipio' => $municipality->slug]) }}">Escolas</a>
     <x-icon name="seta" :size="16" />
@@ -24,19 +28,19 @@
         <div class="folha-cabecalho"><div><h2 id="diagnostico-titulo">Vínculos para conferência</h2><p>Uma linha por matrícula. Um indício não autoriza encerramento, fusão ou exclusão.</p></div></div>
         <div class="folha-corpo">
             <form method="GET" action="{{ url()->current() }}">
-                <div class="campos">
-                    <div class="campo">
+                <div class="diagnostico-matriculas-filtros">
+                    <div>
                         <label for="diagnostico-ano">Ano letivo</label>
-                        <select id="diagnostico-ano" name="ano">
+                        <select class="entrada" id="diagnostico-ano" name="ano">
                             <option value="">Todos os anos</option>
                             @foreach ($years as $option)
                                 <option value="{{ $option->id }}" @selected($year === $option->id)>{{ $option->year }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="campo">
+                    <div>
                         <label for="diagnostico-tipo">Tipo de pendência</label>
-                        <select id="diagnostico-tipo" name="tipo">
+                        <select class="entrada" id="diagnostico-tipo" name="tipo">
                             <option value="">Todas</option>
                             @foreach ($issues as $key => $label)
                                 <option value="{{ $key }}" @selected($issue === $key)>{{ $label }}</option>
