@@ -38,7 +38,7 @@
                 </label>
                 <button type="submit" class="botao secundario">Consultar etapa</button>
             </form>
-            <p class="texto-ajuda">{{ $current ? 'Versão vigente: '.$current->version : 'Matriz não informada.' }} Deixe vazio o componente que não integra esta etapa. Não estime a carga.</p>
+            <p class="texto-ajuda">{{ $current ? 'Versão vigente: '.$current->version.'.' : 'Matriz não informada.' }} Deixe vazio o componente que não integra esta etapa. Não estime a carga.</p>
             <form method="POST" action="{{ route('academic.curriculum-matrix.store', $params) }}">
                 @csrf
                 <input type="hidden" name="code" value="{{ $code }}">
@@ -59,7 +59,8 @@
                 <label class="rotulo" for="motivo-matriz">Motivo da nova versão {{ $current ? '*' : '(opcional)' }}
                     <textarea class="entrada" name="reason" id="motivo-matriz" rows="2" maxlength="500" @if ($current) required minlength="10" @endif>{{ old('reason') }}</textarea>
                 </label>
-                <div class="formulario-acoes"><button type="submit" class="botao">Registrar versão (2FA recente)</button></div>
+                <div class="formulario-acoes"><button type="submit" class="botao">Registrar versão</button></div>
+                <p class="texto-ajuda">Para registrar a versão, confirme o segundo fator de autenticação.</p>
             </form>
         </div>
     </section>
