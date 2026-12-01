@@ -106,12 +106,21 @@ class AbsenceJustificationsTest extends TwoMunicipalityTestCase
             $this->assertSame(2, AttendanceMark::query()->findOrFail($this->ids['marks'][5])->session->version);
         });
         $this->from($this->url())->post($decision, ['version' => 1, 'status' => 'refused', 'refusal_reason' => 'withdrawn'])->assertSessionHasErrors('version');
-        $this->tenant(function (): void {
-            // Correção independente perde a origem da justificativa; J manual posterior não é revertido.
-            $mark = AttendanceMark::query()->findOrFail($this->ids['marks'][8]);
-            $mark->update(['status' => 'present']);
-            $mark->refresh()->update(['status' => 'justified']);
-        });
+        // Exercita a rota real de correção: o identificador da marca e a
+        // evidência append-only sobrevivem, mas P e J manual não são revogados.
+        $this->login('school_director');
+        $correction = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->ids['class'].'/chamada/corrigir';
+        foreach (['present', 'justified'] as $status) {
+            $this->post($correction, ['data' => '2027-04-08', 'presencas' => [$this->ids['student'] => ['situacao' => $status]],
+                'motivo' => 'Conferência administrativa fictícia da chamada'])->assertRedirect()->assertSessionHasNoErrors();
+            $this->tenant(function () use ($status): void {
+                $mark = AttendanceMark::query()->findOrFail($this->ids['marks'][8]);
+                $this->assertSame($status, $mark->status);
+                $this->assertNull($mark->absence_justification_revision_id);
+                $this->assertSame(1, DB::connection('tenant')->table('absence_justification_effects')->where('attendance_mark_id', $mark->id)->count());
+                $this->assertSame(5, AttendanceMark::query()->count());
+            });
+        }
         $this->post($decision, ['version' => 2, 'status' => 'refused', 'refusal_reason' => 'withdrawn'])->assertRedirect()->assertSessionHasNoErrors();
         $this->tenant(function (): void {
             $this->assertSame('absent', AttendanceMark::query()->findOrFail($this->ids['marks'][5])->status);

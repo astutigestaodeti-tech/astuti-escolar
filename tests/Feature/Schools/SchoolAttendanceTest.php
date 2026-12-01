@@ -423,6 +423,74 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_justificativa_conferida_preserva_marca_na_sincronizacao_e_conferencia_offline(): void
+    {
+        $this->tenant(fn () => StudentEnrollment::query()->whereIn('student_id', $this->students)->update(['started_at' => '2027-02-01']));
+        $this->login('teacher');
+        $teacher = auth()->user();
+        $device = $this->device();
+        $initial = $this->offlinePayload($device);
+        $initial['presencas'][$this->students[0]] = ['situacao' => 'absent'];
+        $this->sync($device, $initial)->assertOk()->assertJsonPath('result_version', 1);
+        [$entry, $markId, $sessionId] = $this->tenant(function (): array {
+            $mark = AttendanceMark::query()->where('student_id', $this->students[0])->sole();
+
+            return [StudentEnrollment::query()->where('student_id', $this->students[0])->sole()->id, $mark->id, $mark->attendance_session_id];
+        });
+        $this->login('school_secretary');
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->students[0].'/justificativas-faltas';
+        $this->post($url, ['enrollment' => $entry, 'starts_on' => today()->toDateString(), 'ends_on' => today()->toDateString(),
+            'document_type' => 'declaration', 'protocol' => 'FICT-OFFLINE-1', 'received_on' => today()->toDateString()])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $justification = $this->tenant(fn (): string => DB::connection('tenant')->table('absence_justifications')->sole()->id);
+        $this->post($url.'/'.$justification, ['version' => 1, 'status' => 'confirmed'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($markId, $sessionId): void {
+            $mark = AttendanceMark::query()->findOrFail($markId);
+            $this->assertSame('justified', $mark->status);
+            $this->assertNotNull($mark->absence_justification_revision_id);
+            $this->assertSame($sessionId, $mark->attendance_session_id);
+            $this->assertSame(2, $mark->session->version);
+        });
+        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $stale = $this->offlinePayload($device, 1);
+        $this->sync($device, $stale)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2);
+        $this->assertSame('justified', $this->tenant(fn (): string => AttendanceMark::query()->findOrFail($markId)->status));
+
+        $this->login('school_director');
+        $review = $this->managementUrl(self::ESCOLA_A1).'/conferencia/'.$stale['operation_id'];
+        $this->post($review, ['decision' => 'all', 'version' => 2, 'motivo' => 'Conferência administrativa fictícia'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($markId, $sessionId): void {
+            $mark = AttendanceMark::query()->findOrFail($markId);
+            $this->assertSame('present', $mark->status);
+            $this->assertNull($mark->absence_justification_revision_id);
+            $this->assertSame($sessionId, $mark->attendance_session_id);
+            $this->assertSame(3, $mark->session->version);
+        });
+        $this->actingAs($teacher)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
+        $fresh = $this->offlinePayload($device, 3);
+        $fresh['presencas'][$this->students[0]] = ['situacao' => 'justified'];
+        $receipt = $this->sync($device, $fresh)->assertOk()->assertJsonPath('status', 'applied')->assertJsonPath('result_version', 4);
+        $this->sync($device, $fresh)->assertOk()->assertExactJson($receipt->json());
+
+        $this->login('school_secretary');
+        $this->post($url.'/'.$justification, ['version' => 2, 'status' => 'refused', 'refusal_reason' => 'withdrawn'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($markId, $sessionId): void {
+            $mark = AttendanceMark::query()->findOrFail($markId);
+            $this->assertSame('justified', $mark->status);
+            $this->assertNull($mark->absence_justification_revision_id);
+            $this->assertSame($sessionId, $mark->attendance_session_id);
+            $this->assertSame(4, $mark->session->version);
+            $this->assertSame(2, AttendanceMark::query()->count());
+            $this->assertSame(1, AttendanceSession::query()->count());
+            $effect = DB::connection('tenant')->table('absence_justification_effects')->sole();
+            $this->assertSame($markId, $effect->attendance_mark_id);
+            $this->assertSame('absent', $effect->before_status);
+            $this->assertSame('justified', $effect->after_status);
+            $this->assertSame(3, DB::connection('tenant')->table('absence_justification_revisions')->count());
+        });
+    }
+
     public function test_offline_aparelhos_proprios_revogacao_expiracao_e_desativacao(): void
     {
         $this->login('teacher');

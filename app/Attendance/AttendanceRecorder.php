@@ -151,6 +151,8 @@ final class AttendanceRecorder
                 ]);
             }
 
+            // Não substituir nem apagar marcas existentes: o UUID estável é
+            // evidência das revisões de justificativa, inclusive no offline.
             $existing = AttendanceMark::query()
                 ->where('attendance_session_id', $session->id)
                 ->lockForUpdate()
