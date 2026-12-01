@@ -162,12 +162,25 @@ class LessonConfirmationTest extends TwoMunicipalityTestCase
 
         $this->get($this->url('/chamada?componente_aula='.$this->ids['component'], 'sem_grade'))->assertOk()->assertSee('Desconhecida');
         $this->post($this->url('/conteudo-da-aula', 'sem_grade'), $this->payload(['aulas_dadas' => 1]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function (): void {
+            $class = SchoolClass::query()->findOrFail($this->ids['sem_grade']);
+            $matrix = CurriculumMatrix::query()->where('school_year_id', $class->school_year_id)->sole();
+            WeeklyLessonSchedule::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $class->id, 'curriculum_matrix_id' => $matrix->id,
+                'version' => 1, 'starts_on' => $class->schoolYear->start_date->toDateString(), 'ends_on' => $class->schoolYear->end_date->toDateString(),
+                'lesson_minutes' => 45, 'weekly_counts' => [$this->ids['component'] => array_fill(0, 7, 1)],
+                'created_by' => $this->auditFixtureUser->id, 'created_at' => now(), 'reason' => 'Grade fictícia incluída após o lançamento.',
+            ]);
+        });
+        $this->post($this->url('/conteudo-da-aula', 'sem_grade'), $this->payload([
+            'versao' => 1, 'confirmation_version' => 1, 'aulas_dadas' => 1,
+        ]))->assertRedirect()->assertSessionHasNoErrors();
         $this->get($this->url('/chamada', 'polivalente'))->assertOk()->assertDontSee('name="aulas_dadas"', false);
         $this->post($this->url('/conteudo-da-aula', 'polivalente'), [
             'data' => $this->ids['today'], 'componente' => null, 'conteudo' => 'Conteúdo polivalente fictício', 'versao' => 0,
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->tenant(function (): void {
-            $this->assertSame('pending', LessonConfirmation::query()->where('school_class_id', $this->ids['sem_grade'])->sole()->review_state);
+            $this->assertSame('pending', LessonConfirmation::query()->where('school_class_id', $this->ids['sem_grade'])->orderByDesc('version')->firstOrFail()->review_state);
             $this->assertSame(0, LessonConfirmation::query()->where('school_class_id', $this->ids['polivalente'])->count());
         });
     }

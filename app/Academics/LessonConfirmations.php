@@ -145,7 +145,7 @@ final class LessonConfirmations
         }
         $reviewedBy = $review ? $actor->id : ($sameFacts ? $current?->reviewed_by : null);
         $reviewedAt = $review ? now() : ($sameFacts ? $current?->reviewed_at : null);
-        $reviewState = $requiresReview && $reviewedBy === null ? 'pending' : 'confirmed';
+        $reviewState = ($requiresReview || ($sameFacts && $current?->review_state === 'pending')) && $reviewedBy === null ? 'pending' : 'confirmed';
 
         $record = LessonRecord::query()->where('school_class_id', $class->id)->whereDate('lesson_date', $date->toDateString())
             ->where('curricular_component_id', $component)->lockForUpdate()->first();

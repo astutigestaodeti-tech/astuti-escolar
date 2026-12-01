@@ -12,6 +12,7 @@ use App\Models\Tenant\LessonConfirmation;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Security\TwoFactorSession;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -96,6 +97,12 @@ class LessonRecordController extends Controller
             });
         } catch (ValidationException $exception) {
             return $return()->withErrors($exception->errors(), 'lesson');
+        } catch (QueryException $exception) {
+            if ($exception->getCode() !== '23505') {
+                throw $exception;
+            }
+
+            return $return()->withErrors(['confirmation_operation_id' => 'O registro mudou ou esta operação já foi utilizada. Reabra o formulário.'], 'lesson');
         }
 
         return $return()->with('lesson_status', app(LessonConfirmations::class)->applies($class, $component) ? 'Registro da aula salvo.' : 'Conteúdo da aula salvo.');

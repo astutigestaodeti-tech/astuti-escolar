@@ -234,7 +234,9 @@ class PostgresProductionRolesTest extends TestCase
 
         // A10/A11: conta web real escreve a revisão aberta, mas não a altera,
         // não lança normalmente em período fechado nem corrige ano fechado.
-        $confirmationYear = (int) date('Y') - 2;
+        // O CI roda este teste mais de uma vez na mesma base descartável.
+        // Nunca reutilize um ano já fechado pelo cenário anterior.
+        $confirmationYear = min((int) date('Y') - 2, (int) $appTenant->query('SELECT COALESCE(min(year), 2099) FROM school_years')->fetchColumn() - 1);
         $confirmationDay = $confirmationYear.'-06-15';
         $appTenant->prepare('INSERT INTO school_years (id, year, start_date, end_date) VALUES (?, ?, ?, ?) ON CONFLICT (year) DO NOTHING')
             ->execute([Str::uuid()->toString(), $confirmationYear, $confirmationYear.'-01-01', $confirmationYear.'-12-31']);
