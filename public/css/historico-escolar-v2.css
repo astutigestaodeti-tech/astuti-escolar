@@ -1,0 +1,55 @@
+/* Modelo 2. Não alterar estilos dos modelos legados. */
+.historico-modelo-v2 .historico-v2-rolagem{overflow-x:auto;max-width:100%;width:100%}
+.historico-modelo-v2 .historico-v2-quadro,.historico-modelo-v2 .historico-v2-escolas{width:100%;border-collapse:collapse;font-size:12px}
+.historico-modelo-v2 .historico-v2-quadro{min-width:850px;table-layout:fixed}
+.historico-modelo-v2 .historico-v2-escolas{min-width:620px}
+.historico-v2-componente{width:24%}
+.historico-modelo-v2 th,.historico-modelo-v2 td{border:1px solid var(--linha);padding:5px;vertical-align:middle;overflow-wrap:anywhere}
+.historico-modelo-v2 th{background:#f4f6f8;text-align:left}
+.historico-v2-quadro td,.historico-v2-quadro thead th:not(:first-child){text-align:center;font-variant-numeric:tabular-nums}
+.historico-v2-quadro thead span,.historico-v2-quadro thead small{display:block}
+.historico-v2-quadro thead small{font-weight:normal}
+.historico-v2-nota,.historico-v2-ch{display:block}
+.historico-v2-ch{font-size:.88em;color:var(--tinta-2)}
+.historico-v2-total{font-weight:700}
+.historico-v2-estabelecimentos,.historico-v2-notas{margin-top:12px}
+.historico-v2-estabelecimentos h3,.historico-v2-notas h3{font-size:14px;margin:0 0 6px}
+.historico-v2-notas p{margin:3px 0;font-size:12px;overflow-wrap:anywhere}
+@page historico-v2{size:A4 landscape;margin:20mm 20mm 20mm 30mm}
+@media print{
+    body.pagina-historico-v2,body.pagina-historico-v2 .app,body.pagina-historico-v2 .area,body.pagina-historico-v2 .conteudo{background:#fff!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important}
+    body.pagina-historico-v2 .conteudo>:not(.historico-modelo-v2){display:none!important}
+    body.pagina-historico-v2 .historico-modelo-v2{page:historico-v2;display:block!important;background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;font:8pt/1.15 Arial,sans-serif;color:#111}
+    .historico-modelo-v2>.folha-corpo{padding:0!important;min-height:0!important;height:auto!important;background:#fff!important;overflow:visible!important}
+    .historico-modelo-v2 .doc-timbre{gap:3mm;margin:0 0 2mm;padding:0 0 1mm;box-shadow:none;border-bottom:1px solid #555}
+    .historico-modelo-v2 .doc-timbre-brasao{width:11mm;height:11mm}
+    .historico-modelo-v2 .doc-timbre-ente{font-size:11pt}
+    .historico-modelo-v2 .doc-timbre-orgao,.historico-modelo-v2 .doc-timbre-unidade{font-size:8pt}
+    .historico-modelo-v2 .historico-titulo-doc{margin:0 0 1mm;gap:2mm}
+    .historico-modelo-v2 .historico-titulo-doc h2{font-size:11pt}
+    .historico-modelo-v2 .historico-identificacao{grid-template-columns:2fr 1fr 1.5fr 1fr;gap:1mm 2mm;margin:0 0 2mm;padding:1mm 0}
+    .historico-modelo-v2 .historico-identificacao dt{font-size:7pt}
+    .historico-modelo-v2 .historico-identificacao dd{margin:0;font-size:8pt}
+    .historico-modelo-v2 .historico-retificacao p{margin:0 0 1mm}
+    .historico-modelo-v2 .historico-revogado{padding:1mm;margin:0 0 1mm}
+    .historico-modelo-v2 .historico-v2-rolagem{overflow:visible!important;min-width:0!important}
+    .historico-modelo-v2 .historico-v2-quadro,.historico-modelo-v2 .historico-v2-escolas{min-width:0!important;max-width:100%;font-size:7.5pt;line-height:1.12}
+    .historico-modelo-v2 .historico-v2-quadro th,.historico-modelo-v2 .historico-v2-quadro td,.historico-modelo-v2 .historico-v2-escolas th,.historico-modelo-v2 .historico-v2-escolas td{border:0.5pt solid #777;padding:.65mm .7mm;background:#fff;color:#111}
+    .historico-modelo-v2 thead{display:table-header-group}
+    .historico-modelo-v2 tr{break-inside:avoid;page-break-inside:avoid}
+    .historico-v2-nota,.historico-v2-ch{display:inline}
+    .historico-v2-ch::before{content:" / "}
+    .historico-v2-ch{font-size:7pt;color:#111}
+    .historico-modelo-v2 .historico-v2-estabelecimentos,.historico-modelo-v2 .historico-v2-notas{margin-top:2mm}
+    .historico-modelo-v2 .historico-v2-estabelecimentos h3,.historico-modelo-v2 .historico-v2-notas h3{font-size:8pt;margin:0 0 1mm;break-after:avoid}
+    .historico-modelo-v2 .historico-v2-notas p{font-size:7pt;margin:.5mm 0;break-inside:avoid}
+    .historico-modelo-v2 .historico-observacoes{padding:1mm 0}
+    .historico-modelo-v2 .historico-v2-fecho{break-inside:avoid;page-break-inside:avoid;margin-top:2mm}
+    .historico-modelo-v2 .historico-assinaturas{margin:5mm 0 2mm;gap:8mm}
+    .historico-modelo-v2 .historico-assinaturas>div{padding-top:1mm}
+    .historico-modelo-v2 .historico-verificacao{margin:0;padding-top:1mm;gap:2mm}
+    .historico-modelo-v2 .historico-verificacao p{font-size:7pt;margin:0}
+    .historico-modelo-v2 .historico-digest{font-size:7pt}
+    .historico-modelo-v2 .historico-qr{flex:0 0 23mm;height:23mm}
+    .historico-modelo-v2 .doc-rodape{font-size:7pt;margin:1mm 0 0;padding:1mm 0 0}
+}

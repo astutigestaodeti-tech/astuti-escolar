@@ -53,7 +53,10 @@ class YearEndResults
             ->whereIn('student_enrollment_id', $ids)
             ->whereIn('academic_period_id', $periods->pluck('id'))
             ->get();
-        $usedComponentIds = $grades->pluck('curricular_component_id')->unique();
+        $calculation = app(AssessmentCalculation::class);
+        $supplemental = $calculation->supplemental($class->id, $ids, $periods);
+        $usedComponentIds = $grades->pluck('curricular_component_id')
+            ->merge($supplemental['attempts']->flatten(1)->pluck('curricular_component_id'))->unique();
 
         $components = CurricularComponent::query()
             ->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $usedComponentIds))
@@ -86,25 +89,38 @@ class YearEndResults
             ->where('school_class_id', $class->id)
             ->whereIn('student_enrollment_id', $ids)->get()->keyBy('student_enrollment_id');
 
-        $minGrade = max(0, min(10, (float) config('academics.minimum_grade', 6)));
-        $minAttendance = max(0, min(100, (float) config('academics.minimum_attendance', 75)));
+        $policies = $calculation->policies($class->school_year_id);
+        $classCode = AssessmentStage::classCode($class);
+        $classPolicy = $calculation->forGroup($policies, AssessmentStage::group($classCode));
+        $minGrade = $classPolicy['minimum'];
+        $minAttendance = $classPolicy['attendance_minimum'];
+        $final = $periods->isNotEmpty() && $periods->every(fn (AcademicPeriod $period): bool => $period->closed_at !== null);
 
         $noRetention = app(Literacy::class)->noRetention($class);
 
         $records = $enrollments->map(function (StudentEnrollment $enrollment) use (
-            $byEnrollment, $components, $marks, $minGrade, $minAttendance, $confirmed, $noRetention, $infant, $class
+            $byEnrollment, $components, $marks, $confirmed, $noRetention, $infant, $class, $calculation, $policies, $classCode, $periods, $final, $supplemental
         ): array {
-            $infantEntry = $infant || (RenewalStage::isMulti($class) && in_array($enrollment->inep_stage_code, [1, 2], true));
+            $group = AssessmentStage::forEnrollment($classCode, $enrollment);
+            $policy = $calculation->forGroup($policies, $group);
+            $minGrade = $policy['minimum'];
+            $minAttendance = $policy['attendance_minimum'];
+            $infantEntry = $policy['compatible']
+                ? ($group === 'infant' || $infant || (RenewalStage::isMulti($class) && in_array($enrollment->inep_stage_code, [1, 2], true)))
+                : $group === 'infant';
             $entries = $byEnrollment->get($enrollment->id, collect())->groupBy('curricular_component_id');
+            $studentAttempts = $supplemental['attempts']->get($enrollment->id, collect());
             $averages = [];
+            $componentResults = [];
             $below = [];
             $pending = [];
 
             foreach ($infantEntry ? collect() : $components as $component) {
-                $values = $entries->get($component->id, collect())
-                    ->filter(fn (GradeEntry $grade): bool => $grade->grade !== null)
-                    ->pluck('grade')->map(fn ($grade): float => (float) $grade);
-                $average = $values->isEmpty() ? null : round($values->sum() / $values->count(), 1);
+                $computed = $calculation->componentResult($entries->get($component->id, collect()), $periods, $policy,
+                    $supplemental['instruments']->where('curricular_component_id', $component->id),
+                    $studentAttempts->where('curricular_component_id', $component->id), $final);
+                $componentResults[$component->id] = $computed;
+                $average = $computed['mean'];
                 $averages[$component->id] = $average;
 
                 if ($average !== null && $average < $minGrade) {
@@ -132,6 +148,9 @@ class YearEndResults
             } elseif ($infantEntry) {
                 $suggestion = 'aprovado';
                 $reasons = ['Continuidade da educação infantil, sem avaliação para promoção ou retenção'];
+            } elseif (! AssessmentCalculation::numeric($policy)) {
+                $suggestion = 'cursando';
+                $reasons[] = 'Forma de avaliação não numérica: aguarda registro e decisão pedagógica';
             } elseif ($reasons !== []) {
                 $suggestion = $noRetention ? 'acompanhado' : 'retido';
                 if ($noRetention) {
@@ -150,14 +169,23 @@ class YearEndResults
                 $reasons[] = 'Médias e frequência atingiram os limites de referência';
             }
 
+            $record = $confirmed->get($enrollment->id);
+            $policyId = $policy['compatible'] ? null : $policy['id'];
+            $inputHash = $calculation->inputHash($byEnrollment->get($enrollment->id, collect()), $supplemental['instruments'], $studentAttempts, $policy);
+
             return [
                 'enrollment' => $enrollment,
+                'policy' => $policy,
+                'policy_id' => $policyId,
+                'input_hash' => $inputHash,
+                'needsReview' => $record !== null && ($record->assessment_needs_review || $record->assessment_policy_id !== $policyId || $record->assessment_input_hash !== $inputHash),
                 'infant' => $infantEntry,
                 'averages' => $averages,
+                'component_results' => $componentResults,
                 'frequency' => $frequency,
                 'suggestion' => $suggestion,
                 'reason' => implode('. ', $reasons),
-                'confirmed' => $confirmed->get($enrollment->id),
+                'confirmed' => $record,
                 'exitLabel' => self::EXIT_LABELS[$enrollment->status] ?? null,
             ];
         });
@@ -172,6 +200,7 @@ class YearEndResults
             'records' => $records,
             'closure' => $closure,
             'minimum' => $minGrade,
+            'policy' => $classPolicy,
             'noRetention' => $noRetention,
             'attendanceMinimum' => $minAttendance,
             'allPeriodsClosed' => $periodCount === ($periods->first()?->kind === 'trimestre' ? 3 : 4)

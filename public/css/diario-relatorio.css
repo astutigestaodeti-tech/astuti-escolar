@@ -1,0 +1,36 @@
+.diario-relatorio{min-width:0}
+.diario-relatorio .diario-timbre{display:none}
+.diario-identificacao{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px 16px;margin:0 0 18px}
+.diario-identificacao dt{font-weight:700}
+.diario-identificacao dd{margin:2px 0 0;overflow-wrap:anywhere}
+.diario-relatorio h3{margin:20px 0 8px}
+.diario-relatorio-tabela{width:100%;border-collapse:collapse;table-layout:fixed}
+.diario-relatorio-tabela th,.diario-relatorio-tabela td{border:1px solid var(--linha);text-align:left;vertical-align:top;padding:8px 6px;overflow-wrap:anywhere}
+.diario-frequencia-individual th:first-child{width:33%}
+.diario-conteudos th:first-child{width:15%}
+.diario-conteudos th:nth-child(2){width:21%}
+.diario-conteudos th:nth-child(4){width:18%}
+.diario-conteudos td:nth-child(3){white-space:pre-wrap}
+.diario-assinaturas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:40px 0 8px}
+.diario-assinaturas>div{border-top:1px solid currentColor;text-align:center;padding-top:8px}
+@media screen and (max-width:650px){
+    .diario-relatorio-tabela th,.diario-relatorio-tabela td{font-size:11px;padding:5px 2px}
+    .diario-frequencia-individual th:first-child{width:28%}
+    .diario-assinaturas{grid-template-columns:1fr;gap:38px}
+}
+@page diario-classe{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@media print{
+    body.impressao-diario .lateral,body.impressao-diario .topo,body.impressao-diario .conteudo>:not(.diario-relatorio){display:none!important}
+    body.impressao-diario,body.impressao-diario .app,body.impressao-diario .area,body.impressao-diario .conteudo{display:block;width:auto;max-width:none;min-height:0;margin:0;padding:0;background:white}
+    .impressao-diario .diario-relatorio{page:diario-classe;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;color:#111;font-size:10pt;overflow:visible}
+    .impressao-diario .diario-relatorio .folha-corpo,.impressao-diario .diario-relatorio .folha-cabecalho{padding:0;margin:0}
+    .impressao-diario .diario-relatorio .diario-timbre{display:block;margin:0 0 4mm}
+    .impressao-diario .diario-relatorio .folha-cabecalho{display:none}
+    .impressao-diario .diario-identificacao{grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm 4mm;margin-bottom:4mm;break-inside:avoid}
+    .impressao-diario .diario-relatorio h3{break-after:avoid;margin:4mm 0 2mm}
+    .impressao-diario .diario-relatorio-tabela{font-size:9pt}
+    .impressao-diario .diario-relatorio-tabela th,.impressao-diario .diario-relatorio-tabela td{border:1px solid #555;padding:1.5mm 1mm}
+    .impressao-diario .diario-relatorio-tabela thead{display:table-header-group}
+    .impressao-diario .diario-relatorio-tabela tr{break-inside:avoid;page-break-inside:avoid}
+    .impressao-diario .diario-assinaturas{break-inside:avoid;margin:12mm 0 0}
+}

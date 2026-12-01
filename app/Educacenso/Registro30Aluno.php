@@ -184,6 +184,9 @@ final class Registro30Aluno
         // Campo 15, regra 2, e campo 16.
         if ($this->censo !== null && $v[14] !== null && $v[15] === null) {
             $this->recusa(15, 'Informe o país de nacionalidade nos dados do Censo do aluno.');
+        } elseif ($v[15] !== null && ((in_array($v[14], ['1', '2'], true) && $v[15] !== '76')
+            || ($v[14] === '3' && $v[15] === '76'))) {
+            $this->recusa(15, 'Nacionalidade e país incompatíveis. Revise a nacionalidade na ficha do aluno ou o país nos dados do Censo.');
         }
         if ($this->censo !== null && $v[14] === '1' && $v[16] === null) {
             $this->recusa(16, 'Informe o município de nascimento nos dados do Censo do aluno.');

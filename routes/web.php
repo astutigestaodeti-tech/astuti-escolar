@@ -2,18 +2,23 @@
 
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
+use App\Http\Controllers\AssessmentPolicyController;
+use App\Http\Controllers\AssessmentRecordsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CensusReadinessController;
 use App\Http\Controllers\ClassCensusController;
 use App\Http\Controllers\ClassCouncilController;
+use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\ClassGradesController;
 use App\Http\Controllers\ClassTeacherAssignmentController;
 use App\Http\Controllers\ClassYearEndController;
 use App\Http\Controllers\ConfirmedStudentImportController;
 use App\Http\Controllers\ConfirmedTransportImportController;
+use App\Http\Controllers\CurriculumMatrixController;
 use App\Http\Controllers\DemonstrationController;
 use App\Http\Controllers\DeveloperAgentController;
+use App\Http\Controllers\DiaryHomeController;
 use App\Http\Controllers\EducacensoReturnController;
 use App\Http\Controllers\EducacensoSchoolController;
 use App\Http\Controllers\EnrollmentDeclarationController;
@@ -32,9 +37,12 @@ use App\Http\Controllers\MonthlySecretariatReportController;
 use App\Http\Controllers\MultiprofessionalController;
 use App\Http\Controllers\MultiprofessionalIndicatorsController;
 use App\Http\Controllers\NetworkPanelController;
+use App\Http\Controllers\OfflineAttendanceController;
+use App\Http\Controllers\OfflineDiaryManagementController;
 use App\Http\Controllers\PedagogicalPanelController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
+use App\Http\Controllers\ReportCardPublicationController;
 use App\Http\Controllers\SchoolAbsenceAlertsController;
 use App\Http\Controllers\SchoolAttendanceController;
 use App\Http\Controllers\SchoolCalendarController;
@@ -57,11 +65,14 @@ use App\Http\Controllers\StudentCensusController;
 use App\Http\Controllers\StudentExitController;
 use App\Http\Controllers\StudentHealthController;
 use App\Http\Controllers\StudentPickupAuthorizationController;
+use App\Http\Controllers\StudentPickupRestrictionController;
 use App\Http\Controllers\StudentRecordController;
 use App\Http\Controllers\StudentRegistrationPrintController;
 use App\Http\Controllers\StudentReportCardController;
 use App\Http\Controllers\StudentsCensusController;
 use App\Http\Controllers\StudentSpecialEducationController;
+use App\Http\Controllers\SupplementalAssessmentController;
+use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
 use App\Http\Controllers\WaitlistController;
 use App\Http\Middleware\RequireConfirmedTwoFactor;
@@ -75,11 +86,16 @@ Route::get('/saude', fn () => response()->json(['status' => 'ok']));
 
 Route::get('/demonstracao', [DemonstrationController::class, 'index'])->name('demo');
 
+Route::get('/diario-manifesto/{municipio}.webmanifest', [DiaryHomeController::class, 'manifest'])
+    ->where('municipio', '[a-z0-9-]+')->name('diary.manifest');
+
 // A consulta pública é restrita ao município configurado nesta VPS e não usa sessão.
 Route::get('/verificar', [PublicDocumentVerificationController::class, 'form'])
     ->middleware('throttle:20,1')->name('documents.verify.form');
 Route::get('/verificar/{codigo}', PublicDocumentVerificationController::class)
     ->middleware('throttle:20,1')->name('documents.verify');
+Route::post('/verificar/{codigo}', PublicDocumentVerificationController::class)
+    ->middleware('throttle:20,1')->name('documents.verify.hash');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -124,10 +140,23 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class)->name('academic.components.store');
     Route::post('/avaliacoes/componentes/{componente}/situacao', [AcademicConfigController::class, 'toggleComponent'])
         ->whereUuid('componente')->middleware(RequireConfirmedTwoFactor::class)->name('academic.components.toggle');
+    Route::get('/avaliacoes/anos/{ano}/matriz-curricular', [CurriculumMatrixController::class, 'index'])
+        ->whereUuid('ano')->name('academic.curriculum-matrix.index');
+    Route::post('/avaliacoes/anos/{ano}/matriz-curricular', [CurriculumMatrixController::class, 'store'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('academic.curriculum-matrix.store');
     Route::get('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'periods'])
         ->whereUuid('ano')->name('academic.periods.index');
     Route::post('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'updatePeriods'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class)->name('academic.periods.update');
+    Route::get('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'index'])
+        ->whereUuid('ano')->name('academic.assessment-policy.index');
+    Route::post('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'store'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('academic.assessment-policy.store');
+    Route::post('/avaliacoes/anos/{ano}/parametros-notas', [AcademicConfigController::class, 'updateGradeParameters'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('academic.grade-parameters.update');
     Route::post('/avaliacoes/anos/{ano}/periodos/{periodo}/fechar', [AcademicConfigController::class, 'closePeriod'])
         ->whereUuid('ano')->whereUuid('periodo')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
@@ -303,12 +332,21 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('turma')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.classes.grades.correct');
+    Route::get('/escolas/{escola}/turmas/{turma}/notas/complementares', [SupplementalAssessmentController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.supplemental.index');
+    Route::post('/escolas/{escola}/turmas/{turma}/notas/complementares', [SupplementalAssessmentController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.supplemental.store');
     // Fechamento final, sempre com confirmação humana da escola.
     Route::get('/escolas/{escola}/turmas/{turma}/renovacao', [EnrollmentRenewalController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.renewal.index');
     Route::post('/escolas/{escola}/turmas/{turma}/renovacao', [EnrollmentRenewalController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.classes.renewal.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/publicacoes-boletim', [ReportCardPublicationController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.report-publications.index');
+    Route::post('/escolas/{escola}/turmas/{turma}/publicacoes-boletim', [ReportCardPublicationController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.classes.report-publications.store');
     Route::get('/escolas/{escola}/turmas/{turma}/resultado-final', [ClassYearEndController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.year-end.index');
     Route::post('/escolas/{escola}/turmas/{turma}/resultado-final/confirmar', [ClassYearEndController::class, 'confirm'])
@@ -328,9 +366,13 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.teachers.store');
     Route::post('/escolas/{escola}/turmas/{turma}/professores/{atribuicao}/encerrar', [ClassTeacherAssignmentController::class, 'end'])
         ->whereUuid('escola')->whereUuid('turma')->whereUuid('atribuicao')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.teachers.end');
-    // Presença diária: consulta da escola registra hoje; correção histórica requer gestão e 2FA recente.
+    // Diário: escrita por docente atribuído ou direção/coordenação, com 2FA; consulta conforme o fluxo.
     Route::post('/escolas/{escola}/turmas/{turma}/conteudo-da-aula', [LessonRecordController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.lessons.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/diario', [ClassDiaryController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.diary.index');
+    Route::get('/escolas/{escola}/turmas/{turma}/diario/relatorio', [ClassDiaryController::class, 'report'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.diary.report');
     Route::get('/escolas/{escola}/turmas/{turma}/conteudos-ministrados', [LessonRecordController::class, 'report'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.lessons.report');
     Route::get('/escolas/{escola}/turmas/{turma}/chamada', [SchoolAttendanceController::class, 'index'])
@@ -338,7 +380,33 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/turmas/{turma}/frequencia-mensal', [SchoolMonthlyAttendanceReportController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.attendance.monthly');
     Route::post('/escolas/{escola}/turmas/{turma}/chamada', [SchoolAttendanceController::class, 'store'])
-        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.attendance.store');
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/chamada/lista-offline', [OfflineAttendanceController::class, 'roster'])
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.roster');
+    Route::post('/escolas/{escola}/turmas/{turma}/chamada/sincronizar', [OfflineAttendanceController::class, 'sync'])
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.attendance.sync');
+    Route::get('/diario', [DiaryHomeController::class, 'index'])->name('diary.home');
+    Route::get('/diario/gestao', [OfflineDiaryManagementController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class)->name('diary.management.index');
+    Route::post('/diario/gestao/validade', [OfflineDiaryManagementController::class, 'policy'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.policy');
+    Route::post('/diario/gestao/aparelhos/{aparelho}/revogar', [OfflineDiaryManagementController::class, 'revokeNetwork'])
+        ->whereUuid('aparelho')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.revoke-network');
+    Route::get('/escolas/{escola}/diario-offline', [OfflineDiaryManagementController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('diary.management.school');
+    Route::post('/escolas/{escola}/diario-offline/aparelhos/{aparelho}/revogar', [OfflineDiaryManagementController::class, 'revokeSchool'])
+        ->whereUuid('escola')->whereUuid('aparelho')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.revoke-school');
+    Route::get('/escolas/{escola}/diario-offline/conferencia/{operacao}', [OfflineDiaryManagementController::class, 'review'])
+        ->whereUuid('escola')->whereUuid('operacao')->middleware(RequireConfirmedTwoFactor::class)->name('diary.management.review');
+    Route::post('/escolas/{escola}/diario-offline/conferencia/{operacao}', [OfflineDiaryManagementController::class, 'resolve'])
+        ->whereUuid('escola')->whereUuid('operacao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.management.resolve');
+    Route::get('/diario/reconfirmar', [DiaryHomeController::class, 'reconfirm'])->name('diary.reconfirm');
+    Route::get('/diario/aparelhos', [TeacherDeviceController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class)->name('diary.devices.index');
+    Route::post('/diario/aparelhos', [TeacherDeviceController::class, 'store'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('diary.devices.store');
+    Route::post('/diario/aparelhos/{aparelho}/revogar', [TeacherDeviceController::class, 'revoke'])
+        ->whereUuid('aparelho')->middleware(RequireConfirmedTwoFactor::class)->name('diary.devices.revoke');
     Route::post('/escolas/{escola}/turmas/{turma}/chamada/corrigir', [SchoolAttendanceController::class, 'correct'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.classes.attendance.correct');
@@ -382,12 +450,20 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('registro')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.students.transcripts.previous.archive');
+    Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/anteriores/{registro}/confirmar', [SchoolTranscriptController::class, 'confirmPrevious'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('registro')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.students.transcripts.previous.confirm');
     Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/emitir', [SchoolTranscriptController::class, 'issue'])
-        ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)
+        ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.students.transcripts.issue');
     Route::get('/escolas/{escola}/alunos/{aluno}/historico-escolar/documentos/{documento}', [SchoolTranscriptController::class, 'show'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')
         ->name('school.students.transcripts.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/documentos/{documento}/retificar', [SchoolTranscriptController::class, 'issue'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.students.transcripts.rectify');
     Route::post('/escolas/{escola}/alunos/{aluno}/historico-escolar/documentos/{documento}/revogar', [SchoolTranscriptController::class, 'revoke'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
@@ -420,6 +496,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/saida', [StudentExitController::class, 'index'])->whereUuid('escola')->name('school.exits.index');
     Route::post('/escolas/{escola}/saida/{aluno}', [StudentExitController::class, 'store'])->whereUuid('escola')->whereUuid('aluno')->name('school.exits.store');
     // Ficha de saúde: gestão vê e edita (2FA); quem consulta vê só alertas graves na ficha e na chamada.
+    Route::get('/escolas/{escola}/alunos/{aluno}/avaliacoes/{matricula}', [AssessmentRecordsController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->name('school.students.assessment-records.index');
+    Route::post('/escolas/{escola}/alunos/{aluno}/avaliacoes/{matricula}', [AssessmentRecordsController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.assessment-records.store');
     Route::get('/escolas/{escola}/alunos/{aluno}/boletim', [StudentReportCardController::class, 'show'])
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.report-card.show');
     // Dados do aluno para o Censo (registro 30): mesmo acesso do cadastro do aluno.
@@ -451,7 +531,19 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/fotos/{tipo}/{id}/remover', [IdentificationPhotoController::class, 'destroy'])
         ->whereUuid('escola')->whereIn('tipo', IdentificationPhotoController::TYPES)->whereUuid('id')->middleware(RequireConfirmedTwoFactor::class)->name('school.photos.destroy');
 
-    // Pessoas adicionais para retirada: responsáveis já autorizados por vínculo familiar.
+    // Restrições independentes do vínculo familiar, com gestão restrita e 2FA recente.
+    Route::get('/escolas/{escola}/alunos/{aluno}/restricoes-retirada', [StudentPickupRestrictionController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.pickup-restrictions.index');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada', [StudentPickupRestrictionController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.store');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada/{restricao}/conferir', [StudentPickupRestrictionController::class, 'verifyCandidate'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('restricao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.verify');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada/{restricao}/limpar-conferencias', [StudentPickupRestrictionController::class, 'clearCandidates'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('restricao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.clear');
+    Route::post('/escolas/{escola}/alunos/{aluno}/restricoes-retirada/{restricao}/encerrar', [StudentPickupRestrictionController::class, 'close'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('restricao')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.students.pickup-restrictions.close');
+
+    // Pessoas adicionais para retirada: responsáveis vinculados, ressalvadas restrições.
     Route::get('/escolas/{escola}/alunos/{aluno}/pessoas-autorizadas/nova', [StudentPickupAuthorizationController::class, 'create'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.pickups.create');
     Route::post('/escolas/{escola}/alunos/{aluno}/pessoas-autorizadas', [StudentPickupAuthorizationController::class, 'store'])

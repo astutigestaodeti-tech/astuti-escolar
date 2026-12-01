@@ -22,11 +22,15 @@
         $laterLabels = [
             'cep' => 'CEP',
             'endereco' => 'informações de endereço ausentes ou incompletas',
+            'numero_endereco_divergente' => 'números de endereço divergentes',
             'transporte' => 'uso de transporte escolar',
             'observacao' => 'observações da escola',
             'censo' => 'dados do Censo fora das opções (sexo, cor/raça, nacionalidade ou naturalidade)',
             'cpf' => 'CPF do aluno inválido ou repetido',
             'responsavel' => 'responsáveis com telefone ou CPF a conferir',
+            'responsavel_nome' => 'nomes de responsáveis inválidos',
+            'responsavel_divergente' => 'responsáveis divergentes em linhas repetidas',
+            'responsavel_ambiguo' => 'responsáveis com identificação ambígua',
         ];
         $parentescos = ['mother' => 'Mãe', 'father' => 'Pai', 'other' => 'Responsável'];
         $censusLabels = [
@@ -145,11 +149,23 @@
                                     @if ($item['address_label'] !== '')
                                         <span class="conf-origem">Endereço do arquivo: {{ $item['address_label'] }}</span>
                                     @endif
+                                    @foreach (array_unique(array_column(array_filter($row['pending'], fn ($issue) => $issue['field'] === 'numero_endereco_divergente'), 'message')) as $message)
+                                        <span class="conf-origem">{{ $message }}</span>
+                                    @endforeach
                                     @if ($item['census_label'] !== '')
                                         <span class="conf-origem">Censo: {{ $item['census_label'] }}</span>
                                     @endif
                                     @if ($item['guardian_label'] !== '')
                                         <span class="conf-origem">Responsável: {{ $item['guardian_label'] }}</span>
+                                    @endif
+                                    @if (in_array('responsavel_nome', array_column($row['pending'], 'field'), true))
+                                        <span class="conf-origem">Nome do responsável inválido em uma linha da planilha; esse nome foi ignorado. Confira o nome completo na ficha.</span>
+                                    @endif
+                                    @if (in_array('responsavel_divergente', array_column($row['pending'], 'field'), true))
+                                        <span class="conf-origem">Responsáveis ou contatos divergentes nas linhas repetidas. Nenhum vínculo foi importado; confira na ficha.</span>
+                                    @endif
+                                    @if (in_array('responsavel_ambiguo', array_column($row['pending'], 'field'), true))
+                                        <span class="conf-origem">Mais de um responsável corresponde ao nome e telefone. Nenhum vínculo será importado; confira na ficha.</span>
                                     @endif
                                 </td>
                                 <td class="conf-numero">

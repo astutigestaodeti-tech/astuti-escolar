@@ -3,6 +3,7 @@
 namespace Tests\Feature\Security;
 
 use App\Audit\AuditTrail;
+use App\Documents\VerificationCode;
 use App\Models\Platform\Municipality;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -99,12 +100,106 @@ class PostgresProductionRolesTest extends TestCase
             $this->assertDenied($appTenant, "DELETE FROM public.{$table} WHERE false");
         }
 
+        // Restrições precisam de leitura, criação e atualização pela conta web,
+        // mas o histórico não pode ser apagado nem sua estrutura alterada.
+        foreach (['SELECT', 'INSERT', 'UPDATE'] as $privilege) {
+            $this->assertSame(1, (int) $appTenant->query("SELECT CASE WHEN has_table_privilege(current_user, 'public.student_pickup_restrictions', '{$privilege}') THEN 1 ELSE 0 END")->fetchColumn());
+        }
+        $appTenant->exec('UPDATE public.student_pickup_restrictions SET verified_candidates = verified_candidates WHERE false');
+        $this->assertDenied($appTenant, 'DELETE FROM public.student_pickup_restrictions WHERE false');
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE public.student_pickup_restrictions');
+        $this->assertDenied($appTenant, 'ALTER TABLE public.student_pickup_restrictions ADD COLUMN violacao integer');
+
+        // O papel web grava o registro corrente, mas nunca reescreve a revisão.
+        $studentId = (string) Str::uuid();
+        $priorId = (string) Str::uuid();
+        $appTenant->prepare('INSERT INTO students (id, full_name) VALUES (?, ?)')->execute([$studentId, 'Estudante Fictício de Revisões']);
+        $appTenant->prepare('INSERT INTO student_prior_school_years (id, student_id, school_year, school_stage, school_name, city, state, result, recorded_by, updated_by) VALUES (?, ?, 2025, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$priorId, $studentId, '2º ano', 'Escola Fictícia', 'Cidade Fictícia', 'SP', 'Aprovado', $user->id, $user->id]);
+        $appTenant->prepare('UPDATE student_prior_school_years SET revision_reason = ?, school_name = ? WHERE id = ?')
+            ->execute(['Correção fictícia do ano.', 'Outra Escola Fictícia', $priorId]);
+        $statement = $appTenant->prepare('SELECT revision_number FROM student_prior_school_year_revisions WHERE prior_school_year_id = ? ORDER BY revision_number');
+        $statement->execute([$priorId]);
+        $this->assertSame([1, 2], array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN)));
+        try {
+            $appTenant->exec("UPDATE student_prior_school_year_revisions SET reason = 'alteração indevida' WHERE prior_school_year_id = '{$priorId}'");
+            $this->fail('Revisão imutável alterada pelo papel web.');
+        } catch (PDOException $exception) {
+            $this->assertContains($exception->getCode(), ['23514', '42501']);
+        }
+        $this->assertDenied($appTenant, "DELETE FROM student_prior_school_year_revisions WHERE prior_school_year_id = '{$priorId}'");
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE student_prior_school_year_revisions');
+        $this->assertDenied($appTenant, 'ALTER TABLE student_prior_school_year_revisions DISABLE TRIGGER ALL');
+
+        try {
+            $appTenant->exec('UPDATE curriculum_matrices SET version = version WHERE false');
+            $this->fail('Matriz curricular alterável pela conta web.');
+        } catch (PDOException $exception) {
+            $this->assertContains($exception->getCode(), ['23514', '42501']);
+        }
+        $this->assertDenied($appTenant, 'DELETE FROM curriculum_matrices WHERE false');
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE curriculum_matrices');
+        $this->assertDenied($appTenant, 'ALTER TABLE curriculum_matrices DISABLE TRIGGER ALL');
+
+        $this->assertDenied($appTenant, 'DELETE FROM issued_documents WHERE false');
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE issued_documents');
+        $this->assertDenied($appTenant, 'ALTER TABLE issued_documents DISABLE TRIGGER ALL');
+
+        // H18: a conta web real tenta mutar vias existentes, não WHERE false.
+        $schoolId = Str::uuid()->toString();
+        $appTenant->prepare('INSERT INTO school_years (id, year, start_date, end_date) VALUES (?, 2026, ?, ?) ON CONFLICT (year) DO NOTHING')
+            ->execute([Str::uuid()->toString(), '2026-02-01', '2026-12-18']);
+        $yearId = $appTenant->query('SELECT id FROM school_years WHERE year = 2026')->fetchColumn();
+        $this->assertIsString($yearId);
+        $enrollmentId = Str::uuid()->toString();
+        $firstId = Str::uuid()->toString();
+        $secondId = Str::uuid()->toString();
+        $firstCode = VerificationCode::generate();
+        $secondCode = VerificationCode::generate();
+        $appTenant->prepare('INSERT INTO schools (id, name) VALUES (?, ?)')->execute([$schoolId, 'Escola Fictícia H18']);
+        $appTenant->prepare('INSERT INTO student_enrollments (id, student_id, school_id, school_year_id) VALUES (?, ?, ?, ?)')->execute([$enrollmentId, $studentId, $schoolId, $yearId]);
+        $snapshot = '{"years":[]}';
+        $hash = hash('sha256', $snapshot);
+        $insert = $appTenant->prepare("INSERT INTO issued_documents (id, kind, student_id, school_id, enrollment_id, verification_code, issued_by, issued_at, snapshot_student_name, snapshot_school_name, snapshot_municipality_name, snapshot_school_year, transcript_snapshot, transcript_sha256, transcript_version, previous_transcript_id, transcript_revision_reason, transcript_operation_id) VALUES (?, 'school_transcript', ?, ?, ?, ?, ?, now(), 'Estudante Fictício', 'Escola Fictícia', 'Município Fictício', 2026, ?::jsonb, ?, ?, ?, ?, ?)");
+        $insert->execute([$firstId, $studentId, $schoolId, $enrollmentId, $firstCode, $user->id, $snapshot, $hash, 1, null, null, Str::uuid()->toString()]);
+        $insert->execute([$secondId, $studentId, $schoolId, $enrollmentId, $secondCode, $user->id, $snapshot, $hash, 2, $firstId, 'Retificação fictícia H18.', Str::uuid()->toString()]);
+        foreach ([
+            "transcript_snapshot = '{\"alterado\":true}'::jsonb",
+            "transcript_sha256 = '".str_repeat('0', 64)."'",
+            'transcript_version = 9',
+            'previous_transcript_id = NULL',
+            "verification_code = '".VerificationCode::generate()."'",
+        ] as $mutation) {
+            try {
+                $appTenant->prepare('UPDATE issued_documents SET '.$mutation.' WHERE id = ?')->execute([$secondId]);
+                $this->fail('Via imutável alterada pela conta web.');
+            } catch (PDOException $exception) {
+                $this->assertContains($exception->getCode(), ['23514', '42501']);
+            }
+        }
+        $this->assertDenied($appTenant, "DELETE FROM issued_documents WHERE id = '{$secondId}'");
+        $preserved = $appTenant->prepare('SELECT transcript_snapshot, transcript_sha256, transcript_version, previous_transcript_id, verification_code FROM issued_documents WHERE id = ?');
+        $preserved->execute([$secondId]);
+        $row = $preserved->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['years' => []], json_decode($row['transcript_snapshot'], true));
+        $this->assertSame($hash, $row['transcript_sha256']);
+        $this->assertSame(2, (int) $row['transcript_version']);
+        $this->assertSame($firstId, $row['previous_transcript_id']);
+        $this->assertSame($secondCode, $row['verification_code']);
+
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
             $exists = $appPlatform->query("SELECT to_regclass('public.{$table}')")->fetchColumn();
             if ($exists !== null) {
                 $this->assertSame(1, (int) $appPlatform->query("SELECT CASE WHEN has_table_privilege(current_user, 'public.{$table}', 'DELETE') THEN 1 ELSE 0 END")->fetchColumn());
             }
+        }
+
+        foreach ([[$appPlatform, 'teacher_devices'], [$appTenant, 'attendance_operations'], [$appTenant, 'attendance_sessions']] as [$pdo, $table]) {
+            foreach (['SELECT', 'INSERT', 'UPDATE'] as $privilege) {
+                $this->assertSame(1, (int) $pdo->query("SELECT CASE WHEN has_table_privilege(current_user, 'public.{$table}', '{$privilege}') THEN 1 ELSE 0 END")->fetchColumn());
+            }
+            $this->assertDenied($pdo, "DELETE FROM public.{$table} WHERE false");
         }
 
         // Default privileges: nova tabela permite leitura e inclusao, mas
@@ -182,6 +277,19 @@ class PostgresProductionRolesTest extends TestCase
             'db_key' => $dbKey,
             'status' => 'active',
         ]);
+
+        // Desativação por SQL administrativo usando a conta web restrita:
+        // a revogação e seu evento precisam ocorrer na mesma transação.
+        $deviceId = (string) Str::uuid();
+        DB::connection('platform')->table('teacher_devices')->insert([
+            'id' => $deviceId, 'user_id' => $user->id, 'municipality_id' => $municipality->id,
+            'name' => 'Aparelho fictício CI', 'key_hash' => hash('sha256', 'chave fictícia descartável'),
+            'created_at' => now(), 'offline_valid_until' => now()->addHours(72),
+        ]);
+        DB::connection('platform')->table('users')->where('id', $user->id)->update(['status' => 'inactive']);
+        $this->assertSame('user_disabled', DB::connection('platform')->table('teacher_devices')->where('id', $deviceId)->value('revoke_reason'));
+        $this->assertSame(1, DB::connection('platform')->table('platform_audit_logs')
+            ->where('action', 'teacher_device.revoked')->where('auditable_id', $deviceId)->count());
 
         $tenantApp = array_replace($tenantMigration, [
             'username' => 'astuti_aplicacao',

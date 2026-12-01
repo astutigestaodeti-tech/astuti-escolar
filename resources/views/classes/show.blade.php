@@ -30,6 +30,10 @@
         </div>
         <div class="acoes-titulo">
             <span class="marcador"><x-icon name="turmas" :size="16" /> {{ $occupied }} {{ $occupied === 1 ? 'aluno' : 'alunos' }}</span>
+            <a class="botao secundario" href="{{ route('school.classes.diary.index', $parametrosTurma) }}">Diário da turma</a>
+            @if (app(\App\Academics\GradeAccess::class)->isSchoolDirector(auth()->user(), $municipality, $school))
+                <a class="botao secundario" href="{{ route('school.classes.report-publications.index', $parametrosTurma) }}">Publicação de boletins</a>
+            @endif
             <a class="botao" href="{{ route('school.classes.attendance.index', $parametrosTurma) }}">{{ $todaySessionExists ? 'Corrigir chamada de hoje' : 'Fazer chamada de hoje' }}</a>
             <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', $parametrosTurma) }}">Relatório do mês</a>
             @if (! app(\App\Academics\GradeAccess::class)->isMunicipalManager(auth()->user(), $municipality) && (app(\App\Academics\PedagogicalAccess::class)->directs(auth()->user(), $municipality, $school) || app(\App\Academics\GradeAccess::class)->isAssignedTeacher(auth()->user(), $municipality, $school, $class)))
@@ -38,8 +42,10 @@
             @if($canManage || app(\App\Academics\GradeAccess::class)->isAssignedTeacher(auth()->user(), $municipality, $school, $class))
                 <a class="botao secundario" href="{{ route('school.active-search.class', $parametrosTurma) }}">Alertas da turma</a>
             @endif
-            @if (str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($class->stage)), 'fundamental'))
+            @if (app(\App\Academics\LessonAccess::class)->canViewGrades(auth()->user(), $municipality, $school, $class))
                 <a class="botao secundario" href="{{ route('school.classes.grades.index', $parametrosTurma) }}">Notas por período</a>
+            @endif
+            @if (str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($class->stage)), 'fundamental'))
                 @if (\App\Academics\Literacy::grade($class) !== null && app(\App\Academics\GradeAccess::class)->canWrite(auth()->user(), $municipality, $school, $class))
                     <a class="botao secundario" href="{{ route('school.literacy.classroom', $parametrosTurma) }}">Sondagem de alfabetização</a>
                 @endif
