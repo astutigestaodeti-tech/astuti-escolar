@@ -2,12 +2,18 @@
 
 namespace App\Services;
 
+use App\Attendance\DailyAttendancePath;
 use App\Audit\AuditTrail;
+use App\Models\Tenant\AssessmentAttempt;
+use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
+use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
+use App\Students\EnrollmentAdmission;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /** Movimentação de vínculos sem exclusão física e com auditoria na mesma transação. */
@@ -28,28 +34,17 @@ class EnrollmentMovementService
             }
 
             if (StudentEnrollment::query()->where('student_id', $locked->student_id)
-                ->where('school_id', $destination->id)->where('status', 'active')->exists()) {
+                ->where('school_id', $destination->id)->where('school_year_id', $locked->school_year_id)->where('status', 'active')->exists()) {
                 throw ValidationException::withMessages(['escola_destino_id' => 'O aluno já possui matrícula ativa na escola de destino.']);
             }
 
             $locked->fill(['status' => 'transferred', 'ended_at' => $date]);
             $locked->save();
 
-            $newEnrollment = StudentEnrollment::query()->create([
-                'id' => (string) Str::uuid(),
-                'student_id' => $locked->student_id,
-                'school_id' => $destination->id,
-                'school_year_id' => $locked->school_year_id,
-                'status' => 'active',
-                'started_at' => $date,
-            ]);
-            DB::connection('tenant')->table('enrollment_transfer_links')->insert([
-                'source_enrollment_id' => $locked->id, 'destination_enrollment_id' => $newEnrollment->id,
-                'transfer_date' => $date,
-            ]);
+            $newEnrollment = app(EnrollmentAdmission::class)->transferLocked($locked, $destination->id, $date);
             app(AuditTrail::class)->record('tenant', 'enrollment.internal_transfer_linked', StudentEnrollment::class,
                 $newEnrollment->id, null, ['source_enrollment_id' => $locked->id, 'destination_enrollment_id' => $newEnrollment->id, 'transfer_date' => $date]);
-        });
+        }, $destinationId);
     }
 
     public function end(StudentEnrollment $enrollment, string $version, string $status, string $date, ?string $destinationNote): void
@@ -102,9 +97,17 @@ class EnrollmentMovementService
     }
 
     /** Serializa operações da mesma criança e recusa formulários desatualizados. */
-    private function withLockedEnrollment(StudentEnrollment $enrollment, string $version, callable $operation): void
+    private function withLockedEnrollment(StudentEnrollment $enrollment, string $version, callable $operation, ?string $destinationId = null): void
     {
-        DB::connection('tenant')->transaction(function () use ($enrollment, $version, $operation): void {
+        DB::connection('tenant')->transaction(function () use ($enrollment, $version, $operation, $destinationId): void {
+            // Turma antes de ano, escolas em ordem estável, pessoa antes
+            // do vínculo; rechecagem do xmin após todos os locks.
+            if ($enrollment->school_class_id !== null) {
+                SchoolClass::query()->withTrashed()->whereKey($enrollment->school_class_id)->lockForUpdate()->firstOrFail();
+            }
+            SchoolYear::query()->whereKey($enrollment->school_year_id)->lockForUpdate()->firstOrFail();
+            School::query()->whereIn('id', array_unique(array_filter([$enrollment->school_id, $destinationId])))
+                ->orderBy('id')->lockForUpdate()->get(['id']);
             $student = Student::query()->lockForUpdate()->findOrFail($enrollment->student_id);
             $locked = StudentEnrollment::query()->selectRaw('student_enrollments.*, xmin::text AS row_token')
                 ->lockForUpdate()->findOrFail($enrollment->id);
@@ -112,6 +115,8 @@ class EnrollmentMovementService
             if ($locked->status !== 'active'
                 || $locked->student_id !== $enrollment->student_id
                 || $locked->school_id !== $enrollment->school_id
+                || $locked->school_year_id !== $enrollment->school_year_id
+                || $locked->school_class_id !== $enrollment->school_class_id
                 || (string) $locked->row_token !== $version) {
                 throw ValidationException::withMessages([
                     'versao' => 'A matrícula foi alterada por outra pessoa. Abra a ficha novamente antes de continuar.',
@@ -131,6 +136,25 @@ class EnrollmentMovementService
             throw ValidationException::withMessages([
                 'data' => 'A data precisa estar no ano letivo e não pode ser anterior ao início da matrícula.',
             ]);
+        }
+
+        $lastCall = app(DailyAttendancePath::class)->lastAcademicMarkDate($enrollment);
+        if ($lastCall !== null && $lastCall > $date) {
+            throw ValidationException::withMessages(['data' => 'Há chamada registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
+        }
+
+        // Nota consolidada não possui data pedagógica própria: usa-se a
+        // data do lançamento/correção. Tentativa tem data explícita.
+        $timezone = config('app.timezone');
+        $laterGrade = GradeEntry::query()->where('student_enrollment_id', $enrollment->id)
+            ->where(fn ($q) => $q->whereNotNull('grade')->orWhereNotNull('absences'))
+            ->whereRaw('(GREATEST(created_at, updated_at) AT TIME ZONE ?)::date > CAST(? AS date)', [$timezone, $date])->exists();
+        $laterAttempt = AssessmentAttempt::query()->where('student_enrollment_id', $enrollment->id)
+            ->whereNotNull('grade')->where('assessment_date', '>', $date)->exists();
+        $laterOpinion = DescriptiveAssessment::query()->where('student_enrollment_id', $enrollment->id)
+            ->whereRaw('(created_at AT TIME ZONE ?)::date > CAST(? AS date)', [$timezone, $date])->exists();
+        if ($laterGrade || $laterAttempt || $laterOpinion) {
+            throw ValidationException::withMessages(['data' => 'Há nota ou avaliação registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
         }
     }
 }

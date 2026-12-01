@@ -7,6 +7,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -44,8 +45,10 @@ final class EnrollmentAdmission
     public function existing(string $studentId, string $schoolId, string $yearId, string $start, string $operationId): StudentEnrollment
     {
         return DB::connection('tenant')->transaction(function () use ($studentId, $schoolId, $yearId, $start, $operationId): StudentEnrollment {
-            $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->sharedLock()->find($yearId);
-            $school = School::query()->where('status', 'active')->sharedLock()->find($schoolId);
+            // O save auditado adquire locks exclusivos dos pais.
+            // Antecipar o lock evita upgrade tardio após travar a pessoa.
+            $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->lockForUpdate()->find($yearId);
+            $school = School::query()->where('status', 'active')->lockForUpdate()->find($schoolId);
             if ($year === null || $school === null || $start < $year->start_date->toDateString() || $start > $year->end_date->toDateString()) {
                 throw ValidationException::withMessages(['started_at' => 'Escolha uma escola e um ano disponíveis, com data de início dentro do ano letivo.']);
             }
@@ -69,11 +72,41 @@ final class EnrollmentAdmission
         }, 3);
     }
 
+    /**
+     * O trigger do elo exige destino persistido. Revalidar após o elo real,
+     * antes do commit; qualquer falha desfaz origem, destino e auditoria.
+     */
+    public function transferLocked(StudentEnrollment $source, string $destinationId, string $date): StudentEnrollment
+    {
+        $this->requireTransaction();
+        Student::query()->lockForUpdate()->findOrFail($source->student_id);
+        $attributes = [
+            'id' => (string) Str::uuid(), 'student_id' => $source->student_id,
+            'school_id' => $destinationId, 'school_year_id' => $source->school_year_id,
+            'status' => 'active', 'started_at' => $date,
+        ];
+        $destination = StudentEnrollment::query()->create($attributes);
+        DB::connection('tenant')->table('enrollment_transfer_links')->insert([
+            'source_enrollment_id' => $source->id, 'destination_enrollment_id' => $destination->id,
+            'transfer_date' => $date,
+        ]);
+        $this->validateCandidate($attributes, $destination->id, $source->id);
+
+        return $destination;
+    }
+
     private function createLocked(array $attributes): StudentEnrollment
+    {
+        $this->validateCandidate($attributes);
+
+        return StudentEnrollment::query()->create($attributes);
+    }
+
+    private function validateCandidate(array $attributes, ?string $existingId = null, ?string $sourceId = null): void
     {
         $start = $attributes['started_at'] ?? null;
         $candidate = $this->eligibility->candidate($attributes['student_id'], $attributes['school_id'], $attributes['school_year_id'],
-            $attributes['school_class_id'] ?? null, $start, null);
+            $attributes['school_class_id'] ?? null, $start, null, 'active', $existingId);
         if ($candidate === null || $candidate->class_scope || $candidate->outside_year) {
             throw ValidationException::withMessages(['matricula' => 'O vínculo deixou de ser válido. Confira a escola, o ano e a turma.']);
         }
@@ -86,6 +119,10 @@ final class EnrollmentAdmission
         // o legado. Um ingresso sem data de pessoa sem outros vínculos continua válido.
         $uncertain = StudentEnrollment::query()->where('student_id', $attributes['student_id'])
             ->where('school_year_id', $attributes['school_year_id'])->whereIn('status', EnrollmentEligibility::STATES)
+            ->when($existingId !== null, fn ($query) => $query->where('id', '<>', $existingId))
+            // Só a origem do elo recém-validado pelo trigger tem fronteira
+            // conhecida mesmo se o início legado for nulo.
+            ->when($sourceId !== null, fn ($query) => $query->where('id', '<>', $sourceId))
             ->when($start !== null, fn ($query) => $query
                 ->where(fn ($window) => $window->whereNull('ended_at')->orWhere('ended_at', '>=', $start))
                 ->where(fn ($window) => $window->whereNull('started_at')->orWhere(fn ($end) => $end->where('status', '!=', 'active')->whereNull('ended_at'))))
@@ -93,8 +130,6 @@ final class EnrollmentAdmission
         if ($uncertain) {
             throw ValidationException::withMessages(['matricula' => 'Há matrícula neste ano com janela incompleta. Confira as datas antes de realizar outro ingresso.']);
         }
-
-        return StudentEnrollment::query()->create($attributes);
     }
 
     private function requireTransaction(): void

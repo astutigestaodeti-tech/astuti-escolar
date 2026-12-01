@@ -94,7 +94,7 @@
                                 @endif
                             </td>
                             <td><span class="etiqueta neutra numero">Ano letivo {{ $enrollment->schoolYear?->year ?? 'Não informado' }}</span></td>
-                            <td><span class="etiqueta {{ ($transfers || $completed) ? 'neutra' : 'ok' }}">{{ $transfers ? 'Transferida' : ($completed ? 'Concluída' : 'Ativa') }}</span></td>
+                            <td><span class="etiqueta {{ ($transfers || $completed) ? 'neutra' : 'ok' }}">{{ $transfers ? 'Transferida' : ($completed ? 'Concluída' : 'Ativa') }}</span>@if (! $transfers && ! $completed && $enrollment->school_class_id === null) <span class="etiqueta neutra">Sem turma alocada</span>@endif</td>
                             <td class="numero">{{ $enrollment->started_at?->format('d/m/Y') ?? 'Não informada' }}</td>
                         </tr>
                     @endforeach

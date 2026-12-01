@@ -2,15 +2,23 @@
 
 namespace Tests\Feature\Students;
 
+use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AttendanceMark;
+use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
+use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
+use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\User;
 use App\Security\Totp;
+use App\Students\EnrollmentEligibility;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\TwoMunicipalityTestCase;
@@ -265,6 +273,99 @@ class EnrollmentMovementTest extends TwoMunicipalityTestCase
                     ->where('action', 'enrollment.exit_destination_recorded')->first();
                 $this->assertSame($status === 'left_network' ? 'Outra rede fictícia' : null, $noteLog?->after['destination_note'] ?? null);
             });
+        }
+    }
+
+    public function test_m10_m15_m16_transferencia_de_ida_e_volta_com_outro_ano_e_pendencia_de_turma(): void
+    {
+        $fixture = $this->fixture(started: '2027-02-01');
+        $this->tenant(function () use ($fixture): void {
+            $other = SchoolYear::query()->create(['id' => (string) Str::uuid(), 'year' => 2028,
+                'start_date' => '2028-02-01', 'end_date' => '2028-12-18', 'status' => 'planned']);
+            StudentEnrollment::query()->create(['id' => (string) Str::uuid(), 'student_id' => $fixture['student'],
+                'school_id' => self::ESCOLA_A2, 'school_year_id' => $other->id, 'status' => 'active', 'started_at' => '2028-02-01']);
+        });
+        $sourceUser = $this->account('origem-pr4@example.invalid', 'school_director', [self::ESCOLA_A1]);
+        $this->confirmed($sourceUser);
+        $this->post($this->actionUrl($fixture, 'transferir'), $this->transferData($fixture))->assertRedirect()->assertSessionHasNoErrors();
+        $destination = $this->tenant(function () use ($fixture): array {
+            $entry = StudentEnrollment::query()->selectRaw('student_enrollments.*, xmin::text AS row_token')
+                ->where('student_id', $fixture['student'])->where('school_year_id', $this->yearId)->where('school_id', self::ESCOLA_A2)->sole();
+            $this->assertNull($entry->school_class_id);
+            $row = app(EnrollmentEligibility::class)->forPerson($fixture['student'], [self::ESCOLA_A2], $this->yearId)->sole();
+            $this->assertTrue($row->missing_class);
+            $this->assertFalse($row->regular_overlap);
+
+            return ['student' => $fixture['student'], 'enrollment' => $entry->id, 'version' => (string) $entry->row_token];
+        });
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/matriculas')->assertForbidden();
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/matriculas/diagnostico')->assertForbidden();
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$fixture['student'])->assertNotFound();
+        $this->confirmed($this->account('destino-pr4@example.invalid', 'school_director', [self::ESCOLA_A2]));
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/matriculas?ano_letivo=2027')->assertOk()->assertSee('Sem turma alocada')->assertSee('Alice Fictícia de Teste');
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/matriculas/diagnostico?tipo=missing_class')->assertOk()->assertSee('Alice Fictícia de Teste');
+        $this->post($this->actionUrl($destination, 'transferir', self::ESCOLA_A2), $this->transferData($destination, [
+            'escola_destino_id' => self::ESCOLA_A1, 'data' => '2027-05-10',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($fixture, $destination): void {
+            $entries = StudentEnrollment::query()->where('student_id', $fixture['student'])->where('school_year_id', $this->yearId)->get();
+            $this->assertCount(3, $entries);
+            $terminal = $entries->where('status', 'active')->sole();
+            $this->assertSame(self::ESCOLA_A1, $terminal->school_id);
+            $this->assertNotContains($terminal->id, [$fixture['enrollment'], $destination['enrollment']]);
+            $this->assertNull($terminal->school_class_id);
+            $this->assertSame('2027-05-10', $terminal->started_at->toDateString());
+            $this->assertSame(2, DB::connection('tenant')->table('enrollment_transfer_links')->whereIn('source_enrollment_id', $entries->pluck('id'))->count());
+            $this->assertFalse(app(EnrollmentEligibility::class)->forPerson($fixture['student'], null, $this->yearId)->get()->contains('regular_overlap', true));
+        });
+    }
+
+    public function test_m17_m18_chamada_e_nota_posteriores_bloqueiam_movimentacao_sem_apagar_fontes(): void
+    {
+        $this->travelTo(Carbon::parse('2027-04-15 10:00:00'));
+        try {
+            $fixture = $this->fixture();
+            $this->confirmed($this->account('datas-pr4@example.invalid', 'school_director', [self::ESCOLA_A1]));
+            $fixture = $this->tenant(function () use ($fixture): array {
+                $class = SchoolClass::query()->create(['id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1,
+                    'school_year_id' => $this->yearId, 'name' => 'Turma fictícia PR4', 'stage' => 'Ensino Fundamental',
+                    'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active']);
+                $entry = StudentEnrollment::query()->findOrFail($fixture['enrollment']);
+                $entry->update(['school_class_id' => $class->id]);
+                $period = AcademicPeriod::query()->where('school_year_id', $this->yearId)->orderBy('number')->firstOrFail();
+                $component = CurricularComponent::query()->where('active', true)->firstOrFail();
+                GradeEntry::query()->create(['id' => (string) Str::uuid(), 'student_enrollment_id' => $entry->id,
+                    'school_class_id' => $class->id, 'academic_period_id' => $period->id, 'curricular_component_id' => $component->id,
+                    'grade' => 8, 'recorded_by' => auth()->id(), 'updated_by' => auth()->id()]);
+                $session = AttendanceSession::query()->create(['id' => (string) Str::uuid(), 'school_class_id' => $class->id,
+                    'attendance_date' => '2027-04-13', 'recorded_by' => auth()->id(), 'recorded_at' => now()]);
+                AttendanceMark::query()->create(['id' => (string) Str::uuid(), 'attendance_session_id' => $session->id,
+                    'student_id' => $entry->student_id, 'status' => 'present']);
+                $fixture['version'] = (string) StudentEnrollment::query()->selectRaw('student_enrollments.*, xmin::text AS row_token')->findOrFail($entry->id)->row_token;
+
+                return $fixture;
+            });
+            $before = $this->tenant(fn (): array => [StudentEnrollment::query()->get()->toArray(), GradeEntry::query()->get()->toArray(),
+                AttendanceMark::query()->get()->toArray(), AuditLog::query()->count()]);
+            $url = $this->actionUrl($fixture, 'transferir');
+            $this->post($url, $this->transferData($fixture, ['data' => '2027-04-12']))->assertSessionHasErrors(['data' => 'Há chamada registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
+            $end = $this->actionUrl($fixture, 'encerrar');
+            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-14', 'confirmar' => '1'])
+                ->assertSessionHasErrors(['data' => 'Há nota ou avaliação registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
+            $this->assertSame($before, $this->tenant(fn (): array => [StudentEnrollment::query()->get()->toArray(), GradeEntry::query()->get()->toArray(),
+                AttendanceMark::query()->get()->toArray(), AuditLog::query()->count()]));
+            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-15', 'confirmar' => '1'])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-15', 'confirmar' => '1'])
+                ->assertSessionHasErrors('versao');
+            $this->tenant(function () use ($fixture): void {
+                $this->assertSame('abandoned', StudentEnrollment::query()->findOrFail($fixture['enrollment'])->status);
+                $this->assertSame(1, GradeEntry::query()->count());
+                $this->assertSame(1, AttendanceMark::query()->count());
+                $this->assertSame(0, DB::connection('tenant')->table('enrollment_transfer_links')->count());
+            });
+        } finally {
+            $this->travelBack();
         }
     }
 
