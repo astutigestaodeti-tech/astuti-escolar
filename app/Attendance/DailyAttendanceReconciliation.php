@@ -33,7 +33,7 @@ final class DailyAttendanceReconciliation
     public const COUNTS = ['expected', 'registered', 'complete', 'missing', 'incomplete', 'review', 'today_pending', 'outside_calendar', 'present', 'absent', 'justified', 'uncertain_links'];
 
     /** Uma carga de fontes por seleção de ano, sem consulta por aluno, dia, turma ou escola. */
-    public function forClasses(Collection $classes, SchoolYear $year, Carbon $from, Carbon $until, Carbon $cutoff, bool $nominal = false, ?string $stageGroup = null): array
+    public function forClasses(Collection $classes, SchoolYear $year, Carbon $from, Carbon $until, Carbon $cutoff, bool $nominal = false, ?string $stageGroup = null, bool $daily = false): array
     {
         $from = $from->copy()->max($year->start_date)->startOfDay();
         $until = $until->copy()->min($year->end_date)->startOfDay();
@@ -83,13 +83,13 @@ final class DailyAttendanceReconciliation
             }
             $reports[$class->id] = $this->reconcile($class, $from, $until, $cutoff, $planned,
                 $entries,
-                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal, $stageGroup === null ? null : $selectedEntries->pluck('id')->flip());
+                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal, $stageGroup === null ? null : $selectedEntries->pluck('id')->flip(), $daily);
         }
 
         return $reports;
     }
 
-    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal, ?Collection $selectedLinks): array
+    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal, ?Collection $selectedLinks, bool $daily): array
     {
         $planned = array_fill_keys($planned, true);
         $sessions = $sessions->keyBy(fn (AttendanceSession $session): string => $session->attendance_date->toDateString());
@@ -196,7 +196,7 @@ final class DailyAttendanceReconciliation
             foreach ($counts as $status => $count) {
                 $totals[$status] += $count;
             }
-            if ($nominal) {
+            if ($nominal || $daily) {
                 $days[] = ['date' => $key, 'state' => $state, 'expected' => $expected, 'registered' => $session !== null,
                     'review' => $review, 'incomplete' => $incomplete, 'roster' => $roster->count(), 'marked' => $marked,
                     'ambiguous' => $ambiguous, ...$counts];

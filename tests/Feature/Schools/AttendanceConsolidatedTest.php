@@ -134,9 +134,13 @@ class AttendanceConsolidatedTest extends TwoMunicipalityTestCase
         $this->assertSame(10, $link['marks']);
         $this->assertSame('complete', $link['annual_path']['state']);
         $this->assertSame(0, $link['annual_path']['origin_marks']);
+        $days = collect($response->viewData('days'))->keyBy('date');
+        $this->assertSame('future', $days['2027-04-19']['state']);
+        $this->assertSame('interrupted', $days['2027-04-17']['state']);
+        $this->assertSame(1, $days['2027-04-16']['justified']);
         $this->get($this->url(self::ESCOLA_A1))->assertForbidden();
         $this->get($this->url(self::ESCOLA_A2, $this->ids['b']))->assertForbidden();
-        $this->get($url.'&imprimir=1')->assertOk()->assertSee('Relatório de frequência consolidada')->assertDontSee('Aluno reservado');
+        $this->get($url.'&imprimir=1')->assertOk()->assertSee('Relatório de frequência consolidada')->assertSee('Conferência diária da turma')->assertDontSee('Aluno reservado');
         $this->login('school_coordinator');
         $this->get($url)->assertOk()->assertSee('Aluno reservado a');
         $this->login('school_secretary');

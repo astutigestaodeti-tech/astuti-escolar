@@ -113,7 +113,7 @@ final class AttendanceConsolidatedController extends Controller
                 $until = $year->end_date->copy();
                 $periodLabel = 'Ano letivo';
             }
-            $reports = app(DailyAttendanceReconciliation::class)->forClasses($classes, $year, $from, $until, $cutoff, $nominal, $stage);
+            $reports = app(DailyAttendanceReconciliation::class)->forClasses($classes, $year, $from, $until, $cutoff, $nominal, $stage, $selectedClass !== null);
         }
         $totals = DailyAttendanceReconciliation::aggregate($reports);
         $rows = [];
@@ -132,6 +132,7 @@ final class AttendanceConsolidatedController extends Controller
             }
         }
 
+        $days = $selectedClass !== null ? ($reports[$selectedClass]['days'] ?? []) : [];
         $detail = $nominal ? ($reports[$classId] ?? null) : null;
         if ($detail !== null && $detail['links'] !== []) {
             $paths = app(DailyAttendancePath::class)->forConference($actor, $municipality, $school, $class, $year, collect(array_keys($detail['links'])));
@@ -160,7 +161,7 @@ final class AttendanceConsolidatedController extends Controller
 
         return response()->view('classes.attendance-consolidated', compact('municipality', 'school', 'class', 'years', 'year',
             'schools', 'classOptions', 'selectedSchool', 'selectedClass', 'stages', 'stage', 'periodType', 'periods', 'periodLabel', 'bimester',
-            'month', 'from', 'until', 'cutoff', 'totals', 'rows', 'byClass', 'detail', 'params', 'indexRoute', 'selection', 'scopeName', 'print'))
+            'month', 'from', 'until', 'cutoff', 'totals', 'rows', 'byClass', 'days', 'detail', 'params', 'indexRoute', 'selection', 'scopeName', 'print'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

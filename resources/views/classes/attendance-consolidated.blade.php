@@ -88,6 +88,15 @@
                 </table>
             </div>
         @endif
+        @if($days !== [])
+            <div class="folha-corpo"><h3>Conferência diária da turma (agregada)</h3><p>As datas futuras e não letivas são identificadas; dias sem chamada mantêm marcas em branco, sem presumir faltas.</p></div>
+            <div class="rolagem consolidado-rolagem"><table class="tabela consolidado-tabela consolidado-dias">
+                <thead><tr><th scope="col">Data</th><th scope="col">Estado</th><th scope="col">Marcas / alunos</th><th scope="col">P</th><th scope="col">F</th><th scope="col">J</th></tr></thead>
+                <tbody>@foreach($days as $day)
+                    <tr data-consolidado-dia="{{ $day['date'] }}"><th scope="row">{{ \Illuminate\Support\Carbon::parse($day['date'])->format('d/m/Y') }}</th><td>{{ \App\Attendance\DailyAttendanceReconciliation::STATES[$day['state']] }} @if($day['incomplete'] && $day['state'] === 'expected')(incompleta, dia em curso)@endif</td><td>{{ $day['marked'] }}/{{ $day['roster'] }}</td><td>{{ $day['marked'] > 0 ? $day['present'] : '-' }}</td><td>{{ $day['marked'] > 0 ? $day['absent'] : '-' }}</td><td>{{ $day['marked'] > 0 ? $day['justified'] : '-' }}</td></tr>
+                @endforeach</tbody>
+            </table></div>
+        @endif
         @if($print)
             <div class="folha-corpo"><p>Consulta agregada, sem identificação individual.</p><x-documento.rodape :municipality="$municipality" :school="$school" /></div>
         @endif

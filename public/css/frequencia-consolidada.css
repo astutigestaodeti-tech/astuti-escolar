@@ -20,6 +20,10 @@
     .impressao-frequencia-consolidada .consolidado-tabela th,.impressao-frequencia-consolidada .consolidado-tabela td{padding:4px 3px;min-width:0;white-space:normal;overflow-wrap:anywhere}
     .impressao-frequencia-consolidada .consolidado-tabela th:first-child{width:30%}
     .impressao-frequencia-consolidada .consolidado-tabela th:nth-child(6),.impressao-frequencia-consolidada .consolidado-tabela th:nth-child(7){width:18%}
+    .impressao-frequencia-consolidada .consolidado-dias th:first-child{width:19%}
+    .impressao-frequencia-consolidada .consolidado-dias th:nth-child(2){width:32%}
+    .impressao-frequencia-consolidada .consolidado-dias th:nth-child(3){width:19%}
+    .impressao-frequencia-consolidada .consolidado-dias th:nth-child(6){width:auto}
     .impressao-frequencia-consolidada thead{display:table-header-group}
     .impressao-frequencia-consolidada tr{break-inside:avoid;page-break-inside:avoid}
 }
