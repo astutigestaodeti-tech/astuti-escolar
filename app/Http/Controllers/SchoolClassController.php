@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Attendance\AttendanceConferenceAccess;
 use App\Attendance\AttendanceSummary;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassTeacherAssignment;
@@ -84,7 +83,6 @@ class SchoolClassController extends Controller
             ->with('schoolYear')
             ->findOrFail($turma);
 
-        abort_unless(app(AttendanceConferenceAccess::class)->classroom($request->user(), $municipality, $school, $class), 403);
         $cutoff = Carbon::create((int) $class->schoolYear->year, 3, 31);
         $allowedAges = ClassAgeRule::allowedAges($class->stage, $class->name);
 

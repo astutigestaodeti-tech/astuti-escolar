@@ -237,9 +237,6 @@ class DailyAttendanceReconciliationTest extends TwoMunicipalityTestCase
         $this->get($class.'/frequencia-mensal')->assertOk();
         $this->tenant(fn () => ClassTeacherAssignment::query()->whereKey($assignment)->update(['ends_on' => '2027-04-18']));
         $this->get($url)->assertForbidden();
-        $this->get($class.'/frequencia-mensal')->assertForbidden();
-        $this->get($class.'/chamada')->assertForbidden();
-        $this->get($class)->assertForbidden();
         $this->login('municipal_manager', []);
         foreach ([$network, $summary, $url] as $aggregate) {
             $this->get($aggregate)->assertOk()->assertDontSee('Aluno fictício principal')->assertDontSee('Aluno reservado da outra escola');

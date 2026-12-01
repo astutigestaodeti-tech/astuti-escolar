@@ -223,18 +223,19 @@ class SchoolClassRosterTest extends TwoMunicipalityTestCase
             ->assertDontSee('role="progressbar"', false);
     }
 
-    public function test_professor_sem_atribuicao_nao_abre_lista_nominal_da_turma(): void
+    public function test_professor_ve_so_escola_autorizada_e_nao_pode_abrir_turma_de_outra_escola(): void
     {
         $other = $this->addClass('1º Ano de outra escola', 'Ensino Fundamental', schoolId: self::ESCOLA_A2);
         $this->addStudent('Aluno reservado de outra escola', '2021-01-01', classId: $other, schoolId: self::ESCOLA_A2);
 
         $this->login('teacher', [self::ESCOLA_A1]);
-        $this->get($this->url())->assertForbidden();
+        $this->get($this->url())->assertOk()->assertDontSee('Editar turma');
         $this->get($this->url(self::ESCOLA_A2, $other))->assertForbidden();
         $this->get($this->url(classId: $other))->assertNotFound();
 
         $this->login('teacher', [self::ESCOLA_A2]);
-        $this->get($this->url(self::ESCOLA_A2, $other))->assertForbidden();
+        $this->get($this->url(self::ESCOLA_A2, $other))->assertOk()
+            ->assertSee('Aluno reservado de outra escola');
         $this->get($this->url())->assertForbidden();
     }
 

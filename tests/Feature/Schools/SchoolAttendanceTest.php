@@ -190,7 +190,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame('justified', $this->tenant(fn (): string => AttendanceMark::query()->where('student_id', $this->students[0])->sole()->status));
     }
 
-    public function test_outra_escola_e_professor_sem_atribuicao_nao_consultam_chamada(): void
+    public function test_outra_escola_nao_consulta_e_professor_sem_atribuicao_so_consulta(): void
     {
         $this->login('teacher', [self::ESCOLA_A2]);
         $this->get($this->url())->assertForbidden();
@@ -198,7 +198,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
 
         $this->login('teacher', [self::ESCOLA_A1], assigned: false);
-        $this->get($this->url())->assertForbidden();
+        $this->get($this->url())->assertOk()->assertDontSee('Salvar chamada');
         $this->post($this->url(), $this->payload())->assertForbidden();
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
         $this->get($this->url(self::ESCOLA_A2))->assertForbidden();

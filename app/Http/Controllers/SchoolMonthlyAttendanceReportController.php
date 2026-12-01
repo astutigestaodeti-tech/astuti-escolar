@@ -2,33 +2,30 @@
 
 namespace App\Http\Controllers;
 
-use App\Academics\PedagogicalAccess;
-use App\Attendance\AttendanceConferenceAccess;
 use App\Attendance\MonthlyAttendanceReport;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class SchoolMonthlyAttendanceReportController extends Controller
 {
-    public function index(Request $request, string $municipio, string $escola, string $turma, MonthlyAttendanceReport $report): Response
+    public function index(Request $request, string $municipio, string $escola, string $turma, MonthlyAttendanceReport $report): View
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $school = School::query()->where('status', 'active')->findOrFail($escola);
+        Gate::authorize('view', [$school, $municipality]);
 
-        abort_unless(Gate::allows('view', [$school, $municipality]) || app(PedagogicalAccess::class)->directs($request->user(), $municipality, $school), 403);
         $class = SchoolClass::query()
             ->where('school_id', $school->id)
             ->where('status', 'active')
             ->with('schoolYear')
             ->findOrFail($turma);
 
-        abort_unless(app(AttendanceConferenceAccess::class)->classroom($request->user(), $municipality, $school, $class), 403);
         $validated = $request->validate([
             'mes' => ['nullable', 'date_format:Y-m'],
         ], [
@@ -63,7 +60,7 @@ class SchoolMonthlyAttendanceReportController extends Controller
         $previous = $month->copy()->subMonthNoOverflow();
         $next = $month->copy()->addMonthNoOverflow();
 
-        return response()->view('classes.monthly-attendance-report', [
+        return view('classes.monthly-attendance-report', [
             'municipality' => $municipality,
             'school' => $school,
             'class' => $class,
@@ -72,6 +69,6 @@ class SchoolMonthlyAttendanceReportController extends Controller
             'previousMonth' => $previous->lessThan($firstMonth) ? null : $previous->format('Y-m'),
             'nextMonth' => $next->greaterThan($lastMonth) ? null : $next->format('Y-m'),
             ...$report->forClass($class, $month),
-        ])->header('Cache-Control', 'private, no-store');
+        ]);
     }
 }
