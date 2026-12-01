@@ -220,6 +220,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.issue');
     Route::get('/escolas/{escola}/busca-ativa/{matricula}/documentos/{documento}', [ActiveSearchController::class, 'document'])
         ->whereUuid('escola')->whereUuid('matricula')->whereUuid('documento')->name('school.active-search.document');
+    Route::post('/escolas/{escola}/busca-ativa/{matricula}/documentos/{documento}/entrega', [ActiveSearchController::class, 'delivery'])
+        ->whereUuid('escola')->whereUuid('matricula')->whereUuid('documento')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.delivery');
     Route::post('/escolas/{escola}/busca-ativa/{matricula}/documentos/{documento}/revogar', [ActiveSearchController::class, 'revoke'])
         ->whereUuid('escola')->whereUuid('matricula')->whereUuid('documento')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.revoke');

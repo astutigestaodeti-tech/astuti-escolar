@@ -10,6 +10,7 @@ use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassTeacherAssignment;
+use App\Models\Tenant\Guardian;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
@@ -17,6 +18,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
+use App\Models\Tenant\StudentGuardian;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -134,10 +136,37 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
         $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $this->post($url, ['situacao' => 'open', 'motivo' => 'health'])->assertRedirect();
         $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertSessionHasErrors('confirmar');
+        // O contrato anterior não exigia destinatário; agora deve recusar esse POST.
         $this->post($url.'/contatos', [
             'data' => '2027-10-25', 'meio' => 'phone', 'resultado' => 'contacted',
-        ])->assertRedirect();
-        $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertRedirect();
+        ])->assertSessionHasErrors(['responsavel', 'operacao']);
+        $recipient = $this->tenant(function (): string {
+            $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
+            $entry->update(['started_at' => '2027-02-01', 'inep_stage_code' => 16]);
+            $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável Fictício']);
+            StudentGuardian::query()->create(['id' => (string) Str::uuid(), 'student_id' => $entry->student_id,
+                'guardian_id' => $guardian->id, 'relationship' => 'mother', 'is_legal_guardian' => true]);
+
+            return $guardian->id;
+        });
+        $this->post($url.'/contatos', [
+            'data' => '2027-10-25', 'meio' => 'phone', 'resultado' => 'contacted', 'responsavel' => $recipient, 'operacao' => (string) Str::uuid(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        // Mesmo com contato, cinco faltas não acionam o gatilho legal.
+        $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertSessionHasErrors('confirmar');
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
+            for ($date = Carbon::parse('2027-09-01'); $date->lte(Carbon::parse('2027-09-17')); $date->addDay()) {
+                if (! $date->isWeekday()) {
+                    continue;
+                }
+                $session = AttendanceSession::query()->create(['id' => (string) Str::uuid(), 'school_class_id' => $this->classId,
+                    'attendance_date' => $date->toDateString(), 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id]);
+                AttendanceMark::query()->create(['id' => (string) Str::uuid(), 'attendance_session_id' => $session->id,
+                    'student_id' => $entry->student_id, 'status' => 'absent']);
+            }
+        });
+        $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertRedirect()->assertSessionHasNoErrors();
         [$id, $code] = $this->tenant(function (): array {
             $case = ActiveSearchCase::query()->sole();
             $this->assertSame('referred', $case->status);
@@ -145,7 +174,8 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
             $log = AuditLog::query()->where('action', 'active_search.case.saved')->sole();
             $this->assertArrayNotHasKey('reason_category', $log->after);
             $document = IssuedDocument::query()->where('kind', 'active_search_referral')->sole();
-            $this->assertSame(5, $document->referral_snapshot['summary']['absences']);
+            $this->assertSame(18, $document->referral_snapshot['summary']['absences_total']);
+            $this->assertArrayNotHasKey('justified', $document->referral_snapshot['summary']);
 
             return [$document->id, $document->verification_code];
         });
@@ -156,7 +186,19 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->post($url.'/documentos/'.$id.'/revogar', ['confirmar' => 1])->assertRedirect();
         $this->get('/verificar/'.$code)->assertOk()->assertSee('Documento revogado');
-        $this->post($url, ['situacao' => 'returned', 'motivo' => 'transport'])->assertRedirect();
+        $this->post($url, ['situacao' => 'returned', 'motivo' => 'transport'])->assertSessionHasErrors('encerramento');
+        $this->travelTo(Carbon::parse('2027-10-28 10:00:00'));
+        $this->tenant(function (): void {
+            $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
+            foreach (range(25, 27) as $day) {
+                $session = AttendanceSession::query()->create(['id' => (string) Str::uuid(), 'school_class_id' => $this->classId,
+                    'attendance_date' => '2027-10-'.$day, 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id]);
+                AttendanceMark::query()->create(['id' => (string) Str::uuid(), 'attendance_session_id' => $session->id,
+                    'student_id' => $entry->student_id, 'status' => 'present']);
+            }
+        });
+        $this->login('school_director', [self::ESCOLA_A1]);
+        $this->post($url, ['situacao' => 'returned', 'motivo' => 'transport', 'encerramento' => 'regular_return'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNotNull($this->tenant(fn () => ActiveSearchCase::query()->sole()->returned_at));
     }
 

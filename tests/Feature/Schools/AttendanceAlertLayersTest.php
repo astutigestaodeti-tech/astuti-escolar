@@ -7,6 +7,7 @@ use App\Attendance\AttendanceAlertPolicy;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
+use App\Models\Tenant\Guardian;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
@@ -14,6 +15,7 @@ use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
+use App\Models\Tenant\StudentGuardian;
 use App\Schools\TodayAtSchool;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
@@ -119,7 +121,15 @@ class AttendanceAlertLayersTest extends TwoMunicipalityTestCase
         $this->post($url.'/'.$this->ids['entry'], ['situacao' => 'open'])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($url.'?ano=2027')->assertOk()->assertSee('Gatilho legal');
         $this->post($url.'/'.$this->ids['entry'], ['situacao' => 'open'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post($url.'/'.$this->ids['entry'].'/contatos', ['data' => '2027-03-01', 'meio' => 'phone', 'resultado' => 'contacted'])->assertRedirect()->assertSessionHasNoErrors();
+        $recipient = $this->tenant(function (): string {
+            $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável Fictício F14']);
+            StudentGuardian::query()->create(['id' => (string) Str::uuid(), 'student_id' => $this->ids['student'],
+                'guardian_id' => $guardian->id, 'relationship' => 'mother', 'is_legal_guardian' => true]);
+
+            return $guardian->id;
+        });
+        $this->post($url.'/'.$this->ids['entry'].'/contatos', ['data' => '2027-03-01', 'meio' => 'phone', 'resultado' => 'contacted',
+            'responsavel' => $recipient, 'operacao' => (string) Str::uuid()])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($url.'?ano=2027&sem_contato=1')->assertOk()->assertSee('Gatilho legal')->assertSee('Aluno fictício F11');
         $this->tenant(fn () => $this->assertSame(1, ActiveSearchCase::query()->count()));
         $this->login('school_coordinator');

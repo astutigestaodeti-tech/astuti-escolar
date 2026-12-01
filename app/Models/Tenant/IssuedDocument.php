@@ -24,12 +24,15 @@ class IssuedDocument extends TenantModel
         'snapshot_school_year', 'snapshot_stage', 'snapshot_class_name', 'snapshot_shift',
         'transcript_version', 'previous_transcript_id', 'transcript_revision_reason', 'transcript_operation_id',
         'transcript_snapshot', 'transcript_sha256', 'active_search_case_id', 'referral_snapshot', 'declaration_snapshot',
+        'legal_trigger_key', 'sent_on', 'sent_by', 'receipt_protocol', 'received_on', 'received_by',
     ];
 
     protected function casts(): array
     {
         return [
             'issued_at' => 'datetime',
+            'sent_on' => 'date',
+            'received_on' => 'date',
             'revoked_at' => 'datetime',
             'snapshot_school_year' => 'integer',
             'transcript_version' => 'integer',
