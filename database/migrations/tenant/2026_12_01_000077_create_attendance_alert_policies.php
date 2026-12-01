@@ -28,8 +28,7 @@ ALTER TABLE attendance_alert_policies
         modality IN ('fundamental', 'pre_school', 'nursery', 'eja', 'other')
         AND version >= 1 AND consecutive_days BETWEEN 1 AND 30
         AND monthly_percentage BETWEEN 1 AND 100 AND legal_percentage BETWEEN 1 AND 30
-        AND ((modality = 'eja' AND eja_minimum IS NOT NULL AND eja_minimum BETWEEN 1 AND 100)
-             OR (modality <> 'eja' AND eja_minimum IS NULL))
+        AND (eja_minimum IS NULL OR (modality = 'eja' AND eja_minimum BETWEEN 1 AND 100))
     );
 CREATE FUNCTION block_attendance_alert_policy_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

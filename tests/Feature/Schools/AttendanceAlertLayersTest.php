@@ -116,7 +116,14 @@ class AttendanceAlertLayersTest extends TwoMunicipalityTestCase
         $this->post($url.'/'.$this->ids['entry'], ['situacao' => 'open'])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($url.'?ano=2027')->assertOk()->assertSee('Gatilho legal');
         $this->post($url.'/'.$this->ids['entry'], ['situacao' => 'open'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url.'/'.$this->ids['entry'].'/contatos', ['data' => '2027-03-01', 'meio' => 'phone', 'resultado' => 'contacted'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($url.'?ano=2027&sem_contato=1')->assertOk()->assertSee('Gatilho legal')->assertSee('Aluno fictício F11');
         $this->tenant(fn () => $this->assertSame(1, ActiveSearchCase::query()->count()));
+        $this->login('school_coordinator');
+        $this->get($url.'?ano=2027')->assertOk()->assertSee('Gatilho legal')->assertDontSee('Casos registrados');
+        $this->get($url.'/'.$this->ids['entry'])->assertForbidden();
+        $this->login('municipal_manager', []);
+        $this->get('/m/municipio-a/busca-ativa?ano=2027')->assertOk()->assertSee('Gatilho legal')->assertDontSee('Aluno fictício F11');
         $this->login('school_secretary', [self::ESCOLA_A2]);
         $this->get($url.'?ano=2027')->assertForbidden();
         $this->login('teacher');

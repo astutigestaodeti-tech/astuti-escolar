@@ -35,12 +35,14 @@ final class AttendanceAlertLayers
             'maximum_possible' => $pending || $minimum === null ? null : $maximum,
             'needed_remaining' => $pending || $minimum === null ? null : max(0, (int) ceil($minimumBasis * $projectionMarks / 10000) - $counts['present']),
             'annual_risk' => ! $pending && $minimumBasis !== null && $marks > 0
-                && $counts['present'] * 10000 < $minimumBasis * $marks,
+                && $minimumBasis * $marks > $counts['present'] * 10000,
             'annual_unreachable' => ! $pending && $minimumBasis !== null && $projectionMarks > 0
                 && ($counts['present'] + $counts['remaining']) * 10000 < $minimumBasis * $projectionMarks,
-            'legal_trigger' => $legal,
+            'legal_trigger' => $legal && ! $pending,
+            'legal_review' => $legal && $pending,
             'legal_limit' => $legalNumerator === null ? null : $legalNumerator / 1000000,
             'allowed_absences' => $minimumBasis === null || $counts['planned'] <= 0 ? null : $counts['planned'] * (10000 - $minimumBasis) / 10000,
+            'absence_balance' => $minimumBasis === null || $counts['planned'] <= 0 ? null : intdiv($counts['planned'] * (10000 - $minimumBasis), 10000) - $absences,
             'legal_percentage' => $legalPercentage,
             'pending' => $pending || $minimum === null || $counts['planned'] === 0,
             'no_retention' => $noRetention,

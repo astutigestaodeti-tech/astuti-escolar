@@ -23,7 +23,7 @@ final class AnnualAttendanceAlerts
         }
         $source = $this->path->evidence($year, $targets->pluck('student_id')->unique(), $year->start_date, $year->end_date);
         $chains = $this->path->alertChains($targets, $source, $year);
-        $entries = $source['entries']->flatten(1);
+        $entries = $source['entries']->flatten(1)->keyBy('id');
         $censuses = SchoolClassCensus::query()->whereIn('school_class_id', $entries->pluck('school_class_id')->unique())->get()->keyBy('school_class_id');
         $calendar = SchoolCalendarDay::query()->where('school_year_id', $year->id)
             ->where(fn ($q) => $q->whereNull('school_id')->orWhereIn('school_id', $entries->pluck('school_id')->unique()))
@@ -38,7 +38,7 @@ final class AnnualAttendanceAlerts
         $cutoff = min($day->toDateString(), $year->end_date->toDateString(), today()->toDateString());
         $results = [];
         foreach ($targets as $target) {
-            $local = $entries->firstWhere('id', $target->id);
+            $local = $entries->get($target->id);
             if ($local === null) {
                 continue;
             }
@@ -50,7 +50,7 @@ final class AnnualAttendanceAlerts
             $minimum = match ($modality) {
                 'fundamental' => max(75.0, (float) $assessment['attendance_minimum']),
                 'pre_school' => 60.0,
-                'eja' => $settings['eja_minimum'] !== null ? max((float) $settings['eja_minimum'], (float) $assessment['attendance_minimum'])
+                'eja' => $settings['eja_minimum'] !== null ? max((float) $settings['eja_minimum'], $policies->has('eja') ? (float) $assessment['attendance_minimum'] : 0.0)
                     : ($policies->has('eja') ? (float) $assessment['attendance_minimum'] : null),
                 default => null,
             };
@@ -61,7 +61,7 @@ final class AnnualAttendanceAlerts
             $recorded = [];
             $sessions = $source['marks']->get($target->student_id, collect());
             foreach ($chain as $entry) {
-                if (! $this->path->validWindow($entry)) {
+                if (! $this->path->validWindow($entry) || $source['changed']->contains($entry->id)) {
                     $pending = true;
 
                     continue;
@@ -91,7 +91,7 @@ final class AnnualAttendanceAlerts
                     }
                 }
             }
-            if ($chain->count() > 1 && $sessions->contains(fn ($mark): bool => ! $chain->contains('school_class_id', $mark->school_class_id))) {
+            if ($sessions->contains(fn ($mark): bool => ! $chain->contains('school_class_id', $mark->school_class_id))) {
                 $pending = true;
             }
             $count = array_count_values(array_filter($recorded));
@@ -104,6 +104,9 @@ final class AnnualAttendanceAlerts
                 'present' => $count['present'] ?? 0, 'absent' => $count['absent'] ?? 0, 'justified' => $count['justified'] ?? 0,
                 'expected' => $expected, 'remaining' => $remaining, 'planned' => $annualDays,
             ], $minimum, $settings['legal_percentage'], $pending, $group === 'infant');
+            if ($modality === 'nursery' && ! $pending && $annualDays > 0) {
+                $totals['pending'] = false;
+            }
             $results[$target->id] = [...$totals, 'modality' => $modality, 'policy_version' => $settings['version'], 'settings' => $settings];
         }
 

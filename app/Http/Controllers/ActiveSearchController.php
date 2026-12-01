@@ -95,6 +95,13 @@ class ActiveSearchController extends Controller
             $record->fill(['consecutive_days' => $input['dias'], 'monthly_percentage' => $input['frequencia'], 'updated_by' => $request->user()->id])->save();
             app(AuditTrail::class)->record('tenant', 'active_search.parameters.saved', ActiveSearchParameter::class,
                 $record->id, $before, $record->only(['school_year_id', 'consecutive_days', 'monthly_percentage', 'updated_by']));
+            // Clientes anteriores continuam atualizando a triagem geral, mas cada
+            // modalidade recebe uma nova versão sem alterar o gatilho legal vigente.
+            $policy = app(AttendanceAlertPolicy::class);
+            foreach ($policy->versions($year, ['days' => $input['dias'], 'percentage' => $input['frequencia']]) as $modality => $version) {
+                $policy->append($year, $modality, [...$input, 'percentual_legal' => $version['legal_percentage'],
+                    'minimo_eja' => $version['eja_minimum']], (string) $request->user()->id);
+            }
         });
 
         return redirect()->route('active-search.network', ['municipio' => $municipality->slug, 'ano' => $year->year])
@@ -115,10 +122,10 @@ class ActiveSearchController extends Controller
         $cases = $year && $canManageCases ? ActiveSearchCase::query()->where('school_id', $school->id)
             ->where('school_year_id', $year->id)->get()->keyBy('enrollment_id') : collect();
         $alerted = $enrollments->filter(fn ($entry): bool => $summaries[$entry->id]['requires_review'] ?? false);
-        $withoutContact = $request->boolean('sem_contato');
+        $withoutContact = $canManageCases && $request->boolean('sem_contato');
         if ($withoutContact && $canManageCases) {
             $contacted = ActiveSearchContact::query()->whereIn('active_search_case_id', $cases->pluck('id'))->pluck('active_search_case_id')->flip();
-            $alerted = $alerted->filter(fn ($entry): bool => ($summaries[$entry->id]['legal_trigger'] ?? false) || ! $contacted->has($cases->get($entry->id)?->id ?? ''));
+            $alerted = $alerted->filter(fn ($entry): bool => ($summaries[$entry->id]['legal_trigger'] ?? false) || ($summaries[$entry->id]['legal_review'] ?? false) || ! $contacted->has($cases->get($entry->id)?->id ?? ''));
         }
         $caseEnrollments = StudentEnrollment::query()->where('school_id', $school->id)
             ->whereIn('id', $cases->keys())->with(['student', 'schoolClass'])->get()->keyBy('id');

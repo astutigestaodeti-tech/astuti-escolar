@@ -42,10 +42,10 @@ class ActiveSearchAlerts
 
     public function summaries(School $school, SchoolYear $year, Collection $enrollments, Carbon $day): array
     {
-        if ($enrollments->isEmpty()) {
+        if ($enrollments->isEmpty() || $year->start_date === null || $year->end_date === null) {
             return [];
         }
-        $end = min($day->toDateString(), $year->end_date->toDateString());
+        $end = min($day->toDateString(), $year->end_date->toDateString(), today()->toDateString());
         $start = $year->start_date->toDateString();
         if ($end < $start) {
             return [];
@@ -124,8 +124,10 @@ class ActiveSearchAlerts
                 'pedagogical_alert' => $pedagogical,
                 'annual_risk' => $layer['annual_risk'] ?? false,
                 'legal_trigger' => $layer['legal_trigger'] ?? false,
+                'legal_review' => $layer['legal_review'] ?? false,
                 'annual' => $layer,
-                'requires_review' => $pedagogical || ($layer['annual_risk'] ?? false) || ($layer['legal_trigger'] ?? false),
+                'requires_review' => $pedagogical || ($layer['annual_risk'] ?? false) || ($layer['legal_trigger'] ?? false)
+                    || ($layer['legal_review'] ?? false) || ($layer['pending'] ?? false),
             ];
         }
 

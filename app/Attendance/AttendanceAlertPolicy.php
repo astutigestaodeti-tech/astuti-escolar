@@ -66,7 +66,7 @@ final class AttendanceAlertPolicy
                 'consecutive_days' => $input['dias'],
                 'monthly_percentage' => $input['frequencia'],
                 'legal_percentage' => $input['percentual_legal'],
-                'eja_minimum' => $modality === 'eja' ? $input['minimo_eja'] : null,
+                'eja_minimum' => $modality === 'eja' ? ($input['minimo_eja'] ?? null) : null,
                 'created_by' => $actor,
                 'created_at' => now(),
             ];
