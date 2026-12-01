@@ -33,7 +33,7 @@ final class DailyAttendanceReconciliation
     public const COUNTS = ['expected', 'registered', 'complete', 'missing', 'incomplete', 'review', 'today_pending', 'outside_calendar', 'present', 'absent', 'justified', 'uncertain_links'];
 
     /** Uma carga de fontes por seleção de ano, sem consulta por aluno, dia, turma ou escola. */
-    public function forClasses(Collection $classes, SchoolYear $year, Carbon $from, Carbon $until, Carbon $cutoff, bool $nominal = false): array
+    public function forClasses(Collection $classes, SchoolYear $year, Carbon $from, Carbon $until, Carbon $cutoff, bool $nominal = false, ?string $stageGroup = null, bool $daily = false): array
     {
         $from = $from->copy()->max($year->start_date)->startOfDay();
         $until = $until->copy()->min($year->end_date)->startOfDay();
@@ -73,15 +73,23 @@ final class DailyAttendanceReconciliation
         foreach ($classes as $class) {
             $census = $censuses->get($class->id);
             $planned = app(AulasDoPeriodo::class)->datas($year, $period, ($calendar->get('network') ?? collect())->concat($calendar->get($class->school_id) ?? collect()), $census);
+            $entries = ($enrollments->get($class->id) ?? collect())->where('school_id', $class->school_id);
+            $selectedEntries = $stageGroup === null ? $entries : $entries->filter(fn (StudentEnrollment $entry): bool => (AssessmentStage::forEnrollment($census?->inep_stage_code, $entry) ?? 'unknown') === $stageGroup);
+            if ($stageGroup !== null) {
+                $regularGroup = AssessmentStage::group($census?->inep_stage_code);
+                if ($selectedEntries->isEmpty() && $regularGroup !== $stageGroup) {
+                    continue;
+                }
+            }
             $reports[$class->id] = $this->reconcile($class, $from, $until, $cutoff, $planned,
-                ($enrollments->get($class->id) ?? collect())->where('school_id', $class->school_id),
-                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal);
+                $entries,
+                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal, $stageGroup === null ? null : $selectedEntries->pluck('id')->flip(), $daily);
         }
 
         return $reports;
     }
 
-    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal): array
+    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal, ?Collection $selectedLinks, bool $daily): array
     {
         $planned = array_fill_keys($planned, true);
         $sessions = $sessions->keyBy(fn (AttendanceSession $session): string => $session->attendance_date->toDateString());
@@ -89,6 +97,9 @@ final class DailyAttendanceReconciliation
         $links = [];
         $totals = array_fill_keys(self::COUNTS, 0);
         foreach ($entries as $entry) {
+            if ($selectedLinks !== null && ! $selectedLinks->has($entry->id)) {
+                continue;
+            }
             $uncertain = $entry->started_at === null || ($entry->status !== 'active' && $entry->ended_at === null)
                 || ($entry->status === 'active' && $entry->ended_at !== null)
                 || ($entry->ended_at !== null && $entry->started_at !== null && $entry->ended_at->lt($entry->started_at));
@@ -112,6 +123,14 @@ final class DailyAttendanceReconciliation
             $roster = $entries->filter(fn (StudentEnrollment $entry): bool => ($entry->started_at === null || $entry->started_at->lte($date))
                 && ($entry->ended_at === null || $entry->ended_at->gte($date)))->groupBy('student_id');
             $dayMarks = $session === null ? collect() : ($marks->get($session->id) ?? collect());
+            if ($selectedLinks !== null) {
+                // Preserve o conjunto completo de vínculos por aluno para não
+                // resolver artificialmente sobreposição de janelas entre etapas.
+                $roster = $roster->filter(fn (Collection $studentLinks): bool => $studentLinks->contains(fn (StudentEnrollment $entry): bool => $selectedLinks->has($entry->id)));
+                // A coleção Eloquent usa a chave primária do modelo em only().
+                // Aqui o índice é student_id, não o id da marca (nem foi carregado).
+                $dayMarks = $dayMarks->filter(fn (AttendanceMark $mark, string $studentId): bool => $roster->has($studentId));
+            }
             $counts = ['present' => 0, 'absent' => 0, 'justified' => 0];
             $marked = 0;
             $ambiguous = 0;
@@ -119,6 +138,9 @@ final class DailyAttendanceReconciliation
                 if ($studentLinks->count() !== 1) {
                     $ambiguous++;
                     foreach ($studentLinks as $link) {
+                        if (! isset($links[$link->id])) {
+                            continue;
+                        }
                         $links[$link->id]['window_uncertain'] = true;
                         if ($nominal) {
                             $links[$link->id]['days'][$key] = ['expected' => $letivo && ! $future, 'registered' => $session !== null, 'mark' => null, 'review' => $review, 'state' => 'uncertain'];
@@ -176,7 +198,7 @@ final class DailyAttendanceReconciliation
             foreach ($counts as $status => $count) {
                 $totals[$status] += $count;
             }
-            if ($nominal) {
+            if ($nominal || $daily) {
                 $days[] = ['date' => $key, 'state' => $state, 'expected' => $expected, 'registered' => $session !== null,
                     'review' => $review, 'incomplete' => $incomplete, 'roster' => $roster->count(), 'marked' => $marked,
                     'ambiguous' => $ambiguous, ...$counts];

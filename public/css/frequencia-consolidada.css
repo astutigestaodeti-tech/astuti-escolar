@@ -1,0 +1,29 @@
+.consolidado-form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 14px}
+.consolidado-form label{display:grid;gap:6px;flex:1 1 180px;min-width:0}
+.consolidado-form .entrada{width:100%;min-width:0;box-sizing:border-box}
+.consolidado-tabela{min-width:660px;width:100%}
+.consolidado-tabela th,.consolidado-tabela td{white-space:normal;overflow-wrap:anywhere}
+.consolidado-resumo{overflow-wrap:anywhere}
+@page frequencia-consolidada{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@media(max-width:600px){.consolidado-form .botao{width:100%}}
+@media print{
+    html,body.impressao-frequencia-consolidada{background:#fff!important;color:#111}
+    body.impressao-frequencia-consolidada,body.impressao-frequencia-consolidada .app,body.impressao-frequencia-consolidada .area,body.impressao-frequencia-consolidada .conteudo{display:block;width:auto;max-width:none;min-height:0;margin:0;padding:0;background:white}
+    body.impressao-frequencia-consolidada{font-family:Arial,sans-serif;font-size:10pt}
+    .impressao-frequencia-consolidada .lateral,.impressao-frequencia-consolidada .topo,.impressao-frequencia-consolidada .rodape,.impressao-frequencia-consolidada .rodape-versao,.impressao-frequencia-consolidada .voltar,.impressao-frequencia-consolidada .aviso-demo,.impressao-frequencia-consolidada .consolidado-acoes,.impressao-frequencia-consolidada .consolidado-papel>.folha-cabecalho{display:none!important}
+    .impressao-frequencia-consolidada .app,.impressao-frequencia-consolidada .area{display:block}
+    .impressao-frequencia-consolidada .conteudo{padding:0;margin:0;max-width:none}
+     .impressao-frequencia-consolidada .consolidado-papel{page:frequencia-consolidada;overflow:visible;border:0;border-radius:0;box-shadow:none;margin:0;max-width:none;break-inside:auto}
+    .impressao-frequencia-consolidada .consolidado-papel>.folha-corpo{padding:0;min-height:auto}
+    .impressao-frequencia-consolidada .consolidado-rolagem{overflow:visible}
+    .impressao-frequencia-consolidada .consolidado-tabela{min-width:0;table-layout:fixed;font-size:9pt}
+    .impressao-frequencia-consolidada .consolidado-tabela th,.impressao-frequencia-consolidada .consolidado-tabela td{padding:4px 3px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+    .impressao-frequencia-consolidada .consolidado-tabela th:first-child{width:30%}
+    .impressao-frequencia-consolidada .consolidado-tabela th:nth-child(6),.impressao-frequencia-consolidada .consolidado-tabela th:nth-child(7){width:18%}
+    .impressao-frequencia-consolidada .consolidado-dias th:first-child{width:19%}
+    .impressao-frequencia-consolidada .consolidado-dias th:nth-child(2){width:32%}
+    .impressao-frequencia-consolidada .consolidado-dias th:nth-child(3){width:19%}
+    .impressao-frequencia-consolidada .consolidado-dias th:nth-child(6){width:auto}
+    .impressao-frequencia-consolidada thead{display:table-header-group}
+    .impressao-frequencia-consolidada tr{break-inside:avoid;page-break-inside:avoid}
+}
