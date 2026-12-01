@@ -11,6 +11,7 @@ use App\Models\Tenant\StudentHealthAlert;
 use App\Models\Tenant\StudentPickupAuthorization;
 use App\Models\Tenant\StudentSpecialEducation;
 use App\Security\TwoFactorSession;
+use App\Students\PickupRestriction;
 use App\Students\StudentSelection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -102,8 +103,10 @@ class StudentRegistrationPrintController extends Controller
                 ->with('guardian')->orderByDesc('is_primary_contact')->orderBy('created_at')->get();
         }
         if (in_array('retirada', $groups, true)) {
+            $service = app(PickupRestriction::class);
+            $restrictions = $service->activeFor([$student->id])->get($student->id, collect());
             $pickups = StudentPickupAuthorization::query()->where('student_id', $student->id)
-                ->orderBy('full_name')->get()->reject(fn (StudentPickupAuthorization $entry): bool => $entry->isExpired());
+                ->orderBy('full_name')->get()->filter(fn (StudentPickupAuthorization $entry): bool => $service->allowsIn($student->id, $entry, $restrictions));
         }
         if (array_intersect($groups, ['matricula', 'transporte']) !== []) {
             $enrollments = $student->enrollments()->where('school_id', $school->id)->where('status', 'active')

@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Academics;
+
+use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\ReportCardPublication;
+use App\Models\Tenant\StudentEnrollment;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+final class TranscriptAcademicSources
+{
+    public function __construct(private readonly CurriculumMatrices $matrices, private readonly AssessmentProvenance $provenance) {}
+
+    /** Reutiliza médias anuais do fechamento; não recalcula o boletim. */
+    public function segment(StudentEnrollment $entry, array $record, Collection $periods, int $code): array
+    {
+        $policy = $record['policy'];
+        $matrix = $this->matrices->current($entry->school_year_id, $code);
+        $components = $matrix?->components ?? [];
+        $warnings = [];
+        if ($matrix === null) {
+            $warnings[] = 'Matriz curricular anual não informada para a etapa Inep '.$code.'.';
+        }
+        $external = $this->provenance->external($entry, $periods)->map(function ($source) use ($policy, &$warnings): array {
+            $decision = $source->equivalences->first();
+            if ($decision === null || $decision->assessment_policy_id !== $policy['id']) {
+                $warnings[] = 'Equivalência de avaliação externa pendente ou incompatível com a política da etapa.';
+            }
+
+            return [
+                'component_id' => $source->curricular_component_id,
+                'component' => $source->component_name,
+                'period' => $source->period_label,
+                'source_school' => $source->source_school,
+                'source_document' => $source->source_document,
+                'grade' => $source->source_grade,
+                'scale' => $source->source_scale,
+                'equivalence' => $decision?->equivalent_grade,
+                'equivalence_decided' => $decision !== null && $decision->assessment_policy_id === $policy['id'],
+            ];
+        })->values()->all();
+        $descriptive = AssessmentProvenance::hasOpinion($policy);
+        $matrixIds = array_column($components, 'component_id');
+        $unmapped = array_keys(array_filter($record['averages'], fn ($grade): bool => $grade !== null));
+        foreach (CurricularComponent::query()->whereIn('id', array_diff($unmapped, $matrixIds))->get() as $component) {
+            $components[] = ['component_id' => $component->id, 'name' => $component->name, 'hours' => null];
+            if ($matrix !== null) {
+                $warnings[] = 'Componente com nota fora da matriz: '.$component->name.'.';
+            }
+        }
+        $grades = [];
+        $details = [];
+        foreach ($components as $component) {
+            $id = $component['component_id'];
+            $mean = $record['averages'][$id] ?? null;
+            $value = AssessmentCalculation::numeric($policy) && $mean !== null
+                ? AssessmentCalculation::display($mean, $policy, true) : null;
+            if ($value !== null) {
+                $grades[$component['name']] = $value;
+            }
+            $calculated = $record['component_results'][$id] ?? [];
+            $details[] = [
+                ...$component, 'grade' => $value,
+                'form' => $policy['form'],
+                'annual_original' => $calculated['annualOriginal'] ?? null,
+                'annual_recovery' => $calculated['annualRecovery'] ?? null,
+                'periods' => $calculated['details'] ?? [],
+            ];
+        }
+        if ($descriptive) {
+            $grades['Avaliação'] = 'Avaliação descritiva';
+            if ($this->provenance->descriptive($entry, $periods, $policy)->isEmpty()) {
+                $warnings[] = 'Avaliação descritiva não registrada.';
+            }
+        }
+        if ($policy['form'] === 'concept') {
+            // A fonte atual não armazena conceitos internos consolidados.
+            // Equivalência externa permanece texto e nunca vira média numérica.
+            $warnings[] = 'Conceitos internos anuais sem fonte de registro consolidada.';
+        }
+        if (AssessmentCalculation::numeric($policy)) {
+            foreach ($details as $component) {
+                if ($component['grade'] === null) {
+                    $warnings[] = 'Nota não informada no componente '.$component['name'].'.';
+                }
+            }
+        }
+        $references = ReportCardPublication::query()->where('school_class_id', $entry->school_class_id)
+            ->whereNotNull('sealed_at')->whereIn('academic_period_id', $periods->pluck('id'))
+            ->orderByDesc('version')->get()->unique('academic_period_id')
+            ->filter(fn (ReportCardPublication $publication): bool => $publication->snapshots()->where('student_enrollment_id', $entry->id)->exists())
+            ->map(fn (ReportCardPublication $publication): array => [
+                'publication_id' => $publication->id,
+                'academic_period_id' => $publication->academic_period_id,
+                'version' => $publication->version,
+            ])->values()->all();
+
+        return [
+            'grades' => $grades,
+            'components' => $details,
+            'matrix' => $matrix === null ? null : $this->matrices->capture($matrix),
+            'policy' => array_intersect_key($policy, array_flip([
+                'id', 'version', 'form', 'maximum', 'decimals', 'minimum', 'formula', 'weights', 'rounding',
+                'concepts', 'attendance_minimum', 'compatible', 'instruments', 'parallel_recovery', 'final_recovery', 'recovery_rule',
+            ])),
+            'input_hash' => $record['input_hash'],
+            'descriptive' => $descriptive,
+            'external_assessments' => $external,
+            'report_card_publications' => $references,
+            'warnings' => array_values(array_unique($warnings)),
+        ];
+    }
+
+    /** Janelas inclusivas em todas as etapas. A cadeia é ordenada da origem ao destino. */
+    public function frequency(Collection $entries): array
+    {
+        $daily = [];
+        $warnings = [];
+        foreach ($entries as $entry) {
+            $from = max($entry->schoolYear->start_date->toDateString(), $entry->started_at?->toDateString() ?? $entry->schoolYear->start_date->toDateString());
+            $to = min($entry->schoolYear->end_date->toDateString(), $entry->ended_at?->toDateString() ?? $entry->schoolYear->end_date->toDateString(), today()->toDateString());
+            $marks = DB::connection('tenant')->table('attendance_marks as mark')
+                ->join('attendance_sessions as session', 'session.id', '=', 'mark.attendance_session_id')
+                ->where('session.school_class_id', $entry->school_class_id)->where('mark.student_id', $entry->student_id)
+                ->whereBetween('session.attendance_date', [$from, $to])
+                ->select('session.attendance_date', 'mark.status')->get();
+
+            if ($marks->isEmpty()) {
+                $warnings[] = 'Frequência diária não informada no período do vínculo: '.$entry->school->name.'.';
+            }
+            foreach ($marks as $mark) {
+                // Na data comum de transferência, a marca do destino prevalece.
+                // Se só uma escola lançou, preserva-se a marca existente.
+                $daily[$mark->attendance_date] = $mark->status;
+            }
+        }
+        $total = count($daily);
+        $present = count(array_filter($daily, fn (string $status): bool => $status === 'present'));
+
+        return [
+            'source' => 'chamada_diaria',
+            'frequency' => $warnings === [] && $total > 0 ? round(100 * $present / $total, 1) : null,
+            'recorded_days' => $total, 'present_days' => $present,
+            'warnings' => array_values(array_unique($warnings)),
+        ];
+    }
+}

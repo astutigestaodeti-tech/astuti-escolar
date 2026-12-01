@@ -9,7 +9,10 @@
 
 <form method="POST" action="{{ route('school.students.transcripts.previous.save', $params) }}" class="historico-formulario">
     @csrf
-    @if ($editing)<input type="hidden" name="record" value="{{ $record->id }}">@endif
+    @if ($editing)
+        <input type="hidden" name="record" value="{{ $record->id }}">
+        <input type="hidden" name="expected_revision" value="{{ $record->revision_number }}">
+    @endif
     <div class="historico-campos">
         <label for="historico-ano-{{ $suffix }}">Ano letivo *
             <input class="entrada" type="number" min="1900" max="2200" name="year" id="historico-ano-{{ $suffix }}" value="{{ $editing ? $record->school_year : old('year') }}" required>
@@ -34,6 +37,30 @@
                    value="{{ $editing && $record->attendance_percent !== null ? number_format((float) $record->attendance_percent, 1, ',', '') : old('frequency') }}" placeholder="Ex.: 92,5">
         </label>
     </div>
+    <div class="historico-campos">
+        <label for="historico-origem-{{ $suffix }}">Tipo de documento de origem
+            <select class="entrada" name="source_type" id="historico-origem-{{ $suffix }}">
+                <option value="">Sem documento identificado</option>
+                @foreach (['historico' => 'Histórico de outra rede', 'declaracao' => 'Declaração', 'ata' => 'Ata', 'outro' => 'Outro'] as $type => $label)
+                    <option value="{{ $type }}" @selected(($editing ? $record->source_type : old('source_type')) === $type)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label for="historico-referencia-{{ $suffix }}">Referência do documento
+            <input class="entrada" name="source_reference" id="historico-referencia-{{ $suffix }}" maxlength="250" value="{{ $editing ? $record->source_reference : old('source_reference') }}">
+        </label>
+        <label for="historico-escala-{{ $suffix }}">Escala original de notas ou conceitos
+            <input class="entrada" name="original_scale" id="historico-escala-{{ $suffix }}" maxlength="120" value="{{ $editing ? $record->original_scale : old('original_scale') }}" placeholder="Ex.: 0 a 10, conceitos A a D">
+        </label>
+        <label for="historico-carga-{{ $suffix }}">Carga horária documentada (horas)
+            <input class="entrada" name="workload_hours" id="historico-carga-{{ $suffix }}" inputmode="decimal" value="{{ $editing ? $record->workload_hours : old('workload_hours') }}">
+        </label>
+    </div>
+    @if ($editing)
+        <label class="rotulo" for="historico-motivo-{{ $suffix }}">Motivo da revisão *
+            <textarea class="entrada" name="revision_reason" id="historico-motivo-{{ $suffix }}" rows="2" minlength="10" maxlength="500" required></textarea>
+        </label>
+    @endif
     <p class="texto-ajuda">Notas e conceitos opcionais. Cada linha é um componente e seu valor, como 8,5 ou conceito B.</p>
     <div class="historico-notas-formulario">
         @foreach ($gradeRows as $i => $row)

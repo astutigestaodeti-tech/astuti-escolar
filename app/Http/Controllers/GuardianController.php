@@ -8,6 +8,7 @@ use App\Models\Tenant\Guardian;
 use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentGuardian;
+use App\Photos\IdentificationPhoto;
 use App\Validation\Cpf;
 use App\Validation\IdentityDocuments;
 use Illuminate\Contracts\View\View;
@@ -237,7 +238,7 @@ class GuardianController extends Controller
         ]);
     }
 
-    public function unlink(Request $request, string $municipio, string $escola, string $aluno, string $vinculo): RedirectResponse
+    public function unlink(Request $request, string $municipio, string $escola, string $aluno, string $vinculo, IdentificationPhoto $photos): RedirectResponse
     {
         [$municipality, $school] = $this->authorizedStudent($request, $escola, $aluno);
         $reason = $request->input('motivo');
@@ -252,10 +253,10 @@ class GuardianController extends Controller
             'motivo.max' => 'O motivo deve ter no máximo 500 caracteres.',
         ], ['motivo' => 'Motivo']);
 
-        [$guardianName, $stillLinked] = DB::connection('tenant')->transaction(function () use ($aluno, $school, $vinculo, $data): array {
+        [$guardianName, $stillLinked, $oldPhoto] = DB::connection('tenant')->transaction(function () use ($aluno, $school, $vinculo, $data): array {
             $this->lockedStudent($aluno, $school);
             $link = StudentGuardian::query()->where('student_id', $aluno)->lockForUpdate()->findOrFail($vinculo);
-            $guardian = Guardian::query()->findOrFail($link->guardian_id);
+            $guardian = Guardian::query()->lockForUpdate()->findOrFail($link->guardian_id);
             $before = $this->linkSnapshot($link);
 
             $link->delete();
@@ -271,8 +272,18 @@ class GuardianController extends Controller
 
             $stillLinked = StudentGuardian::query()->where('guardian_id', $guardian->id)->exists();
 
-            return [$guardian->full_name, $stillLinked];
+            $oldPhoto = null;
+            if (! $stillLinked && $guardian->photo_path !== null) {
+                $oldPhoto = $guardian->photo_path;
+                $beforePhoto = ['photo_updated_at' => $guardian->photo_updated_at?->toIso8601String()];
+                $guardian->forceFill(['photo_path' => null, 'photo_updated_at' => null])->save();
+                app(AuditTrail::class)->record('tenant', 'photo.removed', Guardian::class, $guardian->id, $beforePhoto, ['photo_updated_at' => null]);
+            }
+
+            return [$guardian->full_name, $stillLinked, $oldPhoto];
         });
+        // A foto pertence à pessoa; irmãos ainda vinculados precisam dela.
+        $photos->delete($oldPhoto);
 
         // Texto neutro: o responsável pode ser mãe, pai, avô, tia...
         $message = "O vínculo de {$guardianName} com o aluno foi removido.";
@@ -313,19 +324,23 @@ class GuardianController extends Controller
         $cpf = $request->input('cpf');
         $phone = $request->input('phone');
         $email = $request->input('email');
-        $digits = fn (mixed $value): mixed => is_string($value) ? (preg_replace('/\D/', '', $value) ?: null) : $value;
         $workplace = $request->input('workplace');
+        $rg = $request->input('rg_number');
+        $rgState = $request->input('rg_state');
+        if (is_string($rgState)) {
+            $rgState = strtoupper(trim($rgState));
+        }
 
         $request->merge([
             'full_name' => is_string($name) ? preg_replace('/\s+/u', ' ', trim($name)) : $name,
             'cpf' => is_string($cpf) && trim($cpf) !== '' ? (Cpf::normalize($cpf) ?? trim($cpf)) : $cpf,
-            'phone' => is_string($phone) ? preg_replace('/\D/', '', $phone) : $phone,
+            'phone' => $this->normalizePhone($phone),
             'email' => is_string($email) ? trim($email) : $email,
-            'phone_secondary' => $digits($request->input('phone_secondary')),
+            'phone_secondary' => $this->normalizePhone($request->input('phone_secondary')),
             'workplace' => is_string($workplace) ? (preg_replace('/\s+/u', ' ', trim($workplace)) ?: null) : $workplace,
-            'work_phone' => $digits($request->input('work_phone')),
-            'rg_number' => IdentityDocuments::normalizeRg(is_string($request->input('rg_number')) ? $request->input('rg_number') : null),
-            'rg_state' => is_string($request->input('rg_state')) && trim($request->input('rg_state')) !== '' ? strtoupper(trim($request->input('rg_state'))) : null,
+            'work_phone' => $this->normalizePhone($request->input('work_phone')),
+            'rg_number' => is_string($rg) && preg_match('/\A[0-9Xx.\s\/-]*\z/u', $rg) === 1 ? IdentityDocuments::normalizeRg($rg) : $rg,
+            'rg_state' => $rgState === '' ? null : $rgState,
             'is_legal_guardian' => $request->boolean('is_legal_guardian'),
             'is_primary_contact' => $request->boolean('is_primary_contact'),
         ]);
@@ -362,6 +377,25 @@ class GuardianController extends Controller
             'phone_secondary' => 'Outro telefone', 'workplace' => 'Onde trabalha', 'work_phone' => 'Telefone do trabalho',
             'is_legal_guardian' => 'Responsável legal', 'is_primary_contact' => 'Contato principal',
         ]);
+    }
+
+    /** Remove somente a formatação esperada, preservando entradas inválidas para validação. */
+    private function normalizePhone(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        if (preg_match('/\A[0-9().\s+-]+\z/u', $value) !== 1) {
+            return $value;
+        }
+
+        return preg_replace('/\D/', '', $value) ?: $value;
     }
 
     private function guardianFields(array $data): array

@@ -1,0 +1,39 @@
+@php
+    $target = $instrument ? 'instrument:'.$instrument->id : $kind;
+    $previous = $latest->get($target);
+@endphp
+<form method="POST" action="{{ $action }}" class="politica-avaliacao-form">
+    @csrf
+    @foreach ($selection as $field => $value)<input type="hidden" name="{{ $field }}" value="{{ $value }}">@endforeach
+    <input type="hidden" name="policy_id" value="{{ $policy['id'] }}">
+    <input type="hidden" name="kind" value="{{ $kind }}">
+    @if ($instrument)<input type="hidden" name="instrument_id" value="{{ $instrument->id }}">@endif
+    <div class="politica-avaliacao-grid">
+        @if ($kind === 'instrument_definition')
+            <label class="rotulo" for="nome-{{ $key }}">Nome
+                <input class="entrada" id="nome-{{ $key }}" name="name" required maxlength="120" value="{{ $instrument?->name }}">
+            </label>
+            <label class="rotulo" for="peso-{{ $key }}">Peso
+                <input class="entrada" type="number" id="peso-{{ $key }}" name="weight" min="0.01" max="1000" step="0.01" required value="{{ $instrument?->weight ?? 1 }}">
+            </label>
+        @else
+            <input type="hidden" name="revision" value="{{ $previous?->revision ?? 0 }}">
+            <label class="rotulo" for="nota-{{ $key }}">Nota (vazio para retirar do cálculo)
+                <input class="entrada" id="nota-{{ $key }}" name="grade" inputmode="decimal" maxlength="6" value="{{ $previous?->grade === null ? '' : number_format((float) $previous->grade, $policy['decimals'], ',', '') }}">
+            </label>
+        @endif
+        @if ($kind === 'instrument')
+            <input type="hidden" name="data" value="{{ $instrument->assessment_date->toDateString() }}">
+        @else
+            <label class="rotulo" for="data-{{ $key }}">Data
+                <input class="entrada" type="date" id="data-{{ $key }}" name="data" min="{{ $period->starts_on->toDateString() }}" max="{{ $date }}" value="{{ $instrument?->assessment_date?->toDateString() ?? $date }}" required>
+            </label>
+        @endif
+    </div>
+    @if ($period->closed_at)
+        <label class="rotulo" for="motivo-{{ $key }}">Motivo da correção
+            <textarea class="entrada" id="motivo-{{ $key }}" name="motivo" minlength="10" maxlength="500" rows="2" required></textarea>
+        </label>
+    @endif
+    <div class="formulario-acoes"><button class="botao" type="submit">{{ $label }}</button></div>
+</form>

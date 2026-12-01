@@ -11,7 +11,7 @@ class ClassTeacherAssignment extends TenantModel
     public $incrementing = false;
 
     protected $fillable = [
-        'id', 'school_class_id', 'staff_member_id', 'subject', 'is_main', 'starts_on', 'ends_on',
+        'id', 'school_class_id', 'staff_member_id', 'curricular_component_id', 'subject', 'is_main', 'starts_on', 'ends_on',
     ];
 
     protected function casts(): array
@@ -26,6 +26,11 @@ class ClassTeacherAssignment extends TenantModel
     public function staffMember(): BelongsTo
     {
         return $this->belongsTo(StaffMember::class)->withTrashed();
+    }
+
+    public function component(): BelongsTo
+    {
+        return $this->belongsTo(CurricularComponent::class, 'curricular_component_id');
     }
 
     public function schoolClass(): BelongsTo

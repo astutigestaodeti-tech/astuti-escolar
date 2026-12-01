@@ -40,6 +40,7 @@
 .historico-revogacao{margin-top:20px}
 @page{size:A4 landscape;margin:20mm 20mm 20mm 30mm}
 @media print{
+    html:has(body.pagina-historico-emitido){background:#fff!important}
     body.pagina-historico-emitido{background:#fff!important;color:#000!important}
     .pagina-historico-emitido .lateral,.pagina-historico-emitido .topo,.pagina-historico-emitido .folha-titulo,
     .pagina-historico-emitido .voltar,.pagina-historico-emitido .rodape,.pagina-historico-emitido .rodape-versao,
@@ -58,3 +59,28 @@
 /* Documento emitido: o cabeçalho não encosta na borda do cartão. */
 .historico-papel > .folha-corpo{padding-top:var(--recuo-folha)}
 .historico-papel .historico-rolagem + *{margin-top:12px}
+
+.historico-campos select{width:100%;min-width:0;font:inherit}
+.historico-registro p{overflow-wrap:anywhere}
+.historico-formulario>.rotulo{display:block;margin:12px 0}
+
+.historico-frequencia{white-space:normal;overflow-wrap:anywhere}
+.historico-frequencia small{display:block}
+
+.historico-retificar-form{display:flex;flex-direction:column;gap:12px}
+.historico-assinaturas strong,.historico-assinaturas span{display:block;overflow-wrap:anywhere}
+.historico-retificacao p{overflow-wrap:anywhere}
+.historico-verificacao>div:first-child{min-width:0;overflow-wrap:anywhere}
+@media print{
+    .pagina-historico-emitido .historico-modelo-v1>.folha-corpo{padding:0!important}
+    .pagina-historico-emitido .historico-modelo-v1{overflow:visible!important}
+    .pagina-historico-emitido .historico-verificacao,.pagina-historico-emitido .historico-assinaturas{break-inside:avoid;page-break-inside:avoid}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela{table-layout:fixed}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(1){width:7%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(2){width:23%;min-width:0}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(3){width:13%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(4){width:35%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(5){width:10%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(6){width:12%}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela td,.pagina-historico-emitido .historico-modelo-v1 .historico-tabela th{overflow-wrap:anywhere!important}
+}

@@ -122,6 +122,16 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="formulario-campo">
+                            <label class="rotulo" for="calendario-dia-referencia">Horário seguido no dia extra</label>
+                            <select class="entrada" id="calendario-dia-referencia" name="follows_weekday">
+                                <option value="">Não informado</option>
+                                @foreach (\App\Academics\LessonForecast::WEEKDAYS as $day => $label)
+                                    <option value="{{ $day }}" @selected((int) old('follows_weekday') === $day)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <small class="texto-ajuda">Somente para dia letivo extra. Sem indicação, não gera aulas por componente.</small>
+                        </div>
                         <div class="formulario-campo calendario-abrangencia">
                             <label class="rotulo" for="calendario-escopo">Abrangência</label>
                             <select class="entrada" id="calendario-escopo" name="scope" required>
@@ -150,6 +160,7 @@
                         <div>
                             <strong>{{ $entry->date->format('d/m/Y') }} · {{ \App\Models\Tenant\SchoolCalendarDay::KINDS[$entry->kind] }}</strong>
                             <p>{{ $entry->description }}</p>
+                            @if ($entry->kind === 'extra_school_day')<p>Horário: {{ \App\Academics\LessonForecast::WEEKDAYS[$entry->follows_weekday] ?? 'Não informado' }}</p>@endif
                             <small>{{ $entry->school_id === null ? 'Toda a rede' : 'Esta escola' }}</small>
                         </div>
                         @if ($canManage && ($entry->school_id !== null || $isMunicipalManager))

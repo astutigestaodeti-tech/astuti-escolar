@@ -3,9 +3,11 @@
 namespace App\Photos;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 
 /**
  * Foto de identificação: preserva a imagem integral em 360 × 480 px e grava de
@@ -22,6 +24,8 @@ final class IdentificationPhoto
 
     public const DISK = 'local';
 
+    private const MAX_PIXELS = 24_000_000;
+
     public function store(UploadedFile $file, string $folder): string
     {
         return $this->storeContents((string) file_get_contents($file->getRealPath()), $folder);
@@ -32,6 +36,16 @@ final class IdentificationPhoto
     {
         if (! function_exists('imagecreatefromstring')) {
             throw ValidationException::withMessages(['foto' => 'O servidor ainda não está preparado para fotos (falta a extensão GD do PHP). Avise o suporte.']);
+        }
+
+        // Verifique os cabeçalhos antes de alocar a imagem descomprimida no GD.
+        $dimensions = @getimagesizefromstring($contents);
+        if ($dimensions === false || ! in_array($dimensions[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
+            throw ValidationException::withMessages(['foto' => 'Não consegui abrir esta imagem. Envie uma foto JPG, PNG ou WebP.']);
+        }
+        [$sourceWidth, $sourceHeight] = $dimensions;
+        if ($sourceWidth < 1 || $sourceHeight < 1 || $sourceWidth > intdiv(self::MAX_PIXELS, $sourceHeight)) {
+            throw ValidationException::withMessages(['foto' => 'A resolução da foto é muito alta. Reduza a imagem para até 24 megapixels e tente novamente.']);
         }
 
         $image = @imagecreatefromstring($contents);
@@ -62,9 +76,32 @@ final class IdentificationPhoto
         $jpeg = (string) ob_get_clean();
         imagedestroy($canvas);
 
+        $message = 'Não foi possível armazenar a foto. A foto anterior foi preservada. Tente novamente.';
+        if ($jpeg === '') {
+            throw ValidationException::withMessages(['foto' => $message]);
+        }
+
         $path = 'fotos/'.$folder.'/'.Str::uuid().'.jpg';
-        if ($jpeg === '' || ! Storage::disk(self::DISK)->put($path, $jpeg)) {
-            throw ValidationException::withMessages(['foto' => 'Não foi possível armazenar a foto. A foto anterior foi preservada. Tente novamente.']);
+        $disk = Storage::disk(self::DISK);
+        try {
+            $stored = $disk->put($path, $jpeg);
+        } catch (FilesystemException) {
+            $stored = false;
+        }
+        if (! $stored) {
+            // O disco pode ter criado um arquivo incompleto antes de falhar.
+            // Limpar apenas o novo UUID, nunca a foto anterior.
+            try {
+                $removed = $disk->delete($path);
+            } catch (FilesystemException) {
+                $removed = false;
+            }
+            if (! $removed) {
+                Log::warning('Falha na limpeza de foto de identificação após escrita incompleta.');
+                app(PhotoDeletionRecovery::class)->remember($path);
+            }
+
+            throw ValidationException::withMessages(['foto' => $message]);
         }
 
         return $path;
@@ -72,9 +109,27 @@ final class IdentificationPhoto
 
     public function delete(?string $path): void
     {
-        if ($path !== null && str_starts_with($path, 'fotos/')) {
-            Storage::disk(self::DISK)->delete($path);
+        if ($path === null || ! str_starts_with($path, 'fotos/')) {
+            return;
         }
+
+        // A referência já foi retirada no banco (ou a gravação foi revertida).
+        // Uma falha transitória de exclusão não deve deixar um arquivo órfão
+        // nem esconder o resultado da transação. Repetir apenas o mesmo caminho.
+        $disk = Storage::disk(self::DISK);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            try {
+                if ($disk->delete($path)) {
+                    return;
+                }
+            } catch (FilesystemException) {
+                // A exclusão é idempotente; tentar novamente uma única vez.
+            }
+        }
+
+        // Não registrar caminho, identificador ou bytes da foto no log.
+        Log::warning('Falha persistente na exclusão de foto de identificação.');
+        app(PhotoDeletionRecovery::class)->remember($path);
     }
 
     /** Fotos de celular vêm deitadas com a orientação só no EXIF; aqui ficam em pé. */

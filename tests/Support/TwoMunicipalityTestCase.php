@@ -76,7 +76,7 @@ abstract class TwoMunicipalityTestCase extends TestCase
 
         // Os bancos exclusivos de teste sobrevivem entre execucoes consecutivas
         // no CI; cada cenario precisa comecar sem sessoes ou tentativas antigas.
-        foreach (['platform_audit_logs', 'sessions', 'school_scopes', 'memberships', 'municipality_provision_attempts', 'users'] as $table) {
+        foreach (['teacher_devices', 'platform_audit_logs', 'sessions', 'school_scopes', 'memberships', 'municipality_provision_attempts', 'users'] as $table) {
             if (Schema::connection('platform')->hasTable($table)) {
                 if ($table === 'platform_audit_logs') {
                     $this->limparAuditoriaDescartavel('platform', 'platform_audit_logs', 'platform_audit_logs_block_truncate');
@@ -107,6 +107,10 @@ abstract class TwoMunicipalityTestCase extends TestCase
             ['id' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'legal_name' => 'Municipio B', 'db_key' => 'municipio_b', 'status' => 'active'],
         );
 
+        // Cada cenário começa com a política padrão, inclusive após o teste de configuração.
+        $this->municipioA->forceFill(['diary_offline_hours' => 72])->save();
+        $this->municipioB->forceFill(['diary_offline_hours' => 72])->save();
+
         $context = app(TenantContext::class);
 
         foreach ([
@@ -133,9 +137,32 @@ abstract class TwoMunicipalityTestCase extends TestCase
                         ->update(['closed_at' => null, 'closed_by' => null, 'close_reason' => null]);
                 }
 
+                if (Schema::connection('tenant')->hasTable('lesson_confirmations')) {
+                    DB::connection('tenant')->statement('TRUNCATE TABLE lesson_confirmations');
+                }
+
+                if (Schema::connection('tenant')->hasTable('curriculum_matrices')) {
+                    DB::connection('tenant')->statement(Schema::connection('tenant')->hasTable('weekly_lesson_schedules')
+                        ? 'TRUNCATE TABLE weekly_lesson_schedules, curriculum_matrices' : 'TRUNCATE TABLE curriculum_matrices');
+                }
+
+                // As duas tabelas referenciam-se; limpeza exclusivamente nas bases
+                // descartáveis já verificadas, sem suspender os triggers de revisão.
+                if (Schema::connection('tenant')->hasTable('student_prior_school_year_revisions')
+                    && Schema::connection('tenant')->hasTable('student_prior_school_years')) {
+                    DB::connection('tenant')->statement('TRUNCATE TABLE student_prior_school_year_revisions, student_prior_school_years');
+                } elseif (Schema::connection('tenant')->hasTable('student_prior_school_years')) {
+                    DB::connection('tenant')->table('student_prior_school_years')->delete();
+                }
+
+                // Histórico emitido é imutável. TRUNCATE só nestas bases descartáveis.
+                if (Schema::connection('tenant')->hasColumn('issued_documents', 'transcript_version')) {
+                    DB::connection('tenant')->statement('TRUNCATE TABLE issued_documents');
+                }
+
                 // Apagar primeiro os vinculos de teste, antes das FKs de
                 // escolas e anos, sem desativar a integridade referencial.
-                foreach (['lesson_records', 'presence_registrations', 'class_council_students', 'class_councils', 'inep_identifiers', 'class_teacher_assignment_census', 'staff_manager_census', 'staff_census', 'school_infrastructure_census', 'school_census', 'transport_route_census', 'student_census', 'school_class_census', 'multiprofessional_referrals', 'multiprofessional_attendances', 'multiprofessional_requests', 'institution_profile', 'literacy_assessments', 'literacy_cycle_settings', 'active_search_contacts', 'school_meal_servings', 'school_meal_menus', 'integral_fundeb_expenses', 'integral_fundeb_finances', 'integral_pact_targets', 'census_parameters', 'vaar_conditions', 'student_special_education', 'student_prior_school_years', 'student_final_results', 'grade_entries', 'class_year_closures', 'academic_periods', 'waitlist_status_changes', 'waitlist_preferences', 'waitlist_requests', 'attendance_marks', 'attendance_sessions', 'postal_code_cache', 'transport_import_receipts', 'student_import_receipts', 'issued_documents', 'active_search_cases', 'active_search_parameters', 'student_enrollment_destinations', 'student_enrollments', 'student_exits', 'student_health_alerts', 'student_health_profiles', 'student_pickup_authorizations', 'student_guardians', 'guardians', 'students', 'class_teacher_assignments', 'staff_members', 'school_classes', 'school_calendar_days', 'school_years', 'schools', 'audit_logs'] as $table) {
+                foreach (['lesson_records', 'presence_registrations', 'class_council_students', 'class_councils', 'inep_identifiers', 'class_teacher_assignment_census', 'staff_manager_census', 'staff_census', 'school_infrastructure_census', 'school_census', 'transport_route_census', 'student_census', 'school_class_census', 'multiprofessional_referrals', 'multiprofessional_attendances', 'multiprofessional_requests', 'institution_profile', 'literacy_assessments', 'literacy_cycle_settings', 'active_search_contacts', 'school_meal_servings', 'school_meal_menus', 'integral_fundeb_expenses', 'integral_fundeb_finances', 'integral_pact_targets', 'census_parameters', 'vaar_conditions', 'student_special_education', 'student_final_results', 'report_card_snapshots', 'report_card_publications', 'external_assessment_equivalences', 'external_assessments', 'descriptive_assessments', 'enrollment_transfer_links', 'assessment_attempts', 'assessment_instruments', 'assessment_policies', 'grade_entries', 'class_year_closures', 'academic_periods', 'waitlist_status_changes', 'waitlist_preferences', 'waitlist_requests', 'attendance_operations', 'attendance_marks', 'attendance_sessions', 'postal_code_cache', 'transport_import_receipts', 'student_import_receipts', 'issued_documents', 'active_search_cases', 'active_search_parameters', 'academic_year_parameters', 'student_enrollment_destinations', 'student_enrollments', 'student_exits', 'student_health_alerts', 'student_health_profiles', 'student_pickup_restrictions', 'student_pickup_authorizations', 'student_guardians', 'guardians', 'students', 'class_teacher_assignments', 'staff_members', 'school_classes', 'school_calendar_days', 'school_years', 'schools', 'audit_logs'] as $table) {
                     if (Schema::connection('tenant')->hasTable($table)) {
                         if ($table === 'audit_logs') {
                             $this->limparAuditoriaDescartavel('tenant', 'audit_logs', 'audit_logs_block_truncate');

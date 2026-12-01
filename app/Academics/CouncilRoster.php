@@ -31,7 +31,10 @@ final class CouncilRoster
         $ids = $enrollments->pluck('id');
         $entries = GradeEntry::query()->where('school_class_id', $class->id)->where('academic_period_id', $period->id)
             ->whereIn('student_enrollment_id', $ids)->get();
-        $components = CurricularComponent::query()->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $entries->pluck('curricular_component_id')))
+        $calculation = app(AssessmentCalculation::class);
+        $supplemental = $calculation->supplemental($class->id, $ids, collect([$period]));
+        $used = $entries->pluck('curricular_component_id')->merge($supplemental['attempts']->flatten(1)->pluck('curricular_component_id'));
+        $components = CurricularComponent::query()->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $used))
             ->orderBy('display_order')->orderBy('name')->get()->keyBy('id');
         $grades = $entries->groupBy('student_enrollment_id');
         $sessions = AttendanceSession::query()->where('school_class_id', $class->id)
@@ -44,7 +47,10 @@ final class CouncilRoster
             ->where('term', $period->number)->whereIn('student_enrollment_id', $ids)->get()->keyBy('student_enrollment_id');
         $records = $council === null ? collect() : ClassCouncilStudent::query()->where('class_council_id', $council->id)->get()->keyBy('student_enrollment_id');
 
-        return $enrollments->map(function (StudentEnrollment $e) use ($grades, $components, $marks, $sessions, $literacy, $records): array {
+        $policies = $calculation->policies($class->school_year_id);
+        $classCode = AssessmentStage::classCode($class);
+
+        return $enrollments->map(function (StudentEnrollment $e) use ($grades, $components, $marks, $sessions, $literacy, $records, $calculation, $policies, $classCode, $period, $supplemental): array {
             $absences = $marks->get($e->student_id, collect())->filter(function ($mark) use ($sessions, $e): bool {
                 $date = $sessions[$mark->attendance_session_id]->attendance_date;
 
@@ -52,7 +58,21 @@ final class CouncilRoster
                     && ($e->ended_at === null || $date->lte($e->ended_at));
             })->count();
 
-            return ['enrollment' => $e, 'grades' => $grades->get($e->id, collect())->keyBy('curricular_component_id'),
+            $policy = $calculation->forEnrollment($policies, $classCode, $e);
+            $entries = $grades->get($e->id, collect())->keyBy('curricular_component_id');
+            $periodGrades = [];
+            $attempts = $supplemental['attempts']->get($e->id, collect());
+            foreach ($components as $componentId => $component) {
+                $entry = $entries->get($componentId);
+                $computed = $calculation->componentResult($entry === null ? collect() : collect([$entry]), collect([$period]), $policy,
+                    $supplemental['instruments']->where('curricular_component_id', $componentId),
+                    $attempts->where('curricular_component_id', $componentId), false);
+                $mark = $computed['marks'][$period->number];
+                $periodGrades[$componentId] = $mark === null ? null : ($policy['compatible'] ? $entry?->grade
+                    : AssessmentCalculation::display($mark, $policy, $computed['details'][$period->number]['instrumentMean'] !== null || $computed['details'][$period->number]['recovery'] !== null));
+            }
+
+            return ['enrollment' => $e, 'grades' => $entries, 'periodGrades' => $periodGrades, 'policy' => $policy,
                 'components' => $components, 'absences' => $absences, 'literacy' => $literacy->get($e->id), 'record' => $records->get($e->id)];
         })->all();
     }

@@ -18,11 +18,11 @@ class SchoolCalendarDay extends TenantModel
 
     public $incrementing = false;
 
-    protected $fillable = ['id', 'school_year_id', 'school_id', 'date', 'kind', 'description'];
+    protected $fillable = ['id', 'school_year_id', 'school_id', 'date', 'kind', 'description', 'follows_weekday'];
 
     protected function casts(): array
     {
-        return ['date' => 'date'];
+        return ['date' => 'date', 'follows_weekday' => 'integer'];
     }
 
     public function schoolYear(): BelongsTo

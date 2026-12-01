@@ -2,7 +2,7 @@
 
 ## Para quem é
 
-Professores vinculados à turma e gestão autorizada lançam notas do Ensino Fundamental. Direção e secretaria confirmam resultados e emitem histórico; gestão municipal configura períodos e componentes e pode reabrir turmas.
+Professores com atribuição vigente à turma e direção/coordenação lançam notas do Ensino Fundamental. A secretaria escolar só lança em período aberto quando a Prefeitura habilita a opção anual. Notas e boletim são consultáveis pelos professores da turma, direção, coordenação, secretaria da unidade e gestão municipal. Professor sem atribuição não consulta pela URL nem pelo menu. Direção e secretaria confirmam resultados e emitem histórico; gestão municipal configura períodos e componentes e pode reabrir turmas.
 
 ## Caminho no menu
 
@@ -13,7 +13,7 @@ Notas: **Escolas > escolha a escola > Consultar turmas desta escola > escolha a 
 1. Escolha **Período** e **Componente** e clique em **Consultar**.
 2. Preencha **Nota (0 a 10)** e **Faltas no componente**. Use vírgula ou ponto, uma casa decimal; Tab avança ao próximo campo.
 3. Revise toda a turma e clique uma vez em **Salvar alterações**. Confirme o segundo fator se solicitado.
-4. Em período fechado, gestão autorizada informa motivo (mínimo 10 caracteres) e usa **Corrigir notas com justificativa**.
+4. Em período fechado, direção ou coordenação informa motivo (mínimo 10 caracteres) e usa **Corrigir notas com justificativa**.
 
 ## Boletim
 
