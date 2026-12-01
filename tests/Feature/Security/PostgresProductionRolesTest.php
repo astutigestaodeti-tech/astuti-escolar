@@ -146,6 +146,8 @@ class PostgresProductionRolesTest extends TestCase
 
         // H18: a conta web real tenta mutar vias existentes, não WHERE false.
         $schoolId = Str::uuid()->toString();
+        $appTenant->prepare('INSERT INTO school_years (id, year, start_date, end_date) VALUES (?, 2026, ?, ?) ON CONFLICT (year) DO NOTHING')
+            ->execute([Str::uuid()->toString(), '2026-02-01', '2026-12-18']);
         $yearId = $appTenant->query('SELECT id FROM school_years WHERE year = 2026')->fetchColumn();
         $this->assertIsString($yearId);
         $enrollmentId = Str::uuid()->toString();
