@@ -44,8 +44,8 @@ final class EnrollmentAdmission
     public function existing(string $studentId, string $schoolId, string $yearId, string $start, string $operationId): StudentEnrollment
     {
         return DB::connection('tenant')->transaction(function () use ($studentId, $schoolId, $yearId, $start, $operationId): StudentEnrollment {
-            $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->lockForShare()->find($yearId);
-            $school = School::query()->where('status', 'active')->lockForShare()->find($schoolId);
+            $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->sharedLock()->find($yearId);
+            $school = School::query()->where('status', 'active')->sharedLock()->find($schoolId);
             if ($year === null || $school === null || $start < $year->start_date->toDateString() || $start > $year->end_date->toDateString()) {
                 throw ValidationException::withMessages(['started_at' => 'Escolha uma escola e um ano disponíveis, com data de início dentro do ano letivo.']);
             }
