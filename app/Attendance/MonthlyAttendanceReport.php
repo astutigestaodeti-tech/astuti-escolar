@@ -20,6 +20,7 @@ class MonthlyAttendanceReport
         'abandoned' => 'Abandono',
         'completed' => 'Conclusão',
         'deceased' => 'Falecimento',
+        'corrected_death' => 'Encerramento administrativo (óbito corrigido)',
     ];
 
     private const SYMBOLS = [

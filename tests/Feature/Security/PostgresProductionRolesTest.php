@@ -590,6 +590,98 @@ class PostgresProductionRolesTest extends TestCase
         }
     }
 
+    public function test_retornos_concorrentes_com_duas_conexoes_e_papel_web_restrito(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\\A[a-z0-9_]+_test\\z/D', $name)
+            || ! preg_match('/\\A[a-z0-9_]+_test\\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $settings = array_replace($migration, ['username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD')]);
+        $municipality = new Municipality;
+        $municipality->forceFill(['id' => (string) Str::uuid(), 'db_key' => 'ingresso_teste', 'slug' => 'ingresso-teste', 'legal_name' => 'Monte Sereno Fictício', 'status' => 'active']);
+        $municipality->exists = true;
+        config()->set('tenancy.connections', ['ingresso_teste' => $settings]);
+        config()->set('tenancy.deployed_db_key', 'ingresso_teste');
+        $actor = (string) Str::uuid();
+        $process = null;
+        try {
+            app(TenantContext::class)->runFor($municipality, function () use ($municipality, $platform, $settings, $actor, &$process): void {
+                $db = DB::connection('tenant');
+                $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+                $year = (string) Str::uuid();
+                $db->table('school_years')->insertOrIgnore(['id' => $year, 'year' => 2097, 'start_date' => '2097-02-01', 'end_date' => '2097-12-17', 'status' => 'planned']);
+                $year = $db->table('school_years')->where('year', 2097)->value('id');
+                $student = (string) Str::uuid();
+                $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno Fictício Retorno']);
+                $schools = [];
+                for ($i = 0; $i < 2; $i++) {
+                    $schools[] = $school = (string) Str::uuid();
+                    $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                }
+                $prior = (string) Str::uuid();
+                $db->table('student_enrollments')->insert(['id' => $prior, 'student_id' => $student, 'school_id' => $schools[0],
+                    'school_year_id' => $year, 'status' => 'left_network', 'started_at' => '2097-02-01', 'ended_at' => '2097-03-01']);
+                $before = (array) $db->table('student_enrollments')->where('id', $prior)->sole();
+                $operation = (string) Str::uuid();
+                $label = 'ingresso-'.Str::random(12);
+                $db->beginTransaction();
+                try {
+                    app(AuditActor::class)->runAs($actor, fn () => app(EnrollmentAdmission::class)->existing($student, $schools[0], $year, '2097-04-01', $operation));
+                    $process = new Process([PHP_BINARY, base_path('tests/Support/EnrollmentAdmissionWorker.php')], base_path());
+                    $process->setInput(json_encode(['tenant' => $settings, 'platform' => $platform, 'municipality' => $municipality->getAttributes(),
+                        'actor' => $actor, 'student' => $student, 'school' => $schools[1], 'year' => $year,
+                        'start' => '2097-04-01', 'operation' => (string) Str::uuid(), 'label' => $label], JSON_THROW_ON_ERROR));
+                    $process->setTimeout(25);
+                    $process->start();
+                    $blocked = false;
+                    for ($i = 0; $i < 100 && $process->isRunning(); $i++) {
+                        $db->select('SELECT pg_stat_clear_snapshot()');
+                        $activity = $db->selectOne('SELECT wait_event_type FROM pg_stat_activity WHERE application_name = ?', [$label]);
+                        if ($activity?->wait_event_type === 'Lock') {
+                            $blocked = true;
+                            break;
+                        }
+                        usleep(100000);
+                    }
+                    $this->assertTrue($blocked, 'A segunda conexão deve esperar o lock, antes do commit da primeira.');
+                    $db->commit();
+                } finally {
+                    if ($db->transactionLevel() > 0) {
+                        $db->rollBack();
+                    }
+                }
+                $process->wait();
+                $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
+                $this->assertStringContainsString('conflict', $process->getOutput());
+                $this->assertStringNotContainsString('accepted', $process->getOutput());
+                $this->assertSame(2, $db->table('student_enrollments')->where('student_id', $student)->count());
+                $this->assertSame($before, (array) $db->table('student_enrollments')->where('id', $prior)->sole());
+                $this->assertSame($operation, $db->table('student_enrollments')->where('student_id', $student)->where('status', 'active')->sole()->id);
+                $this->assertSame(1, $db->table('audit_logs')->where('auditable_id', $operation)->where('action', 'created')->count());
+            });
+        } finally {
+            if ($process !== null && $process->isRunning()) {
+                $process->stop();
+            }
+            DB::purge('tenant');
+            config()->set('database.connections.tenant', $migration);
+        }
+    }
+
     public function test_transferencia_concorrente_com_ingresso_e_alocacao_no_papel_web(): void
     {
         if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {

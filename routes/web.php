@@ -24,6 +24,7 @@ use App\Http\Controllers\DeveloperAgentController;
 use App\Http\Controllers\DiaryHomeController;
 use App\Http\Controllers\EducacensoReturnController;
 use App\Http\Controllers\EducacensoSchoolController;
+use App\Http\Controllers\EnrollmentAdministrativeCorrectionController;
 use App\Http\Controllers\EnrollmentDeclarationController;
 use App\Http\Controllers\EnrollmentDiagnosticsController;
 use App\Http\Controllers\EnrollmentMovementController;
@@ -459,6 +460,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/matriculas/ingresso', [ExistingStudentEnrollmentController::class, 'index'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.enrollments.ingress.index');
     Route::post('/escolas/{escola}/matriculas/ingresso/localizar', [ExistingStudentEnrollmentController::class, 'search'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:12,1'])->name('school.enrollments.ingress.search');
     Route::post('/escolas/{escola}/matriculas/ingresso', [ExistingStudentEnrollmentController::class, 'store'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.enrollments.ingress.store');
+    Route::get('/escolas/{escola}/matriculas/correcoes', [EnrollmentAdministrativeCorrectionController::class, 'index'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.enrollments.corrections.index');
+    Route::post('/escolas/{escola}/matriculas/correcoes/{matricula}', [EnrollmentAdministrativeCorrectionController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.enrollments.corrections.store');
     Route::get('/matriculas/diagnostico', [EnrollmentDiagnosticsController::class, 'network'])->middleware(RequireConfirmedTwoFactor::class)->name('enrollments.diagnostics.network');
     Route::get('/escolas/{escola}/matriculas/diagnostico', [EnrollmentDiagnosticsController::class, 'school'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.enrollments.diagnostics');
     Route::get('/escolas/{escola}/importacoes/transporte', [ConfirmedTransportImportController::class, 'index'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.imports.transport.index');

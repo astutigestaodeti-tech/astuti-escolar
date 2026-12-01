@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /** Catálogo inicial do #257. Consulta apenas, sem autorizar ou gravar matrícula. */
 final class EnrollmentEligibility
 {
-    public const STATES = ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased'];
+    public const STATES = ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased', 'corrected_death'];
 
     public const ISSUES = [
         'regular_overlap' => 'Sobreposição de escolarizações regulares',
@@ -94,7 +94,7 @@ final class EnrollmentEligibility
     private function overlapSql(): string
     {
         return <<<'SQL'
-            COALESCE((e.status IN (?, ?, ?, ?, ?, ?) AND e.started_at IS NOT NULL
+            COALESCE((e.status IN (?, ?, ?, ?, ?, ?, ?) AND e.started_at IS NOT NULL
                 AND (e.status = 'active' OR e.ended_at IS NOT NULL)
                 AND e.started_at BETWEEN year.start_date AND year.end_date
                 AND COALESCE(e.ended_at, year.end_date) BETWEEN e.started_at AND year.end_date
@@ -104,7 +104,7 @@ final class EnrollmentEligibility
                     WHERE other.student_id = e.student_id AND other.school_year_id = e.school_year_id
                       AND other.id IS DISTINCT FROM e.id AND other.deleted_at IS NULL
                       AND os.deleted_at IS NULL
-                      AND other.status IN (?, ?, ?, ?, ?, ?) AND other.started_at IS NOT NULL
+                      AND other.status IN (?, ?, ?, ?, ?, ?, ?) AND other.started_at IS NOT NULL
                       AND (other.status = 'active' OR other.ended_at IS NOT NULL)
                       AND other.started_at BETWEEN year.start_date AND year.end_date
                       AND COALESCE(other.ended_at, year.end_date) BETWEEN other.started_at AND year.end_date

@@ -210,6 +210,7 @@
                             'left_network' => 'Transferido para fora da rede',
                             'abandoned' => 'Abandono',
                             'deceased' => 'Falecimento',
+                            'corrected_death' => 'Encerramento administrativo (óbito corrigido)',
                             default => 'Outro',
                         };
                     @endphp

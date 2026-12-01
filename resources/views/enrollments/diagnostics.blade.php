@@ -75,7 +75,7 @@
                                 <td>{{ $row->student_name }}</td>
                                 <td>{{ $row->school_name }}<div class="texto-ajuda">{{ $row->class_name ?? 'Sem turma identificada' }}</div></td>
                                 <td>{{ $row->school_year }}<div class="texto-ajuda">{{ $row->started_at ? \Illuminate\Support\Carbon::parse($row->started_at)->format('d/m/Y') : 'Início não informado' }} a {{ $row->ended_at ? \Illuminate\Support\Carbon::parse($row->ended_at)->format('d/m/Y') : ($row->status === 'active' ? 'Em curso' : 'Saída não informada') }}</div></td>
-                                <td>{{ ['active' => 'Ativa', 'transferred' => 'Transferida', 'left_network' => 'Saída da rede', 'abandoned' => 'Abandono', 'completed' => 'Concluída', 'deceased' => 'Falecimento'][$row->status] ?? 'A conferir' }}</td>
+                                <td>{{ ['active' => 'Ativa', 'transferred' => 'Transferida', 'left_network' => 'Saída da rede', 'abandoned' => 'Abandono', 'completed' => 'Concluída', 'deceased' => 'Falecimento', 'corrected_death' => 'Encerramento administrativo (óbito corrigido)'][$row->status] ?? 'A conferir' }}</td>
                                 <td>
                                     <ul class="pendencias-itens">
                                         @foreach ($issues as $key => $label)

@@ -68,7 +68,7 @@ final class EnrollmentAdmission
             return $this->createLocked([
                 'id' => $operationId, 'student_id' => $studentId, 'school_id' => $schoolId,
                 'school_year_id' => $yearId, 'started_at' => $start, 'status' => 'active',
-            ]);
+            ], (int) $year->year);
         }, 3);
     }
 
@@ -80,6 +80,7 @@ final class EnrollmentAdmission
     {
         $this->requireTransaction();
         Student::query()->lockForUpdate()->findOrFail($source->student_id);
+        $this->assertNoUncorrectedDeath($source->student_id);
         $attributes = [
             'id' => (string) Str::uuid(), 'student_id' => $source->student_id,
             'school_id' => $destinationId, 'school_year_id' => $source->school_year_id,
@@ -95,11 +96,49 @@ final class EnrollmentAdmission
         return $destination;
     }
 
-    private function createLocked(array $attributes): StudentEnrollment
+    private function createLocked(array $attributes, ?int $returnYear = null): StudentEnrollment
     {
+        $this->assertNoUncorrectedDeath($attributes['student_id']);
+        if ($returnYear !== null) {
+            $this->assertReturnBoundary($attributes['student_id'], $returnYear, $attributes['started_at']);
+        }
         $this->validateCandidate($attributes);
 
         return StudentEnrollment::query()->create($attributes);
+    }
+
+    /** O arquivamento de um registro de óbito não é prova de correção. */
+    private function assertNoUncorrectedDeath(string $studentId): void
+    {
+        if (StudentEnrollment::withTrashed()->where('student_id', $studentId)->where('status', 'deceased')->exists()) {
+            throw ValidationException::withMessages(['matricula' => 'Não é possível matricular pelo ingresso comum: existe registro de óbito não corrigido. A direção responsável deve conferir o lançamento.']);
+        }
+    }
+
+    /** A saída anterior é inclusiva; o retorno não cria um elo de transferência. */
+    private function assertReturnBoundary(string $studentId, int $year, string $start): void
+    {
+        $invalid = StudentEnrollment::query()->where('student_id', $studentId)
+            ->whereIn('status', ['left_network', 'abandoned', 'transferred', StudentEnrollment::CORRECTED_DEATH])
+            ->whereHas('schoolYear', fn ($query) => $query->where('year', '<=', $year))
+            ->where(fn ($query) => $query->whereNull('ended_at')->orWhere('ended_at', '>=', $start))
+            ->exists();
+        if ($invalid) {
+            throw ValidationException::withMessages(['matricula' => 'A data de início do retorno deve ser posterior à data de saída anterior. Confira os encerramentos sem data antes de prosseguir.']);
+        }
+    }
+
+    /** A restauração técnica mantém o UUID e sua janela: não é um ingresso. */
+    public function validateRestorationLocked(StudentEnrollment $entry): void
+    {
+        $this->requireTransaction();
+        Student::query()->lockForUpdate()->findOrFail($entry->student_id);
+        $this->assertNoUncorrectedDeath($entry->student_id);
+        $this->validateCandidate([
+            'student_id' => $entry->student_id, 'school_id' => $entry->school_id,
+            'school_year_id' => $entry->school_year_id, 'school_class_id' => $entry->school_class_id,
+            'started_at' => $entry->started_at?->toDateString(),
+        ], $entry->id);
     }
 
     private function validateCandidate(array $attributes, ?string $existingId = null, ?string $sourceId = null): void

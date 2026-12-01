@@ -18,6 +18,7 @@
     <div class="folha-titulo">
         <div><span class="contexto">Secretaria escolar</span><h1>Matricular aluno já cadastrado</h1><p>{{ $school->name }}. Localize a pessoa, confira sua identidade e crie um vínculo, sem duplicar o cadastro.</p></div>
     </div>
+    <div class="nota"><x-icon name="info" /><div><strong>Retorno real à rede</strong><p>Use este ingresso para aluno que saiu, abandonou ou foi transferido e retorna. Informe início posterior ao encerramento anterior. A nova matrícula não altera vínculos, chamadas, notas nem documentos já registrados.</p><p>Se houver óbito lançado por erro ou arquivamento indevido, use a correção administrativa, não o retorno comum.</p>@can('deleteEnrollment', [$school, $municipality])<p><a href="{{ route('school.enrollments.corrections.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Correções administrativas desta escola</a></p>@endcan</div></div>
     @if ($errors->any())
         <div class="nota" role="alert"><x-icon name="info" /><div>@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div></div>
     @endif

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /** Evidência diária numérica, sem nomes, observações ou documentos de origem. */
 final class DailyAttendancePath
 {
-    public const STATUSES = ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased'];
+    public const STATUSES = ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased', 'corrected_death'];
 
     /** Projeção nominal somente no destino autorizado; origem não sai desta classe. */
     public function forConference(User $actor, Municipality $municipality, School $school, SchoolClass $class, SchoolYear $year, Collection $ids): array
