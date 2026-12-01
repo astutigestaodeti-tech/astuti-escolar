@@ -3,6 +3,7 @@
 namespace Tests\Feature\Security;
 
 use App\Audit\AuditTrail;
+use App\Documents\VerificationCode;
 use App\Models\Platform\Municipality;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -153,19 +154,21 @@ class PostgresProductionRolesTest extends TestCase
         $enrollmentId = Str::uuid()->toString();
         $firstId = Str::uuid()->toString();
         $secondId = Str::uuid()->toString();
+        $firstCode = VerificationCode::generate();
+        $secondCode = VerificationCode::generate();
         $appTenant->prepare('INSERT INTO schools (id, name) VALUES (?, ?)')->execute([$schoolId, 'Escola Fictícia H18']);
         $appTenant->prepare('INSERT INTO student_enrollments (id, student_id, school_id, school_year_id) VALUES (?, ?, ?, ?)')->execute([$enrollmentId, $studentId, $schoolId, $yearId]);
         $snapshot = '{"years":[]}';
         $hash = hash('sha256', $snapshot);
         $insert = $appTenant->prepare("INSERT INTO issued_documents (id, kind, student_id, school_id, enrollment_id, verification_code, issued_by, issued_at, snapshot_student_name, snapshot_school_name, snapshot_municipality_name, snapshot_school_year, transcript_snapshot, transcript_sha256, transcript_version, previous_transcript_id, transcript_revision_reason, transcript_operation_id) VALUES (?, 'school_transcript', ?, ?, ?, ?, ?, now(), 'Estudante Fictício', 'Escola Fictícia', 'Município Fictício', 2026, ?::jsonb, ?, ?, ?, ?, ?)");
-        $insert->execute([$firstId, $studentId, $schoolId, $enrollmentId, 'HABCDEFG23', $user->id, $snapshot, $hash, 1, null, null, Str::uuid()->toString()]);
-        $insert->execute([$secondId, $studentId, $schoolId, $enrollmentId, 'HABCDEFG24', $user->id, $snapshot, $hash, 2, $firstId, 'Retificação fictícia H18.', Str::uuid()->toString()]);
+        $insert->execute([$firstId, $studentId, $schoolId, $enrollmentId, $firstCode, $user->id, $snapshot, $hash, 1, null, null, Str::uuid()->toString()]);
+        $insert->execute([$secondId, $studentId, $schoolId, $enrollmentId, $secondCode, $user->id, $snapshot, $hash, 2, $firstId, 'Retificação fictícia H18.', Str::uuid()->toString()]);
         foreach ([
             "transcript_snapshot = '{\"alterado\":true}'::jsonb",
             "transcript_sha256 = '".str_repeat('0', 64)."'",
             'transcript_version = 9',
             'previous_transcript_id = NULL',
-            "verification_code = 'HABCDEFG25'",
+            "verification_code = '".VerificationCode::generate()."'",
         ] as $mutation) {
             try {
                 $appTenant->prepare('UPDATE issued_documents SET '.$mutation.' WHERE id = ?')->execute([$secondId]);
@@ -182,7 +185,7 @@ class PostgresProductionRolesTest extends TestCase
         $this->assertSame($hash, $row['transcript_sha256']);
         $this->assertSame(2, (int) $row['transcript_version']);
         $this->assertSame($firstId, $row['previous_transcript_id']);
-        $this->assertSame('HABCDEFG24', $row['verification_code']);
+        $this->assertSame($secondCode, $row['verification_code']);
 
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
