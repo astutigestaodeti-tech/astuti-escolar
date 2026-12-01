@@ -84,5 +84,33 @@ def check_transcript(source: Path, target: Path):
         print(f"PDF real histórico: {len(doc)} páginas A4 paisagem, quadro de 9 anos e 12 componentes na primeira página, 3 escolas, transferência, assinaturas e código juntos; margens físicas conferidas.")
 
 
+def check_legacy(source: Path, target: Path):
+    assert source.is_file(), source
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto(source.as_uri(), wait_until="load")
+        page.evaluate("document.fonts.ready")
+        page.emulate_media(media="print")
+        assert page.locator(".historico-qr svg").count() == 1
+        page.pdf(path=str(target), prefer_css_page_size=True, print_background=True)
+        browser.close()
+    mm = 72 / 25.4
+    with fitz.open(target) as doc:
+        normalized = " ".join(" ".join(page.get_text() for page in doc).split())
+        for marker in ("ABCDEF2345", "Matemática: 8,0", "DOCUMENTO SUBSTITUÍDO"):
+            assert marker in normalized, f"Via legada sem {marker}"
+        assert "Quadro curricular do histórico" not in normalized
+        for page in doc:
+            assert abs(page.rect.width - 297 * mm) < 2 and abs(page.rect.height - 210 * mm) < 2
+            for x0, y0, x1, y1, word, *_ in page.get_text("words"):
+                assert x0 >= 30 * mm - 2.5 and x1 <= page.rect.width - 20 * mm + 2.5, word
+                assert y0 >= 20 * mm - 2.5 and y1 <= page.rect.height - 20 * mm + 2.5, word
+        print(f"PDF real histórico legado: {len(doc)} páginas A4 paisagem, código, conteúdo e estado preservados.")
+
+
 if __name__ == "__main__":
-    check_transcript(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    source = Path(sys.argv[1]).resolve()
+    target = Path(sys.argv[2]).resolve()
+    check_transcript(source, target)
+    check_legacy(source.with_name("historico_impresso.html"), target.with_name("historico-legado-ficticio.pdf"))

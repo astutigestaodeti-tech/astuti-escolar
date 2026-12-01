@@ -5,6 +5,7 @@ namespace Tests\Feature\Documents;
 use App\Academics\AssessmentCalculation;
 use App\Academics\TranscriptAcademicSources;
 use App\Academics\YearEndResults;
+use App\Documents\TranscriptArchiveReference;
 use App\Documents\TranscriptFingerprint;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AssessmentAttempt;
@@ -952,7 +953,8 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->get($url)->assertForbidden();
         $this->post($url, $input)->assertForbidden();
         $this->login('municipal_manager', []);
-        $this->get($url.'?etapa=16')->assertOk()->assertSee('Versão vigente: 1');
+        $this->get($url.'?etapa=16')->assertOk()->assertSee('Versão vigente: 1.')->assertSee('Registrar versão')
+            ->assertSee('confirme o segundo fator de autenticação')->assertDontSee('Registrar versão (2FA recente)');
         $this->post($url, $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($url, $input)->assertSessionHasErrors('expected_version');
         $this->travel(20)->minutes();
@@ -1337,6 +1339,10 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
                 ->assertSee($legacy->verification_code)->assertSee($legacy->transcript_sha256)
                 ->assertDontSee('Quadro curricular do histórico')->assertDontSee('historico-escolar-v2.css');
             $this->assertSame($legacy->transcript_sha256, $this->tenant(fn (): string => IssuedDocument::query()->findOrFail($legacy->id)->transcript_sha256));
+            $reference = $this->tenant(fn (): array => TranscriptArchiveReference::fromDocument(IssuedDocument::query()->findOrFail($legacy->id)));
+            $this->assertSame(1, $reference['version']);
+            $this->assertNull($reference['file_sha256']);
+            $this->assertNull($reference['previous_transcript_id']);
         }
     }
 
@@ -1407,5 +1413,138 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             $armed = false;
             DB::purge('transcript_contender');
         }
+    }
+
+    public function test_h20_referencia_do_acervo_usa_via_congelada_e_separa_hashes(): void
+    {
+        $this->login('school_director');
+        $payload = $this->prior(2025, [
+            'source_type' => 'historico', 'source_reference' => 'Documento fictício original',
+            'original_scale' => 'Conceitos A a D', 'workload_hours' => '800',
+        ]);
+        $this->post($this->url().'/anteriores', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $id = $this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id);
+        $this->confirmPrior($id);
+        $issued = $this->issue();
+        $read = fn (string $documentId): array => $this->tenant(fn (): array => TranscriptArchiveReference::fromDocument(IssuedDocument::query()->findOrFail($documentId)));
+        $reference = $read($issued['id']);
+        $this->assertSame($issued['id'], $reference['issued_document_id']);
+        $this->assertSame($issued['verification_code'], $reference['verification_code']);
+        $this->assertSame(1, $reference['version']);
+        $this->assertNull($reference['previous_transcript_id']);
+        $this->assertNull($reference['next_transcript_id']);
+        $this->assertSame($issued['transcript_sha256'], $reference['transcript_sha256']);
+        $this->assertNull($reference['file_sha256']);
+        $this->assertCount(1, $reference['sources']);
+        $this->assertSame($id, $reference['sources'][0]['prior_school_year_id']);
+        $this->assertSame('historico', $reference['sources'][0]['source_type']);
+        $this->assertSame('Documento fictício original', $reference['sources'][0]['source_reference']);
+        $this->assertNull($reference['sources'][0]['source_archive_id']);
+        $this->assertArrayNotHasKey('transcript_snapshot', $reference);
+        $this->assertArrayNotHasKey('student_id', $reference);
+        $this->post($this->url().'/anteriores', array_replace($payload, [
+            'record' => $id, 'expected_revision' => 1, 'revision_reason' => 'Correção fictícia da referência.',
+            'source_reference' => 'Documento fictício corrigido',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($reference, $read($issued['id']));
+        $this->confirmPrior($id, 2);
+        $this->post($this->url().'/documentos/'.$issued['id'].'/retificar', [
+            'operation_id' => Str::uuid()->toString(), 'reason' => 'Retificação fictícia da origem.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $nextId = $this->tenant(fn (): string => IssuedDocument::query()->where('previous_transcript_id', $issued['id'])->sole()->id);
+        $next = $read($nextId);
+        $this->assertSame(2, $next['version']);
+        $this->assertSame($issued['id'], $next['previous_transcript_id']);
+        $this->assertSame($nextId, $read($issued['id'])['next_transcript_id']);
+        $this->assertSame('Documento fictício corrigido', $next['sources'][0]['source_reference']);
+        $this->assertSame($reference['sources'], $read($issued['id'])['sources']);
+    }
+
+    public function test_h16_estados_publicos_com_metadados_minimos_e_sem_cache(): void
+    {
+        $this->login('school_director');
+        $issued = $this->issue();
+        $this->post($this->url().'/documentos/'.$issued['id'].'/retificar', [
+            'operation_id' => Str::uuid()->toString(), 'reason' => 'Retificação fictícia para consulta.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $next = $this->tenant(fn (): array => IssuedDocument::query()->where('previous_transcript_id', $issued['id'])->sole()->toArray());
+        auth()->logout();
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $public = '/verificar/'.$next['verification_code'];
+        $responses = [
+            $this->get($public)->assertOk()->assertSee('Documento válido'),
+            $this->get('/verificar/'.$issued['verification_code'])->assertOk()->assertSee('Documento substituído'),
+            $this->get('/verificar/codigo-invalido')->assertNotFound(),
+            $this->post($public, ['hash' => str_repeat('0', 64)])->assertOk()->assertSee('Impressão digital não confere'),
+        ];
+        $this->login('school_director');
+        $this->post($this->url().'/documentos/'.$next['id'].'/revogar', [
+            'reason' => 'Revogação fictícia para consulta.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        auth()->logout();
+        $responses[] = $this->get($public)->assertOk()->assertSee('Documento revogado');
+        foreach ($responses as $response) {
+            $response->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertDontSee('Ana Fictícia')->assertDontSee($issued['transcript_sha256'])
+                ->assertDontSee($next['transcript_sha256'])->assertDontSee($this->studentId);
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        }
+    }
+
+    public function test_h17_matriz_final_de_acesso_e_urls_diretas(): void
+    {
+        $this->login('school_director');
+        $issued = $this->issue();
+        $url = $this->url();
+        $this->post($url.'/anteriores', $this->prior(2025))->assertRedirect()->assertSessionHasNoErrors();
+        $priorId = $this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id);
+        $document = '/documentos/'.$issued['id'];
+        $writes = [
+            '/anteriores' => $this->prior(2024),
+            '/anteriores/'.$priorId.'/confirmar' => ['expected_revision' => 1, 'confirmation' => 1, 'reason' => 'Conferência fictícia.'],
+            '/emitir' => ['operation_id' => Str::uuid()->toString()],
+            $document.'/retificar' => ['operation_id' => Str::uuid()->toString(), 'reason' => 'Retificação fictícia.'],
+            $document.'/revogar' => ['reason' => 'Revogação fictícia.'],
+        ];
+        foreach (['school_secretary', 'municipal_manager', 'teacher'] as $role) {
+            $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            $status = $role === 'teacher' ? 403 : 200;
+            $this->get($url)->assertStatus($status);
+            $this->get($url.$document)->assertStatus($status);
+            foreach ($writes as $path => $payload) {
+                if ($role === 'school_secretary' && $path === '/anteriores') {
+                    $this->post($url.$path, $payload)->assertRedirect()->assertSessionHasNoErrors();
+                } else {
+                    $this->post($url.$path, $payload)->assertForbidden();
+                }
+            }
+        }
+
+        $this->login('school_director');
+        $this->confirmPrior($priorId);
+        $wrongStudent = str_replace($this->studentId, Str::uuid()->toString(), $url);
+        foreach ([$wrongStudent, $this->url(self::ESCOLA_A2)] as $otherUrl) {
+            $status = $otherUrl === $wrongStudent ? 404 : 403;
+            $this->get($otherUrl)->assertStatus($status);
+            $this->get($otherUrl.$document)->assertStatus($status);
+            foreach ($writes as $path => $payload) {
+                $this->post($otherUrl.$path, $payload)->assertStatus($status);
+            }
+        }
+
+        $this->transferCurrent(true);
+        $this->get($url)->assertOk();
+        $this->get($url.$document)->assertOk();
+        foreach ($writes as $path => $payload) {
+            if ($path !== $document.'/revogar') {
+                $this->post($url.$path, $payload)->assertForbidden();
+            }
+        }
+        $this->post($url.$document.'/revogar', $writes[$document.'/revogar'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->login('school_director', [self::ESCOLA_A2]);
+        $this->get($this->url(self::ESCOLA_A2))->assertOk();
+        $this->get($this->url(self::ESCOLA_A2).$document)->assertNotFound();
+        $this->post($this->url(self::ESCOLA_A2).$document.'/revogar', $writes[$document.'/revogar'])->assertNotFound();
+        $this->get($url)->assertForbidden();
     }
 }

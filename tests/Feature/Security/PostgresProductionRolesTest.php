@@ -144,6 +144,45 @@ class PostgresProductionRolesTest extends TestCase
         $this->assertDenied($appTenant, 'TRUNCATE TABLE issued_documents');
         $this->assertDenied($appTenant, 'ALTER TABLE issued_documents DISABLE TRIGGER ALL');
 
+
+        // H18: a conta web real tenta mutar vias existentes, não WHERE false.
+        $schoolId = Str::uuid()->toString();
+        $yearId = Str::uuid()->toString();
+        $enrollmentId = Str::uuid()->toString();
+        $firstId = Str::uuid()->toString();
+        $secondId = Str::uuid()->toString();
+        $appTenant->prepare('INSERT INTO schools (id, name) VALUES (?, ?)')->execute([$schoolId, 'Escola Fictícia H18']);
+        $appTenant->prepare('INSERT INTO school_years (id, year, start_date, end_date) VALUES (?, 2026, ?, ?)')->execute([$yearId, '2026-02-01', '2026-12-18']);
+        $appTenant->prepare('INSERT INTO student_enrollments (id, student_id, school_id, school_year_id) VALUES (?, ?, ?, ?)')->execute([$enrollmentId, $studentId, $schoolId, $yearId]);
+        $snapshot = '{"years":[]}';
+        $hash = hash('sha256', $snapshot);
+        $insert = $appTenant->prepare("INSERT INTO issued_documents (id, kind, student_id, school_id, enrollment_id, verification_code, issued_by, issued_at, snapshot_student_name, snapshot_school_name, snapshot_municipality_name, snapshot_school_year, transcript_snapshot, transcript_sha256, transcript_version, previous_transcript_id, transcript_revision_reason, transcript_operation_id) VALUES (?, 'school_transcript', ?, ?, ?, ?, ?, now(), 'Estudante Fictício', 'Escola Fictícia', 'Município Fictício', 2026, ?::jsonb, ?, ?, ?, ?, ?)");
+        $insert->execute([$firstId, $studentId, $schoolId, $enrollmentId, 'HABCDEFG23', $user->id, $snapshot, $hash, 1, null, null, Str::uuid()->toString()]);
+        $insert->execute([$secondId, $studentId, $schoolId, $enrollmentId, 'HABCDEFG24', $user->id, $snapshot, $hash, 2, $firstId, 'Retificação fictícia H18.', Str::uuid()->toString()]);
+        foreach ([
+            "transcript_snapshot = '{\"alterado\":true}'::jsonb",
+            "transcript_sha256 = '".str_repeat('0', 64)."'",
+            'transcript_version = 9',
+            'previous_transcript_id = NULL',
+            "verification_code = 'HABCDEFG25'",
+        ] as $mutation) {
+            try {
+                $appTenant->prepare('UPDATE issued_documents SET '.$mutation.' WHERE id = ?')->execute([$secondId]);
+                $this->fail('Via imutável alterada pela conta web.');
+            } catch (PDOException $exception) {
+                $this->assertContains($exception->getCode(), ['23514', '42501']);
+            }
+        }
+        $this->assertDenied($appTenant, "DELETE FROM issued_documents WHERE id = '{$secondId}'");
+        $preserved = $appTenant->prepare('SELECT transcript_snapshot, transcript_sha256, transcript_version, previous_transcript_id, verification_code FROM issued_documents WHERE id = ?');
+        $preserved->execute([$secondId]);
+        $row = $preserved->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['years' => []], json_decode($row['transcript_snapshot'], true));
+        $this->assertSame($hash, $row['transcript_sha256']);
+        $this->assertSame(2, (int) $row['transcript_version']);
+        $this->assertSame($firstId, $row['previous_transcript_id']);
+        $this->assertSame('HABCDEFG24', $row['verification_code']);
+
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
             $exists = $appPlatform->query("SELECT to_regclass('public.{$table}')")->fetchColumn();
