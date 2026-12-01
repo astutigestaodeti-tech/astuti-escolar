@@ -144,7 +144,6 @@ class PostgresProductionRolesTest extends TestCase
         $this->assertDenied($appTenant, 'TRUNCATE TABLE issued_documents');
         $this->assertDenied($appTenant, 'ALTER TABLE issued_documents DISABLE TRIGGER ALL');
 
-
         // H18: a conta web real tenta mutar vias existentes, não WHERE false.
         $schoolId = Str::uuid()->toString();
         $yearId = $appTenant->query('SELECT id FROM school_years WHERE year = 2026')->fetchColumn();
