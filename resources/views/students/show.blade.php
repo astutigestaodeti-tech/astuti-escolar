@@ -169,6 +169,14 @@
         @php
             $reportEnrollment = app(\App\Academics\GradeAccess::class)->reportEnrollment($enrollments, $school);
         @endphp
+        @if (app(\App\Attendance\AbsenceJustificationAccess::class)->view(auth()->user(), $municipality, $school))
+            <section class="folha cartao">
+                <div class="folha-corpo"><h2>Justificativas de falta</h2>
+                    <p>Protocolos de recebimento e conferência.</p>
+                    <a class="botao secundario" href="{{ route('school.students.justifications.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Consultar justificativas</a>
+                </div>
+            </section>
+        @endif
         @if ($reportEnrollment && app(\App\Academics\LessonAccess::class)->canViewReport(auth()->user(), $municipality, $school, $reportEnrollment))
             <section class="folha cartao" aria-labelledby="titulo-boletim-aluno">
                 <span class="acao-icone"><x-icon name="turmas" /></span>

@@ -246,6 +246,33 @@ class PostgresProductionRolesTest extends TestCase
         $confirmationClass = Str::uuid()->toString();
         $appTenant->prepare("INSERT INTO school_classes (id, school_id, school_year_id, name, stage, modality, shift, status) VALUES (?, ?, ?, 'Turma Fictícia A11', 'Fundamental', 'Regular', 'Manhã', 'active')")
             ->execute([$confirmationClass, $schoolId, $confirmationYearId]);
+        // F05/F06: o mesmo papel web grava protocolo, revisão e efeito válidos.
+        $justStudent = Str::uuid()->toString();
+        $justEntry = Str::uuid()->toString();
+        $justId = Str::uuid()->toString();
+        $revisionId = Str::uuid()->toString();
+        $markId = Str::uuid()->toString();
+        $sessionId = Str::uuid()->toString();
+        $appTenant->prepare('INSERT INTO students (id, full_name) VALUES (?, ?)')->execute([$justStudent, 'Estudante Fictício Justificativa']);
+        $appTenant->prepare("INSERT INTO student_enrollments (id, student_id, school_id, school_year_id, school_class_id, started_at, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
+            ->execute([$justEntry, $justStudent, $schoolId, $confirmationYearId, $confirmationClass, $confirmationYear.'-01-01']);
+        $appTenant->prepare('INSERT INTO attendance_sessions (id, school_class_id, attendance_date, recorded_by, recorded_at) VALUES (?, ?, ?, ?, now())')
+            ->execute([$sessionId, $confirmationClass, $confirmationDay, $user->id]);
+        $appTenant->prepare("INSERT INTO attendance_marks (id, attendance_session_id, student_id, status) VALUES (?, ?, ?, 'absent')")
+            ->execute([$markId, $sessionId, $justStudent]);
+        $appTenant->prepare("INSERT INTO absence_justifications (id, student_id, student_enrollment_id, school_id, school_class_id, starts_on, ends_on, document_type, protocol, received_on, received_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'certificate', ?, ?, ?, now())")
+            ->execute([$justId, $justStudent, $justEntry, $schoolId, $confirmationClass, $confirmationDay, $confirmationDay, 'F-'.str_replace('-', '', $justId), $confirmationDay, $user->id]);
+        $appTenant->prepare("INSERT INTO absence_justification_revisions (id, absence_justification_id, version, status, author_id, created_at) VALUES (?, ?, 1, 'received', ?, now())")
+            ->execute([Str::uuid()->toString(), $justId, $user->id]);
+        $appTenant->prepare("INSERT INTO absence_justification_revisions (id, absence_justification_id, version, status, author_id, created_at, reviewed_by, reviewed_at) VALUES (?, ?, 2, 'confirmed', ?, now(), ?, now())")
+            ->execute([$revisionId, $justId, $user->id, $user->id]);
+        $appTenant->prepare("UPDATE attendance_marks SET status = 'justified', absence_justification_revision_id = ? WHERE id = ?")->execute([$revisionId, $markId]);
+        $appTenant->prepare("INSERT INTO absence_justification_effects (id, revision_id, attendance_mark_id, before_status, after_status) VALUES (?, ?, ?, 'absent', 'justified')")
+            ->execute([Str::uuid()->toString(), $revisionId, $markId]);
+        $statement = $appTenant->prepare('SELECT status FROM attendance_marks WHERE id = ?');
+        $statement->execute([$markId]);
+        $this->assertSame('justified', $statement->fetchColumn());
+
         $insertConfirmation = $appTenant->prepare("INSERT INTO lesson_confirmations (id, school_class_id, lesson_date, curricular_component_id, given_count, not_given_count, not_given_reason, recorded_by, version, operation_id, request_sha256, review_state, closed_period_correction_by, correction_reason) VALUES (?, ?, ?, ?, 0, 1, 'other', ?, ?, ?, ?, 'confirmed', ?, ?)");
         $confirmationId = Str::uuid()->toString();
         $insertConfirmation->execute([$confirmationId, $confirmationClass, $confirmationDay, $component['id'], $user->id, 1, Str::uuid()->toString(), str_repeat('a', 64), null, null]);
@@ -273,6 +300,19 @@ class PostgresProductionRolesTest extends TestCase
             $this->fail('Ano fechado aceitou correção pelo papel web.');
         } catch (PDOException $exception) {
             $this->assertSame('23514', $exception->getCode());
+        }
+
+        // F05/F06: novos registros são append-only também para o papel web.
+        foreach (['absence_justifications', 'absence_justification_revisions', 'absence_justification_effects'] as $table) {
+            $this->assertDenied($appTenant, "DELETE FROM public.{$table} WHERE false");
+            $this->assertDenied($appTenant, "TRUNCATE TABLE public.{$table}");
+            $this->assertDenied($appTenant, "ALTER TABLE public.{$table} DISABLE TRIGGER ALL");
+            try {
+                $appTenant->exec("UPDATE public.{$table} SET id = id WHERE false");
+                $this->fail('Registro de justificativa alterável pelo papel web.');
+            } catch (PDOException $exception) {
+                $this->assertContains($exception->getCode(), ['23514', '42501']);
+            }
         }
 
         // Somente estas tabelas operacionais efemeras podem receber DELETE.

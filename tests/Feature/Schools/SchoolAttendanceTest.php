@@ -187,6 +187,9 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertTrue($audits->contains(fn ($log): bool => $log->action === 'attendance_session.corrected'));
         $this->assertTrue($audits->contains(fn ($log): bool => $log->action === 'attendance_mark.updated'));
         $this->assertStringNotContainsString($note, $audits->toJson());
+        $this->get($this->url())->assertOk()->assertDontSee($note);
+        $this->post($this->url(), $this->payload(statuses: [$this->students[0] => 'justified']))->assertRedirect();
+        $this->assertSame($note, $this->tenant(fn (): ?string => AttendanceMark::query()->where('student_id', $this->students[0])->sole()->observation));
         $this->assertSame('justified', $this->tenant(fn (): string => AttendanceMark::query()->where('student_id', $this->students[0])->sole()->status));
     }
 

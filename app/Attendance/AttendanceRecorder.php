@@ -162,7 +162,7 @@ final class AttendanceRecorder
                 $observation = $status === 'present' ? null : (trim((string) ($input['observacao'] ?? '')) ?: null);
                 $mark = $existing->get($studentId);
                 // O aparelho não recebe nem modifica observações existentes no servidor.
-                if ($offline || $review !== null) {
+                if ($offline || $review !== null || ($mark?->observation !== null && ! Gate::allows('manageHealth', [$school, $municipality]))) {
                     $observation = $mark?->observation;
                 }
                 if ($mark === null) {
