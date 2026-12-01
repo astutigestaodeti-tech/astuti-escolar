@@ -145,6 +145,35 @@ class PrepareMonteSerenoDemoTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_repreparo_nao_preenche_datas_de_matriculas_criadas_fora_do_comando(): void
+    {
+        $this->assertSame(0, $this->runDemo());
+        $municipality = Municipality::query()->where('slug', 'monte-sereno')->firstOrFail();
+        $actor = User::query()->where('email', self::EMAIL)->firstOrFail()->id;
+        $before = app(TenantContext::class)->runFor($municipality, function () use ($actor): array {
+            return app(AuditActor::class)->runAs($actor, function (): array {
+                $year = SchoolYear::query()->where('year', 2027)->sole();
+                $class = SchoolClass::query()->orderBy('id')->firstOrFail();
+                foreach ([null, '2027-03-01'] as $index => $start) {
+                    $student = Student::query()->create(['id' => sprintf('60000000-0000-4000-8000-%012d', $index + 1),
+                        'full_name' => 'Aluno fictício importado '.$index]);
+                    StudentEnrollment::query()->create(['id' => sprintf('70000000-0000-4000-8000-%012d', $index + 1),
+                        'student_id' => $student->id, 'school_id' => $class->school_id, 'school_class_id' => $class->id,
+                        'school_year_id' => $year->id, 'status' => 'active', 'started_at' => $start]);
+                }
+
+                return StudentEnrollment::query()->orderBy('id')->get()->map(fn (StudentEnrollment $entry): array => $entry->getAttributes())->all();
+            });
+        });
+        $this->assertSame(0, $this->runDemo());
+        $this->assertSame(0, $this->runDemo());
+        $after = app(TenantContext::class)->runFor($municipality, fn (): array => StudentEnrollment::query()
+            ->orderBy('id')->get()->map(fn (StudentEnrollment $entry): array => $entry->getAttributes())->all());
+        $this->assertSame($before, $after);
+        $this->assertNull($after[0]['started_at']);
+        $this->assertSame('2027-03-01', substr($after[1]['started_at'], 0, 10));
+    }
+
     public function test_senha_so_pode_ser_renovada_quando_opcao_e_explicita(): void
     {
         $this->assertSame(0, $this->runDemo());

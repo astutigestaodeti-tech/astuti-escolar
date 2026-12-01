@@ -18,7 +18,8 @@ final class EnrollmentEligibility
         'missing_transfer_link' => 'Transferência sem elo válido',
         'class_scope' => 'Turma de outra escola ou ano, ou indisponível',
         'missing_class' => 'Sem turma alocada',
-        'incomplete_window' => 'Janela sem data suficiente',
+        'missing_start_date' => 'Data de início não informada',
+        'missing_end_date' => 'Data de saída não informada',
     ];
 
     /** Null significa rede autorizada; [] não autoriza escola alguma. */
@@ -78,6 +79,8 @@ final class EnrollmentEligibility
                       AND d.student_id = e.student_id AND d.school_year_id = e.school_year_id
                       AND d.school_id <> e.school_id AND e.ended_at = l.transfer_date AND d.started_at = l.transfer_date
                 )) AS missing_transfer_link,
+                (e.started_at IS NULL) AS missing_start_date,
+                (e.status <> 'active' AND e.ended_at IS NULL) AS missing_end_date,
                 (e.started_at IS NULL OR (e.status <> 'active' AND e.ended_at IS NULL)) AS incomplete_window
                 SQL)
             ->selectRaw($this->overlapSql(), [...self::STATES, ...self::STATES]);
@@ -134,6 +137,16 @@ final class EnrollmentEligibility
         }
 
         return 'eligible';
+    }
+
+    /** Uma única agregação no mesmo escopo/ano da lista, antes do filtro por tipo. */
+    public function issueCounts(?array $schoolIds, ?string $yearId = null): array
+    {
+        $columns = array_map(fn (string $key): string => 'COUNT(*) FILTER (WHERE '.$key.') AS '.$key, array_keys(self::ISSUES));
+        $counts = DB::connection('tenant')->query()->fromSub($this->links($schoolIds, $yearId), 'links')
+            ->selectRaw(implode(', ', $columns))->first();
+
+        return array_map('intval', (array) $counts);
     }
 
     public function diagnostics(?array $schoolIds, ?string $yearId = null, ?string $issue = null): Builder
