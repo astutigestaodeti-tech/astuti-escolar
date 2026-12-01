@@ -26,13 +26,12 @@ class ReportCard
             $periods = $periods->where('number', '<=', $through->number)->values();
         }
 
-        $entries = GradeEntry::query()->where('student_enrollment_id', $enrollment->id)
-            ->where('school_class_id', $enrollment->school_class_id)
+        $entries = app(EnrollmentAcademicPath::class)->scope(GradeEntry::query(), collect([$enrollment->id]))
             ->whereIn('academic_period_id', $periods->pluck('id'))
             ->get();
 
         $calculation = app(AssessmentCalculation::class);
-        $supplemental = $calculation->supplemental($enrollment->school_class_id, collect([$enrollment->id]), $periods);
+        $supplemental = $calculation->supplemental($enrollment->school_class_id, collect([$enrollment->id]), $periods, true);
         $attempts = $supplemental['attempts']->get($enrollment->id, collect());
         $componentIds = $entries->pluck('curricular_component_id')->merge($attempts->pluck('curricular_component_id'))->unique();
         $components = CurricularComponent::query()
@@ -74,9 +73,9 @@ class ReportCard
 
         return [
             'periods' => $periods,
-            'descriptive' => app(AssessmentProvenance::class)->descriptive($enrollment, $periods, $policy),
+            'descriptive' => app(AssessmentProvenance::class)->descriptive($enrollment, $periods, $policy, true),
             'internalTransfers' => $includeTransfers ? app(AssessmentProvenance::class)->internal($enrollment, $year, $this, $through) : collect(),
-            'externalTransfers' => app(AssessmentProvenance::class)->external($enrollment, $periods),
+            'externalTransfers' => app(AssessmentProvenance::class)->external($enrollment, $periods, true),
             'rows' => $rows,
             'minimum' => $minimum,
             'policy' => $policy,

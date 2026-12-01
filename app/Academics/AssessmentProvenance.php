@@ -18,21 +18,24 @@ final class AssessmentProvenance
         return in_array($policy['form'], ['opinion', 'numeric_opinion'], true);
     }
 
-    public function descriptive(StudentEnrollment $enrollment, Collection $periods, array $policy): Collection
+    public function descriptive(StudentEnrollment $enrollment, Collection $periods, array $policy, bool $sameLink = false): Collection
     {
         if (! self::hasOpinion($policy)) {
             return collect();
         }
 
-        return DescriptiveAssessment::query()->where('student_enrollment_id', $enrollment->id)
-            ->where('school_class_id', $enrollment->school_class_id)->whereIn('academic_period_id', $periods->pluck('id'))
+        $query = DescriptiveAssessment::query()->whereIn('academic_period_id', $periods->pluck('id'));
+
+        return ($sameLink ? app(EnrollmentAcademicPath::class)->scope($query, collect([$enrollment->id]))
+            : $query->where('student_enrollment_id', $enrollment->id)->where('school_class_id', $enrollment->school_class_id))
             ->orderByDesc('revision')->get()->unique('academic_period_id')->keyBy('academic_period_id');
     }
 
-    public function external(StudentEnrollment $enrollment, Collection $periods): Collection
+    public function external(StudentEnrollment $enrollment, Collection $periods, bool $sameLink = false): Collection
     {
-        $records = ExternalAssessment::query()->where('student_enrollment_id', $enrollment->id)
-            ->where('school_class_id', $enrollment->school_class_id)->whereIn('academic_period_id', $periods->pluck('id'))
+        $query = ExternalAssessment::query()->whereIn('academic_period_id', $periods->pluck('id'));
+        $records = ($sameLink ? app(EnrollmentAcademicPath::class)->scope($query, collect([$enrollment->id]))
+            : $query->where('student_enrollment_id', $enrollment->id)->where('school_class_id', $enrollment->school_class_id))
             ->with(['equivalences' => fn ($query) => $query->orderByDesc('revision')])->orderBy('created_at')->orderBy('id')->get();
         $components = CurricularComponent::query()->whereIn('id', $records->pluck('curricular_component_id'))->pluck('name', 'id');
         $periodMap = $periods->keyBy('id');

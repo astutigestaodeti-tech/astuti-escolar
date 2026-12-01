@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\RenewalStage;
 use App\Address\BrazilianStates;
+use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\ClassYearClosure;
@@ -300,11 +301,23 @@ class StudentRecordController extends Controller
 
         try {
             $changed = DB::connection('tenant')->transaction(function () use ($aluno, $school, $data, $request, $raSubmitted, $addressFieldsSubmitted): bool {
-                $locked = Student::query()->selectRaw('students.*, xmin::text AS row_token')->lockForUpdate()->findOrFail($aluno);
                 $enrollmentQuery = $this->activeEnrollmentOf($school, $aluno);
                 if (! empty($data['enrollment_id'])) {
                     $enrollmentQuery->whereKey($data['enrollment_id']);
                 }
+                $preview = null;
+                if ($request->exists('school_class_id') || $request->exists('inep_stage_code')) {
+                    // Notas/chamada/publicação travam primeiro a turma. Obter as
+                    // duas turmas em ordem de UUID antes da pessoa e matrícula.
+                    $preview = (clone $enrollmentQuery)->firstOrFail();
+                    $target = $request->exists('school_class_id') ? ($data['school_class_id'] ?? null) : $preview->school_class_id;
+                    if ($target !== $preview->school_class_id) {
+                        $this->assertClassMatches($target, $school, $preview->school_year_id);
+                    }
+                    SchoolClass::query()->where('school_id', $school->id)->where('school_year_id', $preview->school_year_id)
+                        ->whereIn('id', array_filter([$preview->school_class_id, $target]))->orderBy('id')->lockForUpdate()->get(['id']);
+                }
+                $locked = Student::query()->selectRaw('students.*, xmin::text AS row_token')->lockForUpdate()->findOrFail($aluno);
                 $enrollment = $enrollmentQuery->lockForUpdate()->firstOrFail();
 
                 // As duas versões são conferidas antes de qualquer alteração.
@@ -314,7 +327,8 @@ class StudentRecordController extends Controller
                     ]);
                 }
                 if (($request->exists('school_class_id') || $request->exists('inep_stage_code'))
-                    && (string) $enrollment->row_token !== $data['versao_matricula']) {
+                    && ((string) $enrollment->row_token !== $data['versao_matricula']
+                        || $preview?->school_class_id !== $enrollment->school_class_id)) {
                     throw ValidationException::withMessages([
                         'versao_matricula' => 'Esta matrícula foi alterada por outra pessoa. Abra a ficha de novo antes de escolher uma turma.',
                     ]);
@@ -348,6 +362,12 @@ class StudentRecordController extends Controller
                 }
                 if ($request->exists('inep_stage_code') || $enrollment->isDirty('school_class_id')) {
                     $submittedCode = isset($data['inep_stage_code']) ? (int) $data['inep_stage_code'] : null;
+                    if ($enrollment->isDirty('school_class_id') && $enrollment->school_class_id !== null) {
+                        $destination = SchoolClass::query()->findOrFail($enrollment->school_class_id);
+                        if (RenewalStage::isMulti($destination) && RenewalStage::supported($destination) && $submittedCode === null) {
+                            throw ValidationException::withMessages(['inep_stage_code' => 'Informe a etapa individual da turma multisseriada.']);
+                        }
+                    }
                     $code = $enrollment->isDirty('school_class_id') || $submittedCode !== $enrollment->inep_stage_code
                         ? $this->validatedStageCode($enrollment->school_class_id, $submittedCode, $school, $enrollment->school_year_id)
                         : $enrollment->inep_stage_code;
@@ -359,6 +379,7 @@ class StudentRecordController extends Controller
                     }
                 }
                 $stageDirty = $enrollment->isDirty('inep_stage_code');
+                $allocationChanged = $enrollment->isDirty('school_class_id');
                 $classDirty = $enrollment->isDirty();
 
                 if ($studentDirty) {
@@ -366,6 +387,9 @@ class StudentRecordController extends Controller
                 }
                 if ($classDirty) {
                     $enrollment->save();
+                }
+                if ($allocationChanged) {
+                    app(AttendanceReview::class)->allocationChanged($enrollment);
                 }
                 if ($stageDirty) {
                     app(AuditTrail::class)->record('tenant', 'enrollment.inep_stage.changed', StudentEnrollment::class, $enrollment->id, null, $enrollment->only(['id', 'school_id', 'school_year_id', 'school_class_id']));

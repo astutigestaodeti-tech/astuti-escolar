@@ -210,7 +210,6 @@ class ClassGradesController extends Controller
             }
 
             $existing = GradeEntry::query()
-                ->where('school_class_id', $class->id)
                 ->where('academic_period_id', $period->id)
                 ->where('curricular_component_id', $component->id)
                 ->whereIn('student_enrollment_id', $ids)
@@ -234,6 +233,12 @@ class ClassGradesController extends Controller
                 $absences = isset($value['absences']) && $value['absences'] !== ''
                     ? (int) $value['absences'] : null;
                 $entry = $existing->get($enrollmentId);
+                if ($entry !== null && $entry->school_class_id !== $class->id) {
+                    if ($rawGrade === null && $absences === null) {
+                        continue;
+                    }
+                    throw ValidationException::withMessages(['grades.'.$enrollmentId.'.grade' => 'Já existe lançamento consolidado deste vínculo no período e componente em outra turma. Preserve a origem e solicite revisão da direção.']);
+                }
                 $isNew = $entry === null;
                 $old = $entry === null ? ['grade' => null, 'absences' => null] : [
                     'grade' => $entry->grade, 'absences' => $entry->absences,
