@@ -11,9 +11,9 @@ use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
-use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\WaitlistRequest;
 use App\Services\PostalCodeLookupService;
+use App\Students\EnrollmentAdmission;
 use App\Validation\Cpf;
 use App\Waitlist\StageCalculator;
 use Illuminate\Http\JsonResponse;
@@ -422,6 +422,7 @@ class WaitlistController extends Controller
         }
 
         $result = DB::connection('tenant')->transaction(function () use ($record, $data, $choice, $year, $request): array {
+            app(EnrollmentAdmission::class)->lockIdentityCreation();
             $locked = WaitlistRequest::query()->lockForUpdate()->findOrFail($record->id);
             if (! in_array($locked->status, self::OPEN_STATUSES, true) || $locked->enrollment_id !== null) {
                 throw ValidationException::withMessages(['matricula' => 'Este pedido já foi encerrado ou matriculado. Nada foi gravado.']);
@@ -447,7 +448,7 @@ class WaitlistController extends Controller
                 'address_state' => $locked->address_state,
                 'postal_code' => $locked->postal_code,
             ]);
-            $enrollment = StudentEnrollment::query()->create([
+            $enrollment = app(EnrollmentAdmission::class)->create([
                 'id' => (string) Str::uuid(),
                 'student_id' => $student->id,
                 'school_id' => $class->school_id,

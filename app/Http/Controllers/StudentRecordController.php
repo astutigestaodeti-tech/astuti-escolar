@@ -14,6 +14,7 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
 use App\Students\DuplicateStudents;
+use App\Students\EnrollmentAdmission;
 use App\Students\StudentIdentityConflict;
 use App\Validation\Cpf;
 use App\Validation\IdentityDocuments;
@@ -182,6 +183,7 @@ class StudentRecordController extends Controller
                 // Clique duplo ou duas abas: a trava por nome faz o segundo envio esperar o primeiro
                 // e encontrá-lo. Mesmo com a confirmação de homônimo, o mesmo aluno não entra duas
                 // vezes na mesma escola e ano em menos de 10 minutos.
+                app(EnrollmentAdmission::class)->lockIdentityCreation();
                 DuplicateStudents::lock($data['full_name']);
                 if (! $confirmed && DuplicateStudents::exists($data['full_name'], $data['birth_date'] ?? null)) {
                     throw ValidationException::withMessages(['full_name' => $duplicateMessage]);
@@ -189,10 +191,9 @@ class StudentRecordController extends Controller
                 if ($this->sameSchoolJustNow($data['full_name'], $data['birth_date'] ?? null, $school->id, $year->id)) {
                     throw ValidationException::withMessages(['full_name' => 'Este aluno acabou de ser cadastrado nesta escola (o formulário foi enviado duas vezes). Abra a lista de alunos para conferir.']);
                 }
+                $this->assertOpenAllocation([$data['school_class_id'] ?? null], $year->id);
+                $this->assertClassMatches($data['school_class_id'] ?? null, $school, $year->id);
                 $code = $this->validatedStageCode($data['school_class_id'] ?? null, $data['inep_stage_code'] ?? null, $school, $year->id);
-                if ($code !== null && ClassYearClosure::query()->whereKey($data['school_class_id'])->lockForUpdate()->first()?->closed_at !== null) {
-                    throw ValidationException::withMessages(['inep_stage_code' => 'A turma está fechada. Selecione uma turma aberta.']);
-                }
                 $student = Student::query()->create([
                     'id' => (string) Str::uuid(),
                     'full_name' => $data['full_name'],
@@ -209,7 +210,7 @@ class StudentRecordController extends Controller
                     'residence_zone' => $data['residence_zone'] ?? null,
                 ]);
 
-                $enrollment = StudentEnrollment::query()->create([
+                $enrollment = app(EnrollmentAdmission::class)->create([
                     'id' => (string) Str::uuid(),
                     'student_id' => $student->id,
                     'school_id' => $school->id,
@@ -341,6 +342,10 @@ class StudentRecordController extends Controller
                 if ($request->exists('school_class_id')) {
                     $enrollment->fill(['school_class_id' => $data['school_class_id'] ?? null]);
                 }
+                if ($enrollment->isDirty('school_class_id')) {
+                    $this->assertOpenAllocation([$enrollment->getOriginal('school_class_id'), $enrollment->school_class_id], $enrollment->school_year_id);
+                    $this->assertClassMatches($enrollment->school_class_id, $school, $enrollment->school_year_id);
+                }
                 if ($request->exists('inep_stage_code') || $enrollment->isDirty('school_class_id')) {
                     $submittedCode = isset($data['inep_stage_code']) ? (int) $data['inep_stage_code'] : null;
                     $code = $enrollment->isDirty('school_class_id') || $submittedCode !== $enrollment->inep_stage_code
@@ -367,7 +372,7 @@ class StudentRecordController extends Controller
                 }
 
                 return $studentDirty || $classDirty;
-            });
+            }, 3);
         } catch (QueryException $exception) {
             StudentIdentityConflict::rethrow($exception);
         }
@@ -439,6 +444,17 @@ class StudentRecordController extends Controller
             throw ValidationException::withMessages([
                 'school_class_id' => 'Escolha uma turma ativa ou planejada desta escola e do mesmo ano letivo.',
             ]);
+        }
+    }
+
+    /** A turma é o pai que o fechamento também trava; protege inclusive etapa nula. */
+    private function assertOpenAllocation(array $classIds, string $yearId): void
+    {
+        $classIds = array_values(array_unique(array_filter($classIds)));
+        SchoolClass::query()->whereIn('id', $classIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        if (SchoolYear::query()->whereKey($yearId)->where('status', 'completed')->exists()
+            || ClassYearClosure::query()->whereIn('school_class_id', $classIds)->orderBy('school_class_id')->lockForUpdate()->get()->whereNotNull('closed_at')->isNotEmpty()) {
+            throw ValidationException::withMessages(['school_class_id' => 'Reabra o ano da turma antes de alterar sua alocação.']);
         }
     }
 

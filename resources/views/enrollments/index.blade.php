@@ -42,6 +42,7 @@
         @can('manageStudents', [$school, $municipality])
             <div class="folha-corpo">
                 <div class="formulario-acoes">
+                    <a class="botao" href="{{ route('school.enrollments.ingress.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Matricular aluno já cadastrado</a>
                     <a class="botao secundario" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Consultar matrículas ativas</a>
                     <a class="botao secundario" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'situacao' => 'transferidas']) }}">Consultar matrículas transferidas</a>
                     <a class="botao secundario" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'situacao' => 'concluidas']) }}">Consultar matrículas concluídas</a>

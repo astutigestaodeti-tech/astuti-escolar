@@ -1,0 +1,5 @@
+.ingresso-matriculas-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}
+.ingresso-matriculas-campos>div{display:grid;gap:8px;min-width:0;align-content:start}
+.ingresso-matriculas-campos .entrada{width:100%;min-width:0;max-width:100%}
+.ingresso-matriculas-confirmacao{display:flex;align-items:start;gap:8px;margin-top:16px}
+.ingresso-matriculas-confirmacao input{flex:none;margin-top:4px}
