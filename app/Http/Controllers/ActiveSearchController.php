@@ -5,10 +5,11 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Attendance\ActiveSearchAlerts;
 use App\Attendance\AttendanceAlertPolicy;
-use App\Attendance\AttendanceConferenceAccess;
 use App\Attendance\AttendanceCommunication;
+use App\Attendance\AttendanceConferenceAccess;
 use App\Audit\AuditTrail;
 use App\Documents\VerificationCode;
+use App\Models\Platform\Municipality;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\ActiveSearchContact;
 use App\Models\Tenant\ActiveSearchParameter;
@@ -472,7 +473,7 @@ class ActiveSearchController extends Controller
         return [$municipality, $school];
     }
 
-    private function requireDirector(Request $request, \App\Models\Platform\Municipality $municipality, School $school): void
+    private function requireDirector(Request $request, Municipality $municipality, School $school): void
     {
         abort_unless(in_array('school_director', app(AttendanceCommunication::class)->roles($request->user(), $municipality, $school), true)
             && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()->fresh()), 403);

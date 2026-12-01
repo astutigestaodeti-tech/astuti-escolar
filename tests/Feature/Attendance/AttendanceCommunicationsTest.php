@@ -14,6 +14,7 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentGuardian;
 use App\Security\Totp;
+use App\Students\PickupRestriction;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -113,7 +114,7 @@ class AttendanceCommunicationsTest extends TwoMunicipalityTestCase
             $link = StudentGuardian::query()->where('student_id', $this->ids['student'])->where('guardian_id', $this->ids['authorized'])->with('guardian')->sole();
             DB::connection('tenant')->table('student_pickup_restrictions')->insert([
                 'id' => (string) Str::uuid(), 'student_id' => $this->ids['student'], 'blocked_type' => 'guardian',
-                'blocked_id' => $this->ids['restricted'], 'verified_candidates' => json_encode([app(\App\Students\PickupRestriction::class)->fingerprint($this->ids['student'], $link)], JSON_THROW_ON_ERROR),
+                'blocked_id' => $this->ids['restricted'], 'verified_candidates' => json_encode([app(PickupRestriction::class)->fingerprint($this->ids['student'], $link)], JSON_THROW_ON_ERROR),
                 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id,
             ]);
         });
