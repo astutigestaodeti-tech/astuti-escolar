@@ -398,9 +398,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/alunos/{aluno}/justificativas-faltas', [AbsenceJustificationController::class, 'index'])
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.justifications.index');
     Route::post('/escolas/{escola}/alunos/{aluno}/justificativas-faltas', [AbsenceJustificationController::class, 'store'])
-        ->whereUuid('escola')->whereUuid('aluno')->name('school.students.justifications.store');
+        ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.justifications.store');
     Route::post('/escolas/{escola}/alunos/{aluno}/justificativas-faltas/{justificativa}', [AbsenceJustificationController::class, 'decide'])
-        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('justificativa')->name('school.students.justifications.decide');
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('justificativa')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.students.justifications.decide');
     Route::get('/conferencia-chamadas', [AttendanceConferenceController::class, 'network'])->name('attendance-conference.network');
     Route::get('/escolas/{escola}/conferencia-chamadas', [AttendanceConferenceController::class, 'school'])
         ->whereUuid('escola')->name('school.attendance-conference.index');
