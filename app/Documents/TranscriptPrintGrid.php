@@ -28,6 +28,13 @@ final class TranscriptPrintGrid
                 }
             }
 
+            foreach ($year['component_frequency'] ?? [] as $item) {
+                $key = self::key($item['name']);
+                $rows[$key] ??= ['name' => $item['name'], 'cells' => []];
+                $rows[$key]['cells'][$index] ??= ['grade' => null, 'hours' => null];
+                $rows[$key]['cells'][$index]['component_frequency'] = $item;
+            }
+
             if ($terminal['descriptive'] ?? false) {
                 self::cell($rows, $index, 'Avaliação', 'Avaliação descritiva', null);
             }

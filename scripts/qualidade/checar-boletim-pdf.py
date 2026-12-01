@@ -27,7 +27,7 @@ def main():
         normalized = " ".join(text.split())
         for number in range(1, 53):
             assert f"Componente fictício {number:02d}" in normalized, f"Componente ausente no PDF: {number}"
-        for expected in ("Ana Fictícia Souza de Almeida", "Parecer fictício", "Fim do parecer fictício.", "Escola de origem: Escola externa fictícia", "Nota original: 16 (0 a 20)", "Documento de origem: DOC-FICTICIO", "Boletim publicado"):
+        for expected in ("Ana Fictícia Souza de Almeida", "Parecer fictício", "Fim do parecer fictício.", "Escola de origem: Escola externa fictícia", "Nota original: 16 (0 a 20)", "Documento de origem: DOC-FICTICIO", "Boletim publicado", "Frequência complementar", "Não informado"):
             assert expected in normalized, f"Texto ausente no PDF: {expected}"
         assert "Prévia atual do ano" not in normalized, "Navegação não pode entrar na impressão"
         for index, page in enumerate(doc, 1):
