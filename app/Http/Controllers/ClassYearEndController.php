@@ -94,13 +94,16 @@ class ClassYearEndController extends Controller
             $changed = 0;
             foreach ($entries as $row) {
                 $existing = StudentFinalResult::query()
-                    ->where('school_class_id', $class->id)
                     ->where('student_enrollment_id', $row['enrollment']->id)
                     ->lockForUpdate()->first();
                 if ($all && $existing !== null) {
                     // "Todas" confirma somente pendentes; jamais substitui uma
                     // decisão individual da direção ou da secretaria.
                     continue;
+                }
+
+                if ($existing !== null && $existing->school_class_id !== $class->id) {
+                    throw ValidationException::withMessages(['result' => 'Existe decisão confirmada em turma anterior. Preserve a decisão e encaminhe para revisão da gestão.']);
                 }
 
                 $suggestion = $row['suggestion'];

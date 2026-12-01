@@ -2,6 +2,7 @@
 
 namespace App\Academics;
 
+use App\Attendance\AttendanceReview;
 use App\Attendance\DailyAttendancePath;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
@@ -30,7 +31,7 @@ class YearEndResults
      *
      * @return array{periods: Collection, components: Collection, records: Collection, closure: ClassYearClosure, minimum: float, attendanceMinimum: float, allPeriodsClosed: bool}
      */
-    public function forClass(SchoolClass $class): array
+    public function forClass(SchoolClass $class, bool $sameLink = true): array
     {
         $periods = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)
             ->orderBy('number')->get();
@@ -47,13 +48,12 @@ class YearEndResults
             ->values();
 
         $ids = $enrollments->pluck('id');
-        $grades = $ids->isEmpty() ? collect() : GradeEntry::query()
-            ->where('school_class_id', $class->id)
-            ->whereIn('student_enrollment_id', $ids)
-            ->whereIn('academic_period_id', $periods->pluck('id'))
-            ->get();
+        $gradeQuery = GradeEntry::query()->whereIn('academic_period_id', $periods->pluck('id'));
+        $grades = $ids->isEmpty() ? collect() : ($sameLink
+            ? app(EnrollmentAcademicPath::class)->scope($gradeQuery, $ids)
+            : $gradeQuery->where('school_class_id', $class->id)->whereIn('student_enrollment_id', $ids))->get();
         $calculation = app(AssessmentCalculation::class);
-        $supplemental = $calculation->supplemental($class->id, $ids, $periods);
+        $supplemental = $calculation->supplemental($class->id, $ids, $periods, $sameLink);
         $usedComponentIds = $grades->pluck('curricular_component_id')
             ->merge($supplemental['attempts']->flatten(1)->pluck('curricular_component_id'))->unique();
 
@@ -69,9 +69,14 @@ class YearEndResults
         $year = $class->schoolYear;
         $marks = app(DailyAttendancePath::class)->localTotals($year, $enrollments, $year->end_date);
 
-        $confirmed = $ids->isEmpty() ? collect() : StudentFinalResult::query()
-            ->where('school_class_id', $class->id)
-            ->whereIn('student_enrollment_id', $ids)->get()->keyBy('student_enrollment_id');
+        $resultQuery = StudentFinalResult::query();
+        $confirmed = $ids->isEmpty() ? collect() : ($sameLink
+            ? app(EnrollmentAcademicPath::class)->scope($resultQuery, $ids)
+            : $resultQuery->where('school_class_id', $class->id)->whereIn('student_enrollment_id', $ids))->get()->keyBy('student_enrollment_id');
+
+        $allocationReview = $sameLink
+            ? app(AttendanceReview::class)->flagged(StudentFinalResult::class, AttendanceReview::ALLOCATION_RESULT, $confirmed->pluck('id'))
+            : collect();
 
         $policies = $calculation->policies($class->school_year_id);
         $classCode = AssessmentStage::classCode($class);
@@ -83,7 +88,7 @@ class YearEndResults
         $noRetention = app(Literacy::class)->noRetention($class);
 
         $records = $enrollments->map(function (StudentEnrollment $enrollment) use (
-            $byEnrollment, $components, $marks, $confirmed, $noRetention, $infant, $class, $calculation, $policies, $classCode, $periods, $final, $supplemental
+            $byEnrollment, $components, $marks, $confirmed, $noRetention, $infant, $class, $calculation, $policies, $classCode, $periods, $final, $supplemental, $allocationReview
         ): array {
             $group = AssessmentStage::forEnrollment($classCode, $enrollment);
             $policy = $calculation->forGroup($policies, $group);
@@ -162,7 +167,7 @@ class YearEndResults
                 'policy' => $policy,
                 'policy_id' => $policyId,
                 'input_hash' => $inputHash,
-                'needsReview' => $record !== null && ($record->assessment_needs_review || $record->assessment_policy_id !== $policyId || $record->assessment_input_hash !== $inputHash),
+                'needsReview' => $record !== null && ($record->assessment_needs_review || ($record->school_class_id !== $class->id && $allocationReview->contains($record->id)) || $record->assessment_policy_id !== $policyId || $record->assessment_input_hash !== $inputHash),
                 'infant' => $infantEntry,
                 'averages' => $averages,
                 'component_results' => $componentResults,

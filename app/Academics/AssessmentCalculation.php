@@ -148,14 +148,18 @@ final class AssessmentCalculation
     }
 
     /** Carregamento em lote, limitado à turma, matrículas e períodos solicitados. */
-    public function supplemental(string $classId, Collection $enrollmentIds, Collection $periods): array
+    public function supplemental(?string $classId, Collection $enrollmentIds, Collection $periods, bool $sameLink = false): array
     {
         $periodIds = $periods->pluck('id');
-        $instruments = AssessmentInstrument::query()->where('school_class_id', $classId)
-            ->whereIn('academic_period_id', $periodIds)->orderBy('id')->get();
-        $attempts = AssessmentAttempt::query()->where('school_class_id', $classId)
-            ->whereIn('student_enrollment_id', $enrollmentIds)->whereIn('academic_period_id', $periodIds)
+        $query = AssessmentAttempt::query()->whereIn('academic_period_id', $periodIds);
+        $attempts = ($sameLink
+            ? app(EnrollmentAcademicPath::class)->scope($query, $enrollmentIds)
+            : $query->where('school_class_id', $classId)->whereIn('student_enrollment_id', $enrollmentIds))
             ->orderBy('revision')->orderBy('id')->get();
+        $instruments = AssessmentInstrument::query()->whereIn('academic_period_id', $periodIds)
+            ->where(fn ($q) => $q->where('school_class_id', $classId)
+                ->orWhereIn('id', $attempts->pluck('assessment_instrument_id')->filter()->unique()))
+            ->orderBy('id')->get();
 
         return ['instruments' => $instruments, 'attempts' => $attempts->groupBy('student_enrollment_id')];
     }

@@ -770,6 +770,31 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(1, $this->tenant(fn () => AttendanceSession::query()->count()));
     }
 
+    public function test_offline_lista_capturada_antes_da_troca_vai_para_revisao_sem_criar_marca(): void
+    {
+        $this->login('teacher');
+        $device = $this->device();
+        $url = $this->url().'/lista-offline?device_id='.$device['device']['id'];
+        $roster = $this->getJson($url, ['X-Astuti-Device-Key' => $device['device_key']])->assertOk()->json('days');
+        $this->assertEqualsCanonicalizing($this->students, array_column($roster[0]['students'], 'id'));
+        $this->tenant(function (): void {
+            $other = SchoolClass::query()->create(['id' => Str::uuid()->toString(), 'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $this->yearId, 'name' => 'Turma B fictícia', 'stage' => 'Ensino Fundamental',
+                'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active']);
+            StudentEnrollment::query()->where('student_id', $this->students[0])->sole()->update(['school_class_id' => $other->id]);
+        });
+        $this->travel(1)->days();
+        app(TwoFactorSession::class)->markVerified(request(), auth()->user());
+        $payload = $this->offlinePayload($device);
+        $response = $this->sync($device, $payload)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_code', 'roster_conflict');
+        $this->sync($device, $payload)->assertConflict()->assertExactJson($response->json());
+        $this->tenant(function (): void {
+            $this->assertSame(0, AttendanceMark::query()->count());
+            $this->assertSame(0, AttendanceSession::query()->count());
+            $this->assertSame(1, AttendanceOperation::query()->where('status', 'review')->count());
+        });
+    }
+
     private function managementUrl(?string $school = null): string
     {
         return $school === null ? '/m/municipio-a/diario/gestao' : '/m/municipio-a/escolas/'.$school.'/diario-offline';

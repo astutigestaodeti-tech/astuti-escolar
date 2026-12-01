@@ -203,7 +203,7 @@ class SchoolTranscriptBuilder
                 } elseif ($terminal->schoolClass === null) {
                     $warnings[$year][] = 'Matrícula sem turma vinculada para conferir o fechamento anual.';
                 } else {
-                    $data = $this->results->forClass($terminal->schoolClass);
+                    $data = $this->results->forClass($terminal->schoolClass, false);
                     $record = $data['records']->firstWhere('enrollment.id', $terminal->id);
                     $confirmed = $record['confirmed'] ?? null;
                     if ($data['closure']->closed_at === null && $terminal->status === 'active'
@@ -225,7 +225,7 @@ class SchoolTranscriptBuilder
 
                                 continue;
                             }
-                            $sourceData = $entry->id === $terminal->id ? $data : $this->results->forClass($entry->schoolClass);
+                            $sourceData = $entry->id === $terminal->id ? $data : $this->results->forClass($entry->schoolClass, false);
                             $sourceRecord = $sourceData['records']->firstWhere('enrollment.id', $entry->id);
                             if ($sourceData['closure']->closed_at === null || $sourceRecord === null
                                 || $sourceRecord['needsReview'] || ! $sourceData['allPeriodsClosed']) {

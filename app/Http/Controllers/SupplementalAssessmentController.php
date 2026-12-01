@@ -63,7 +63,7 @@ final class SupplementalAssessmentController extends Controller
         $component = CurricularComponent::query()->where('active', true)->findOrFail($selection['componente']);
         $enrollment = $this->enrollments($class)->with('student:id,full_name')->findOrFail($selection['matricula']);
         $policy = $calculation->forEnrollment($calculation->policies($class->school_year_id), AssessmentStage::classCode($class), $enrollment);
-        $supplemental = $calculation->supplemental($class->id, collect([$enrollment->id]), $periods);
+        $supplemental = $calculation->supplemental($class->id, collect([$enrollment->id]), $periods, true);
         $group = $policy['stage_group'] ?? null;
         $instruments = $supplemental['instruments']->where('stage_group', $group)->where('curricular_component_id', $component->id);
         $attempts = $supplemental['attempts']->get($enrollment->id, collect())->where('curricular_component_id', $component->id)->where('stage_group', $group);
@@ -71,7 +71,7 @@ final class SupplementalAssessmentController extends Controller
             ->where('curricular_component_id', $component->id)->whereIn('academic_period_id', $periods->pluck('id'))->get();
         $final = $periods->every(fn (AcademicPeriod $item): bool => $item->closed_at !== null);
         $result = $calculation->componentResult($grades, $periods, $policy, $instruments, $attempts, $final);
-        $instruments = $instruments->where('academic_period_id', $period->id);
+        $instruments = $instruments->where('academic_period_id', $period->id)->where('school_class_id', $class->id);
         $attempts = $attempts->where('academic_period_id', $period->id);
         $latest = $attempts->keyBy('target_key');
         $permissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class);
@@ -177,7 +177,7 @@ final class SupplementalAssessmentController extends Controller
             }
             $target = $instrument === null ? $kind : 'instrument:'.$instrument->id;
             $previous = AssessmentAttempt::query()->where('student_enrollment_id', $enrollment->id)
-                ->where('school_class_id', $class->id)->where('academic_period_id', $period->id)->where('curricular_component_id', $component->id)
+                ->where('academic_period_id', $period->id)->where('curricular_component_id', $component->id)
                 ->where('target_key', $target)->orderByDesc('revision')->first();
             if ((int) $data['revision'] !== ($previous?->revision ?? 0)) {
                 throw ValidationException::withMessages(['revision' => 'O lançamento mudou. Atualize a tela antes de registrar nova tentativa.']);

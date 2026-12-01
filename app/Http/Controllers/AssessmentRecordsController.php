@@ -6,6 +6,7 @@ use App\Academics\AssessmentCalculation;
 use App\Academics\AssessmentProvenance;
 use App\Academics\AssessmentStage;
 use App\Academics\DiaryCalendar;
+use App\Academics\EnrollmentAcademicPath;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
@@ -71,8 +72,8 @@ final class AssessmentRecordsController extends Controller
         $canReview = $available && in_array('school_coordinator', $roles, true);
         $canIntake = $available && in_array('school_secretary', $roles, true);
         $canDecide = $available && in_array('school_director', $roles, true);
-        $opinions = DescriptiveAssessment::query()->where('student_enrollment_id', $enrollment->id)
-            ->where('school_class_id', $class->id)->where('academic_period_id', $period->id)->orderByDesc('revision')->get();
+        $opinions = app(EnrollmentAcademicPath::class)->scope(DescriptiveAssessment::query(), collect([$enrollment->id]))
+            ->where('academic_period_id', $period->id)->orderByDesc('revision')->get();
         $external = app(AssessmentProvenance::class)->external($enrollment, collect([$period]));
         $components = CurricularComponent::query()->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $external->pluck('curricular_component_id')))
             ->orderBy('display_order')->orderBy('name')->get()->keyBy('id');
@@ -135,13 +136,13 @@ final class AssessmentRecordsController extends Controller
                     throw ValidationException::withMessages(['action' => 'A política da etapa não prevê parecer descritivo.']);
                 }
                 $previous = DescriptiveAssessment::query()->where('student_enrollment_id', $entry->id)
-                    ->where('school_class_id', $class->id)->where('academic_period_id', $period->id)
+                    ->where('academic_period_id', $period->id)
                     ->orderByDesc('revision')->first();
                 if ((int) $data['revision'] !== ($previous?->revision ?? 0)) {
                     throw ValidationException::withMessages(['revision' => 'Parecer alterado. Atualize a página.']);
                 }
                 if ($action === 'review') {
-                    if ($previous === null || $previous->reviewed_at !== null) {
+                    if ($previous === null || $previous->reviewed_at !== null || $previous->school_class_id !== $class->id) {
                         throw ValidationException::withMessages(['revision' => 'Não há parecer vigente pendente de revisão.']);
                     }
                     $before = $previous->toArray();

@@ -44,6 +44,7 @@ class SchoolTranscriptController extends Controller
             ->with('successor')->orderByDesc('issued_at')->get();
 
         $attendanceReview = app(AttendanceReview::class)->flagged(IssuedDocument::class, AttendanceReview::TRANSCRIPT, $documents->pluck('id'));
+        $allocationReview = app(AttendanceReview::class)->flagged(IssuedDocument::class, AttendanceReview::ALLOCATION_TRANSCRIPT, $documents->pluck('id'));
 
         return response()->view('transcripts.index', [
             'municipality' => $municipality,
@@ -52,6 +53,7 @@ class SchoolTranscriptController extends Controller
             'data' => $data,
             'documents' => $documents,
             'attendanceReview' => $attendanceReview,
+            'allocationReview' => $allocationReview,
             'canPrepare' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id),
             'canIssue' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id, true),
         ])->header('Cache-Control', 'private, no-store');

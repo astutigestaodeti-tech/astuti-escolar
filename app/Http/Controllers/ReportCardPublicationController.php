@@ -43,7 +43,9 @@ final class ReportCardPublicationController extends Controller
 
         $attendanceReview = app(AttendanceReview::class)->flagged(ReportCardPublication::class, AttendanceReview::PUBLICATION, $publications->flatten(1)->pluck('id'));
 
-        return response()->view('academics.report-publications', compact('municipality', 'school', 'class', 'periods', 'publications', 'attendanceReview'))
+        $allocationReview = app(AttendanceReview::class)->flagged(ReportCardPublication::class, AttendanceReview::ALLOCATION_PUBLICATION, $publications->flatten(1)->pluck('id'));
+
+        return response()->view('academics.report-publications', compact('municipality', 'school', 'class', 'periods', 'publications', 'attendanceReview', 'allocationReview'))
             ->header('Cache-Control', 'private, no-store');
     }
 

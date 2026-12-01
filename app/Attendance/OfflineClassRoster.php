@@ -31,7 +31,28 @@ final class OfflineClassRoster
             ->whereIn('status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased'])
             ->where(fn (Builder $query) => $query->whereNull('started_at')->orWhereDate('started_at', '<=', $day))
             ->where(fn (Builder $query) => $query->whereNull('ended_at')->orWhereDate('ended_at', '>=', $day))
-            ->whereHas('student', fn (Builder $query) => $query->whereNull('students.deleted_at'));
+            ->whereHas('student', fn (Builder $query) => $query->whereNull('students.deleted_at'))
+            // Não readmitir chamada antiga do intervalo B ao retornar a A.
+            // Em dia de troca prevalece a última turma comprovada; empate
+            // de timestamp com destinos diferentes é revisão, não presença.
+            ->whereNotExists(function ($movement) use ($day, $class): void {
+                $movement->selectRaw('1')->from('audit_logs as movement')
+                    ->where('movement.auditable_type', StudentEnrollment::class)->where('movement.action', 'updated')
+                    ->whereRaw('movement.auditable_id = CAST(student_enrollments.id AS text)')
+                    ->whereRaw("jsonb_exists(CAST(movement.after AS jsonb), 'school_class_id')")
+                    ->whereRaw("movement.before->>'school_class_id' IS DISTINCT FROM movement.after->>'school_class_id'")
+                    ->whereRaw("movement.after->>'school_class_id' IS DISTINCT FROM ?", [$class->id])
+                    ->whereRaw("movement.occurred_at < CAST(? AS date) + INTERVAL '1 day'", [$day])
+                    ->whereNotExists(function ($later) use ($day): void {
+                        $later->selectRaw('1')->from('audit_logs as later')
+                            ->whereColumn('later.auditable_id', 'movement.auditable_id')
+                            ->whereColumn('later.auditable_type', 'movement.auditable_type')->where('later.action', 'updated')
+                            ->whereRaw("jsonb_exists(CAST(later.after AS jsonb), 'school_class_id')")
+                            ->whereRaw("later.before->>'school_class_id' IS DISTINCT FROM later.after->>'school_class_id'")
+                            ->whereColumn('later.occurred_at', '>', 'movement.occurred_at')
+                            ->whereRaw("later.occurred_at < CAST(? AS date) + INTERVAL '1 day'", [$day]);
+                    });
+            });
     }
 
     /** DTO explícito: sem serializar modelos completos nem dados escolares adicionais. */
