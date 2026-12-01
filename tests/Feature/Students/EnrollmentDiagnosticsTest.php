@@ -26,19 +26,20 @@ class EnrollmentDiagnosticsTest extends TwoMunicipalityTestCase
                 ['id' => $next, 'year' => 2028, 'start_date' => '2028-02-01', 'end_date' => '2028-12-17', 'status' => 'planned'],
             ]);
             $classes = [];
-            foreach ([[self::ESCOLA_A1, $year, 'Regular'], [self::ESCOLA_A2, $year, 'Regular'], [self::ESCOLA_A1, $year, 'AEE'], [self::ESCOLA_A2, $next, 'Regular']] as [$school, $y, $modality]) {
+            foreach ([[self::ESCOLA_A1, $year, 'Ensino Fundamental'], [self::ESCOLA_A2, $year, 'Educação Infantil'], [self::ESCOLA_A1, $year, 'AEE'], [self::ESCOLA_A2, $next, 'Regular']] as [$school, $y, $modality]) {
                 $classes[] = $class = (string) Str::uuid();
                 $db->table('school_classes')->insert(['id' => $class, 'school_id' => $school, 'school_year_id' => $y,
                     'name' => 'Turma fictícia '.count($classes), 'stage' => 'Ensino Fundamental', 'modality' => $modality, 'shift' => 'Manhã', 'status' => 'active']);
             }
             $person = (string) Str::uuid();
             $homonym = (string) Str::uuid();
-            $db->table('students')->insert([['id' => $person, 'full_name' => 'Aluno Fictício Comum'], ['id' => $homonym, 'full_name' => 'Aluno Fictício Comum']]);
+            $third = (string) Str::uuid();
+            $db->table('students')->insert([['id' => $person, 'full_name' => 'Aluno Fictício Comum'], ['id' => $homonym, 'full_name' => 'Aluno Fictício Comum'], ['id' => $third, 'full_name' => 'Aluno Fictício Terceiro']]);
             $ids = ['year' => $year, 'next' => $next, 'person' => $person, 'homonym' => $homonym, 'classes' => $classes];
             $rows = [
                 'origin' => [$person, self::ESCOLA_A1, $year, $classes[0], 'active', '2027-02-01', null],
                 'other' => [$person, self::ESCOLA_A2, $year, $classes[1], 'active', '2027-03-01', null],
-                'unclassified' => [$person, self::ESCOLA_A1, $year, $classes[2], 'active', '2027-03-01', null],
+                'other_label' => [$third, self::ESCOLA_A1, $year, $classes[2], 'active', '2027-03-01', null],
                 'next_link' => [$person, self::ESCOLA_A2, $next, $classes[3], 'active', '2028-02-01', null],
                 'homonym_link' => [$homonym, self::ESCOLA_A1, $year, $classes[0], 'active', '2027-02-01', null],
             ];
@@ -75,16 +76,16 @@ class EnrollmentDiagnosticsTest extends TwoMunicipalityTestCase
             $this->assertTrue($rows[$this->ids['other']]->regular_overlap);
             $this->assertFalse($rows[$this->ids['homonym_link']]->regular_overlap);
             $this->assertFalse($rows[$this->ids['next_link']]->regular_overlap);
-            $this->assertFalse($rows[$this->ids['unclassified']]->regular_overlap);
-            $this->assertSame('review', $service->assessment($rows[$this->ids['unclassified']]));
+            $this->assertFalse($rows[$this->ids['other_label']]->regular_overlap);
+            $this->assertSame('regular', $rows[$this->ids['other_label']]->classification);
+            $this->assertSame('eligible', $service->assessment($rows[$this->ids['other_label']]));
+            $this->assertSame('regular', $rows[$this->ids['origin']]->classification);
+            $this->assertSame('regular', $rows[$this->ids['other']]->classification);
+            $this->assertArrayNotHasKey('unclassified', EnrollmentEligibility::ISSUES);
             $this->assertSame('conflict', $service->assessment($rows[$this->ids['origin']]));
             $this->assertSame('eligible', $service->assessment($rows[$this->ids['homonym_link']]));
-            $this->assertCount(2, $service->forPerson($this->ids['person'], [self::ESCOLA_A1], $this->ids['year'])->get());
+            $this->assertCount(1, $service->forPerson($this->ids['person'], [self::ESCOLA_A1], $this->ids['year'])->get());
             $this->assertCount(1, $service->forPerson($this->ids['homonym'], [self::ESCOLA_A1], $this->ids['year'])->get());
-            foreach (['AEE', 'Integral', 'Complementar', null] as $modality) {
-                $this->assertSame('unclassified', EnrollmentEligibility::classification($modality));
-            }
-            $this->assertSame('regular', EnrollmentEligibility::classification(' REGULAR '));
             $db = DB::connection('tenant');
             $db->table('student_enrollments')->where('id', $this->ids['origin'])->update(['status' => 'transferred', 'ended_at' => '2027-03-01']);
             $this->assertTrue($service->links(null)->where('e.id', $this->ids['origin'])->first()->regular_overlap);
@@ -92,6 +93,34 @@ class EnrollmentDiagnosticsTest extends TwoMunicipalityTestCase
             $this->assertFalse($service->links(null)->where('e.id', $this->ids['origin'])->first()->regular_overlap);
             $this->assertFalse($service->links(null)->where('e.id', $this->ids['other'])->first()->regular_overlap);
             $this->assertFalse($service->links(null)->where('e.id', $this->ids['origin'])->first()->missing_transfer_link);
+        });
+    }
+
+    public function test_m09_matricula_sem_turma_e_regular_e_tambem_concorre_na_janela(): void
+    {
+        $this->tenant(function (): void {
+            $db = DB::connection('tenant');
+            $service = app(EnrollmentEligibility::class);
+            $db->table('student_enrollments')->where('id', $this->ids['other'])->update(['school_class_id' => null]);
+
+            $rows = $service->diagnostics(null, $this->ids['year'], 'regular_overlap')->get()->keyBy('enrollment_id');
+            $this->assertCount(2, $rows);
+            $this->assertTrue($rows[$this->ids['origin']]->regular_overlap);
+            $this->assertTrue($rows[$this->ids['other']]->regular_overlap);
+            $this->assertSame('regular', $rows[$this->ids['other']]->classification);
+            $this->assertTrue($rows[$this->ids['other']]->missing_class);
+            $this->assertNull($rows[$this->ids['other']]->class_name);
+            $this->assertSame($this->ids['other'], $service->diagnostics([self::ESCOLA_A2], $this->ids['year'], 'missing_class')->sole()->enrollment_id);
+            $this->assertSame('conflict', $service->assessment($rows[$this->ids['other']]));
+
+            $db->table('student_enrollments')->where('id', $this->ids['origin'])->update(['status' => 'transferred', 'ended_at' => '2027-03-01']);
+            $this->assertTrue($service->links(null)->where('e.id', $this->ids['origin'])->first()->regular_overlap);
+            $db->table('enrollment_transfer_links')->insert(['source_enrollment_id' => $this->ids['origin'], 'destination_enrollment_id' => $this->ids['other'], 'transfer_date' => '2027-03-01']);
+            $this->assertFalse($service->links(null)->where('e.id', $this->ids['origin'])->first()->regular_overlap);
+            $destination = $service->links(null)->where('e.id', $this->ids['other'])->first();
+            $this->assertFalse($destination->regular_overlap);
+            $this->assertTrue($destination->missing_class);
+            $this->assertSame('review', $service->assessment($destination));
         });
     }
 

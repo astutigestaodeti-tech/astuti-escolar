@@ -50,7 +50,7 @@
                 </div>
                 <div class="formulario-acoes"><button class="botao" type="submit">Filtrar</button></div>
             </form>
-            <p class="texto-ajuda">Somente a escolarização regular explicitamente identificada é exclusiva. Modalidades não classificadas exigem conferência; datas ausentes não comprovam sobreposição. A fronteira de transferência com elo válido não é conflito.</p>
+            <p class="texto-ajuda">Todo vínculo é considerado escolarização regular, inclusive sem turma. Não há classificação complementar explícita no catálogo atual. Datas ausentes não comprovam sobreposição; a fronteira de transferência com elo válido não é conflito.</p>
             <p role="status">{{ $rows->total() }} vínculo(s) para conferência.</p>
         </div>
         @if ($rows->isEmpty())
@@ -69,7 +69,7 @@
                                 <td>
                                     <ul class="pendencias-itens">
                                         @foreach ($issues as $key => $label)
-                                            @if ($key === 'unclassified' ? $row->classification === 'unclassified' : $row->{$key})
+                                            @if ($row->{$key})
                                                 <li>{{ $label }}</li>
                                             @endif
                                         @endforeach
