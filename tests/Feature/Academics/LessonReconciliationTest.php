@@ -18,7 +18,6 @@ use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\WeeklyLessonSchedule;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\TwoMunicipalityTestCase;
@@ -231,6 +230,10 @@ class LessonReconciliationTest extends TwoMunicipalityTestCase
             $this->assertNull($second['totals']['planned']);
             $this->assertSame(2, $second['totals']['replacement']);
             $this->assertSame(1, $second['excluded']);
+            $this->assertEquals(160, $first['annual']['matrix_hours']);
+            $this->assertEquals(1120, $second['annual']['matrix_hours']);
+            $this->assertNull($second['annual']['planned_minutes']);
+            $this->assertNull($second['annual']['difference']);
         });
     }
 

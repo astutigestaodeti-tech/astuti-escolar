@@ -97,6 +97,9 @@
                         <div><dt>Horas-relógio previstas</dt><dd>{{ $hours($totals['planned_minutes']) }}</dd></div>
                         <div><dt>Horas-relógio dadas confirmadas</dt><dd>{{ $hours($totals['given_minutes']) }}</dd></div>
                     </dl>
+                    @if (! $class && $data['annual'] !== null)
+                        <p>Soma anual das turmas: previsão {{ $hours($data['annual']['planned_minutes']) }} h; carga das matrizes {{ $data['annual']['matrix_hours'] === null ? 'Desconhecida' : number_format($data['annual']['matrix_hours'], 2, ',', '.').' h' }}; diferença {{ $data['annual']['difference'] === null ? 'Não calculada' : number_format($data['annual']['difference'], 2, ',', '.').' h' }}. Nenhuma carga oficial é alterada.</p>
+                    @endif
                     <p>Motivos das não dadas confirmadas: @foreach ($reasons as $code => $label){{ $label }}: {{ $totals['reasons'][$code] }}@unless ($loop->last); @endunless @endforeach.</p>
                     <p class="texto-ajuda">Reposições e extras já integram as dadas; compensações na origem não aumentam as dadas. Quantidades a conferir não entram nas confirmadas. Pendências de confirmação são a parte da previsão não coberta pelo registro. Sem grade, não há como classificar {{ $totals['unclassified_given'] }} aula(s) dada(s) como regular ou extra; {{ $totals['unknown_confirmation_days'] }} data(s) sem previsão conhecida nem confirmação. Horas-relógio somam minutos pela duração vigente na data; desconhecido não significa zero.</p>
                 @endif
@@ -112,7 +115,7 @@
                         @endif
                         <table class="apuracao-tabela">
                             <caption class="sr-only">Apuração por data da turma {{ $report['class_name'] }}</caption>
-                            <thead><tr><th scope="col">Data</th>@if ($report['unit'] === 'lesson')<th scope="col">Prev.</th><th scope="col">Dadas</th><th scope="col">Não dadas</th><th scope="col">Repos./extra</th><th scope="col">Horas dadas</th><th scope="col">Situação e detalhes</th>@else<th scope="col">Situação</th>@endif</tr></thead>
+                            <thead><tr><th scope="col">Data</th>@if ($report['unit'] === 'lesson')<th scope="col">Prev.</th><th scope="col">Dadas</th><th scope="col">Não dadas</th><th scope="col">Repos./extra</th><th scope="col">Horas prev. / dadas</th><th scope="col">Situação e detalhes</th>@else<th scope="col">Situação</th>@endif</tr></thead>
                             <tbody>
                             @forelse ($report['rows'] as $row)
                                 <tr data-apuracao-date="{{ $row['date'] }}">
@@ -120,11 +123,11 @@
                                     @if ($report['unit'] === 'lesson')
                                         <td>{{ $number($row['planned']) }}</td><td>{{ $row['given'] }}</td>
                                         <td>{{ $row['not_given'] }} @if ($row['reason'])<small>{{ $reasons[$row['reason']] }}</small>@endif</td>
-                                        <td>{{ $row['replacement'] }} / {{ $number($row['extra']) }}</td><td>{{ $hours($row['given_minutes']) }}</td>
+                                        <td>{{ $row['replacement'] }} / {{ $number($row['extra']) }}</td><td>{{ $hours($row['planned_minutes']) }}<small>{{ $hours($row['given_minutes']) }}</small></td>
                                         <td>{{ $row['state'] }}
                                             @if ($row['pending_confirmation'] !== 0)<small>Pendente: {{ $number($row['pending_confirmation']) }}</small>@endif
                                             @if ($row['pending_today'] !== 0)<small>Hoje: {{ $number($row['pending_today']) }}</small>@endif
-                                            @if ($row['pending_review'])<small>A conferir: {{ $row['pending_review_given'] }} dadas, {{ $row['pending_review_not_given'] }} não dadas.</small>@endif
+                                            @if ($row['pending_review'])<small>A conferir: {{ $row['pending_review_given'] }} dadas, {{ $row['pending_review_not_given'] }} não dadas.@if ($row['pending_review_reason']) {{ $reasons[$row['pending_review_reason']] }}.@endif</small>@endif
                                             @if ($row['replacement_date'])<small>Origem: {{ \Illuminate\Support\Carbon::parse($row['replacement_date'])->format('d/m/Y') }}</small>@endif
                                             @if ($row['compensated_on'])<small>Compensadas {{ $row['compensated'] }} em {{ \Illuminate\Support\Carbon::parse($row['compensated_on'])->format('d/m/Y') }}.</small>@endif
                                         </td>

@@ -77,14 +77,7 @@ class LessonReconciliationController extends Controller
                 $component = array_key_first($options);
             }
             abort_if($component === null && ! $daily && $class !== null, 403);
-            $reports = [];
-            foreach ($sources as $source) {
-                if ($component === null ? $source['options'] === [] : isset($source['options'][$component])) {
-                    $reports[] = $service->reconcile($source, $period, $component, $cutoff);
-                }
-            }
-            $data = ['classes' => $reports, 'totals' => $service->totals(collect($reports)->pluck('totals'), $component !== null),
-                'unit' => $component === null ? 'day' : 'lesson', 'excluded' => count($sources) - count($reports)];
+            $data = $service->selection($sources, $period, $component, $cutoff);
         }
         $params = ['municipio' => $municipality->slug, 'escola' => $school->id];
         if ($class !== null) {

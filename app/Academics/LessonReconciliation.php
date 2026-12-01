@@ -32,16 +32,35 @@ final class LessonReconciliation
     {
         $classes = SchoolClass::query()->where('school_id', $school->id)->where('school_year_id', $period->school_year_id)
             ->where('status', 'active')->with('schoolYear')->orderBy('name')->get();
-        $sources = $this->sources($classes, $period, $cutoff);
+        return $this->selection($this->sources($classes, $period, $cutoff), $period, $component, $cutoff);
+    }
+
+    /** Soma as mesmas turmas e linhas que serão exibidas, sem outra consulta. */
+    public function selection(array $sources, AcademicPeriod $period, ?string $component, Carbon $cutoff): array
+    {
         $reports = [];
         foreach ($sources as $source) {
-            if (in_array($component, array_keys($source['options']), true) || ($component === null && $source['options'] === [])) {
+            if ($component === null ? $source['options'] === [] : isset($source['options'][$component])) {
                 $reports[] = $this->reconcile($source, $period, $component, $cutoff);
             }
         }
+        $collection = collect($reports);
+        $annual = null;
+        if ($component !== null && $collection->isNotEmpty()) {
+            $annualMinutes = $collection->contains(fn (array $report): bool => $report['annual_minutes'] === null)
+                ? null : $collection->sum('annual_minutes');
+            $matrixHours = $collection->contains(fn (array $report): bool => $report['matrix_hours'] === null)
+                ? null : $collection->sum('matrix_hours');
+            $annual = [
+                'planned_minutes' => $annualMinutes, 'matrix_hours' => $matrixHours,
+                'difference' => $annualMinutes === null || $matrixHours === null ? null : $annualMinutes / 60 - $matrixHours,
+            ];
+        }
 
-        return ['classes' => $reports, 'totals' => $this->totals(collect($reports)->pluck('totals'), $component !== null),
-            'excluded' => count($sources) - count($reports), 'unit' => $component === null ? 'day' : 'lesson'];
+        return [
+            'classes' => $reports, 'totals' => $this->totals($collection->pluck('totals'), $component !== null),
+            'excluded' => count($sources) - count($reports), 'unit' => $component === null ? 'day' : 'lesson', 'annual' => $annual,
+        ];
     }
 
     /** Carrega o ano em lote: inclui a data efetiva de reposições posteriores ao período. */
@@ -159,6 +178,7 @@ final class LessonReconciliation
                 'future_planned' => $future ? $planned : 0,
                 'pending_review_given' => $review ? $given : 0,
                 'pending_review_not_given' => $review ? $notGiven : 0,
+                'pending_review_reason' => $review && $notGiven > 0 ? $row->not_given_reason : null,
                 'pending_review' => $review ? 1 : 0,
                 'unknown_confirmation_days' => ! $future && $planned === null && $row === null ? 1 : 0,
                 'state' => $future ? 'Previsto' : ($review ? 'A conferir' : ($row === null ? ($planned === 0 && ! $hasLegacy ? 'Sem previsão' : 'Não confirmado') : ($unconfirmed > 0 ? 'Confirmação parcial' : 'Confirmado'))),
