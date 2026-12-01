@@ -155,6 +155,20 @@ class LessonConfirmationTest extends TwoMunicipalityTestCase
             $this->assertNull($lesson->operation_id);
             $this->assertSame($teacher->id, $row->recorded_by);
             $this->assertSame($this->ids['teachers']['titular']['staff'], $row->taught_by);
+            foreach ([
+                ['replacement_count' => 1],
+                ['reviewed_by' => $this->auditFixtureUser->id, 'reviewed_at' => now()],
+            ] as $mutation) {
+                try {
+                    LessonConfirmation::query()->create([
+                        ...$row->getAttributes(), ...$mutation, 'id' => Str::uuid()->toString(),
+                        'version' => 2, 'operation_id' => Str::uuid()->toString(),
+                    ]);
+                    $this->fail('Revisão inconsistente aceita pelo banco.');
+                } catch (QueryException $exception) {
+                    $this->assertSame('23514', $exception->getCode());
+                }
+            }
             $audit = AuditLog::query()->where('action', 'lesson_confirmation.created')->sole();
             $this->assertStringNotContainsString('Conteúdo fictício', json_encode($audit->after));
             $this->assertStringNotContainsString('request_sha256', json_encode($audit->after));
@@ -248,6 +262,30 @@ class LessonConfirmationTest extends TwoMunicipalityTestCase
             'motivo' => 'Registro fictício de aula extra.',
         ]))->assertRedirect()->assertSessionHasNoErrors();
         $this->tenant(fn () => $this->assertSame('pending', LessonConfirmation::query()->whereDate('lesson_date', $extraDate)->sole()->review_state));
+    }
+
+    public function test_a08_atribuicao_por_id_e_configurada_sem_inferir_do_texto_legado(): void
+    {
+        $this->login('school_director');
+        $url = $this->url('/professores');
+        $payload = [
+            'staff_member_id' => $this->ids['teachers']['legado']['staff'],
+            'subject' => 'Disciplina textual fictícia', 'starts_on' => $this->ids['today'],
+            'curricular_component_id' => $this->ids['component'],
+        ];
+        $this->get($this->url(''))->assertOk()->assertSee('Componente curricular (opcional)')->assertSee('texto legado');
+        $this->post($url, [...$payload, 'curricular_component_id' => Str::uuid()->toString()])->assertSessionHasErrors('curricular_component_id');
+        $this->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function (): void {
+            $assignments = ClassTeacherAssignment::query()->where('staff_member_id', $this->ids['teachers']['legado']['staff'])->get();
+            $this->assertCount(2, $assignments);
+            $this->assertSame('Matemática', $assignments->firstWhere('curricular_component_id', null)->subject);
+            $explicit = $assignments->firstWhere('curricular_component_id', $this->ids['component']);
+            $this->assertSame('Disciplina textual fictícia', $explicit->subject);
+        });
+        $this->login('teacher', 'legado');
+        $this->post($this->url('/conteudo-da-aula'), $this->payload())->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($this->url('/conteudo-da-aula'), $this->payload(['componente' => $this->ids['other_component']]))->assertForbidden();
     }
 
     public function test_a10_concorrencia_postgresql_e_replay_de_revisao_anterior(): void

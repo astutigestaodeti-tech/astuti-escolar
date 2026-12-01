@@ -45,7 +45,7 @@ CREATE TABLE lesson_confirmations (
         OR (not_given_count > 0 AND not_given_reason IS NOT NULL
             AND not_given_reason IN ('teacher_absence', 'school_activity', 'external_event', 'other'))),
     CHECK ((replacement_date IS NULL AND replacement_count = 0)
-        OR (replacement_date < lesson_date AND replacement_count BETWEEN 1 AND given_count)),
+        OR (replacement_date IS NOT NULL AND replacement_date < lesson_date AND replacement_count BETWEEN 1 AND given_count)),
     CHECK ((given_count = 0 AND teacher_assignment_id IS NULL AND taught_by IS NULL)
         OR (given_count > 0 AND teacher_assignment_id IS NOT NULL AND taught_by IS NOT NULL AND lesson_record_id IS NOT NULL)),
     CHECK ((reviewed_by IS NULL AND reviewed_at IS NULL)
@@ -66,7 +66,8 @@ DECLARE
     year_end date;
     year_closed timestamptz;
     period_closed boolean;
-    previous_version integer;
+    previous_row lesson_confirmations%ROWTYPE;
+    same_facts boolean;
     origin_count integer;
 BEGIN
     -- Mesma ordem de locks do diário. Serializa revisões e reposições da turma.
@@ -95,11 +96,34 @@ BEGIN
     IF NOT period_closed AND NEW.closed_period_correction_by IS NOT NULL THEN
         RAISE EXCEPTION 'Correção de período fechado não se aplica.' USING ERRCODE = '23514';
     END IF;
-    SELECT COALESCE(max(version), 0) INTO previous_version FROM lesson_confirmations
+    SELECT * INTO previous_row FROM lesson_confirmations
         WHERE school_class_id = NEW.school_class_id AND lesson_date = NEW.lesson_date
-            AND curricular_component_id = NEW.curricular_component_id;
-    IF NEW.version <> previous_version + 1 THEN
+            AND curricular_component_id = NEW.curricular_component_id
+        ORDER BY version DESC LIMIT 1;
+    IF NEW.version <> COALESCE(previous_row.version, 0) + 1 THEN
         RAISE EXCEPTION 'Versão de confirmação desatualizada.' USING ERRCODE = '23514';
+    END IF;
+    same_facts := previous_row.version IS NOT NULL AND
+        ROW(NEW.given_count, NEW.not_given_count, NEW.not_given_reason, NEW.replacement_date,
+            NEW.replacement_count, NEW.teacher_assignment_id, NEW.taught_by)
+        IS NOT DISTINCT FROM
+        ROW(previous_row.given_count, previous_row.not_given_count, previous_row.not_given_reason,
+            previous_row.replacement_date, previous_row.replacement_count, previous_row.teacher_assignment_id,
+            previous_row.taught_by);
+    -- Não se pode criar uma conferência já aprovada nem reaproveitar a
+    -- aprovação anterior para quantidades ou docentes diferentes.
+    IF NEW.reviewed_by IS NOT NULL AND (
+        NOT same_facts OR NOT (
+            (previous_row.review_state = 'pending' AND NEW.reviewed_by = NEW.recorded_by)
+            OR (previous_row.review_state = 'confirmed'
+                AND previous_row.reviewed_by IS NOT NULL
+                AND NEW.reviewed_by = previous_row.reviewed_by AND NEW.reviewed_at = previous_row.reviewed_at)
+        )
+    ) THEN
+        RAISE EXCEPTION 'Conferência deve aprovar revisão pendente ou preservar aprovação anterior.' USING ERRCODE = '23514';
+    END IF;
+    IF same_facts AND previous_row.review_state = 'pending' AND NEW.review_state = 'confirmed' AND NEW.reviewed_by IS NULL THEN
+        RAISE EXCEPTION 'Revisão pendente exige conferência.' USING ERRCODE = '23514';
     END IF;
     IF NEW.lesson_record_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM lesson_records WHERE id = NEW.lesson_record_id
@@ -108,14 +132,16 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Conteúdo não corresponde à confirmação.' USING ERRCODE = '23514';
     END IF;
-    IF NEW.given_count > 0 AND NOT EXISTS (
-        SELECT 1 FROM class_teacher_assignments AS a JOIN staff_members AS s ON s.id = a.staff_member_id
-        WHERE a.id = NEW.teacher_assignment_id AND a.school_class_id = NEW.school_class_id
-            AND a.curricular_component_id = NEW.curricular_component_id AND a.staff_member_id = NEW.taught_by
-            AND s.school_id = class_school AND s.role = 'teacher'
-            AND a.starts_on <= NEW.lesson_date AND (a.ends_on IS NULL OR a.ends_on >= NEW.lesson_date)
-    ) THEN
-        RAISE EXCEPTION 'Docente sem atribuição do componente na data.' USING ERRCODE = '23514';
+    IF NEW.given_count > 0 THEN
+        PERFORM 1 FROM class_teacher_assignments AS a JOIN staff_members AS s ON s.id = a.staff_member_id
+            WHERE a.id = NEW.teacher_assignment_id AND a.school_class_id = NEW.school_class_id
+                AND a.curricular_component_id = NEW.curricular_component_id AND a.staff_member_id = NEW.taught_by
+                AND s.school_id = class_school AND s.role = 'teacher'
+                AND a.starts_on <= NEW.lesson_date AND (a.ends_on IS NULL OR a.ends_on >= NEW.lesson_date)
+            FOR SHARE OF a, s;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Docente sem atribuição do componente na data.' USING ERRCODE = '23514';
+        END IF;
     END IF;
     IF NEW.replacement_date IS NOT NULL THEN
         SELECT not_given_count INTO origin_count FROM lesson_confirmations
