@@ -91,13 +91,14 @@
         </section>
         <section class="folha">
             <div class="folha-cabecalho"><h2>Frequência registrada por vínculo</h2></div>
+            <div class="folha-corpo"><p class="texto-ajuda">O percurso anual considera apenas vínculos comprovados e marcas efetivas até hoje. Origem externa ou fronteira incerta exige conferência; os totais mensais acima não incluem contribuições de outras escolas.</p></div>
             <div class="rolagem"><table class="tabela">
-                <thead><tr><th scope="col">Aluno</th><th scope="col">Cobertura</th><th scope="col">P / F / J</th><th scope="col">Frequência registrada</th><th scope="col">Referência da etapa</th></tr></thead>
+                <thead><tr><th scope="col">Aluno</th><th scope="col">Cobertura</th><th scope="col">P / F / J</th><th scope="col">Frequência registrada</th><th scope="col">Referência da etapa</th><th scope="col">Percurso anual registrado</th></tr></thead>
                 <tbody>
                     @forelse ($detail['links'] as $link)
-                        <tr><td>{{ $link['name'] }}</td><td>{{ $link['window_uncertain'] ? 'Janela a conferir' : $link['registered'].'/'.$link['expected'] }}</td><td>{{ $link['present'] }} / {{ $link['absent'] }} / {{ $link['justified'] }}</td><td>{{ $percentage($link['frequency']) }}</td><td>{{ $percentage($link['minimum']) }} @if ($link['below_minimum'] === true) (abaixo da referência) @endif @if ($link['no_retention']) (sem retenção) @endif</td></tr>
+                        <tr><td>{{ $link['name'] }}</td><td>{{ $link['window_uncertain'] ? 'Janela a conferir' : $link['registered'].'/'.$link['expected'] }}</td><td>{{ $link['present'] }} / {{ $link['absent'] }} / {{ $link['justified'] }}</td><td>{{ $percentage($link['frequency']) }}</td><td>{{ $percentage($link['minimum']) }} @if ($link['below_minimum'] === true) (abaixo da referência) @endif @if ($link['no_retention']) (sem retenção) @endif</td><td>@if ($link['annual_path']['state'] === 'complete') {{ $percentage($link['annual_path']['percentage']) }} ({{ $link['annual_path']['present'] }}/{{ $link['annual_path']['marks'] }}) @if ($link['annual_path']['origin_marks'] > 0)<br><span class="texto-suave">Origem: {{ $link['annual_path']['origin_present'] }}/{{ $link['annual_path']['origin_marks'] }}</span>@endif @else Não informado (percurso a conferir) @endif</td></tr>
                     @empty
-                        <tr><td colspan="5">Nenhum vínculo no intervalo.</td></tr>
+                        <tr><td colspan="6">Nenhum vínculo no intervalo.</td></tr>
                     @endforelse
                 </tbody>
             </table></div>

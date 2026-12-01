@@ -19,6 +19,7 @@ use App\Models\Tenant\StudentEnrollment;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\TwoMunicipalityTestCase;
 
@@ -246,6 +247,78 @@ class DailyAttendanceReconciliationTest extends TwoMunicipalityTestCase
         $this->actingAs($user)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at($secret, now()->getTimestamp())])->assertRedirect();
 
         return $assignment;
+    }
+
+    public function test_f17_f18_percurso_anual_provado_sem_expor_origem_e_sem_rateio(): void
+    {
+        $this->travelTo(Carbon::parse('2027-04-30 10:00:00'));
+        [$origin, $destination, $student] = $this->tenant(function (): array {
+            $source = $this->entry('other', 'Aluno fictício transferido', '2027-04-05');
+            $source->update(['status' => 'transferred', 'ended_at' => '2027-04-12']);
+            $destination = StudentEnrollment::query()->create([
+                'id' => Str::uuid()->toString(), 'student_id' => $source->student_id, 'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $this->ids['year'], 'school_class_id' => $this->ids['classes']['main'],
+                'status' => 'active', 'started_at' => '2027-04-12',
+            ]);
+            DB::connection('tenant')->table('enrollment_transfer_links')->insert([
+                'source_enrollment_id' => $source->id, 'destination_enrollment_id' => $destination->id, 'transfer_date' => '2027-04-12',
+            ]);
+            for ($day = 5; $day <= 24; $day++) {
+                $class = $day <= 12 ? 'other' : 'main';
+                $session = AttendanceSession::query()->firstOrCreate([
+                    'school_class_id' => $this->ids['classes'][$class], 'attendance_date' => sprintf('2027-04-%02d', $day),
+                ], ['id' => Str::uuid()->toString(), 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id]);
+                AttendanceMark::query()->create([
+                    'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id, 'student_id' => $source->student_id,
+                    'status' => in_array($day, [6, 8, 18], true) ? 'absent' : 'present',
+                ]);
+            }
+
+            return [$source->id, $destination->id, $source->student_id];
+        });
+        $this->login('school_director');
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->ids['classes']['main'].'/conferencia-chamadas?mes=2027-04';
+        $response = $this->get($url)->assertOk()->assertSee('85,0% (17/20)')->assertSee('Origem: 6/8')
+            ->assertDontSee('Aluno reservado da outra escola')->assertDontSee('Turma fictícia other');
+        $path = $response->viewData('detail')['links'][$destination]['annual_path'];
+        $this->assertEquals(['state' => 'complete', 'present' => 17, 'marks' => 20, 'origin_present' => 6, 'origin_marks' => 8, 'percentage' => 85], $path);
+        $this->assertStringNotContainsString($origin, json_encode($path));
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/turmas/'.$this->ids['classes']['other'].'/conferencia-chamadas')->assertForbidden();
+        $this->tenant(function () use ($student): void {
+            $session = AttendanceSession::query()->where('school_class_id', $this->ids['classes']['main'])->whereDate('attendance_date', '2027-04-12')->sole();
+            AttendanceMark::query()->create([
+                'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id, 'student_id' => $student, 'status' => 'present',
+            ]);
+        });
+        $pending = $this->get($url)->assertOk()->assertDontSee('85,0% (17/20)')->viewData('detail')['links'][$destination]['annual_path'];
+        $this->assertSame('pending', $pending['state']);
+        $this->assertNull($pending['percentage']);
+        $this->assertNull($pending['origin_marks']);
+
+        // Uma entrada tardia sem origem comprovada e uma troca de turma
+        // sem trilha não recebem frequência anual por presunção.
+        $ids = $this->tenant(function (): array {
+            $external = $this->entry('main', 'Entrada externa fictícia', '2027-04-14');
+            $changed = $this->entry('eja', 'Troca sem trilha fictícia', '2027-04-05');
+            $session = AttendanceSession::query()->where('school_class_id', $this->ids['classes']['eja'])->whereDate('attendance_date', '2027-04-05')->sole();
+            AttendanceMark::query()->create([
+                'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id, 'student_id' => $changed->student_id, 'status' => 'present',
+            ]);
+            $changed->update(['school_class_id' => $this->ids['classes']['main']]);
+            $session = AttendanceSession::query()->where('school_class_id', $this->ids['classes']['main'])->whereDate('attendance_date', '2027-04-14')->sole();
+            foreach ([$external, $changed] as $entry) {
+                AttendanceMark::query()->create([
+                    'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id, 'student_id' => $entry->student_id, 'status' => 'present',
+                ]);
+            }
+
+            return [$external->id, $changed->id];
+        });
+        $links = $this->get($url)->assertOk()->viewData('detail')['links'];
+        foreach ($ids as $id) {
+            $this->assertSame('pending', $links[$id]['annual_path']['state']);
+            $this->assertNull($links[$id]['annual_path']['percentage']);
+        }
     }
 
     public function test_f08_get_direto_escopo_nominal_e_agregado_privado(): void

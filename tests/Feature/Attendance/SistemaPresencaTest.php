@@ -15,6 +15,7 @@ use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\TwoMunicipalityTestCase;
 
@@ -195,6 +196,106 @@ class SistemaPresencaTest extends TwoMunicipalityTestCase
 
         $this->assertSame(0, $this->tenant(fn () => PresenceRegistration::query()->count()));
         $this->assertSame(0, $this->tenant(fn () => AuditLog::query()->where('action', 'like', 'presence_registration.%')->count()));
+    }
+
+    public function test_f20_escola_isolada_concilia_rede_janela_fronteira_e_zero_real(): void
+    {
+        $this->tenant(function (): void {
+            $origin = StudentEnrollment::query()->where('student_id', $this->ids['ana'])->sole();
+            $origin->update(['status' => 'transferred', 'ended_at' => '2026-03-02']);
+            $class = SchoolClass::query()->create([
+                'id' => Str::uuid()->toString(), 'school_id' => self::ESCOLA_A2, 'school_year_id' => $this->ids['year'],
+                'name' => 'Turma destino fictícia', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
+            ]);
+            $destination = StudentEnrollment::query()->create([
+                'id' => Str::uuid()->toString(), 'student_id' => $origin->student_id, 'school_id' => self::ESCOLA_A2,
+                'school_year_id' => $this->ids['year'], 'school_class_id' => $class->id, 'status' => 'active', 'started_at' => '2026-03-02',
+            ]);
+            DB::connection('tenant')->table('enrollment_transfer_links')->insert([
+                'source_enrollment_id' => $origin->id, 'destination_enrollment_id' => $destination->id, 'transfer_date' => '2026-03-02',
+            ]);
+            foreach (['2026-02-10', '2026-03-03', '2026-03-04', '2026-04-07'] as $day) {
+                $session = AttendanceSession::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $class->id, 'attendance_date' => $day,
+                    'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id,
+                ]);
+                AttendanceMark::query()->create([
+                    'id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id, 'student_id' => $origin->student_id, 'status' => 'absent',
+                ]);
+            }
+            $year = SchoolYear::query()->findOrFail($this->ids['year']);
+            $service = app(SistemaPresenca::class);
+            $network = $service->para([self::ESCOLA_A1, self::ESCOLA_A2], $year, 1);
+            $onlyA = $service->para([self::ESCOLA_A1], $year, 1);
+            $onlyB = $service->para([self::ESCOLA_A2], $year, 1);
+            $this->assertSame($onlyA->get(self::ESCOLA_A1), $network->get(self::ESCOLA_A1));
+            $this->assertSame($onlyB->get(self::ESCOLA_A2), $network->get(self::ESCOLA_A2));
+            $a = collect($onlyA->get(self::ESCOLA_A1))->firstWhere('aluno', $origin->student_id);
+            $b = collect($onlyB->get(self::ESCOLA_A2))->firstWhere('aluno', $origin->student_id);
+            $this->assertSame(75, $a['meses'][2]['percentual']);
+            $this->assertSame(1, $a['meses'][3]['aulas']);
+            $this->assertSame(100, $a['meses'][3]['percentual']);
+            $this->assertNull($b['meses'][2]['percentual']);
+            $this->assertSame(0, $b['meses'][3]['percentual']);
+            $this->assertSame(2, $b['meses'][3]['aulas']);
+            $future = collect($service->para([self::ESCOLA_A2], $year, 2)->get(self::ESCOLA_A2))->firstWhere('aluno', $origin->student_id);
+            $this->assertNull($future['meses'][4]['percentual']);
+            $this->assertNull($future['meses'][5]['percentual']);
+
+            $boundary = AttendanceSession::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $class->id, 'attendance_date' => '2026-03-02',
+                'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id,
+            ]);
+            AttendanceMark::query()->create([
+                'id' => Str::uuid()->toString(), 'attendance_session_id' => $boundary->id, 'student_id' => $origin->student_id, 'status' => 'present',
+            ]);
+            $network = $service->para([self::ESCOLA_A1, self::ESCOLA_A2], $year, 1);
+            foreach ([self::ESCOLA_A1, self::ESCOLA_A2] as $school) {
+                $only = $service->para([$school], $year, 1)->get($school);
+                $this->assertSame($only, $network->get($school));
+                $row = collect($only)->firstWhere('aluno', $origin->student_id);
+                $this->assertTrue($row['meses'][3]['pendente']);
+                $this->assertNull($row['meses'][3]['percentual']);
+            }
+        });
+        $this->login('municipal_manager');
+        $this->get('/m/municipio-a/sistema-presenca?periodo=1')->assertOk()
+            ->assertSee('2 aluno(s) distinto(s) na rede.')->assertDontSee('Ana Fictícia Souza');
+        $this->login('school_secretary', [self::ESCOLA_A2]);
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/sistema-presenca?periodo=1')->assertOk()
+            ->assertSee('A conferir')->assertDontSee('Pedro Fictício Lima');
+    }
+
+    public function test_f21_marcacao_idempotente_revisa_fonte_corrigida_sem_recibo_federal(): void
+    {
+        $this->login('school_secretary', [self::ESCOLA_A1]);
+        $payload = ['aluno' => $this->ids['ana'], 'ano_letivo' => $this->ids['year'], 'periodo' => 1, 'lancado' => '1'];
+        $this->post($this->url(), $payload)->assertRedirect();
+        $before = $this->tenant(fn () => PresenceRegistration::query()->sole()->toArray());
+        $this->post($this->url(), $payload)->assertRedirect();
+        $this->assertSame($before, $this->tenant(fn () => PresenceRegistration::query()->sole()->toArray()));
+        $this->travel(1)->minutes();
+        $this->tenant(function (): void {
+            $mark = AttendanceMark::query()->where('student_id', $this->ids['ana'])->where('status', 'absent')->firstOrFail();
+            $mark->update(['status' => 'present']);
+            $mark->session->update(['version' => 2, 'last_corrected_at' => now()]);
+        });
+        $this->get($this->url().'?periodo=1')->assertOk()
+            ->assertSee('Revisar lançamento')->assertSee('Confirmar revisão')->assertSee('não é recibo do MEC');
+        $this->post($this->url(), $payload)->assertRedirect();
+        $this->get($this->url().'?periodo=1')->assertOk()->assertDontSee('Confirmar revisão')->assertSee('Lançado em');
+        $this->post($this->url(), $payload)->assertRedirect();
+        $this->tenant(function () use ($before): void {
+            $record = PresenceRegistration::query()->sole();
+            $this->assertSame($before['id'], $record->id);
+            $this->assertSame(auth()->id(), $record->registered_by);
+            $this->assertSame(self::ESCOLA_A1, $record->school_id);
+            $this->assertSame($this->ids['year'], $record->school_year_id);
+            $logs = AuditLog::query()->where('action', 'like', 'presence_registration.%')->orderBy('occurred_at')->get();
+            $this->assertSame(['presence_registration.marked', 'presence_registration.remarked'], $logs->pluck('action')->all());
+            $this->assertNotSame($logs[0]->after['source_hash'], $logs[1]->after['source_hash']);
+            $this->assertStringNotContainsString('Ana Fictícia', $logs->toJson());
+        });
     }
 
     public function test_gestao_ve_resumo_da_rede_e_professor_nao_acessa(): void
