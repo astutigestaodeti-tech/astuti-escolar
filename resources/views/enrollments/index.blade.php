@@ -20,6 +20,10 @@
         <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }}</span>
     </div>
 
+    @can('viewEnrollmentDiagnostics', [$school, $municipality])
+        <div class="nota"><x-icon name="info" /><div><a href="{{ route('school.enrollments.diagnostics', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Diagnóstico de matrículas</a>. Confira vínculos com inconsistências, sem alterar dados.</div></div>
+    @endcan
+
     @if (session('status'))
         <div class="status-sucesso" role="status"><x-icon name="info" :size="18" /> {{ session('status') }}</div>
     @endif

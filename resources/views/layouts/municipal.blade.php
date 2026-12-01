@@ -74,7 +74,8 @@
         'equity.vaar.school' => route('schools.show', $parametrosEscola),
         'equity.vaar.condition', 'equity.vaar.evidence' => route('equity.vaar.index', $parametrosMunicipio),
         'academic.components.index', 'academic.periods.index' => route('schools.index', $parametrosMunicipio),
-        'schools.show' => route('schools.index', $parametrosMunicipio),
+        'schools.show', 'enrollments.diagnostics.network' => route('schools.index', $parametrosMunicipio),
+        'school.enrollments.diagnostics' => route('school.enrollments.index', $parametrosEscola),
         'school.staff.index', 'school.staff.create', 'school.staff.store', 'school.staff.edit', 'school.staff.update', 'school.staff.remove.form', 'school.staff.destroy',
         'school.classes.index', 'school.students.index', 'school.enrollments.index', 'school.absences.index', 'school.pendencies.index', 'school.transport.routes.index' => route('schools.show', $parametrosEscola),
         'school.classes.show', 'school.classes.create', 'school.classes.store', 'school.classes.edit', 'school.classes.update'

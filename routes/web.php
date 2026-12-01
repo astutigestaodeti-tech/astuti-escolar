@@ -25,6 +25,7 @@ use App\Http\Controllers\DiaryHomeController;
 use App\Http\Controllers\EducacensoReturnController;
 use App\Http\Controllers\EducacensoSchoolController;
 use App\Http\Controllers\EnrollmentDeclarationController;
+use App\Http\Controllers\EnrollmentDiagnosticsController;
 use App\Http\Controllers\EnrollmentMovementController;
 use App\Http\Controllers\EnrollmentRenewalController;
 use App\Http\Controllers\EquityVaarController;
@@ -454,6 +455,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/censo/transporte', [TransportCensusController::class, 'edit'])->whereUuid('escola')->name('school.census.transport.edit');
     Route::put('/escolas/{escola}/censo/transporte', [TransportCensusController::class, 'update'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.census.transport.update');
     Route::get('/escolas/{escola}/matriculas', [SchoolEnrollmentController::class, 'index'])->whereUuid('escola')->name('school.enrollments.index');
+    Route::get('/matriculas/diagnostico', [EnrollmentDiagnosticsController::class, 'network'])->middleware(RequireConfirmedTwoFactor::class)->name('enrollments.diagnostics.network');
+    Route::get('/escolas/{escola}/matriculas/diagnostico', [EnrollmentDiagnosticsController::class, 'school'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.enrollments.diagnostics');
     Route::get('/escolas/{escola}/importacoes/transporte', [ConfirmedTransportImportController::class, 'index'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.imports.transport.index');
     Route::post('/escolas/{escola}/importacoes/transporte/previa', [ConfirmedTransportImportController::class, 'preview'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:6,1'])->name('school.imports.transport.preview');
     Route::post('/escolas/{escola}/importacoes/transporte/confirmar', [ConfirmedTransportImportController::class, 'confirm'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.imports.transport.confirm');

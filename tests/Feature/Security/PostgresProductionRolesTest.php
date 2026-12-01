@@ -6,6 +6,7 @@ use App\Audit\AuditTrail;
 use App\Documents\VerificationCode;
 use App\Models\Platform\Municipality;
 use App\Models\User;
+use App\Students\EnrollmentEligibility;
 use App\Tenancy\TenantContext;
 use Illuminate\Cache\DatabaseStore;
 use Illuminate\Session\DatabaseSessionHandler;
@@ -435,6 +436,63 @@ class PostgresProductionRolesTest extends TestCase
             $context->leave();
             config()->set('database.connections.platform', $platformSettings);
             DB::purge('platform');
+        }
+    }
+
+    public function test_diagnostico_matriculas_usa_escopo_sql_com_conta_web_real(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige banco PostgreSQL 17 descartável e papel web do CI.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        if (! preg_match('/\A[a-z][a-z0-9_]*_test\z/D', $name)) {
+            throw new RuntimeException('Banco de testes deve terminar em _test.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => '127.0.0.1', 'port' => '5432',
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $year = (string) Str::uuid();
+            $db->table('school_years')->insertOrIgnore(['id' => $year, 'year' => 2098, 'start_date' => '2098-02-01', 'end_date' => '2098-12-17', 'status' => 'planned']);
+            $year = $db->table('school_years')->where('year', 2098)->value('id');
+            $student = (string) Str::uuid();
+            $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno Fictício Escopo SQL']);
+            $schools = $links = [];
+            for ($i = 0; $i < 2; $i++) {
+                $schools[] = $school = (string) Str::uuid();
+                $class = (string) Str::uuid();
+                $links[] = $link = (string) Str::uuid();
+                $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                $db->table('school_classes')->insert(['id' => $class, 'school_id' => $school, 'school_year_id' => $year,
+                    'name' => 'Turma fictícia', 'stage' => 'Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active']);
+                $db->table('student_enrollments')->insert(['id' => $link, 'student_id' => $student, 'school_id' => $school,
+                    'school_year_id' => $year, 'school_class_id' => $class, 'status' => 'active', 'started_at' => '2098-02-01']);
+            }
+            $service = app(EnrollmentEligibility::class);
+            $query = $service->diagnostics([$schools[0]], $year, 'regular_overlap');
+            $this->assertStringContainsString('"e"."school_id" in', $query->toSql());
+            $this->assertStringContainsString('"e"."school_year_id" =', $query->toSql());
+            $row = $query->sole();
+            $this->assertSame($links[0], $row->enrollment_id);
+            $this->assertTrue($row->regular_overlap);
+            $this->assertStringNotContainsString($links[1], json_encode($row));
+            $this->assertStringNotContainsString($schools[1], json_encode($row));
+            $this->assertSame(0, $service->diagnostics([], $year)->count());
+        } finally {
+            DB::purge('tenant');
+            config()->set('database.connections.tenant', $migration);
         }
     }
 

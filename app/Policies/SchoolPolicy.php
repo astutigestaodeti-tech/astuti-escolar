@@ -110,6 +110,11 @@ class SchoolPolicy
         return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);
     }
 
+    public function viewEnrollmentDiagnostics(User $user, School $school, Municipality $municipality): bool
+    {
+        return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);
+    }
+
     public function deleteEnrollment(User $user, School $school, Municipality $municipality): bool
     {
         return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);
