@@ -9,6 +9,9 @@ class StudentEnrollment extends TenantModel
 {
     use HasSchoolHistory;
 
+    /** Encerramento administrativo de óbito lançado indevidamente, nunca uma reativação. */
+    public const CORRECTED_DEATH = 'corrected_death';
+
     protected $keyType = 'string';
 
     public $incrementing = false;

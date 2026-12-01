@@ -22,6 +22,7 @@ class YearEndResults
         'abandoned' => 'Abandono',
         'completed' => 'Matrícula concluída',
         'deceased' => 'Falecimento',
+        'corrected_death' => 'Encerramento administrativo (óbito corrigido)',
     ];
 
     /**

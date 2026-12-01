@@ -51,7 +51,7 @@ final class DailyAttendanceReconciliation
         $policies = app(AssessmentCalculation::class)->policies($year->id);
         $enrollments = StudentEnrollment::query()->join('students as aluno', 'aluno.id', '=', 'student_enrollments.student_id')
             ->where('student_enrollments.school_year_id', $year->id)->whereIn('student_enrollments.school_class_id', $ids)
-            ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased'])
+            ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased', 'corrected_death'])
             ->whereNull('aluno.deleted_at')
             ->where(fn ($query) => $query->whereNull('student_enrollments.started_at')->orWhereDate('student_enrollments.started_at', '<=', $until))
             ->where(fn ($query) => $query->whereNull('student_enrollments.ended_at')->orWhereDate('student_enrollments.ended_at', '>=', $from))

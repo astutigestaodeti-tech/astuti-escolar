@@ -24,6 +24,10 @@
         <div class="nota"><x-icon name="info" /><div><a href="{{ route('school.enrollments.diagnostics', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Diagnóstico de matrículas</a>. Confira vínculos com inconsistências, sem alterar dados.</div></div>
     @endcan
 
+    @can('deleteEnrollment', [$school, $municipality])
+        <div class="nota"><x-icon name="escudo" /><div><a href="{{ route('school.enrollments.corrections.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Correções administrativas</a>. Para erro comprovado de arquivamento ou de lançamento de óbito, não para retorno após saída.</div></div>
+    @endcan
+
     @if (session('status'))
         <div class="status-sucesso" role="status"><x-icon name="info" :size="18" /> {{ session('status') }}</div>
     @endif
@@ -122,5 +126,5 @@
         @endif
     </section>
 
-    <div class="nota"><x-icon name="escudo" /><div><strong>Somente consulta, por enquanto</strong><p>Transferências internas e encerramentos auditados podem ser feitos na ficha do aluno por pessoas autorizadas. Outras alterações continuam indisponíveis. Utilize apenas dados fictícios.</p></div></div>
+    <div class="nota"><x-icon name="escudo" /><div><strong>Histórico escolar preservado</strong><p>Transferências internas e encerramentos auditados podem ser feitos na ficha do aluno por pessoas autorizadas. Para retorno real, use o ingresso de aluno já cadastrado e crie outro vínculo. Utilize apenas dados fictícios.</p></div></div>
 @endsection

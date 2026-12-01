@@ -98,7 +98,7 @@ final class SistemaPresenca
             ->when($studentId !== null, fn ($q) => $q->where('student_enrollments.student_id', $studentId))
             ->whereColumn('turma.school_id', 'student_enrollments.school_id')->whereColumn('turma.school_year_id', 'student_enrollments.school_year_id')
             ->whereNull('turma.deleted_at')
-            ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed'])
+            ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'corrected_death'])
             ->whereNull('aluno.deleted_at')
             ->where(fn ($q) => $q->whereNull('student_enrollments.started_at')->orWhereDate('student_enrollments.started_at', '<=', $fim->toDateString()))
             ->where(fn ($q) => $q->whereNull('student_enrollments.ended_at')->orWhereDate('student_enrollments.ended_at', '>=', $inicio->toDateString()))

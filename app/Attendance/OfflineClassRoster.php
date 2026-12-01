@@ -28,7 +28,7 @@ final class OfflineClassRoster
         return StudentEnrollment::query()->where('school_id', $class->school_id)
             ->where('school_year_id', $class->school_year_id)
             ->where('school_class_id', $class->id)
-            ->whereIn('status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased'])
+            ->whereIn('status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased', 'corrected_death'])
             ->where(fn (Builder $query) => $query->whereNull('started_at')->orWhereDate('started_at', '<=', $day))
             ->where(fn (Builder $query) => $query->whereNull('ended_at')->orWhereDate('ended_at', '>=', $day))
             ->whereHas('student', fn (Builder $query) => $query->whereNull('students.deleted_at'))
