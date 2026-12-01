@@ -75,6 +75,7 @@ use App\Http\Controllers\SupplementalAssessmentController;
 use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
 use App\Http\Controllers\WaitlistController;
+use App\Http\Controllers\WeeklyLessonScheduleController;
 use App\Http\Middleware\RequireConfirmedTwoFactor;
 use App\Http\Middleware\RequireLoginTwoFactor;
 use App\Http\Middleware\ResolveMunicipality;
@@ -369,6 +370,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     // Diário: escrita por docente atribuído ou direção/coordenação, com 2FA; consulta conforme o fluxo.
     Route::post('/escolas/{escola}/turmas/{turma}/conteudo-da-aula', [LessonRecordController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.lessons.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/grade-semanal', [WeeklyLessonScheduleController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.weekly-schedule.index');
+    Route::post('/escolas/{escola}/turmas/{turma}/grade-semanal', [WeeklyLessonScheduleController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
+        ->name('school.classes.weekly-schedule.store');
     Route::get('/escolas/{escola}/turmas/{turma}/diario', [ClassDiaryController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.diary.index');
     Route::get('/escolas/{escola}/turmas/{turma}/diario/relatorio', [ClassDiaryController::class, 'report'])

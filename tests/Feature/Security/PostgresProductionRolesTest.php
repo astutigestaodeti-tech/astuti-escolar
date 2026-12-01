@@ -141,6 +141,16 @@ class PostgresProductionRolesTest extends TestCase
         $this->assertDenied($appTenant, 'TRUNCATE TABLE curriculum_matrices');
         $this->assertDenied($appTenant, 'ALTER TABLE curriculum_matrices DISABLE TRIGGER ALL');
 
+        try {
+            $appTenant->exec('UPDATE weekly_lesson_schedules SET version = version WHERE false');
+            $this->fail('Grade semanal alterável pela conta web.');
+        } catch (PDOException $exception) {
+            $this->assertContains($exception->getCode(), ['23514', '42501']);
+        }
+        $this->assertDenied($appTenant, 'DELETE FROM weekly_lesson_schedules WHERE false');
+        $this->assertDenied($appTenant, 'TRUNCATE TABLE weekly_lesson_schedules');
+        $this->assertDenied($appTenant, 'ALTER TABLE weekly_lesson_schedules DISABLE TRIGGER ALL');
+
         $this->assertDenied($appTenant, 'DELETE FROM issued_documents WHERE false');
         $this->assertDenied($appTenant, 'TRUNCATE TABLE issued_documents');
         $this->assertDenied($appTenant, 'ALTER TABLE issued_documents DISABLE TRIGGER ALL');
@@ -186,6 +196,41 @@ class PostgresProductionRolesTest extends TestCase
         $this->assertSame(2, (int) $row['transcript_version']);
         $this->assertSame($firstId, $row['previous_transcript_id']);
         $this->assertSame($secondCode, $row['verification_code']);
+
+        // A05: a conta web pode inserir uma vigência, mas não reescrever a linha.
+        $scheduleYear = (int) date('Y') + 2;
+        $scheduleStart = $scheduleYear.'-02-01';
+        $scheduleEnd = $scheduleYear.'-12-15';
+        $appTenant->prepare('INSERT INTO school_years (id, year, start_date, end_date) VALUES (?, ?, ?, ?) ON CONFLICT (year) DO NOTHING')
+            ->execute([Str::uuid()->toString(), $scheduleYear, $scheduleStart, $scheduleEnd]);
+        $statement = $appTenant->prepare('SELECT id FROM school_years WHERE year = ?');
+        $statement->execute([$scheduleYear]);
+        $scheduleYearId = $statement->fetchColumn();
+        $scheduleClass = Str::uuid()->toString();
+        $appTenant->prepare("INSERT INTO school_classes (id, school_id, school_year_id, name, stage, modality, shift, status) VALUES (?, ?, ?, 'Turma Fictícia A05', 'Fundamental', 'Regular', 'Manhã', 'active')")
+            ->execute([$scheduleClass, $schoolId, $scheduleYearId]);
+        $appTenant->prepare('INSERT INTO school_class_census (school_class_id, census_code, inep_stage_code) VALUES (?, ?, 19)')
+            ->execute([$scheduleClass, strtoupper(Str::random(20))]);
+        $component = $appTenant->query("SELECT id, name FROM curricular_components WHERE code = 'matematica'")->fetch(PDO::FETCH_ASSOC);
+        $statement = $appTenant->prepare('SELECT COALESCE(max(version), 0) + 1 FROM curriculum_matrices WHERE school_year_id = ? AND inep_stage_code = 19');
+        $statement->execute([$scheduleYearId]);
+        $matrixVersion = (int) $statement->fetchColumn();
+        $matrixId = Str::uuid()->toString();
+        $appTenant->prepare('INSERT INTO curriculum_matrices (id, school_year_id, inep_stage_code, version, components, created_by, created_at, reason) VALUES (?, ?, 19, ?, ?::jsonb, ?, now(), ?)')
+            ->execute([$matrixId, $scheduleYearId, $matrixVersion, json_encode([['component_id' => $component['id'], 'name' => $component['name'], 'hours' => 80]]), $user->id, 'Matriz fictícia A05']);
+        $scheduleId = Str::uuid()->toString();
+        $appTenant->prepare('INSERT INTO weekly_lesson_schedules (id, school_class_id, curriculum_matrix_id, version, starts_on, ends_on, lesson_minutes, weekly_counts, created_by) VALUES (?, ?, ?, 1, ?, ?, 45, ?::jsonb, ?)')
+            ->execute([$scheduleId, $scheduleClass, $matrixId, $scheduleStart, $scheduleEnd, json_encode([$component['id'] => [2, 1, 0, 0, 0, 0, 0]]), $user->id]);
+        try {
+            $appTenant->prepare('UPDATE weekly_lesson_schedules SET lesson_minutes = 60 WHERE id = ?')->execute([$scheduleId]);
+            $this->fail('Vigência alterada pela conta web.');
+        } catch (PDOException $exception) {
+            $this->assertContains($exception->getCode(), ['23514', '42501']);
+        }
+        $this->assertDenied($appTenant, "DELETE FROM weekly_lesson_schedules WHERE id = '{$scheduleId}'");
+        $statement = $appTenant->prepare('SELECT lesson_minutes FROM weekly_lesson_schedules WHERE id = ?');
+        $statement->execute([$scheduleId]);
+        $this->assertSame(45, (int) $statement->fetchColumn());
 
         // Somente estas tabelas operacionais efemeras podem receber DELETE.
         foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
