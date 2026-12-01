@@ -148,26 +148,28 @@ class AttendanceCommunicationsTest extends TwoMunicipalityTestCase
     {
         $url = $this->url();
         $this->login('school_secretary');
-        $this->postJson($url.'/encaminhamento', ['confirmar' => 1])->assertForbidden();
+        $this->postJson($url.'/comunicacao-legal', ['confirmar' => 1])->assertForbidden();
         $this->login('school_director');
         $this->travel(16)->minutes();
-        $this->postJson($url.'/encaminhamento', ['confirmar' => 1])->assertForbidden();
+        $this->postJson($url.'/comunicacao-legal', ['confirmar' => 1])->assertForbidden();
         $this->login('school_director');
-        $response = $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertSessionHasErrors('confirmar');
+        $response = $this->post($url.'/comunicacao-legal', ['confirmar' => 1])->assertRedirect()->assertSessionHasNoErrors();
         $docUrl = $response->headers->get('Location');
-        $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertRedirect($docUrl);
+        $this->post($url.'/comunicacao-legal', ['confirmar' => 1])->assertRedirect($docUrl);
         $this->tenant(function (): void {
             $this->assertSame(1, ActiveSearchCase::query()->count());
             $this->assertSame(0, ActiveSearchContact::query()->count());
             $doc = IssuedDocument::query()->sole();
             $this->assertSame(16, $doc->referral_snapshot['summary']['absences_total']);
+            $this->assertSame('ldb_12_viii', $doc->referral_snapshot['legal_basis']);
             $this->assertSame(200, $doc->referral_snapshot['summary']['school_days']);
             $this->assertArrayNotHasKey('justified', $doc->referral_snapshot['summary']);
             $this->assertSame([], $doc->referral_snapshot['contacts']);
             $this->assertNull($doc->sent_on);
         });
         $this->get($docUrl)->assertOk()->assertSee('Ofício ao Conselho Tutelar')->assertSee('Total de faltas: 16')
-            ->assertSee('Não há tentativa registrada')->assertDontSee('Texto clínico')->assertDontSee('Responsável fictício')
+            ->assertSee('Não há tentativa registrada')->assertSee('LDB, art. 12, VIII')->assertDontSee('ECA, art. 56, II')->assertDontSee('Texto clínico')->assertDontSee('Responsável fictício')
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->login('school_secretary');
         $delivery = $docUrl.'/entrega';
@@ -184,6 +186,19 @@ class AttendanceCommunicationsTest extends TwoMunicipalityTestCase
             $this->assertSame('2027-03-01', $doc->received_on->toDateString());
             $this->assertSame(1, DB::connection('tenant')->table('audit_logs')->where('action', 'active_search.legal.sent')->count());
             $this->assertSame(1, DB::connection('tenant')->table('audit_logs')->where('action', 'active_search.legal.received')->count());
+        });
+        // Um encaminhamento ECA pode coexistir com o ofício LDB, no mesmo caso.
+        $this->login('school_director');
+        $this->post($url.'/contatos', $this->contact('authorized'))->assertRedirect()->assertSessionHasNoErrors();
+        $eca = $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNotSame($docUrl, $eca->headers->get('Location'));
+        $this->get($eca->headers->get('Location'))->assertOk()->assertSee('ECA, art. 56, II');
+        $this->post($url.'/comunicacao-legal', ['confirmar' => 1])->assertRedirect($docUrl);
+        $this->tenant(function (): void {
+            $this->assertSame(1, ActiveSearchCase::query()->count());
+            $this->assertSame(2, IssuedDocument::query()->count());
+            $this->assertSame(1, IssuedDocument::query()->where('legal_trigger_key', 'ldb_12_viii')->count());
+            $this->assertSame(1, IssuedDocument::query()->whereNull('legal_trigger_key')->count());
         });
         $this->login('school_secretary', [self::ESCOLA_A2]);
         $this->get($docUrl)->assertForbidden();

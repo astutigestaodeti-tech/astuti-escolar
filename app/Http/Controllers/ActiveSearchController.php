@@ -299,38 +299,65 @@ class ActiveSearchController extends Controller
 
     public function issue(Request $request, string $municipio, string $escola, string $matricula): RedirectResponse
     {
+        return $this->issueReferral($request, $escola, $matricula, false);
+    }
+
+    public function issueLegal(Request $request, string $municipio, string $escola, string $matricula): RedirectResponse
+    {
+        return $this->issueReferral($request, $escola, $matricula, true);
+    }
+
+    private function issueReferral(Request $request, string $escola, string $matricula, bool $legal): RedirectResponse
+    {
         [$municipality, $school] = $this->managedSchool($request, $escola);
         $this->requireDirector($request, $municipality, $school);
         $request->validate(['confirmar' => ['accepted']]);
-        $document = DB::connection('tenant')->transaction(function () use ($municipality, $school, $matricula, $request): IssuedDocument {
+        $document = DB::connection('tenant')->transaction(function () use ($municipality, $school, $matricula, $request, $legal): IssuedDocument {
             $entry = $this->enrollment($school, $matricula, true);
             Student::query()->whereKey($entry->student_id)->lockForUpdate()->firstOrFail();
-            $existing = IssuedDocument::query()->where('student_id', $entry->student_id)
-                ->where('snapshot_school_year', $entry->schoolYear->year)->where('legal_trigger_key', AttendanceCommunication::LEGAL_TRIGGER)->first();
-            if ($existing !== null) {
-                if ($existing->school_id !== $school->id || $existing->enrollment_id !== $entry->id || $existing->revoked_at !== null) {
-                    throw ValidationException::withMessages(['confirmar' => 'Já existe um ofício para este aluno e gatilho no ano. A direção deve conferir o registro existente.']);
-                }
+            if ($legal) {
+                $existing = IssuedDocument::query()->where('student_id', $entry->student_id)
+                    ->where('snapshot_school_year', $entry->schoolYear->year)->where('legal_trigger_key', AttendanceCommunication::LEGAL_TRIGGER)->first();
+                if ($existing !== null) {
+                    if ($existing->school_id !== $school->id || $existing->enrollment_id !== $entry->id || $existing->revoked_at !== null) {
+                        throw ValidationException::withMessages(['confirmar' => 'Já existe um ofício para este aluno e gatilho no ano. A direção deve conferir o registro existente.']);
+                    }
 
-                return $existing;
+                    return $existing;
+                }
+                abort_unless($entry->status === 'active' && $entry->ended_at === null, 403);
             }
-            abort_unless($entry->status === 'active' && $entry->ended_at === null, 403);
             $summary = $this->alerts->summaries($school, $entry->schoolYear, collect([$entry]), today())[$entry->id] ?? [];
-            if (! ($summary['legal_trigger'] ?? false)) {
-                throw ValidationException::withMessages(['confirmar' => 'O gatilho legal precisa estar ativo e conferido.']);
+            $case = ActiveSearchCase::query()->where('school_id', $school->id)->where('enrollment_id', $entry->id)->lockForUpdate()->first();
+            if ($legal) {
+                if (! ($summary['legal_trigger'] ?? false)) {
+                    throw ValidationException::withMessages(['confirmar' => 'O gatilho legal da LDB precisa estar ativo e conferido.']);
+                }
+                $annual = $summary['annual'];
+                $case ??= $this->openCase($entry, (string) $request->user()->id);
+                $summary = [
+                    'period_start' => $entry->schoolYear->start_date->toDateString(),
+                    'period_end' => min(today()->toDateString(), $entry->schoolYear->end_date->toDateString()),
+                    'absences_total' => $annual['absent'] + $annual['justified'],
+                    'school_days' => $annual['planned'],
+                    'expected_days' => $annual['expected'],
+                    'registered_days' => $annual['marks'],
+                ];
+            } else {
+                // ECA, art. 56, II: preserva o fluxo da busca ativa. A direção
+                // confirma o esgotamento dos recursos escolares, sem limiar da LDB.
+                if ($case === null || ! in_array($case->status, ['open', 'referred'], true)) {
+                    throw ValidationException::withMessages(['confirmar' => 'Abra o caso antes de emitir o encaminhamento pela busca ativa.']);
+                }
+                if (($summary['absences'] ?? 0) + ($summary['justified'] ?? 0) === 0) {
+                    throw ValidationException::withMessages(['confirmar' => 'Não existem faltas registradas no período para fundamentar o encaminhamento.']);
+                }
+                $summary = array_intersect_key($summary, array_flip(['streak', 'absences', 'justified', 'monthly', 'month', 'alert']));
             }
-            $annual = $summary['annual'];
-            $case = ActiveSearchCase::query()->where('school_id', $school->id)->where('enrollment_id', $entry->id)->lockForUpdate()->first()
-                ?? $this->openCase($entry, (string) $request->user()->id);
             $contacts = ActiveSearchContact::query()->where('active_search_case_id', $case->id)->orderBy('contact_date')->orderBy('created_at')->get();
-            $summary = [
-                'period_start' => $entry->schoolYear->start_date->toDateString(),
-                'period_end' => min(today()->toDateString(), $entry->schoolYear->end_date->toDateString()),
-                'absences_total' => $annual['absent'] + $annual['justified'],
-                'school_days' => $annual['planned'],
-                'expected_days' => $annual['expected'],
-                'registered_days' => $annual['marks'],
-            ];
+            if (! $legal && $contacts->isEmpty()) {
+                throw ValidationException::withMessages(['confirmar' => 'Registre as tentativas de contato antes de emitir o encaminhamento pela busca ativa.']);
+            }
             $code = null;
             for ($attempt = 0; $attempt < 12; $attempt++) {
                 $candidate = VerificationCode::generate();
@@ -345,7 +372,7 @@ class ActiveSearchController extends Controller
             $document = IssuedDocument::query()->create([
                 'id' => (string) Str::uuid(), 'kind' => 'active_search_referral',
                 'active_search_case_id' => $case->id, 'student_id' => $entry->student_id,
-                'legal_trigger_key' => AttendanceCommunication::LEGAL_TRIGGER,
+                'legal_trigger_key' => $legal ? AttendanceCommunication::LEGAL_TRIGGER : null,
                 'school_id' => $school->id, 'enrollment_id' => $entry->id, 'verification_code' => $code,
                 'issued_by' => $request->user()->id, 'issued_at' => now(),
                 'snapshot_student_name' => $entry->student->full_name, 'snapshot_school_name' => $school->name,
@@ -353,6 +380,7 @@ class ActiveSearchController extends Controller
                 'snapshot_stage' => $entry->schoolClass?->stage, 'snapshot_class_name' => $entry->schoolClass?->name,
                 'snapshot_shift' => $entry->schoolClass?->shift,
                 'referral_snapshot' => [
+                    'legal_basis' => $legal ? 'ldb_12_viii' : 'eca_56_ii',
                     'summary' => $summary,
                     'contacts' => $contacts->map(fn (ActiveSearchContact $contact): array => [
                         'date' => $contact->contact_date->toDateString(), 'channel' => $contact->channel, 'outcome' => $contact->outcome,
@@ -362,7 +390,7 @@ class ActiveSearchController extends Controller
             $before = $case->status;
             $case->fill(['status' => 'referred', 'closure_reason' => null, 'updated_by' => $request->user()->id])->save();
             app(AuditTrail::class)->record('tenant', 'active_search.referral.issued', IssuedDocument::class, $document->id,
-                null, $document->only(['id', 'school_id', 'enrollment_id', 'issued_by', 'issued_at']));
+                null, [...$document->only(['id', 'school_id', 'enrollment_id', 'issued_by', 'issued_at']), 'legal_basis' => $document->referral_snapshot['legal_basis']]);
             app(AuditTrail::class)->record('tenant', 'active_search.case.referred', ActiveSearchCase::class, $case->id,
                 ['status' => $before], ['status' => 'referred']);
 

@@ -16,17 +16,18 @@
 @section('content')
     <div class="folha-titulo declaracao-acoes"><div><span class="contexto">Documento restrito</span><h1>{{ $legal ? 'Ofício ao Conselho Tutelar' : 'Encaminhamento ao Conselho Tutelar' }}</h1><p>Imprima em A4, colha a assinatura da direção e encaminhe por canal institucional protegido.</p></div><button type="button" class="botao" data-action="print-declaration">Imprimir</button></div>
     @if(session('status'))<div class="status-sucesso declaracao-acoes" role="status">{{ session('status') }}</div>@endif
-    <section class="folha declaracao-papel">
+    <section class="folha declaracao-papel" data-fundamento="{{ $legal ? 'ldb_12_viii' : 'eca_56_ii' }}">
         <div class="folha-corpo">
             <x-documento.timbre :municipality="$municipality" :municipality-name="$document->snapshot_municipality_name"
                 :school-name="$document->snapshot_school_name" :school-inep="$school->inep_code" />
             <h2 class="declaracao-titulo">{{ $legal ? 'Ofício ao Conselho Tutelar' : 'Encaminhamento ao Conselho Tutelar' }}</h2>
             @if($document->revoked_at)<p class="declaracao-revogada">DOCUMENTO REVOGADO - sem validade</p>@endif
             @if($legal)
-                <p>Ao Conselho Tutelar. Comunicação de frequência escolar, nos termos do art. 12, VIII, da Lei de Diretrizes e Bases da Educação Nacional.</p>
+                <p>Ao Conselho Tutelar. Fundamento: LDB, art. 12, VIII. Comunicação de frequência escolar por faltas acima do limite legal.</p>
                 <p>Estudante: <strong>{{ $document->snapshot_student_name }}</strong>. Escola: {{ $document->snapshot_school_name }}. Ano letivo: {{ $document->snapshot_school_year }}.</p>
                 <p>Período: {{ \Illuminate\Support\Carbon::parse($summary['period_start'])->format('d/m/Y') }} a {{ \Illuminate\Support\Carbon::parse($summary['period_end'])->format('d/m/Y') }}. Total de faltas: {{ $summary['absences_total'] }}. Dias letivos previstos no ano: {{ $summary['school_days'] }}. Dias letivos transcorridos: {{ $summary['expected_days'] }}. Dias com marca registrada: {{ $summary['registered_days'] }}.</p>
             @else
+            <p>Fundamento: ECA, art. 56, II. Encaminhamento pela busca ativa, após conferência da direção sobre o esgotamento dos recursos escolares.</p>
             <p>Documento de acesso restrito, para avaliação e providências de proteção da frequência escolar. Estudante: <strong>{{ $document->snapshot_student_name }}</strong>. Ano letivo: {{ $document->snapshot_school_year }}. Turma: {{ $document->snapshot_class_name ?? 'Não informada' }}.</p>
             <p>Faltas não justificadas no período: {{ $summary['absences'] }}. Justificadas: {{ $summary['justified'] }}. Sequência de faltas não justificadas: {{ $summary['streak'] }}. Frequência no mês de referência ({{ $summary['month'] ?? 'não informado' }}): {{ $summary['monthly'] === null ? 'Sem chamada' : number_format($summary['monthly'], 2, ',', '.').'%' }}.</p>
             @endif

@@ -80,10 +80,22 @@
         </section>
     @endif
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Comunicação ao Conselho Tutelar</h2><p>Gatilho legal do art. 12, VIII, da LDB. A emissão não depende de tentativa anterior com a família.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Comunicação ao Conselho Tutelar</h2><p>Duas bases independentes: ECA, art. 56, II, pela busca ativa; LDB, art. 12, VIII, pelo gatilho legal de faltas.</p></div></div>
         <div class="folha-corpo">
-            @if($canIssueLegal && ($summary['legal_trigger'] ?? false) && !$documents->contains(fn ($document) => $document->legal_trigger_key !== null))
+            <h3>Encaminhamento pela busca ativa (ECA, art. 56, II)</h3>
+            @if($canIssueLegal && $case && in_array($case->status, ['open', 'referred'], true) && $contacts->isNotEmpty() && (($summary['absences'] ?? 0) + ($summary['justified'] ?? 0) > 0))
                 <form method="POST" action="{{ route('school.active-search.issue', $params) }}" class="busca-ativa-confirmar">
+                    @csrf
+                    <label><input type="checkbox" name="confirmar" value="1" required> Confirmo que foram conferidas as faltas reiteradas injustificadas ou a evasão e esgotados os recursos escolares, inclusive as tentativas com a família.</label>
+                    <button type="submit" class="botao">Emitir encaminhamento pela busca ativa (ECA)</button>
+                </form>
+            @else
+                <p>Requer caso em acompanhamento, faltas registradas, tentativas com a família e confirmação da direção.</p>
+            @endif
+            <h3>Comunicação de frequência (LDB, art. 12, VIII)</h3>
+            <p>A emissão não depende de tentativa anterior com a família.</p>
+            @if($canIssueLegal && ($summary['legal_trigger'] ?? false) && !$documents->contains(fn ($document) => $document->legal_trigger_key !== null))
+                <form method="POST" action="{{ route('school.active-search.issue-legal', $params) }}" class="busca-ativa-confirmar">
                     @csrf
                     <label><input type="checkbox" name="confirmar" value="1" required> Confirmo a conferência das faltas registradas e do gatilho legal.</label>
                     <button type="submit" class="botao">Emitir ofício ao Conselho Tutelar</button>
@@ -93,7 +105,7 @@
             @endif
             <p class="texto-ajuda">Emissão, envio e recibo são etapas distintas. A unidade deve encaminhar o ofício por canal institucional protegido. Nenhum envio automático.</p>
             @foreach($documents as $document)
-                <p><a href="{{ route('school.active-search.document', [...$params, 'documento' => $document->id]) }}">{{ $document->legal_trigger_key ? 'Ofício' : 'Documento anterior' }} de {{ $document->issued_at->format('d/m/Y H:i') }}</a>{{ $document->revoked_at ? ' (revogado)' : '' }}</p>
+                <p><a href="{{ route('school.active-search.document', [...$params, 'documento' => $document->id]) }}">{{ $document->legal_trigger_key ? 'Ofício (LDB)' : 'Encaminhamento (ECA)' }} de {{ $document->issued_at->format('d/m/Y H:i') }}</a>{{ $document->revoked_at ? ' (revogado)' : '' }}</p>
             @endforeach
         </div>
     </section>

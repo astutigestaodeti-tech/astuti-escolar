@@ -142,7 +142,6 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
         ])->assertSessionHasErrors(['responsavel', 'operacao']);
         $recipient = $this->tenant(function (): string {
             $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
-            $entry->update(['started_at' => '2027-02-01', 'inep_stage_code' => 16]);
             $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Responsável Fictício', 'phone' => '00000000000']);
             StudentGuardian::query()->create(['id' => (string) Str::uuid(), 'student_id' => $entry->student_id,
                 'guardian_id' => $guardian->id, 'relationship' => 'mother', 'is_legal_guardian' => true]);
@@ -152,20 +151,8 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
         $this->post($url.'/contatos', [
             'data' => '2027-10-25', 'meio' => 'phone', 'resultado' => 'contacted', 'responsavel' => $recipient, 'operacao' => (string) Str::uuid(),
         ])->assertRedirect()->assertSessionHasNoErrors();
-        // Mesmo com contato, cinco faltas não acionam o gatilho legal.
-        $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertSessionHasErrors('confirmar');
-        $this->tenant(function (): void {
-            $entry = StudentEnrollment::query()->findOrFail($this->enrollmentId);
-            for ($date = Carbon::parse('2027-09-01'); $date->lte(Carbon::parse('2027-09-17')); $date->addDay()) {
-                if (! $date->isWeekday()) {
-                    continue;
-                }
-                $session = AttendanceSession::query()->create(['id' => (string) Str::uuid(), 'school_class_id' => $this->classId,
-                    'attendance_date' => $date->toDateString(), 'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id]);
-                AttendanceMark::query()->create(['id' => (string) Str::uuid(), 'attendance_session_id' => $session->id,
-                    'student_id' => $entry->student_id, 'status' => 'absent']);
-            }
-        });
+        // O encaminhamento ECA continua possível com cinco faltas, mas não o ofício LDB.
+        $this->post($url.'/comunicacao-legal', ['confirmar' => 1])->assertSessionHasErrors('confirmar');
         $this->post($url.'/encaminhamento', ['confirmar' => 1])->assertRedirect()->assertSessionHasNoErrors();
         [$id, $code] = $this->tenant(function (): array {
             $case = ActiveSearchCase::query()->sole();
@@ -174,12 +161,13 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
             $log = AuditLog::query()->where('action', 'active_search.case.saved')->sole();
             $this->assertArrayNotHasKey('reason_category', $log->after);
             $document = IssuedDocument::query()->where('kind', 'active_search_referral')->sole();
-            $this->assertSame(18, $document->referral_snapshot['summary']['absences_total']);
-            $this->assertArrayNotHasKey('justified', $document->referral_snapshot['summary']);
+            $this->assertSame(5, $document->referral_snapshot['summary']['absences']);
+            $this->assertSame('eca_56_ii', $document->referral_snapshot['legal_basis']);
+            $this->assertNull($document->legal_trigger_key);
 
             return [$document->id, $document->verification_code];
         });
-        $this->get($url.'/documentos/'.$id)->assertOk()->assertSee('Estudante Fictício Busca Ativa');
+        $this->get($url.'/documentos/'.$id)->assertOk()->assertSee('Estudante Fictício Busca Ativa')->assertSee('ECA, art. 56, II')->assertDontSee('LDB, art. 12, VIII');
         config()->set('tenancy.deployed_db_key', 'municipio_a');
         $this->get('/verificar/'.$code)->assertOk()->assertSee('Documento válido')
             ->assertDontSee('Estudante')->assertDontSee('Telefone')->assertDontSee('Busca Ativa')
