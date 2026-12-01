@@ -161,6 +161,7 @@ class LessonReconciliationTest extends TwoMunicipalityTestCase
             $row = fn (int $offset): array => $rows[today()->addDays($offset)->toDateString()];
             $this->assertSame([2, 0, 2, 2, 2, 3, 3, 3], $rows->pluck('planned')->values()->all());
             $this->assertSame([0, 1, 2, 4, 0, 3, 0, 0], $rows->pluck('given')->values()->all());
+            $this->assertSame(0, $report['omitted_dates']);
             $this->assertSame(2, $row(-5)['compensated']);
             $this->assertSame(today()->subDays(2)->toDateString(), $row(-5)['compensated_on']);
             $this->assertSame(1, $row(-4)['extra']);
@@ -189,16 +190,60 @@ class LessonReconciliationTest extends TwoMunicipalityTestCase
             $this->assertSame(0, $effective['totals']['compensated']);
             $other = $service->forClass($class, $this->period(), $this->ids['other'], today());
             $this->assertSame(0, $other['totals']['given']);
+            $this->assertSame(1, $other['omitted_dates']);
+            $this->assertCount(7, $other['rows']);
+            $this->assertNotContains(today()->subDays(4)->toDateString(), collect($other['rows'])->pluck('date')->all());
+            $this->assertSame($other['totals'], $service->totals(collect($other['rows']), true));
             $this->assertSame(4, $other['totals']['pending_confirmation']);
             $this->assertSame(1, $other['totals']['pending_today']);
             $this->assertSame('Não confirmado', collect($other['rows'])->last(fn ($row) => $row['date'] === today()->toDateString())['state']);
             $unknown = $service->forClass(SchoolClass::query()->findOrFail($this->ids['sem_grade']), $this->period(), $this->ids['component'], today());
             $this->assertNull($unknown['totals']['planned']);
             $this->assertNull($unknown['totals']['planned_minutes']);
+            $this->assertSame(1, $unknown['omitted_dates']);
+            $this->assertCount(7, $unknown['rows']);
+            $this->assertSame($unknown['totals'], $service->totals(collect($unknown['rows']), true));
             $daily = $service->forClass(SchoolClass::query()->findOrFail($this->ids['polivalente']), $this->period(), null, today());
             $this->assertSame('day', $daily['unit']);
             $this->assertArrayNotHasKey('given', $daily['totals']);
             $this->assertSame($report['totals'], $service->totals(collect($report['rows']), true));
+        });
+    }
+
+    public function test_a12_omissao_preserva_registros_com_previsao_zero_e_pendencias(): void
+    {
+        $this->tenant(function (): void {
+            $service = app(LessonReconciliation::class);
+            $class = SchoolClass::query()->findOrFail($this->ids['grade']);
+            $day = today()->subDays(4)->toDateString();
+            $period = $this->period(-4, -4);
+            $component = $this->ids['other'];
+            $empty = $service->forClass($class, $period, $component, today());
+            $this->assertSame([], $empty['rows']);
+            $this->assertSame(1, $empty['omitted_dates']);
+            $this->assertSame(0, $empty['totals']['planned']);
+            $this->assertSame($empty['totals'], $service->totals(collect(), true));
+
+            LessonRecord::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $class->id, 'lesson_date' => $day,
+                'curricular_component_id' => $component, 'content' => 'Conteúdo fictício em feriado', 'bncc_codes' => [],
+                'version' => 1, 'recorded_by' => $this->auditFixtureUser->id, 'updated_by' => $this->auditFixtureUser->id,
+            ]);
+            $legacy = $service->forClass($class, $period, $component, today());
+            $this->assertSame(0, $legacy['omitted_dates']);
+            $this->assertSame('Não confirmado', $legacy['rows'][0]['state']);
+            $this->assertSame($empty['totals'], $legacy['totals']);
+
+            LessonConfirmation::query()->create([
+                'id' => Str::uuid()->toString(), 'school_class_id' => $class->id, 'lesson_date' => $day,
+                'curricular_component_id' => $component, 'given_count' => 0, 'not_given_count' => 0,
+                'recorded_by' => $this->auditFixtureUser->id, 'version' => 1, 'operation_id' => Str::uuid()->toString(),
+                'request_sha256' => str_repeat('a', 64), 'review_state' => 'confirmed',
+            ]);
+            $zero = $service->forClass($class, $period, $component, today());
+            $this->assertSame(0, $zero['omitted_dates']);
+            $this->assertSame('Confirmado', $zero['rows'][0]['state']);
+            $this->assertSame($empty['totals'], $zero['totals']);
         });
     }
 

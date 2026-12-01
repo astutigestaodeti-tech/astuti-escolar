@@ -113,6 +113,7 @@
                         @else
                             <p>{{ $report['totals']['planned_days'] }} dias previstos.</p>
                         @endif
+                        <p class="texto-ajuda apuracao-datas-omitidas" data-omitted-dates="{{ $report['omitted_dates'] }}">{{ $report['omitted_dates'] }} {{ $report['omitted_dates'] === 1 ? 'data omitida' : 'datas omitidas' }} sem previsão de aula/dia letivo e sem registro pertinente.</p>
                         <table class="apuracao-tabela">
                             <caption class="sr-only">Apuração por data da turma {{ $report['class_name'] }}</caption>
                             <thead><tr><th scope="col">Data</th>@if ($report['unit'] === 'lesson')<th scope="col">Prev.</th><th scope="col">Dadas</th><th scope="col">Não dadas</th><th scope="col">Repos./extra</th><th scope="col">Horas prev. / dadas</th><th scope="col">Situação e detalhes</th>@else<th scope="col">Situação</th>@endif</tr></thead>

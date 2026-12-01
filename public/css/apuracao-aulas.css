@@ -7,6 +7,7 @@
 .apuracao-totais div{border:1px solid var(--linha);border-radius:6px;padding:10px;min-width:0}
 .apuracao-totais dt{font-weight:600}.apuracao-totais dd{margin:4px 0 0}
 .apuracao-turma h3{margin:20px 0 8px}
+.apuracao-datas-omitidas{font-size:.85em;margin:6px 0;break-after:avoid}
 .apuracao-tabela{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0 16px}
 .apuracao-tabela th,.apuracao-tabela td{border:1px solid var(--linha);padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .apuracao-tabela th:first-child{width:16%}

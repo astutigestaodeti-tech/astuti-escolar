@@ -136,6 +136,7 @@ final class LessonReconciliation
             ->keyBy(fn ($row) => $row->replacement_date->toDateString());
         $legacy = $source['records']->where('curricular_component_id', $component)->keyBy(fn ($row) => $row->lesson_date->toDateString());
         $rows = [];
+        $omittedDates = 0;
         $from = $period->starts_on->copy()->max($year->start_date);
         $until = $period->ends_on->copy()->min($year->end_date);
         for ($date = $from->copy(); $date->lte($until); $date->addDay()) {
@@ -144,6 +145,8 @@ final class LessonReconciliation
             if ($unit === 'day') {
                 if (isset($forecast['days'])) {
                     $rows[] = ['date' => $key, 'planned_days' => 1, 'state' => 'Unidade diária'];
+                } else {
+                    $omittedDates++;
                 }
 
                 continue;
@@ -152,6 +155,13 @@ final class LessonReconciliation
             $compensation = $compensations->get($key);
             $planned = $forecast['lessons'] ?? null;
             $hasLegacy = $legacy->has($key);
+            // Somente zeros conhecidos sem registro são omitidos. Previsão
+            // desconhecida, legado, confirmação zero e compensação continuam visíveis.
+            if ($planned === 0 && $row === null && $compensation === null && ! $hasLegacy) {
+                $omittedDates++;
+
+                continue;
+            }
             $given = $row?->given_count ?? 0;
             $notGiven = $row?->not_given_count ?? 0;
             $replacement = $row?->replacement_count ?? 0;
@@ -194,7 +204,7 @@ final class LessonReconciliation
             $source['calendar'], $source['versions'], $source['matrix'], $source['census'], true)['minutes'];
 
         return [
-            'class_id' => $class->id, 'class_name' => $class->name, 'unit' => $unit, 'rows' => $rows, 'totals' => $totals,
+            'class_id' => $class->id, 'class_name' => $class->name, 'unit' => $unit, 'rows' => $rows, 'totals' => $totals, 'omitted_dates' => $omittedDates,
             'matrix_hours' => $matrixHours, 'matrix_version' => $source['matrix']?->version, 'annual_minutes' => $annual,
             'annual_difference' => $matrixHours === null || $annual === null ? null : $annual / 60 - (float) $matrixHours,
         ];
