@@ -171,7 +171,8 @@ class AbsenceJustificationsTest extends TwoMunicipalityTestCase
                 'content' => ['frequency' => 20, 'present' => 1, 'sessions' => 5]]);
             $publication->forceFill(['sealed_at' => now()])->save();
 
-            return ['snapshot' => $snapshot->content, 'result' => $result->only(['result', 'confirmed_at', 'confirmed_by'])];
+            // Compare o JSONB persistido antes e depois; PostgreSQL normaliza a ordem das chaves.
+            return ['snapshot' => $snapshot->refresh()->content, 'result' => $result->only(['result', 'confirmed_at', 'confirmed_by'])];
         });
         $decision = $this->url().'/'.$id;
         $data = ['version' => 1, 'status' => 'confirmed', 'closed_reason' => 'document_review'];
