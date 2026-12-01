@@ -2,9 +2,9 @@
 
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
-use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
+use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CensusReadinessController;

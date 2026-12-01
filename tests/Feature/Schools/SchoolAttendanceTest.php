@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Schools;
 
+use App\Attendance\DailyAttendanceReconciliation;
 use App\Models\Platform\TeacherDevice;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AttendanceMark;
@@ -385,7 +386,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $beforeApuracao = $this->tenant(function (): array {
             $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
 
-            return app(\App\Attendance\DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
+            return app(DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
         });
         $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2)->assertJsonMissingPath('review_marks');
         $this->sync($device, $conflict)->assertConflict()->assertExactJson($result->json());
@@ -393,7 +394,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $afterApuracao = $this->tenant(function (): array {
             $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
 
-            return app(\App\Attendance\DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
+            return app(DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
         });
         $this->assertSame($beforeApuracao['marks'], $afterApuracao['marks']);
         $this->assertSame($beforeApuracao['present'], $afterApuracao['present']);
