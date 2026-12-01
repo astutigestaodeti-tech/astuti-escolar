@@ -176,6 +176,7 @@ final class LessonReconciliation
             $today = $date->isSameDay($cutoff);
             $rows[] = [
                 'date' => $key, 'planned' => $planned, 'planned_minutes' => $forecast['minutes'] ?? null,
+                'confirmation_version' => $row?->version, 'legacy_without_confirmation' => $hasLegacy && $row === null,
                 'given' => $effective ? $given : 0, 'given_minutes' => $effective && $given > 0 ? ($duration === null ? null : $given * $duration) : 0,
                 'not_given' => $effective ? $notGiven : 0, 'reason' => $effective && $notGiven > 0 ? $row->not_given_reason : null,
                 'replacement' => $effective ? $replacement : 0,
