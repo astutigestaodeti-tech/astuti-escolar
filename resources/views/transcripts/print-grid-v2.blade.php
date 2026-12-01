@@ -7,7 +7,7 @@
         <thead>
             <tr><th scope="col">Componentes curriculares</th>
                 @foreach ($printedYears as $year)
-                    <th scope="col">{{ $year['year'] }}<span>{{ \App\Documents\TranscriptPrintGrid::stage($year['stage']) }}</span><small>Nota / CH @isset($year['component_frequency'])/ FC@endisset</small></th>
+                    <th scope="col">{{ $year['year'] }}<span>{{ \App\Documents\TranscriptPrintGrid::stage($year['stage']) }}</span><small>Nota / CH{{ isset($year['component_frequency']) ? ' / FC' : '' }}</small></th>
                 @endforeach
             </tr>
         </thead>
@@ -32,7 +32,7 @@
     </table>
 </div>
 @if (collect($printedYears)->contains(fn ($year) => isset($year['component_frequency'])))
-    <p class="historico-v2-fc-legenda">FC: frequência complementar por componente; não substitui a frequência diária oficial. @if (collect($printedYears)->contains(fn ($year) => isset($year['component_frequency']) && $year['component_frequency'] === [])) Sem componentes identificados: Não informado.@endif</p>
+    <p class="historico-v2-fc-legenda">FC: frequência complementar por componente; não substitui a frequência diária oficial. @if (collect($printedYears)->contains(fn ($year) => isset($year['component_frequency']) && $year['component_frequency'] === [])) Sem componentes identificados: Não informado. @endif</p>
 @endif
 @if ($grid['notes'] !== [])
     <div class="historico-v2-notas">
