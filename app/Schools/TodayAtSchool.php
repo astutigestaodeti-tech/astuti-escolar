@@ -58,7 +58,9 @@ class TodayAtSchool
         if ($management) {
             if ($year !== null) {
                 $enrollments = $this->alerts->enrollments($school, $year, summaryOnly: true);
-                $summary = $this->alerts->summaries($school, $year, $enrollments, $day);
+                // O painel diário conta apenas alertas pedagógicos sem contato.
+                // A apuração anual e legal permanece nas telas de busca ativa.
+                $summary = $this->alerts->pedagogicalSummaries($school, $year, $enrollments, $day);
                 $contacted = ActiveSearchCase::query()->where('school_id', $school->id)->where('school_year_id', $year->id)
                     ->whereIn('id', ActiveSearchContact::query()->select('active_search_case_id'))
                     ->pluck('enrollment_id')->flip();

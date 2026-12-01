@@ -3,15 +3,18 @@
 namespace Tests\Feature\Schools;
 
 use App\Attendance\ActiveSearchAlerts;
+use App\Attendance\AttendanceAlertPolicy;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
+use App\Schools\TodayAtSchool;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -128,6 +131,46 @@ class AttendanceAlertLayersTest extends TwoMunicipalityTestCase
         $this->get($url.'?ano=2027')->assertForbidden();
         $this->login('teacher');
         $this->get($url.'?ano=2027')->assertForbidden();
+    }
+
+    public function test_painel_diario_usa_politica_da_modalidade_sem_apurar_trajetoria_anual(): void
+    {
+        $this->mark('2027-02-01', 'absent');
+        $this->mark('2027-02-02', 'absent');
+        $this->mark('2027-02-03', 'justified');
+        $this->mark('2027-02-04', 'absent');
+        $this->tenant(function (): void {
+            $school = School::query()->findOrFail(self::ESCOLA_A1);
+            $year = SchoolYear::query()->findOrFail($this->ids['year']);
+            // O código da turma prevalece sobre o individual em turma regular.
+            SchoolClassCensus::query()->create(['school_class_id' => $this->ids['class'], 'inep_stage_code' => 2]);
+            $policy = app(AttendanceAlertPolicy::class);
+            $policy->append($year, 'pre_school', ['dias' => 1, 'frequencia' => 75, 'percentual_legal' => 30], $this->auditFixtureUser->id);
+            $alerts = app(ActiveSearchAlerts::class);
+            $db = DB::connection('tenant');
+            $db->flushQueryLog();
+            $db->enableQueryLog();
+            try {
+                $entries = $alerts->enrollments($school, $year, summaryOnly: true);
+                $summary = $alerts->pedagogicalSummaries($school, $year, $entries, today())[$this->ids['entry']];
+                $queries = collect($db->getQueryLog())->pluck('query');
+                $this->assertLessThanOrEqual(6, $queries->count());
+                $this->assertFalse($queries->contains(fn (string $sql): bool => str_contains($sql, 'enrollment_transfer_links') || str_contains($sql, 'external_assessments') || str_contains($sql, 'assessment_policies')));
+                $this->assertTrue($summary['alert']);
+                $this->assertNull($summary['annual']);
+            } finally {
+                $db->disableQueryLog();
+                $db->flushQueryLog();
+            }
+            $this->assertSame(1, app(TodayAtSchool::class)->forSchool($school, $year, today())['absence']['count']);
+            $policy->append($year, 'pre_school', ['dias' => 5, 'frequencia' => 75, 'percentual_legal' => 30], $this->auditFixtureUser->id);
+            $this->assertArrayNotHasKey('absence', app(TodayAtSchool::class)->forSchool($school, $year, today()));
+            $full = $alerts->summaries($school, $year, $alerts->enrollments($school, $year), today())[$this->ids['entry']];
+            $this->assertFalse($full['pedagogical_alert']);
+            $this->assertSame('pre_school', $full['annual']['modality']);
+            $this->assertSame(2, $full['annual']['policy_version']);
+            $this->assertTrue($full['annual']['no_retention']);
+        });
     }
 
     public function test_parametro_versionado_por_modalidade_com_2fa_e_limite_legal(): void
