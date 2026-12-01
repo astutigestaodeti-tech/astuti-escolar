@@ -126,6 +126,11 @@ class ActiveSearchAlerts
                     $present += $mark === 'present' ? 1 : 0;
                 }
             }
+            $recentDays = array_values(array_filter($schoolDays, fn (string $date): bool => $date >= $entryStart
+                && ($entry->ended_at === null || $date <= $entry->ended_at->toDateString())
+                && ($date < $end || $end < today()->toDateString() || $marks->get($date) !== null)));
+            $lastThree = array_slice($recentDays, -3);
+            $regularReturn = count($lastThree) === 3 && collect($lastThree)->every(fn (string $date): bool => $marks->get($date) === 'present');
             $percentage = $monthCount === 0 ? null : round(100 * $present / $monthCount, 2);
             $layer = $annual[$entry->id] ?? null;
             $classCode = $entry->alert_class_stage_code === null ? null : (int) $entry->alert_class_stage_code;
@@ -140,6 +145,7 @@ class ActiveSearchAlerts
                 'month' => substr($end, 0, 7),
                 'alert' => $pedagogical,
                 'pedagogical_alert' => $pedagogical,
+                'regular_return' => $regularReturn,
                 'annual_risk' => $layer['annual_risk'] ?? false,
                 'legal_trigger' => $layer['legal_trigger'] ?? false,
                 'legal_review' => $layer['legal_review'] ?? false,

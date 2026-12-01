@@ -218,8 +218,12 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.contact');
     Route::post('/escolas/{escola}/busca-ativa/{matricula}/encaminhamento', [ActiveSearchController::class, 'issue'])
         ->whereUuid('escola')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.issue');
+    Route::post('/escolas/{escola}/busca-ativa/{matricula}/comunicacao-legal', [ActiveSearchController::class, 'issueLegal'])
+        ->whereUuid('escola')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.issue-legal');
     Route::get('/escolas/{escola}/busca-ativa/{matricula}/documentos/{documento}', [ActiveSearchController::class, 'document'])
         ->whereUuid('escola')->whereUuid('matricula')->whereUuid('documento')->name('school.active-search.document');
+    Route::post('/escolas/{escola}/busca-ativa/{matricula}/documentos/{documento}/entrega', [ActiveSearchController::class, 'delivery'])
+        ->whereUuid('escola')->whereUuid('matricula')->whereUuid('documento')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.delivery');
     Route::post('/escolas/{escola}/busca-ativa/{matricula}/documentos/{documento}/revogar', [ActiveSearchController::class, 'revoke'])
         ->whereUuid('escola')->whereUuid('matricula')->whereUuid('documento')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.revoke');

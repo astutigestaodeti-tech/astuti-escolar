@@ -23,7 +23,7 @@ class ActiveSearchCase extends TenantModel
 
     protected $keyType = 'string';
 
-    protected $fillable = ['id', 'enrollment_id', 'school_id', 'school_year_id', 'student_id', 'status', 'reason_category', 'opened_at', 'returned_at', 'updated_by'];
+    protected $fillable = ['id', 'enrollment_id', 'school_id', 'school_year_id', 'student_id', 'status', 'reason_category', 'opened_at', 'returned_at', 'updated_by', 'closure_reason'];
 
     protected function casts(): array
     {

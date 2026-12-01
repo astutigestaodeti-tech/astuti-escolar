@@ -5,6 +5,7 @@ namespace App\Attendance;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
+use App\Students\PickupRestriction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -76,17 +77,23 @@ class SchoolAbsenceAlerts
 
         $summaries = $this->summary->alertsForSchool($school, $year, $enrollments->pluck('student_id'), $day);
 
+        $alertedIds = $enrollments->filter(fn (StudentEnrollment $entry): bool => ($summaries[$entry->student_id]['reasons'] ?? []) !== [])->pluck('student_id');
+        $restrictions = $alertedIds->isEmpty() ? collect() : app(PickupRestriction::class)->activeFor($alertedIds);
+
         return $enrollments
-            ->map(function (StudentEnrollment $enrollment) use ($summaries): ?array {
+            ->map(function (StudentEnrollment $enrollment) use ($summaries, $restrictions): ?array {
                 $data = $summaries[$enrollment->student_id] ?? null;
                 if ($data === null || $data['reasons'] === []) {
                     return null;
                 }
 
+                $link = $enrollment->student?->primaryGuardianLink;
+                $authorized = $link !== null && app(AttendanceCommunication::class)->authorized($link, $restrictions->get($enrollment->student_id, collect()));
+
                 return [
                     'student' => $enrollment->student,
                     'schoolClass' => $enrollment->schoolClass,
-                    'guardian' => $enrollment->student?->primaryGuardianLink?->guardian,
+                    'guardian' => $authorized ? $link->guardian : null,
                     ...$data,
                 ];
             })

@@ -44,12 +44,12 @@
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>Casos por escola</h2><p>Retornos no mês corrente e média de dias corridos desde a abertura até o primeiro retorno informado.</p></div></div>
             <div class="rolagem busca-ativa-rolagem"><table class="tabela busca-ativa-tabela">
-                <thead><tr><th scope="col">Escola</th><th scope="col">Alerta pedagógico</th><th scope="col">Risco de não atingir o mínimo anual</th><th scope="col">Gatilho legal</th><th scope="col">Casos em acompanhamento</th><th scope="col">Retornos no mês</th><th scope="col">Tempo médio até o retorno</th></tr></thead>
+                <thead><tr><th scope="col">Escola</th><th scope="col">Alerta pedagógico</th><th scope="col">Risco de não atingir o mínimo anual</th><th scope="col">Gatilho legal</th><th scope="col">Ofícios enviados</th><th scope="col">Recibos</th><th scope="col">Casos em acompanhamento</th><th scope="col">Retornos no mês</th><th scope="col">Tempo médio até o retorno</th></tr></thead>
                 <tbody>
                 @foreach($rows as $row)
-                    <tr><th scope="row"><a href="{{ route('school.active-search.index', [...$params, 'escola' => $row['school']->id, 'ano' => $year->year]) }}">{{ $row['school']->name }}</a></th><td>{{ $row['pedagogical'] }}</td><td>{{ $row['annual_risk'] }}</td><td>{{ $row['legal'] }}</td><td>{{ $row['open'] }}</td><td>{{ $row['returns'] }}</td><td>{{ $row['average'] === null ? 'Sem retorno' : number_format($row['average'], 1, ',', '.').' dias' }}</td></tr>
+                    <tr><th scope="row">{{ $row['school']->name }}</th><td>{{ $row['pedagogical'] }}</td><td>{{ $row['annual_risk'] }}</td><td>{{ $row['legal'] }}</td><td>{{ $row['sent'] }}</td><td>{{ $row['received'] }}</td><td>{{ $row['open'] }}</td><td>{{ $row['returns'] }}</td><td>{{ $row['average'] === null ? 'Sem retorno' : number_format($row['average'], 1, ',', '.').' dias' }}</td></tr>
                 @endforeach
-                <tr><th scope="row">Total</th><td>{{ $rows->sum('pedagogical') }}</td><td>{{ $rows->sum('annual_risk') }}</td><td>{{ $rows->sum('legal') }}</td><td>{{ $rows->sum('open') }}</td><td>{{ $rows->sum('returns') }}</td><td>{{ $networkAverage === null ? 'Sem retorno' : number_format($networkAverage, 1, ',', '.').' dias' }}</td></tr>
+                <tr><th scope="row">Total</th><td>{{ $rows->sum('pedagogical') }}</td><td>{{ $rows->sum('annual_risk') }}</td><td>{{ $rows->sum('legal') }}</td><td>{{ $rows->sum('sent') }}</td><td>{{ $rows->sum('received') }}</td><td>{{ $rows->sum('open') }}</td><td>{{ $rows->sum('returns') }}</td><td>{{ $networkAverage === null ? 'Sem retorno' : number_format($networkAverage, 1, ',', '.').' dias' }}</td></tr>
                 </tbody>
             </table></div>
             <div class="folha-corpo"><p class="texto-ajuda">Casos em acompanhamento incluem os abertos e encaminhados. O painel não exibe nomes ou motivos familiares.</p></div>
