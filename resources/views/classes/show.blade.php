@@ -30,6 +30,9 @@
         </div>
         <div class="acoes-titulo">
             <span class="marcador"><x-icon name="turmas" :size="16" /> {{ $occupied }} {{ $occupied === 1 ? 'aluno' : 'alunos' }}</span>
+            @if (app(\App\Academics\PedagogicalAccess::class)->directs(auth()->user(), $municipality, $school) || app(\App\Academics\GradeAccess::class)->isMunicipalManager(auth()->user(), $municipality))
+                <a class="botao secundario" href="{{ route('school.classes.weekly-schedule.index', $parametrosTurma) }}">Grade semanal</a>
+            @endif
             <a class="botao secundario" href="{{ route('school.classes.diary.index', $parametrosTurma) }}">Diário da turma</a>
             @if (app(\App\Academics\GradeAccess::class)->isSchoolDirector(auth()->user(), $municipality, $school))
                 <a class="botao secundario" href="{{ route('school.classes.report-publications.index', $parametrosTurma) }}">Publicação de boletins</a>

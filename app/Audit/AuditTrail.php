@@ -62,6 +62,7 @@ use App\Models\Tenant\StudentPriorSchoolYear;
 use App\Models\Tenant\StudentSpecialEducation;
 use App\Models\Tenant\VaarCondition;
 use App\Models\Tenant\WaitlistRequest;
+use App\Models\Tenant\WeeklyLessonSchedule;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -94,6 +95,7 @@ class AuditTrail
         AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
         CurriculumMatrix::class => ['school_year_id', 'inep_stage_code', 'version'],
+        WeeklyLessonSchedule::class => ['school_class_id', 'curriculum_matrix_id', 'version', 'starts_on', 'ends_on', 'lesson_minutes'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
         DescriptiveAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'assessment_policy_id', 'revision', 'author_id', 'created_at', 'reviewed_by', 'reviewed_at', 'reason_changed'],
         ExternalAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'recorded_by', 'created_at', 'reason_changed'],
@@ -123,7 +125,7 @@ class AuditTrail
         StudentHealthAlert::class => ['id', 'student_id', 'kind', 'severity', 'alert_text', 'care_instructions', 'motivo'],
         StudentExit::class => ['id', 'student_id', 'school_id', 'person_type', 'person_id', 'person_name', 'person_relationship', 'exited_at', 'cancelled_at', 'cancelled_by', 'cancel_reason'],
         StudentPickupAuthorization::class => ['id', 'student_id', 'full_name', 'relationship', 'phone', 'document', 'expires_at', 'notes', 'motivo', 'photo_updated_at'],
-        SchoolCalendarDay::class => ['id', 'school_year_id', 'school_id', 'date', 'kind', 'created_at', 'updated_at'],
+        SchoolCalendarDay::class => ['id', 'school_year_id', 'school_id', 'date', 'kind', 'follows_weekday', 'created_at', 'updated_at'],
         School::class => ['id', 'name', 'inep_code', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at', 'latitude', 'longitude', 'geo_source', 'geo_updated_at', 'postal_code', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'routes_changed'],
         SchoolYear::class => ['id', 'year', 'start_date', 'end_date', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         SchoolClass::class => ['id', 'school_id', 'school_year_id', 'name', 'stage', 'modality', 'shift', 'daily_hours', 'capacity', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],

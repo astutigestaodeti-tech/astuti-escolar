@@ -64,6 +64,7 @@ class SchoolCalendarController extends Controller
             'kind' => ['required', Rule::in(array_keys(SchoolCalendarDay::KINDS))],
             'description' => ['required', 'string', 'max:120'],
             'scope' => ['required', Rule::in(['school', 'municipality'])],
+            'follows_weekday' => ['nullable', 'integer', 'between:1,7', 'prohibited_unless:kind,extra_school_day'],
         ], [
             'school_year_id.required' => 'Escolha o ano letivo.',
             'school_year_id.uuid' => 'Escolha um ano letivo válido.',
@@ -104,6 +105,7 @@ class SchoolCalendarController extends Controller
                     'date' => $validated['date'],
                     'kind' => $validated['kind'],
                     'description' => $description,
+                    'follows_weekday' => $validated['follows_weekday'] ?? null,
                 ]);
                 app(AuditTrail::class)->record('tenant', 'created', SchoolCalendarDay::class, $entry->id, null, $entry->getAttributes());
             });

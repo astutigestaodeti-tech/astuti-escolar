@@ -138,7 +138,8 @@ abstract class TwoMunicipalityTestCase extends TestCase
                 }
 
                 if (Schema::connection('tenant')->hasTable('curriculum_matrices')) {
-                    DB::connection('tenant')->statement('TRUNCATE TABLE curriculum_matrices');
+                    DB::connection('tenant')->statement(Schema::connection('tenant')->hasTable('weekly_lesson_schedules')
+                        ? 'TRUNCATE TABLE weekly_lesson_schedules, curriculum_matrices' : 'TRUNCATE TABLE curriculum_matrices');
                 }
 
                 // As duas tabelas referenciam-se; limpeza exclusivamente nas bases
