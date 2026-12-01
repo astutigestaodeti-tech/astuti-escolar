@@ -55,3 +55,34 @@
     .pagina-boletim .boletim-tabela thead{display:table-header-group}
     .pagina-boletim .boletim-identificacao{gap:12px}
 }
+
+/* Política por etapa: os controles mantêm recuo e espaçamento no celular. */
+.politica-avaliacao-form { display: grid; gap: 16px; }
+.politica-avaliacao-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.politica-avaliacao-grid .rotulo, .politica-avaliacao-form > .rotulo { display: grid; gap: 8px; min-width: 0; }
+.politica-avaliacao-grid .entrada, .politica-avaliacao-form > .rotulo .entrada { width: 100%; min-width: 0; }
+.politica-avaliacao-check { display: flex; align-items: flex-start; gap: 8px; }
+@media (max-width: 640px) { .politica-avaliacao-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.boletim-pareceres { display:grid; gap:8px; }
+.parecer-texto { white-space:pre-wrap; overflow-wrap:anywhere; }
+.boletim-pareceres h3,.boletim-pareceres h4 { margin:0; }
+.politica-avaliacao-form .parecer-texto { margin:0; }
+@media print { .boletim-pareceres h3,.boletim-pareceres h4 { break-after:avoid; } }
+
+.pagina-boletim .boletim-identificacao dd { overflow-wrap:anywhere; }
+@media print {
+    .pagina-boletim .boletim-pareceres { display:block; }
+    .pagina-boletim .boletim-pareceres > * { margin-bottom:8px; }
+    .pagina-boletim .boletim-folha, .pagina-boletim .boletim-folha .folha-corpo, .pagina-boletim .boletim-folha .folha-cabecalho { padding-left:0!important; padding-right:0!important; }
+    .pagina-boletim .boletim-tabela th,.pagina-boletim .boletim-tabela td { overflow-wrap:anywhere; white-space:normal!important; }
+    .pagina-boletim .so-tela { display:none!important; }
+}
+
+/* Proveniência externa em linhas próprias: não fragmentar a referência curta
+   no final de uma linha nem impedir a quebra de referências longas. */
+.boletim-nota-externa { white-space:normal; overflow-wrap:anywhere; }
+.boletim-nota-externa > span { display:block; }
+@media print {
+    .pagina-boletim .boletim-nota-externa { break-inside:avoid; }
+}

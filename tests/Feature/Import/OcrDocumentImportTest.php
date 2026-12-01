@@ -113,6 +113,8 @@ class OcrDocumentImportTest extends TestCase
     {
         $preview = $this->preview('E02', 'lista_impressa_E02.pdf');
 
+        // A mesma leitura real de todas as paginas prova a limpeza no sucesso.
+        $this->assertSame([], File::directories(storage_path('app/private/ocr')));
         $this->assertCount(58, $preview->students);
         $this->assertNoSilentError($preview);
 
@@ -150,11 +152,23 @@ class OcrDocumentImportTest extends TestCase
         }
     }
 
-    public function test_copias_temporarias_do_documento_sao_apagadas(): void
+    public function test_copias_temporarias_do_documento_sao_apagadas_tambem_na_falha(): void
     {
-        (new DocumentTableReader)->read(self::KIT.'ocr/lista_impressa_E02.pdf');
+        Process::fake(['*' => function () {
+            $directories = File::directories(storage_path('app/private/ocr'));
+            $this->assertCount(1, $directories);
+            File::put($directories[0].'/pagina-1.png', 'copia temporaria ficticia');
 
-        $this->assertSame([], File::directories(storage_path('app/private/ocr')));
+            return Process::result(errorOutput: 'Falha ficticia de leitura', exitCode: 1);
+        }]);
+
+        try {
+            $this->expectException(OcrReadException::class);
+            $this->expectExceptionMessage('Nao foi possivel ler o documento.');
+            (new DocumentTableReader)->read(self::KIT.'ocr/lista_impressa_E02.pdf');
+        } finally {
+            $this->assertSame([], File::directories(storage_path('app/private/ocr')));
+        }
     }
 
     public function test_servidor_sem_tesseract_recebe_orientacao_clara(): void

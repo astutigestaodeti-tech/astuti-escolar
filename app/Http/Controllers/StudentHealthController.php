@@ -7,6 +7,7 @@ use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentHealthAlert;
 use App\Models\Tenant\StudentHealthProfile;
+use App\Security\TwoFactorSession;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,6 +108,19 @@ class StudentHealthController extends Controller
     public function destroyAlert(Request $request, string $municipio, string $escola, string $aluno, string $alerta): RedirectResponse
     {
         [$municipality, $school, $student] = $this->authorizedStudent($request, $escola, $aluno);
+        $twoFactor = app(TwoFactorSession::class);
+        if (! $twoFactor->isRecentlyVerified($request, $request->user())) {
+            abort_if($request->expectsJson(), 403, 'Confirme o segundo fator novamente.');
+
+            // Não preservar motivo de saúde ou reapresentar uma remoção antiga.
+            $twoFactor->pullPendingInput($request);
+            $request->session()->put('url.intended', route('school.students.health.edit', [
+                'municipio' => $municipio, 'escola' => $escola, 'aluno' => $aluno,
+            ], false));
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         $reason = $request->input('motivo');
         $request->merge(['motivo' => is_string($reason) ? trim($reason) : $reason]);
         $data = $request->validate(['motivo' => ['required', 'string', 'min:10', 'max:300']], [

@@ -187,8 +187,15 @@ final class StudentSpreadsheetPreview
         if (isset($columns['address'])) {
             $address = ImportText::address($cell('address'));
         }
+        $numberConflict = false;
         if (isset($columns['number'])) {
-            $address['number'] = ImportText::clean($cell('number')) ?? $address['number'];
+            $separateNumber = ImportText::clean($cell('number'));
+            if ($separateNumber !== null && $address['number'] === null) {
+                $address['number'] = $separateNumber;
+            } elseif ($separateNumber !== null && ImportText::key($separateNumber) !== ImportText::key($address['number'])) {
+                $address['number'] = null;
+                $numberConflict = true;
+            }
         }
         $districtConflict = false;
         if (isset($columns['residence'])) {
@@ -240,11 +247,15 @@ final class StudentSpreadsheetPreview
         if ($student->usesTransport === null) {
             $student->addIssue(ImportIssue::PENDING, 'transporte', 'A planilha não informa o uso de transporte escolar.');
         }
+        if ($numberConflict) {
+            $student->numberConflict = true;
+            $student->addIssue(ImportIssue::PENDING, 'numero_endereco_divergente', 'Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.');
+        }
         if ($districtConflict) {
             $student->districtConflict = true;
             $student->addIssue(ImportIssue::PENDING, 'endereco', 'Bairros divergentes nas colunas de endereço. O bairro não foi importado; confira na ficha.');
         }
-        if (! $districtConflict && ($student->street === null || $student->number === null || $student->district === null)) {
+        if (! $districtConflict && ! $numberConflict && ($student->street === null || $student->number === null || $student->district === null)) {
             $student->addIssue(ImportIssue::PENDING, 'endereco', 'Endereço incompleto na planilha.');
         }
         if ($postalCode === null) {
@@ -298,12 +309,21 @@ final class StudentSpreadsheetPreview
             }
         }
 
-        if (isset($columns['birthplace'])) {
+        if (isset($columns['birthplace']) || isset($columns['birthplace_state'])) {
             $raw = ImportText::clean($cell('birthplace'));
             $place = ImportText::birthplace($raw);
-            if (isset($columns['birthplace_state']) && $place['state'] === null) {
-                $uf = strtoupper((string) ImportText::clean($cell('birthplace_state')));
-                $place['state'] = isset(BrazilianStates::NAMES[$uf]) ? $uf : null;
+            $ufRaw = ImportText::clean($cell('birthplace_state'));
+            if ($ufRaw !== null) {
+                $uf = strtoupper($ufRaw);
+                if (! isset(BrazilianStates::NAMES[$uf])) {
+                    $student->addIssue(ImportIssue::PENDING, 'censo', 'UF de nascimento inválida na coluna específica; confira na ficha.');
+                } elseif ($place['state'] !== null && $place['state'] !== $uf) {
+                    $place['state'] = null;
+                    $student->birthplaceStateConflict = true;
+                    $student->addIssue(ImportIssue::PENDING, 'censo', 'UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.');
+                } else {
+                    $place['state'] = $uf;
+                }
             }
             if ($place['city'] !== null) {
                 $census['birthplace_city'] = $place['city'];
@@ -358,7 +378,12 @@ final class StudentSpreadsheetPreview
     private function readGuardian(ImportedStudent $student, string $relationship): void
     {
         $name = $student->hints['responsavel'] ?? null;
-        if ($name === null || mb_strlen($name) < 5 || mb_strlen($name) > 180 || preg_match('/\A\p{L}[\p{L}\p{M}\' .-]*\z/u', $name) !== 1) {
+        if ($name === null) {
+            return;
+        }
+        if (mb_strlen($name) < 5 || mb_strlen($name) > 180 || preg_match('/\A\p{L}[\p{L}\p{M}\' .-]*\z/u', $name) !== 1) {
+            $student->addIssue(ImportIssue::PENDING, 'responsavel_nome', 'Nome do responsável inválido em uma linha da planilha; esse nome foi ignorado. Confira o nome completo na ficha.');
+
             return;
         }
 
@@ -454,8 +479,16 @@ final class StudentSpreadsheetPreview
         foreach ($groups as $group) {
             $first = array_shift($group);
             $censusConflicts = [];
+            $guardianConflict = false;
             foreach ($group as $other) {
                 foreach (['ra', 'classId', 'grade', 'usesTransport', 'street', 'number', 'district', 'postalCode', 'residenceZone'] as $field) {
+                    if ($field === 'number' && ($first->numberConflict || $other->numberConflict)) {
+                        $first->numberConflict = true;
+                        $first->number = null;
+
+                        continue;
+                    }
+
                     if ($field === 'district' && ($first->districtConflict || $other->districtConflict)) {
                         // Divergência em qualquer origem impede usar o bairro de outra linha.
                         $first->districtConflict = true;
@@ -467,7 +500,20 @@ final class StudentSpreadsheetPreview
                     if ($first->{$field} === null) {
                         $first->{$field} = $other->{$field};
                     } elseif ($other->{$field} !== null && $other->{$field} !== $first->{$field}) {
-                        if ($field === 'district') {
+                        if ($field === 'street' && ImportText::key($first->street) === ImportText::key($other->street)) {
+                            // A chave serve apenas para comparar; preserva o texto da primeira origem.
+                            continue;
+                        }
+
+                        if ($field === 'number') {
+                            if (ImportText::key($first->number) === ImportText::key($other->number)) {
+                                continue;
+                            }
+
+                            $first->numberConflict = true;
+                            $first->number = null;
+                            $first->addIssue(ImportIssue::PENDING, 'numero_endereco_divergente', 'Números divergentes entre linhas repetidas. O número não foi importado; confira na ficha.');
+                        } elseif ($field === 'district') {
                             if (ImportText::key($first->district) === ImportText::key($other->district)) {
                                 continue;
                             }
@@ -479,6 +525,11 @@ final class StudentSpreadsheetPreview
                             $first->addIssue(ImportIssue::CONFIRM, $field, 'Valores diferentes entre as linhas repetidas: "'.$this->text($first->{$field}).'" e "'.$this->text($other->{$field}).'".');
                         }
                     }
+                }
+                if ($first->birthplaceStateConflict || $other->birthplaceStateConflict) {
+                    $first->birthplaceStateConflict = true;
+                    unset($first->census['birthplace_state']);
+                    $censusConflicts['birthplace_state'] = true;
                 }
                 foreach ($other->census as $field => $value) {
                     if (isset($censusConflicts[$field])) {
@@ -493,7 +544,25 @@ final class StudentSpreadsheetPreview
                         $first->addIssue(ImportIssue::PENDING, 'censo', 'Dados do Censo diferentes entre as linhas repetidas; o campo não foi importado. Confira na ficha.');
                     }
                 }
-                $first->guardian ??= $other->guardian;
+                if (! $guardianConflict && $other->guardian !== null) {
+                    if ($first->guardian === null) {
+                        $first->guardian = $other->guardian;
+                    } elseif (ImportedGuardianLinker::normalizedName($first->guardian['name']) !== ImportedGuardianLinker::normalizedName($other->guardian['name'])
+                        || $first->guardian['relationship'] !== $other->guardian['relationship']
+                        || ($first->guardian['cpf'] !== null && $other->guardian['cpf'] !== null && $first->guardian['cpf'] !== $other->guardian['cpf'])
+                        || ($first->guardian['phone'] !== null && $other->guardian['phone'] !== null && $first->guardian['phone'] !== $other->guardian['phone'])
+                        || ($first->guardian['cpf'] !== null && $first->guardian['phone'] === null && $other->guardian['cpf'] === null && $other->guardian['phone'] !== null)
+                        || ($first->guardian['phone'] !== null && $first->guardian['cpf'] === null && $other->guardian['phone'] === null && $other->guardian['cpf'] !== null)) {
+                        // Uma linha não autoriza escolher entre pessoas ou dados divergentes.
+                        $guardianConflict = true;
+                        $first->guardian = null;
+                        $first->addIssue(ImportIssue::PENDING, 'responsavel_divergente', 'Responsáveis ou contatos divergentes nas linhas repetidas. Nenhum vínculo foi importado; confira na ficha.');
+                    } else {
+                        // Informações complementares compatíveis não devem sumir.
+                        $first->guardian['cpf'] ??= $other->guardian['cpf'];
+                        $first->guardian['phone'] ??= $other->guardian['phone'];
+                    }
+                }
                 // Pendências de outras ocorrências não podem sumir na consolidação.
                 $first->issues = [...$first->issues, ...$other->issues];
                 $first->sources = [...$first->sources, ...$other->sources];

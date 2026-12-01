@@ -4,7 +4,7 @@ namespace App\Models\Tenant;
 
 class ActiveSearchContact extends TenantModel
 {
-    public const CHANNELS = ['phone' => 'Telefone', 'visit' => 'Visita', 'message' => 'Mensagem'];
+    public const CHANNELS = ['phone' => 'Telefone', 'visit' => 'Visita', 'message' => 'Mensagem', 'in_person' => 'Presencial', 'note' => 'Bilhete', 'email' => 'E-mail'];
 
     public const OUTCOMES = [
         'no_answer' => 'Sem resposta',
@@ -18,7 +18,7 @@ class ActiveSearchContact extends TenantModel
 
     protected $keyType = 'string';
 
-    protected $fillable = ['id', 'active_search_case_id', 'contact_date', 'channel', 'outcome', 'recorded_by'];
+    protected $fillable = ['id', 'active_search_case_id', 'contact_date', 'channel', 'outcome', 'recorded_by', 'recipient_guardian_id', 'operation_id'];
 
     protected function casts(): array
     {

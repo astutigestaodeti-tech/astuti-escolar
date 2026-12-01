@@ -46,7 +46,7 @@
 
     <div class="ficha-escola">
         @php
-            $logradouro = trim(implode(', ', array_filter([$student->address_street, $student->address_number])));
+            $logradouro = trim(implode(', ', array_filter([$student->address_street, $student->address_number], fn ($value) => $value !== null && $value !== '')));
             $zona = ['urban' => 'Urbana', 'rural' => 'Rural'][$student->residence_zone ?? ''] ?? null;
             $temEndereco = $logradouro !== '' || $student->address_complement || $student->address_district || $student->address_city || $student->address_state || $student->postal_code || $zona;
             $editarEndereco = route('school.students.edit', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]).'#endereco';
@@ -166,7 +166,18 @@
         </div>
 
         <aside class="ficha-lateral" aria-label="Histórico e documentos do aluno">
-        @if ($enrollments->contains(fn ($e) => $e->status === 'active' && $e->schoolClass && str_contains(mb_strtolower($e->schoolClass->stage), 'fundamental')))
+        @php
+            $reportEnrollment = app(\App\Academics\GradeAccess::class)->reportEnrollment($enrollments, $school);
+        @endphp
+        @if (app(\App\Attendance\AbsenceJustificationAccess::class)->view(auth()->user(), $municipality, $school))
+            <section class="folha cartao">
+                <div class="folha-corpo"><h2>Justificativas de falta</h2>
+                    <p>Protocolos de recebimento e conferência.</p>
+                    <a class="botao secundario" href="{{ route('school.students.justifications.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Consultar justificativas</a>
+                </div>
+            </section>
+        @endif
+        @if ($reportEnrollment && app(\App\Academics\LessonAccess::class)->canViewReport(auth()->user(), $municipality, $school, $reportEnrollment))
             <section class="folha cartao" aria-labelledby="titulo-boletim-aluno">
                 <span class="acao-icone"><x-icon name="turmas" /></span>
                 <h2 id="titulo-boletim-aluno">Boletim escolar</h2>
@@ -202,7 +213,7 @@
                             default => 'Outro',
                         };
                     @endphp
-                    <li>
+                    <li id="matricula-{{ $enrollment->id }}">
                         <span class="etiqueta neutra numero">Ano letivo {{ $enrollment->schoolYear?->year ?? 'Não informado' }}</span>
                         <span class="etiqueta {{ $enrollment->status === 'active' ? 'ok' : 'neutra' }}">{{ $situacao }}</span>
                         <div class="vinculo-datas"><small>Turma: {{ $enrollment->schoolClass?->name ?? 'Não informada' }}</small></div>

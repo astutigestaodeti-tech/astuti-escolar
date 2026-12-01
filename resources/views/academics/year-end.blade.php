@@ -69,7 +69,7 @@
             @if ($data['infant'])
                 <p class="texto-ajuda">Na educação infantil, a continuidade é confirmada pela escola, sem notas para aprovação ou retenção.</p>
             @else
-            <p class="texto-ajuda">Média de referência: {{ number_format($data['minimum'], 1, ',', '.') }}. Frequência mínima: {{ number_format($data['attendanceMinimum'], 1, ',', '.') }}%. Dados insuficientes geram sugestão "Cursando", não aprovação.</p>
+            <p class="texto-ajuda">@if ($data['records']->every(fn ($row) => $row['policy']['compatible'])) Média de referência: {{ \App\Academics\AssessmentCalculation::display($data['minimum'], $data['policy'], true) }}. Frequência mínima: {{ number_format($data['attendanceMinimum'], 1, ',', '.') }}%. @else Limites conforme a política de cada matrícula. @endif Dados insuficientes geram sugestão "Cursando", não aprovação.</p>
             @endif
             @if ($data['noRetention'])<p class="texto-ajuda">Ciclo sem retenção: a sugestão Retido é substituída por Aprovado com acompanhamento. As decisões confirmadas são preservadas.</p>@endif
             @if ($canConfirm && ! $closure->closed_at)
@@ -107,10 +107,13 @@
                                 @if ($row['infant'])
                                     <span>Sem finalidade de promoção</span>
                                 @else
+                                @unless ($row['policy']['compatible'])
+                                    <small>Versão {{ $row['policy']['version'] }} · escala {{ $row['policy']['maximum'] }} · média mínima {{ \App\Academics\AssessmentCalculation::display($row['policy']['minimum'], $row['policy'], true) }} · frequência mínima {{ $row['policy']['attendance_minimum'] }}%</small>
+                                @endunless
                                 <ul class="fechamento-medias">
                                     @foreach ($data['components'] as $component)
                                         <li><span>{{ $component->name }}</span>
-                                            <strong class="numero">{{ ($row['averages'][$component->id] ?? null) === null ? '-' : number_format($row['averages'][$component->id], 1, ',', '.') }}</strong>
+                                            <strong class="numero">{{ ($row['averages'][$component->id] ?? null) === null ? '-' : \App\Academics\AssessmentCalculation::display($row['averages'][$component->id], $row['policy'], true) }}</strong>
                                         </li>
                                     @endforeach
                                 </ul>
@@ -132,6 +135,7 @@
                                 @elseif ($confirmed)
                                     <strong>{{ $row['infant'] && $confirmed->result === 'aprovado' ? 'Continuidade confirmada' : $statusNames[$confirmed->result] }}</strong>
                                     <small>Confirmado em {{ $confirmed->confirmed_at->format('d/m/Y H:i') }}</small>
+                                    @if ($row['needsReview'])<small>A revisar: notas, recuperação ou política alteradas, ou frequência diária corrigida. Confirme individualmente.</small>@endif
                                 @else
                                     <span class="etiqueta conferir">Pendente</span>
                                 @endif

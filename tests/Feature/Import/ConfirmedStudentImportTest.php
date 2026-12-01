@@ -110,6 +110,91 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         ]);
     }
 
+    public function test_importacao_preserva_nascimento_de_hoje_e_deixa_ausente_ou_futuro_pendente(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $today = new \DateTimeImmutable('today');
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma'],
+            ['Alice Recém Nascida Fictícia', $today->format('d/m/Y'), '1A'],
+            ['Bruno Sem Data Fictício', '', '1A'],
+            ['Clara Data Futura Fictícia', $today->modify('+2 days')->format('d/m/Y'), '1A'],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('nascimentos.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = collect(json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR)['rows'])->keyBy('name');
+        $this->assertCount(3, $rows);
+        $this->assertSame($today->format('Y-m-d'), $rows['Alice Recém Nascida Fictícia']['birth_date']);
+        $this->assertNotContains('data_nascimento', array_column($rows['Alice Recém Nascida Fictícia']['pending'], 'field'));
+        foreach (['Bruno Sem Data Fictício', 'Clara Data Futura Fictícia'] as $name) {
+            $this->assertNull($rows[$name]['birth_date']);
+            $this->assertContains('data_nascimento', array_column($rows[$name]['pending'], 'field'));
+        }
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([3, 3, 1], $this->contagens());
+
+        $dates = app(TenantContext::class)->runFor($this->municipioA, fn (): array => Student::query()->get()
+            ->mapWithKeys(fn (Student $student): array => [$student->full_name => $student->birth_date?->format('Y-m-d')])->sortKeys()->all());
+        $this->assertSame([
+            'Alice Recém Nascida Fictícia' => $today->format('Y-m-d'),
+            'Bruno Sem Data Fictício' => null,
+            'Clara Data Futura Fictícia' => null,
+        ], $dates);
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertSessionHasErrors('lote');
+        $this->assertSame([3, 3, 1], $this->contagens());
+    }
+
+    public function test_importacao_preserva_zeros_do_ra_e_cpf_e_deixa_uf_inexistente_pendente(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'RA', 'CPF do aluno'],
+            ['Ana Identidade Fictícia', '01/02/2020', '1A', '0001234567890/sp', '01234567890'],
+            ['Bia Documento Fictício', '03/04/2020', '1A', '000987654321-1/XX', '00000000000'],
+            ['Caio Sem Documento Fictício', '05/06/2020', '1A', '', ''],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('identidade.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $payload = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        $rows = collect($payload['rows'])->keyBy('name');
+        $this->assertSame('000123456789-0/SP', $rows['Ana Identidade Fictícia']['ra']);
+        $this->assertSame('012.345.678-90', $rows['Ana Identidade Fictícia']['census']['cpf']);
+        $this->assertNull($rows['Bia Documento Fictício']['ra']);
+        $this->assertArrayNotHasKey('cpf', $rows['Bia Documento Fictício']['census']);
+        $this->assertContains('ra', array_column($rows['Bia Documento Fictício']['pending'], 'field'));
+        $this->assertContains('cpf', array_column($rows['Bia Documento Fictício']['pending'], 'field'));
+        $this->assertNull($rows['Caio Sem Documento Fictício']['ra']);
+        $this->assertArrayNotHasKey('cpf', $rows['Caio Sem Documento Fictício']['census']);
+
+        // Prévia antiga autenticada com UF inválida também não pode gravar.
+        $payload['rows'][0]['ra'] = '000123456789-0/XX';
+        $oldToken = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $this->post($this->url().'/confirmar', ['lote' => $oldToken, 'confirmados' => $confirmations])->assertSessionHasErrors('lote');
+        $this->assertSame([0, 0, 0], $this->contagens());
+
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([3, 3, 1], $this->contagens());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $students = Student::query()->get()->keyBy('full_name');
+            $this->assertSame('000123456789-0/SP', $students['Ana Identidade Fictícia']->ra);
+            $this->assertSame('012.345.678-90', $students['Ana Identidade Fictícia']->cpf);
+            foreach (['Bia Documento Fictício', 'Caio Sem Documento Fictício'] as $name) {
+                $this->assertNull($students[$name]->ra);
+                $this->assertNull($students[$name]->cpf);
+            }
+        });
+    }
+
     public function test_envio_e_previa_nao_gravam_alunos_nem_matriculas(): void
     {
         $this->criarTurmas(self::ESCOLA_A1, ['1A', '2A', '3A', '4A', '5A']);
@@ -385,6 +470,87 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         $this->assertSame($first['address']['address_district'], $student->address_district);
         $this->assertNull($student->postal_code);
         $this->assertSame($student->address_street, $audit->after['address_street']);
+    }
+
+    public function test_importacao_nao_grava_numero_de_endereco_divergente_e_preserva_zero(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $path = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Endereço completo', 'Número'],
+            ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 45 - Centro', '46'],
+            ['Breno Oliveira Fictício', '03/04/2018', '1A', 'Rua do Sol, 0 - Centro', '0'],
+        ]);
+        try {
+            [$token, $indices, $html] = $this->preparar('alunos.xlsx', path: $path);
+            $warning = 'Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.';
+            $this->assertStringContainsString($warning, $html);
+            $this->assertStringContainsString('números de endereço divergentes (1 aluno)', $html);
+            $this->assertSame(1, preg_match('/<tr[^>]*>\s*<td>\s*<strong>Ana Clara Fictícia<\/strong>.*?<\/tr>/s', $html, $anaRow));
+            $this->assertStringContainsString($warning, $anaRow[0]);
+            $this->assertSame(1, preg_match('/<tr[^>]*>\s*<td>\s*<strong>Breno Oliveira Fictício<\/strong>.*?<\/tr>/s', $html, $brenoRow));
+            $this->assertStringNotContainsString($warning, $brenoRow[0]);
+            if ($dump = getenv('ASTUTI_DUMP_TELAS')) {
+                $localHtml = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $html);
+                $this->assertStringContainsString('file://'.public_path('css/astuti.css'), $localHtml);
+                file_put_contents(rtrim($dump, '/').'/importacao_numero_divergente.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $localHtml));
+            }
+            $this->assertSame([0, 0, 0], $this->contagens());
+            $rows = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR)['rows'];
+            $this->assertNull($rows[0]['address']['address_number']);
+            $this->assertContains('numero_endereco_divergente', array_column($rows[0]['pending'], 'field'));
+            $this->assertSame('0', $rows[1]['address']['address_number']);
+            $this->assertNotContains('numero_endereco_divergente', array_column($rows[1]['pending'], 'field'));
+
+            $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $indices])
+                ->assertRedirect($this->url());
+            $this->assertSame([2, 2, 1], $this->contagens());
+
+            app(TenantContext::class)->runFor($this->municipioA, function (): void {
+                $ana = Student::query()->where('full_name', 'Ana Clara Fictícia')->sole();
+                $breno = Student::query()->where('full_name', 'Breno Oliveira Fictício')->sole();
+                $this->assertNull($ana->address_number);
+                $this->assertSame('Rua das Flores', $ana->address_street);
+                $this->assertSame('Centro', $ana->address_district);
+                $this->assertSame('0', $breno->address_number);
+            });
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_importacao_de_logradouro_equivalente_preserva_a_grafia_original(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $path = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Logradouro', 'Número', 'Bairro'],
+            ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua São João', '45', 'Centro'],
+            ['Ana Clara Fictícia', '01/02/2018', '1A', 'RUA SAO JOAO', '45', 'Centro'],
+        ]);
+        try {
+            [$token, $indices] = $this->preparar('alunos.xlsx', path: $path);
+            $rows = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR)['rows'];
+            $this->assertCount(1, $rows);
+            $this->assertSame('Rua São João', $rows[0]['address']['address_street']);
+            $fields = array_column($rows[0]['confirmation'], 'field');
+            $this->assertContains('duplicidade', $fields);
+            $this->assertNotContains('street', $fields);
+            $this->assertSame([0, 0, 0], $this->contagens());
+
+            $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $indices])
+                ->assertRedirect($this->url());
+            $this->assertSame([1, 1, 1], $this->contagens());
+
+            app(TenantContext::class)->runFor($this->municipioA, function (): void {
+                $student = Student::query()->where('full_name', 'Ana Clara Fictícia')->sole();
+                $this->assertSame('Rua São João', $student->address_street);
+                $this->assertSame('45', $student->address_number);
+                $this->assertSame('Centro', $student->address_district);
+            });
+        } finally {
+            @unlink($path);
+        }
     }
 
     public function test_reimportacao_so_completa_endereco_vazio_apos_marcacao_individual_e_audita(): void
@@ -706,6 +872,138 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         $this->assertSame(['Bruna Teste', 'male', null, null], [$brunoSalvo->social_name, $brunoSalvo->sex, $brunoSalvo->race_color, $brunoSalvo->cpf]);
     }
 
+    public function test_importacao_recusa_nome_civil_invalido_na_previa_e_em_lote_antigo(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        foreach (['Ana 123 Fictícia', 'Ana', str_repeat('A', 181)] as $invalid) {
+            $file = $this->planilha([
+                ['Nome', 'Data de nascimento', 'Turma'],
+                ['Ana Clara Fictícia', '01/02/2020', '1A'],
+                [$invalid, '03/04/2020', '1A'],
+            ]);
+            try {
+                $this->from($this->url())->post($this->url().'/previa', [
+                    'arquivo' => new UploadedFile($file, 'nomes.xlsx', null, null, true),
+                    'school_year_id' => $this->yearId,
+                ])->assertRedirect($this->url())->assertSessionHasErrors([
+                    'arquivo' => 'Nome de aluno inválido em Aba Alunos, linha 3. Use de 5 a 180 caracteres, apenas letras, espaços, apóstrofo, ponto e hífen. Corrija o arquivo e reenvie.',
+                ]);
+            } finally {
+                unlink($file);
+            }
+            $this->assertSame([0, 0, 0], $this->contagens());
+        }
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma'],
+            ['Ana Clara Fictícia', '01/02/2020', '1A'],
+            ["João D'Ávila-Silva", '03/04/2020', '1A'],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('nomes-corrigidos.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $payload = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        $payload['rows'][1]['name'] = 'Nome Fictício 123';
+        $oldToken = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $this->post($this->url().'/confirmar', ['lote' => $oldToken, 'confirmados' => $confirmations])->assertSessionHasErrors('lote');
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([2, 2, 1], $this->contagens());
+        $this->assertSame(['Ana Clara Fictícia', "João D'Ávila-Silva"], app(TenantContext::class)->runFor($this->municipioA, fn (): array => Student::query()->orderBy('full_name')->pluck('full_name')->all()));
+    }
+
+    public function test_importacao_uf_de_nascimento_isolada_invalida_e_divergente(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'UF de nascimento'],
+            ['Ana UF Fictícia', '01/02/2020', '1A', 'sp'],
+            ['Bia UF Fictícia', '03/04/2020', '1A', 'XX'],
+        ]);
+        try {
+            [$token] = $this->preparar('uf.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $rows = $this->linhasDoLote($token);
+        $this->assertSame(['birthplace_state' => 'SP'], $this->linhaDe($rows, 'Ana UF Fictícia')['census']);
+        $bia = $this->linhaDe($rows, 'Bia UF Fictícia');
+        $this->assertArrayNotHasKey('birthplace_state', $bia['census']);
+        $this->assertContains('UF de nascimento inválida na coluna específica; confira na ficha.', array_column($bia['pending'], 'message'));
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Naturalidade', 'UF de nascimento'],
+            ['Caio UF Fictício', '05/06/2020', '1A', 'Recife/PE', 'SP'],
+            ['Dora UF Fictícia', '07/08/2020', '1A', 'Recife', 'PE'],
+            ['Eva UF Fictícia', '09/10/2020', '1A', 'Recife/PE', 'PE'],
+        ]);
+        try {
+            [$token] = $this->preparar('uf-divergente.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+        $rows = $this->linhasDoLote($token);
+        $caio = $this->linhaDe($rows, 'Caio UF Fictício');
+        $this->assertSame(['birthplace_city' => 'Recife'], $caio['census']);
+        $this->assertContains('UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.', array_column($caio['pending'], 'message'));
+        foreach (['Dora UF Fictícia', 'Eva UF Fictícia'] as $name) {
+            $this->assertSame(['birthplace_city' => 'Recife', 'birthplace_state' => 'PE'], $this->linhaDe($rows, $name)['census']);
+        }
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+        $this->assertSame([5, 5, 2], $this->contagens());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $students = Student::query()->get()->keyBy('full_name');
+            foreach (['Ana UF Fictícia' => 'SP', 'Bia UF Fictícia' => null, 'Caio UF Fictício' => null, 'Dora UF Fictícia' => 'PE', 'Eva UF Fictícia' => 'PE'] as $name => $uf) {
+                $this->assertSame($uf, $students[$name]->birthplace_state);
+            }
+            $this->assertNull($students['Ana UF Fictícia']->birthplace_city);
+            $this->assertSame('Recife', $students['Caio UF Fictício']->birthplace_city);
+        });
+    }
+
+    public function test_uf_divergente_nao_e_reintroduzida_por_linha_repetida(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        $file = $this->planilha([
+            ['Nome', 'Data de nascimento', 'Turma', 'Naturalidade', 'UF de nascimento'],
+            ['Ana UF Repetida Fictícia', '01/02/2020', '1A', 'Recife/PE', 'SP'],
+            ['Ana UF Repetida Fictícia', '01/02/2020', '1A', 'Recife', 'PE'],
+            ['Bia UF Repetida Fictícia', '03/04/2020', '1A', 'Recife', 'PE'],
+            ['Bia UF Repetida Fictícia', '03/04/2020', '1A', 'Recife/PE', 'SP'],
+        ]);
+        try {
+            [$token, $confirmations] = $this->preparar('uf-repetida.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        $this->assertCount(2, $rows);
+        foreach ($rows as $row) {
+            $this->assertSame(['birthplace_city' => 'Recife'], $row['census']);
+            $this->assertContains('UFs de nascimento divergentes; a UF não foi importada. Confira na ficha.', array_column($row['pending'], 'message'));
+            $this->assertContains('duplicidade', array_column($row['confirmation'], 'field'));
+        }
+        $this->assertSame([0, 0, 0], $this->contagens());
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        $this->assertSame([2, 2, 1], $this->contagens());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            foreach (Student::query()->get() as $student) {
+                $this->assertSame('Recife', $student->birthplace_city);
+                $this->assertNull($student->birthplace_state);
+            }
+        });
+    }
+
     public function test_importacao_le_rg_e_certidao_e_deixa_pendente_o_que_esta_fora_do_padrao(): void
     {
         $this->criarTurmas(self::ESCOLA_A1, ['1A']);
@@ -845,6 +1143,326 @@ class ConfirmedStudentImportTest extends TwoMunicipalityTestCase
         $this->assertSame(['mother', true, false], [$ana->relationship, $ana->is_primary_contact, $ana->is_legal_guardian]);
         $this->assertCount(2, $audit);
         $this->assertTrue($audit->every(fn ($log): bool => ($log->after['phone'] ?? null) === '[REDACTED]'));
+    }
+
+    public function test_previa_avisa_nome_invalido_do_responsavel_sem_impedir_importacao_do_aluno(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Nome 123', '11955554444', ''],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', '', '', ''],
+            ['Carla Aluna Fictícia', '01/04/2018', '1A', 'Maria Pessoa Fictícia', '11955553333', ''],
+        ]);
+        try {
+            [$token, , $html] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $message = 'Nome do responsável inválido em uma linha da planilha; esse nome foi ignorado. Confira o nome completo na ficha.';
+        $rows = $this->linhasDoLote($token);
+        $invalid = $this->linhaDe($rows, 'Ana Aluna Fictícia');
+        $missing = $this->linhaDe($rows, 'Bruno Aluno Fictício');
+        $this->assertNull($invalid['guardian']);
+        $this->assertContains($message, array_column($invalid['pending'], 'message'));
+        $this->assertNull($missing['guardian']);
+        $this->assertNotContains($message, array_column($missing['pending'], 'message'));
+        $this->assertStringContainsString($message, $html);
+        $this->assertStringContainsString('nomes de responsáveis inválidos (1 aluno)', $html);
+        $this->assertStringNotContainsString('Nome 123', $html);
+        $dump = getenv('ASTUTI_DUMP_TELAS') ?: null;
+        if ($dump !== null) {
+            $html = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $html);
+            file_put_contents(rtrim($dump, '/').'/importacao_responsavel_invalido.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
+        }
+
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(3, Student::query()->count());
+            $this->assertSame(1, Guardian::query()->count());
+            $this->assertSame('Carla Aluna Fictícia', StudentGuardian::query()->with('student')->sole()->student->full_name);
+        });
+    }
+
+    public function test_linhas_repetidas_com_responsavel_invalido_e_valido_preservam_apenas_o_vinculo_valido(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Nome 123', '11955554444', ''],
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '11955553333', ''],
+        ]);
+        try {
+            [$token, $confirmations, $html] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        $this->assertCount(1, $rows);
+        $this->assertCount(1, $confirmations);
+        $this->assertSame('Maria Pessoa Fictícia', $rows[0]['guardian']['name']);
+        $this->assertStringContainsString('Responsável: Maria Pessoa Fictícia', $html);
+        $this->assertStringContainsString('Nome do responsável inválido em uma linha da planilha; esse nome foi ignorado.', $html);
+        $this->assertStringNotContainsString('Nome 123', $html);
+
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(1, Student::query()->count());
+            $this->assertSame(1, StudentEnrollment::query()->count());
+            $this->assertSame(1, Guardian::query()->count());
+            $this->assertSame('Maria Pessoa Fictícia', StudentGuardian::query()->with('guardian')->sole()->guardian->full_name);
+        });
+    }
+
+    public function test_linhas_repetidas_com_responsaveis_divergentes_nao_escolhem_vinculo_arbitrariamente(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '11955553333', ''],
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Joana Pessoa Fictícia', '11955554444', ''],
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '11955553333', ''],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', 'Rita Pessoa Fictícia', '11955552222', ''],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', 'Rita Pessoa Fictícia', '11955552222', '529.982.247-25'],
+        ]);
+        try {
+            [$token, $confirmations, $html] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        $ana = $this->linhaDe($rows, 'Ana Aluna Fictícia');
+        $bruno = $this->linhaDe($rows, 'Bruno Aluno Fictício');
+        $message = 'Responsáveis ou contatos divergentes nas linhas repetidas. Nenhum vínculo foi importado; confira na ficha.';
+        $this->assertCount(2, $rows);
+        $this->assertCount(2, $confirmations);
+        $this->assertNull($ana['guardian']);
+        $this->assertContains($message, array_column($ana['pending'], 'message'));
+        $this->assertSame('529.982.247-25', $bruno['guardian']['cpf']);
+        $this->assertNotContains('responsavel_divergente', array_column($bruno['pending'], 'field'));
+        $this->assertStringContainsString($message, $html);
+        $this->assertStringContainsString('responsáveis divergentes em linhas repetidas (1 aluno)', $html);
+        $this->assertStringNotContainsString('Maria Pessoa Fictícia', $html);
+        $this->assertStringNotContainsString('Joana Pessoa Fictícia', $html);
+
+        $dump = getenv('ASTUTI_DUMP_TELAS') ?: null;
+        if ($dump !== null) {
+            $html = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $html);
+            file_put_contents(rtrim($dump, '/').'/importacao_responsavel_divergente.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
+        }
+
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(2, Student::query()->count());
+            $this->assertSame(2, StudentEnrollment::query()->count());
+            $this->assertSame(1, Guardian::query()->count());
+            $link = StudentGuardian::query()->with(['student', 'guardian'])->sole();
+            $this->assertSame('Bruno Aluno Fictício', $link->student->full_name);
+            $this->assertSame('529.982.247-25', $link->guardian->cpf);
+        });
+    }
+
+    public function test_linhas_repetidas_nao_combinam_cpf_e_telefone_de_homonimos_sem_identificador_comum(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '', '529.982.247-25'],
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '11955553333', ''],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', 'Joana Pessoa Fictícia', '11955554444', ''],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', 'Joana Pessoa Fictícia', '', '111.444.777-35'],
+        ]);
+        try {
+            [$token, $confirmations, $html] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        $this->assertCount(2, $rows);
+        $this->assertCount(2, $confirmations);
+        foreach ($rows as $row) {
+            $this->assertNull($row['guardian']);
+            $this->assertContains('responsavel_divergente', array_column($row['pending'], 'field'));
+        }
+        $this->assertStringContainsString('responsáveis divergentes em linhas repetidas (2 alunos)', $html);
+        foreach (['Maria Pessoa Fictícia', 'Joana Pessoa Fictícia', '529.982.247-25', '111.444.777-35', '11955553333', '11955554444'] as $value) {
+            $this->assertStringNotContainsString($value, $html);
+        }
+        $this->post($this->url().'/confirmar', ['lote' => $token, 'confirmados' => $confirmations])->assertRedirect($this->url());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(2, Student::query()->count());
+            $this->assertSame(2, StudentEnrollment::query()->count());
+            $this->assertSame(0, Guardian::query()->count());
+            $this->assertSame(0, StudentGuardian::query()->count());
+        });
+    }
+
+    public function test_lote_nao_reutiliza_responsavel_com_cpf_distinto_mesmo_nome_e_telefone(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', '529.982.247-25'],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', '111.444.777-35'],
+            ['Carla Aluna Fictícia', '01/04/2018', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', '529.982.247-25'],
+        ]);
+        try {
+            [$token] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(2, Guardian::query()->count());
+            $this->assertSame(3, StudentGuardian::query()->count());
+            $porAluno = StudentGuardian::query()->with(['student', 'guardian'])->get()
+                ->mapWithKeys(fn (StudentGuardian $link): array => [$link->student->full_name => $link->guardian->cpf])->sortKeys()->all();
+            $this->assertSame([
+                'Ana Aluna Fictícia' => '529.982.247-25',
+                'Bruno Aluno Fictício' => '111.444.777-35',
+                'Carla Aluna Fictícia' => '529.982.247-25',
+            ], $porAluno);
+        });
+    }
+
+    public function test_previa_nao_escolhe_responsavel_ambiguo_por_nome_e_telefone_sem_cpf(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            foreach (['529.982.247-25', '111.444.777-35'] as $cpf) {
+                Guardian::query()->create([
+                    'id' => (string) Str::uuid(),
+                    'full_name' => 'Maria Pessoa Fictícia',
+                    'cpf' => $cpf,
+                    'phone' => '1133334444',
+                ]);
+            }
+        });
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', ''],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', '111.444.777-35'],
+        ]);
+        try {
+            [$token, , $html] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        $ana = $this->linhaDe($rows, 'Ana Aluna Fictícia');
+        $this->assertNull($ana['guardian']);
+        $this->assertContains('responsavel_ambiguo', array_column($ana['pending'], 'field'));
+        $this->assertStringContainsString('Mais de um responsável corresponde ao nome e telefone. Nenhum vínculo será importado; confira na ficha.', $html);
+        $this->assertStringContainsString('responsáveis com identificação ambígua', $html);
+        if ($dump = getenv('ASTUTI_DUMP_TELAS')) {
+            $html = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $html);
+            file_put_contents(rtrim($dump, '/').'/importacao_responsavel_ambiguo.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
+        }
+        $this->assertContains('Mais de um responsável corresponde ao nome e telefone. Nenhum vínculo será importado; confira na ficha.', array_column($ana['pending'], 'message'));
+        $this->assertNotNull($this->linhaDe($rows, 'Bruno Aluno Fictício')['guardian']);
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(2, Student::query()->count());
+            $this->assertSame(2, StudentEnrollment::query()->count());
+            $this->assertSame(2, Guardian::query()->count());
+            $link = StudentGuardian::query()->with(['student', 'guardian'])->sole();
+            $this->assertSame('Bruno Aluno Fictício', $link->student->full_name);
+            $this->assertSame('111.444.777-35', $link->guardian->cpf);
+        });
+    }
+
+    public function test_previa_considera_cpf_de_responsaveis_do_proprio_lote_independentemente_da_ordem(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', '529.982.247-25'],
+            ['Bruno Aluno Fictício', '01/03/2019', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', '111.444.777-35'],
+            ['Carla Aluna Fictícia', '01/04/2018', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', ''],
+            ['Davi Aluno Fictício', '01/05/2018', '1A', 'Rita Pessoa Fictícia', '(11) 3333-5555', ''],
+            ['Eva Aluna Fictícia', '01/06/2018', '1A', 'Rita Pessoa Fictícia', '(11) 3333-5555', '123.456.789-09'],
+            ['Fabio Aluno Fictício', '01/07/2018', '1A', 'Rita Pessoa Fictícia', '(11) 3333-5555', '935.411.347-80'],
+        ]);
+        try {
+            [$token] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $rows = $this->linhasDoLote($token);
+        foreach (['Carla Aluna Fictícia', 'Davi Aluno Fictício'] as $name) {
+            $row = $this->linhaDe($rows, $name);
+            $this->assertNull($row['guardian']);
+            $this->assertContains('Mais de um responsável corresponde ao nome e telefone. Nenhum vínculo será importado; confira na ficha.', array_column($row['pending'], 'message'));
+        }
+        $this->post($this->url().'/confirmar', ['lote' => $token])->assertRedirect($this->url());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(6, Student::query()->count());
+            $this->assertSame(6, StudentEnrollment::query()->count());
+            $this->assertSame(4, Guardian::query()->count());
+            $porAluno = StudentGuardian::query()->with(['student', 'guardian'])->get()
+                ->mapWithKeys(fn (StudentGuardian $link): array => [$link->student->full_name => $link->guardian->cpf])->sortKeys()->all();
+            $this->assertSame([
+                'Ana Aluna Fictícia' => '529.982.247-25',
+                'Bruno Aluno Fictício' => '111.444.777-35',
+                'Eva Aluna Fictícia' => '123.456.789-09',
+                'Fabio Aluno Fictício' => '935.411.347-80',
+            ], $porAluno);
+        });
+    }
+
+    public function test_ambiguidade_de_responsavel_surgida_apos_previa_reverte_lote(): void
+    {
+        $this->criarTurmas(self::ESCOLA_A1, ['1A']);
+        $this->entrar();
+        $createGuardian = function (string $cpf): void {
+            app(TenantContext::class)->runFor($this->municipioA, function () use ($cpf): void {
+                Guardian::query()->create([
+                    'id' => (string) Str::uuid(),
+                    'full_name' => 'Maria Pessoa Fictícia',
+                    'cpf' => $cpf,
+                    'phone' => '1133334444',
+                ]);
+            });
+        };
+        $createGuardian('529.982.247-25');
+        $file = $this->planilha([
+            self::CABECALHO_RESPONSAVEL,
+            ['Ana Aluna Fictícia', '01/02/2020', '1A', 'Maria Pessoa Fictícia', '(11) 3333-4444', ''],
+        ]);
+        try {
+            [$token] = $this->preparar('responsaveis.xlsx', self::ESCOLA_A1, $file);
+        } finally {
+            unlink($file);
+        }
+
+        $this->assertNotNull($this->linhasDoLote($token)[0]['guardian']);
+        $createGuardian('111.444.777-35');
+        $this->post($this->url().'/confirmar', ['lote' => $token])
+            ->assertSessionHasErrors(['lote' => 'Mais de um responsável corresponde ao nome e telefone depois da prévia. Refaça a conferência; nenhum registro foi gravado.']);
+        $this->assertSame([0, 0, 0], $this->contagens());
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(2, Guardian::query()->count());
+            $this->assertSame(0, StudentGuardian::query()->count());
+            $this->assertSame(0, AuditLog::query()->where('action', 'student_import.completed')->count());
+        });
     }
 
     public function test_reimportacao_vincula_responsavel_so_a_quem_nao_tem_e_recusa_cpf_com_outro_nome(): void

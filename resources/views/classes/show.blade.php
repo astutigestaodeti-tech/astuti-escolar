@@ -30,6 +30,19 @@
         </div>
         <div class="acoes-titulo">
             <span class="marcador"><x-icon name="turmas" :size="16" /> {{ $occupied }} {{ $occupied === 1 ? 'aluno' : 'alunos' }}</span>
+            @if (app(\App\Academics\PedagogicalAccess::class)->directs(auth()->user(), $municipality, $school) || app(\App\Academics\GradeAccess::class)->isMunicipalManager(auth()->user(), $municipality))
+                <a class="botao secundario" href="{{ route('school.classes.weekly-schedule.index', $parametrosTurma) }}">Grade semanal</a>
+            @endif
+            <a class="botao secundario" href="{{ route('school.classes.diary.index', $parametrosTurma) }}">Diário da turma</a>
+            @if (app(\App\Attendance\AttendanceConferenceAccess::class)->classroom(auth()->user(), $municipality, $school, $class))
+                <a class="botao secundario" href="{{ route('school.classes.attendance-conference.index', $parametrosTurma) }}">Conferência de chamadas</a>
+            @endif
+            @if (app(\App\Academics\LessonReconciliationAccess::class)->components(auth()->user(), $municipality, $school, $class) !== [])
+                <a class="botao secundario" href="{{ route('school.classes.lesson-reconciliation.index', $parametrosTurma) }}">Apuração de aulas</a>
+            @endif
+            @if (app(\App\Academics\GradeAccess::class)->isSchoolDirector(auth()->user(), $municipality, $school))
+                <a class="botao secundario" href="{{ route('school.classes.report-publications.index', $parametrosTurma) }}">Publicação de boletins</a>
+            @endif
             <a class="botao" href="{{ route('school.classes.attendance.index', $parametrosTurma) }}">{{ $todaySessionExists ? 'Corrigir chamada de hoje' : 'Fazer chamada de hoje' }}</a>
             <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', $parametrosTurma) }}">Relatório do mês</a>
             @if (! app(\App\Academics\GradeAccess::class)->isMunicipalManager(auth()->user(), $municipality) && (app(\App\Academics\PedagogicalAccess::class)->directs(auth()->user(), $municipality, $school) || app(\App\Academics\GradeAccess::class)->isAssignedTeacher(auth()->user(), $municipality, $school, $class)))
@@ -38,8 +51,10 @@
             @if($canManage || app(\App\Academics\GradeAccess::class)->isAssignedTeacher(auth()->user(), $municipality, $school, $class))
                 <a class="botao secundario" href="{{ route('school.active-search.class', $parametrosTurma) }}">Alertas da turma</a>
             @endif
-            @if (str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($class->stage)), 'fundamental'))
+            @if (app(\App\Academics\LessonAccess::class)->canViewGrades(auth()->user(), $municipality, $school, $class))
                 <a class="botao secundario" href="{{ route('school.classes.grades.index', $parametrosTurma) }}">Notas por período</a>
+            @endif
+            @if (str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($class->stage)), 'fundamental'))
                 @if (\App\Academics\Literacy::grade($class) !== null && app(\App\Academics\GradeAccess::class)->canWrite(auth()->user(), $municipality, $school, $class))
                     <a class="botao secundario" href="{{ route('school.literacy.classroom', $parametrosTurma) }}">Sondagem de alfabetização</a>
                 @endif
@@ -128,7 +143,7 @@
                         @foreach ($assignments as $assignment)
                             <tr>
                                 <td><strong>{{ $assignment->staffMember?->full_name ?? 'Cadastro arquivado' }}</strong></td>
-                                <td>{{ $assignment->subject ?: 'Não informada' }}</td>
+                                <td>{{ $assignment->component?->name ?? ($assignment->subject ?: 'Não informada') }} @if ($assignment->component === null && $assignment->subject)<small>(texto legado)</small>@endif</td>
                                 <td>{{ $assignment->ends_on ? $assignment->starts_on->format('d/m/Y').' a '.$assignment->ends_on->format('d/m/Y') : 'Desde '.$assignment->starts_on->format('d/m/Y') }}</td>
                                 <td>{{ $assignment->is_main ? 'Principal' : 'Demais docentes' }}</td>
                                 @if ($canManage)
@@ -178,6 +193,16 @@
                                     <option value="{{ $teacher->id }}" @selected(old('staff_member_id') === $teacher->id)>{{ $teacher->full_name }}</option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="formulario-campo">
+                            <label class="rotulo" for="curricular_component_id">Componente curricular (opcional)</label>
+                            <select class="entrada" name="curricular_component_id" id="curricular_component_id">
+                                <option value="">Sem componente específico</option>
+                                @foreach ($assignmentComponents as $component)
+                                    <option value="{{ $component->id }}" @selected(old('curricular_component_id') === $component->id)>{{ $component->name }}</option>
+                                @endforeach
+                            </select>
+                            <p class="texto-ajuda">Para aulas por componente, selecione o componente explicitamente. A disciplina em texto não concede acesso.</p>
                         </div>
                         <div class="formulario-campo">
                             <label class="rotulo" for="subject">Disciplina (opcional)</label>

@@ -33,6 +33,22 @@
                     @endif
                     <div><dt>Emissão</dt><dd>{{ $info['issued'] }}</dd></div>
                 </dl>
+                @if ($info['status'] === 'Documento substituído')
+                    <p>Esta via foi substituída por retificação. Não deve ser aceita como vigente.</p>
+                @endif
+                @if ($info['kind'] === 'school_transcript')
+                    @if (isset($info['hash_matches']))
+                        <p role="status">{{ $info['hash_matches'] ? 'Impressão digital confere' : 'Impressão digital não confere' }}.</p>
+                    @endif
+                    <form class="verificacao-form" method="POST" action="{{ route('documents.verify.hash', ['codigo' => $codigo]) }}">
+                        @csrf
+                        <label class="rotulo" for="hash">Conferir impressão digital do conteúdo (opcional)</label>
+                        <div class="verificacao-form-hash">
+                            <input class="entrada" id="hash" name="hash" minlength="64" maxlength="64" autocomplete="off" spellcheck="false" required>
+                            <button type="submit" class="botao secundario">Conferir impressão digital</button>
+                        </div>
+                    </form>
+                @endif
                 @if ($info['status'] === 'Documento revogado')
                     <p>Este documento foi revogado pela unidade emissora e não deve ser aceito como válido.</p>
                 @endif

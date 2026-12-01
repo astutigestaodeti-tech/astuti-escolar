@@ -24,11 +24,11 @@
 
     <div class="nota" role="note">
         <x-icon name="info" :size="18" />
-        <p>O Astuti não guarda quem recebe o Bolsa Família nem o motivo da baixa frequência. A lista de beneficiários e o registro do motivo ficam no próprio Sistema Presença; aqui o operador vê a frequência e marca o que já lançou.</p>
+        <p>O Astuti não guarda quem recebe o Bolsa Família nem o motivo da baixa frequência. A lista de beneficiários e o registro do motivo ficam no próprio Sistema Presença; aqui o operador vê a frequência e marca o que já lançou. O controle local não é recibo do MEC.</p>
     </div>
 
     <section class="folha" aria-labelledby="titulo-rede">
-        <div class="folha-cabecalho"><div><h2 id="titulo-rede">{{ \App\Attendance\SistemaPresenca::rotulo($periodo) }}</h2><p>Por escola. Abra a escola para a lista nominal.</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-rede">{{ \App\Attendance\SistemaPresenca::rotulo($periodo) }}</h2><p>Por escola. Abra a escola para a lista nominal. Um transferido pode aparecer em duas escolas; o total da rede conta cada aluno uma vez.</p></div></div>
             <form class="busca busca-matriculas" method="GET" action="{{ route('presence.network', ['municipio' => $municipality->slug]) }}">
                 <div class="filtro-ano">
                     <label class="sr-only" for="periodo">Período</label>
@@ -43,9 +43,10 @@
         @if ($ano === null)
             <div class="vazio">Cadastre o ano letivo para apurar a frequência.</div>
         @else
+            <div class="folha-corpo"><p><strong>{{ $alunosUnicos }} aluno(s) distinto(s) na rede.</strong> Marcas apuradas por mês: @foreach ($totaisMes as $mes => $dados) {{ ucfirst(\App\Attendance\SistemaPresenca::NOMES_DOS_MESES[$mes]) }}: {{ $dados['presencas'] }}/{{ $dados['marcas'] }} presenças/marcas. @endforeach</p><p class="texto-ajuda">Soma de marcas válidas, sem duplicar a mesma data na fronteira. Pendências devem ser conferidas; não é percentual oficial de beneficiários.</p></div>
             <div class="rolagem">
                 <table class="tabela">
-                    <thead><tr><th scope="col">Escola</th><th scope="col">Alunos de 4 a 17 anos</th><th scope="col">Abaixo do mínimo</th><th scope="col">Mês sem frequência</th><th scope="col">Lançados no Presença</th></tr></thead>
+                    <thead><tr><th scope="col">Escola</th><th scope="col">Alunos de 4 a 17 anos</th><th scope="col">Abaixo do mínimo</th><th scope="col">Mês sem frequência</th><th scope="col">Vínculo a conferir</th><th scope="col">Marcados localmente</th><th scope="col">Revisar lançamento</th></tr></thead>
                     <tbody>
                         @foreach ($resumo as $linha)
                             <tr>
@@ -53,7 +54,9 @@
                                 <td>{{ $linha['total'] }}</td>
                                 <td>{{ $linha['abaixo'] }}</td>
                                 <td>{{ $linha['sem'] }}</td>
+                                <td>{{ $linha['pendentes'] }}</td>
                                 <td>{{ $linha['lancados'] }} de {{ $linha['total'] }}</td>
+                                <td>{{ $linha['revisar'] }}</td>
                             </tr>
                         @endforeach
                     </tbody>

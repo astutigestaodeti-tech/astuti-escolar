@@ -71,6 +71,13 @@ class TwoFactorSession
             || $this->verifiedWithin($request, $user, self::RECENT_MAX_AGE_SECONDS);
     }
 
+    /** Operação crítica sem a exceção de desenvolvimento. */
+    public function isRecentlyVerifiedWithoutBypass(Request $request, User $user): bool
+    {
+        return $this->isVerifiedWithoutBypass($request, $user)
+            && $this->verifiedWithin($request, $user, self::RECENT_MAX_AGE_SECONDS);
+    }
+
     /**
      * Prepara o desvio para a tela do código sem perder o trabalho do usuário.
      *

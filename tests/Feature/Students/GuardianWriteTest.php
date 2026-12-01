@@ -98,6 +98,35 @@ class GuardianWriteTest extends TwoMunicipalityTestCase
         ], $override);
     }
 
+    public function test_formulario_de_responsavel_preserva_rotulos_e_ordem_nativa_de_foco(): void
+    {
+        $this->verifyTwoFactor($this->userWithRole('school_secretary', [self::ESCOLA_A1]));
+        $response = $this->get($this->url().'/novo')->assertOk();
+
+        $document = new \DOMDocument;
+        $this->assertTrue($document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING));
+        $xpath = new \DOMXPath($document);
+        $forms = $xpath->query('//form[.//input[@id="full_name"]]');
+        $this->assertCount(1, $forms);
+        $form = $forms->item(0);
+
+        $fields = ['full_name', 'cpf', 'rg_number', 'rg_state', 'phone', 'phone_secondary', 'email', 'workplace', 'work_phone', 'relationship'];
+        foreach ($fields as $field) {
+            $this->assertCount(1, $xpath->query('//*[@id="'.$field.'"]'), 'Identificador único: '.$field);
+            $this->assertCount(1, $xpath->query('.//label[@for="'.$field.'"]', $form), 'Rótulo associado: '.$field);
+        }
+        foreach (['is_legal_guardian', 'is_primary_contact'] as $field) {
+            $this->assertCount(1, $xpath->query('.//label//input[@type="checkbox" and @name="'.$field.'"]', $form));
+        }
+        $this->assertCount(0, $xpath->query('.//*[@tabindex and number(@tabindex) > 0]', $form));
+        $this->assertCount(1, $xpath->query('.//input[@id="full_name" and @required]', $form));
+        $this->assertCount(1, $xpath->query('.//select[@id="relationship" and @required]', $form));
+        $this->assertCount(1, $xpath->query('.//input[@id="phone" and @type="tel" and @inputmode="tel"]', $form));
+        $this->assertCount(1, $xpath->query('.//input[@id="cpf" and @aria-describedby="cpf-ajuda"]', $form));
+        $this->assertCount(1, $xpath->query('.//*[@id="cpf-ajuda"]', $form));
+        $this->assertCount(2, $xpath->query('.//button[@type="submit"]', $form));
+    }
+
     public function test_secretaria_cria_responsavel_e_vinculo_com_auditoria_redigida(): void
     {
         $this->verifyTwoFactor($this->userWithRole('school_secretary', [self::ESCOLA_A1]));
@@ -368,6 +397,41 @@ class GuardianWriteTest extends TwoMunicipalityTestCase
             ->assertSee('Este responsável está ligado a 2 alunos. Nome, CPF, telefones, e-mail e trabalho alterados aqui valem para todos eles.');
     }
 
+    public function test_edicao_sem_telefone_recusa_alteracao_parcial_e_preserva_cadastro_compartilhado(): void
+    {
+        $this->verifyTwoFactor($this->userWithRole('school_secretary', [self::ESCOLA_A1]));
+        $this->post($this->url(), $this->data())->assertRedirect();
+        $this->post($this->url($this->studentSibling), $this->data(['phone' => '', 'is_primary_contact' => '0']))->assertRedirect();
+
+        [$linkId, $beforeGuardian, $beforeLinks, $beforeAudit] = $this->inMunicipality(fn (): array => [
+            StudentGuardian::query()->where('student_id', $this->studentA)->sole()->id,
+            Guardian::query()->sole()->getAttributes(),
+            StudentGuardian::query()->orderBy('id')->get()->map->getAttributes()->all(),
+            AuditLog::query()->whereIn('auditable_type', [Guardian::class, StudentGuardian::class])->count(),
+        ]);
+        $url = $this->url().'/'.$linkId;
+
+        $payload = $this->data(['full_name' => 'Nome Fictício Alterado', 'relationship' => 'other', 'is_primary_contact' => '0']);
+        unset($payload['phone']);
+        $this->put($url, $payload)->assertSessionHasErrors(['phone' => 'Informe um telefone para contato.']);
+        $this->put($url, array_replace($payload, ['phone' => '']))->assertSessionHasErrors(['phone' => 'Informe um telefone para contato.']);
+        $this->put($url, array_replace($payload, ['phone' => '123']))->assertSessionHasErrors(['phone' => 'Informe um telefone com DDD e 10 ou 11 números.']);
+
+        $this->inMunicipality(function () use ($beforeGuardian, $beforeLinks, $beforeAudit): void {
+            $this->assertSame($beforeGuardian, Guardian::query()->sole()->getAttributes());
+            $this->assertSame($beforeLinks, StudentGuardian::query()->orderBy('id')->get()->map->getAttributes()->all());
+            $this->assertSame($beforeAudit, AuditLog::query()->whereIn('auditable_type', [Guardian::class, StudentGuardian::class])->count());
+        });
+
+        $this->put($url, array_replace($payload, ['phone' => '(11) 3333-4444']))->assertRedirect();
+        $this->inMunicipality(function (): void {
+            $this->assertSame('1133334444', Guardian::query()->sole()->phone);
+            $this->assertSame(2, StudentGuardian::query()->count());
+            $this->assertSame('other', StudentGuardian::query()->where('student_id', $this->studentA)->sole()->relationship);
+            $this->assertSame('mother', StudentGuardian::query()->where('student_id', $this->studentSibling)->sole()->relationship);
+        });
+    }
+
     public function test_telefone_com_dez_digitos_aparece_formatado_na_ficha(): void
     {
         $this->verifyTwoFactor($this->userWithRole('school_secretary', [self::ESCOLA_A1]));
@@ -598,6 +662,36 @@ class GuardianWriteTest extends TwoMunicipalityTestCase
         $this->post($this->url(), $this->data(['depois' => 'outro']))
             ->assertRedirect($this->url().'/novo')
             ->assertSessionHas('status', fn (string $message): bool => str_ends_with($message, 'Agora informe o próximo responsável.'));
+    }
+
+    public function test_dados_de_contato_e_rg_invalidos_nao_sao_convertidos_em_dados_validos_ou_nulos(): void
+    {
+        $this->verifyTwoFactor($this->userWithRole('school_secretary', [self::ESCOLA_A1]));
+        $invalid = [
+            'phone' => 'ABC11987654321',
+            'phone_secondary' => 'telefone',
+            'work_phone' => 'ABC1133334444',
+            'rg_number' => 'ABC123456789',
+            'rg_state' => ['SP'],
+        ];
+        $this->post($this->url(), $this->data($invalid))
+            ->assertSessionHasErrors(array_keys($invalid));
+        $this->post($this->url(), $this->data(['rg_state' => '0']))->assertSessionHasErrors('rg_state');
+        $this->assertSame(0, $this->inMunicipality(fn (): int => Guardian::query()->count()));
+
+        $this->post($this->url(), $this->data([
+            'phone_secondary' => '(11) 3333-4444',
+            'work_phone' => '(11) 4444-5555',
+            'rg_number' => '12.345.678-9',
+            'rg_state' => 'SP',
+        ]))->assertRedirect();
+        $linkId = $this->inMunicipality(fn (): string => StudentGuardian::query()->sole()->id);
+        $this->put($this->url().'/'.$linkId, $this->data(array_replace($invalid, ['rg_number' => ['123456789']])))
+            ->assertSessionHasErrors(array_keys($invalid));
+
+        $guardian = $this->inMunicipality(fn (): Guardian => Guardian::query()->sole());
+        $this->assertSame(['11987654321', '1133334444', '1144445555', '123456789', 'SP'],
+            [$guardian->phone, $guardian->phone_secondary, $guardian->work_phone, $guardian->rg_number, $guardian->rg_state]);
     }
 
     public function test_rg_do_responsavel_grava_mascarado_na_auditoria_e_aparece_no_cartao(): void

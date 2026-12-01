@@ -5,7 +5,6 @@ namespace App\Academics;
 use App\Audit\AuditTrail;
 use App\Educacenso\SugestaoDeTurma;
 use App\Models\Tenant\AcademicPeriod;
-use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\LessonRecord;
 use App\Models\Tenant\SchoolClass;
@@ -25,16 +24,20 @@ final class LessonDiary
     {
         $year = $class->schoolYear;
 
-        return $year !== null && $year->start_date !== null && $year->end_date !== null
-            && $date->lte(today()) && $date->betweenIncluded($year->start_date, $year->end_date);
+        return $year !== null && app(DiaryCalendar::class)->dateAllowed($year, $date);
     }
 
     public function polivalent(SchoolClass $class): bool
     {
-        $stage = SchoolClassCensus::query()->find($class->id)?->inep_stage_code ?? SugestaoDeTurma::etapa($class);
+        return $this->polivalentFromCensus($class, SchoolClassCensus::query()->find($class->id));
+    }
+
+    public function polivalentFromCensus(SchoolClass $class, ?SchoolClassCensus $census): bool
+    {
+        $stage = $census?->inep_stage_code ?? SugestaoDeTurma::etapa($class);
 
         if ($stage !== null) {
-            return in_array((int) $stage, [1, 2, 14, 15, 16, 17, 18], true);
+            return in_array((int) $stage, [1, 2, 3, 14, 15, 16, 17, 18], true);
         }
 
         $text = Str::lower(Str::ascii($class->stage.' '.$class->modality));
@@ -62,16 +65,12 @@ final class LessonDiary
      * A sincronização futura deverá compartilhar as travas e a auditoria, mas
      * manter o histórico idempotente de operações em estrutura própria.
      */
-    public function save(SchoolClass $class, Carbon $date, ?string $component, array $data, string $actor): LessonRecord
+    public function save(SchoolClass $class, Carbon $date, ?string $component, array $data, string $actor, bool $director = false, bool $recent = false): LessonRecord
     {
-        return DB::connection('tenant')->transaction(function () use ($class, $date, $component, $data, $actor): LessonRecord {
-            $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
-            if ($closure->closed_at !== null) {
-                throw ValidationException::withMessages(['conteudo' => 'Ano letivo encerrado. O conteúdo está somente para consulta.']);
-            }
-            if (! $this->dateAllowed($class, $date)) {
-                throw ValidationException::withMessages(['data' => 'Escolha uma data dentro do ano letivo, até hoje.']);
-            }
+        return DB::connection('tenant')->transaction(function () use ($class, $date, $component, $data, $actor, $director, $recent): LessonRecord {
+            $calendar = app(DiaryCalendar::class);
+            $data['motivo'] = $calendar->authorize($calendar->state($class, $date, lock: true), $director,
+                $director || $date->lt(today()), $recent, $data['motivo'] ?? null, 'conteudo');
             $record = LessonRecord::query()->where('school_class_id', $class->id)
                 ->where('lesson_date', $date->toDateString())->where('curricular_component_id', $component)
                 ->lockForUpdate()->first();

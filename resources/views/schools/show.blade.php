@@ -51,6 +51,12 @@
             <h2 id="titulo-turmas">Turmas</h2>
             <p>Turmas ativas da escola, com etapa, turno e vagas.</p>
             <a class="botao secundario" style="margin-top:12px" href="{{ route('school.classes.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Consultar turmas desta escola <x-icon name="seta" :size="16" /></a>
+            @if (app(\App\Attendance\AttendanceConferenceAccess::class)->school(auth()->user(), $municipality, $school))
+                <a class="botao secundario" style="margin-top:12px" href="{{ route('school.attendance-conference.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Conferência de chamadas</a>
+            @endif
+            @if (app(\App\Academics\LessonReconciliationAccess::class)->school(auth()->user(), $municipality, $school))
+                <a class="botao secundario" style="margin-top:12px" href="{{ route('school.lesson-reconciliation.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Apuração de aulas da escola</a>
+            @endif
         </section>
 
         @if (Gate::allows('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality]) || app(\App\Academics\PedagogicalAccess::class)->directs(auth()->user(), $municipality, $school))

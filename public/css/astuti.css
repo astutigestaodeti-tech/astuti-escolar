@@ -925,6 +925,9 @@ select.entrada{cursor:pointer}
 .calendario-formulario .calendario-abrangencia{flex-basis:210px;min-width:210px}
 .verificacao-form{margin-top:20px;padding-top:16px;border-top:1px solid var(--pauta)}
 .verificacao-form-linha{display:flex;gap:10px;flex-wrap:wrap}
+.verificacao-form-hash{display:grid;gap:12px;min-width:0}
+.verificacao-form-hash .entrada{width:100%;min-width:0}
+.verificacao-form-hash .botao{justify-self:start;max-width:100%;white-space:normal}
 .verificacao-form-linha .entrada{flex:1;min-width:180px;text-transform:uppercase;letter-spacing:.08em}
 
 /* Ficha do aluno: duas colunas independentes, sem buracos quando a lateral cresce. */
@@ -974,3 +977,13 @@ select.entrada{cursor:pointer}
     .topo-acoes{gap:8px;flex-shrink:0}
     .conteudo{padding-inline:16px}
 }
+
+/* Conferência e gestão do diário offline: cartões adaptáveis e controles com recuo. */
+.diario-painel-item{padding:14px 0;border-bottom:1px solid #dce3eb;overflow-wrap:anywhere}
+.diario-painel-item:last-of-type{margin-bottom:16px}
+.diario-painel-item h3{margin:0 0 8px}
+.diario-painel-item p{margin:6px 0}
+.diario-painel-campo{display:grid;gap:8px;max-width:620px;margin:12px 0}
+.diario-painel-campo textarea{resize:vertical;font:inherit}
+.diario-conferencia-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+.diario-conferencia-acoes .botao{max-width:100%}

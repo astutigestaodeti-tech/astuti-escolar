@@ -225,6 +225,23 @@ class YearEndResultsTest extends TwoMunicipalityTestCase
         $this->assertNull($rows[$this->enrollments['saida']]['suggestion']);
         $this->assertStringContainsString('Matemática', $rows[$this->enrollments['bruno']]['reason']);
         $this->assertStringContainsString('50,0%', $rows[$this->enrollments['bruno']]['reason']);
+        $expected = $rows->map(fn (array $row): array => [$row['suggestion'], $row['reason']])->all();
+
+        // A sugestão deve ser calculada dos registros acadêmicos, não do perfil
+        // autenticado. A autorização da tela continua independente do cálculo.
+        foreach (['school_director', 'municipal_manager', 'teacher'] as $role) {
+            $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            $actual = $this->tenant(function (): array {
+                $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
+                $data = app(YearEndResults::class)->forClass($class);
+
+                return $data['records']->keyBy('enrollment.id')
+                    ->map(fn (array $row): array => [$row['suggestion'], $row['reason']])->all();
+            });
+            $this->assertSame($expected, $actual);
+        }
+
+        $this->login('school_secretary');
         $this->assertSame(0, $this->tenant(fn (): int => StudentFinalResult::query()->count()));
 
         $this->get($this->base().'/ata-final')->assertOk()
