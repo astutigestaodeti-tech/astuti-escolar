@@ -1437,17 +1437,18 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertNull($reference['file_sha256']);
         $this->assertCount(1, $reference['sources']);
         $this->assertSame($id, $reference['sources'][0]['prior_school_year_id']);
+        $this->assertSame(2, $reference['sources'][0]['revision_number']);
         $this->assertSame('historico', $reference['sources'][0]['source_type']);
         $this->assertSame('Documento fictício original', $reference['sources'][0]['source_reference']);
         $this->assertNull($reference['sources'][0]['source_archive_id']);
         $this->assertArrayNotHasKey('transcript_snapshot', $reference);
         $this->assertArrayNotHasKey('student_id', $reference);
         $this->post($this->url().'/anteriores', array_replace($payload, [
-            'record' => $id, 'expected_revision' => 1, 'revision_reason' => 'Correção fictícia da referência.',
+            'record' => $id, 'expected_revision' => 2, 'revision_reason' => 'Correção fictícia da referência.',
             'source_reference' => 'Documento fictício corrigido',
         ]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($reference, $read($issued['id']));
-        $this->confirmPrior($id, 2);
+        $this->confirmPrior($id, 3);
         $this->post($this->url().'/documentos/'.$issued['id'].'/retificar', [
             'operation_id' => Str::uuid()->toString(), 'reason' => 'Retificação fictícia da origem.',
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -1457,6 +1458,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertSame($issued['id'], $next['previous_transcript_id']);
         $this->assertSame($nextId, $read($issued['id'])['next_transcript_id']);
         $this->assertSame('Documento fictício corrigido', $next['sources'][0]['source_reference']);
+        $this->assertSame(4, $next['sources'][0]['revision_number']);
         $this->assertSame($reference['sources'], $read($issued['id'])['sources']);
     }
 
