@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Schools;
 
+use App\Attendance\DailyAttendanceReconciliation;
 use App\Models\Platform\TeacherDevice;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AttendanceMark;
@@ -382,9 +383,22 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(2, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
         $conflict = $this->offlinePayload($device, 1);
         $before = $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]);
+        $beforeApuracao = $this->tenant(function (): array {
+            $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
+
+            return app(DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
+        });
         $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2)->assertJsonMissingPath('review_marks');
         $this->sync($device, $conflict)->assertConflict()->assertExactJson($result->json());
         $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]));
+        $afterApuracao = $this->tenant(function (): array {
+            $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
+
+            return app(DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
+        });
+        $this->assertSame($beforeApuracao['marks'], $afterApuracao['marks']);
+        $this->assertSame($beforeApuracao['present'], $afterApuracao['present']);
+        $this->assertSame(1, $afterApuracao['review']);
         $bad = $this->offlinePayload($device, 2);
         $bad['presencas'][$this->students[0]]['observacao'] = 'Não pode entrar no endpoint';
         $this->sync($device, $bad)->assertUnprocessable();

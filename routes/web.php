@@ -4,6 +4,7 @@ use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
+use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CensusReadinessController;
@@ -392,6 +393,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.lessons.report');
     Route::get('/escolas/{escola}/turmas/{turma}/chamada', [SchoolAttendanceController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.attendance.index');
+    Route::get('/conferencia-chamadas', [AttendanceConferenceController::class, 'network'])->name('attendance-conference.network');
+    Route::get('/escolas/{escola}/conferencia-chamadas', [AttendanceConferenceController::class, 'school'])
+        ->whereUuid('escola')->name('school.attendance-conference.index');
+    Route::get('/escolas/{escola}/turmas/{turma}/conferencia-chamadas', [AttendanceConferenceController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.attendance-conference.index');
     Route::get('/escolas/{escola}/turmas/{turma}/frequencia-mensal', [SchoolMonthlyAttendanceReportController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.attendance.monthly');
     Route::post('/escolas/{escola}/turmas/{turma}/chamada', [SchoolAttendanceController::class, 'store'])
