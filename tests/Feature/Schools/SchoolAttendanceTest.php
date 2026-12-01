@@ -189,7 +189,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame('justified', $this->tenant(fn (): string => AttendanceMark::query()->where('student_id', $this->students[0])->sole()->status));
     }
 
-    public function test_outra_escola_nao_consulta_e_professor_sem_atribuicao_so_consulta(): void
+    public function test_outra_escola_e_professor_sem_atribuicao_nao_consultam_chamada(): void
     {
         $this->login('teacher', [self::ESCOLA_A2]);
         $this->get($this->url())->assertForbidden();
@@ -197,7 +197,7 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
 
         $this->login('teacher', [self::ESCOLA_A1], assigned: false);
-        $this->get($this->url())->assertOk()->assertDontSee('Salvar chamada');
+        $this->get($this->url())->assertForbidden();
         $this->post($this->url(), $this->payload())->assertForbidden();
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
         $this->get($this->url(self::ESCOLA_A2))->assertForbidden();
@@ -382,9 +382,22 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame(2, $this->tenant(fn () => AttendanceSession::query()->sole()->version));
         $conflict = $this->offlinePayload($device, 1);
         $before = $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]);
+        $beforeApuracao = $this->tenant(function (): array {
+            $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
+
+            return app(\App\Attendance\DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
+        });
         $result = $this->sync($device, $conflict)->assertConflict()->assertJsonPath('status', 'review')->assertJsonPath('result_version', 2)->assertJsonMissingPath('review_marks');
         $this->sync($device, $conflict)->assertConflict()->assertExactJson($result->json());
         $this->assertSame($before, $this->tenant(fn () => [AttendanceSession::query()->get()->toArray(), AttendanceMark::query()->get()->toArray()]));
+        $afterApuracao = $this->tenant(function (): array {
+            $class = SchoolClass::query()->with('schoolYear')->findOrFail($this->classId);
+
+            return app(\App\Attendance\DailyAttendanceReconciliation::class)->forClasses(collect([$class]), $class->schoolYear, today(), today(), today(), true)[$class->id]['totals'];
+        });
+        $this->assertSame($beforeApuracao['marks'], $afterApuracao['marks']);
+        $this->assertSame($beforeApuracao['present'], $afterApuracao['present']);
+        $this->assertSame(1, $afterApuracao['review']);
         $bad = $this->offlinePayload($device, 2);
         $bad['presencas'][$this->students[0]]['observacao'] = 'Não pode entrar no endpoint';
         $this->sync($device, $bad)->assertUnprocessable();

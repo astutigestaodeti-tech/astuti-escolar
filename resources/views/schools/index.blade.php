@@ -24,7 +24,7 @@
     </div>
 
     @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
-        <div class="nota"><x-icon name="info" /><div><strong>Gestão da rede</strong><p>Consulte os indicadores consolidados de todas as escolas. <a href="{{ route('network.panel.index', ['municipio' => $municipality->slug]) }}">Abrir painel da rede</a>.</p></div></div>
+        <div class="nota"><x-icon name="info" /><div><strong>Gestão da rede</strong><p>Consulte os indicadores consolidados de todas as escolas. <a href="{{ route('network.panel.index', ['municipio' => $municipality->slug]) }}">Abrir painel da rede</a>. <a href="{{ route('attendance-conference.network', ['municipio' => $municipality->slug]) }}">Conferência de chamadas da rede</a>.</p></div></div>
     @endcan
 
     @can('viewWaitlist', [\App\Models\Tenant\School::class, $municipality])

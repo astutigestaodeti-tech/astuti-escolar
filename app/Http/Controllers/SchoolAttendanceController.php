@@ -8,6 +8,7 @@ use App\Academics\LessonAccess;
 use App\Academics\LessonConfirmations;
 use App\Academics\LessonDiary;
 use App\Academics\PedagogicalAccess;
+use App\Attendance\AttendanceConferenceAccess;
 use App\Attendance\AttendanceRecorder;
 use App\Auth\SchoolAccess;
 use App\Calendar\SchoolCalendar;
@@ -37,6 +38,7 @@ class SchoolAttendanceController extends Controller
         } else {
             [$municipality, $school, $class] = app(AttendanceRecorder::class)->schoolClass($request, $escola, $turma);
         }
+        abort_unless(app(AttendanceConferenceAccess::class)->classroom($request->user(), $municipality, $school, $class), 403);
         $validated = $request->validate(['data' => ['nullable', 'date_format:Y-m-d']], [
             'data.date_format' => 'Informe uma data válida no formato dia, mês e ano.',
         ]);

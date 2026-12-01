@@ -5,8 +5,10 @@ namespace Tests\Feature\Schools;
 use App\Attendance\MonthlyAttendanceReport;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
+use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
+use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\Totp;
@@ -64,10 +66,22 @@ class SchoolMonthlyAttendanceReportTest extends TwoMunicipalityTestCase
         return app(TenantContext::class)->runFor($this->municipioA, $callback);
     }
 
-    private function login(string $role, array $schools = [self::ESCOLA_A1]): void
+    private function login(string $role, array $schools = [self::ESCOLA_A1], bool $assigned = true): void
     {
         $user = $this->criarUsuario((string) Str::uuid().'@example.invalid');
         $this->vincular($user, $this->municipioA, $role, $schools);
+        if ($role === 'teacher' && $assigned && in_array(self::ESCOLA_A1, $schools, true)) {
+            $this->tenant(function () use ($user): void {
+                $staff = StaffMember::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_id' => self::ESCOLA_A1, 'full_name' => 'Docente fictício',
+                    'role' => 'teacher', 'status' => 'active', 'institutional_email' => $user->email,
+                ]);
+                ClassTeacherAssignment::query()->create([
+                    'id' => Str::uuid()->toString(), 'school_class_id' => $this->classId, 'staff_member_id' => $staff->id,
+                    'starts_on' => '2027-02-01',
+                ]);
+            });
+        }
         $user->forceFill(['two_factor_secret' => self::SECRET, 'two_factor_confirmed_at' => now()])->save();
         $this->actingAs($user)->post('/seguranca/segundo-fator/desafio', [
             'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
@@ -232,7 +246,7 @@ class SchoolMonthlyAttendanceReportTest extends TwoMunicipalityTestCase
         $this->get($this->url().'?mes=2027-13')->assertRedirect()->assertSessionHasErrors('mes');
     }
 
-    public function test_professor_da_escola_pode_consultar_mas_outra_escola_recebe_403(): void
+    public function test_professor_atribuido_consulta_mas_outra_escola_e_sem_atribuicao_recebem_403(): void
     {
         $this->login('teacher', [self::ESCOLA_A1]);
         $this->get($this->url())->assertOk();
@@ -248,6 +262,8 @@ class SchoolMonthlyAttendanceReportTest extends TwoMunicipalityTestCase
         ])->id);
         $this->get($this->url(self::ESCOLA_A2, $other))->assertForbidden();
         $this->get($this->url(self::ESCOLA_A2, $this->classId))->assertForbidden();
+        $this->login('teacher', assigned: false);
+        $this->get($this->url())->assertForbidden();
     }
 
     public function test_dados_sensiveis_observacoes_fotos_e_telefones_nao_entram_no_relatorio(): void
