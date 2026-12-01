@@ -8,7 +8,7 @@ use App\Audit\AuditTrail;
 use App\Models\Tenant\PresenceRegistration;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
-use App\Models\Tenant\StudentEnrollment;
+use App\Models\Tenant\Student;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Frequência para o Sistema Presença (Bolsa Família). Lista de todos os
@@ -45,11 +46,21 @@ class SistemaPresencaController extends Controller
                 'total' => $lista->count(),
                 'abaixo' => $lista->where('situacao', SistemaPresenca::ABAIXO)->count(),
                 'sem' => $lista->where('situacao', SistemaPresenca::SEM_CHAMADA)->count(),
-                'lancados' => $lista->whereNotNull('lancado')->count(),
+                'pendentes' => $lista->where('situacao', SistemaPresenca::PENDENTE)->count(),
+                'revisar' => $lista->where('revisar', true)->count(),
+                'lancados' => $lista->whereNotNull('lancado')->where('revisar', false)->count(),
             ];
         });
 
-        return response()->view('presence.network', compact('municipality', 'ano', 'periodo', 'resumo'))
+        $alunosUnicos = $linhas->flatten(1)->pluck('aluno')->unique()->count();
+        $registros = $linhas->flatten(1);
+        $totaisMes = [];
+        foreach (SistemaPresenca::PERIODOS[$periodo] as $mes) {
+            $totaisMes[$mes] = ['presencas' => $registros->sum(fn ($linha) => $linha['meses'][$mes]['presencas']),
+                'marcas' => $registros->sum(fn ($linha) => $linha['meses'][$mes]['aulas'])];
+        }
+
+        return response()->view('presence.network', compact('municipality', 'ano', 'periodo', 'resumo', 'alunosUnicos', 'totaisMes'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -70,7 +81,8 @@ class SistemaPresencaController extends Controller
             'municipality' => $municipality, 'school' => $school, 'ano' => $ano, 'periodo' => $periodo,
             'linhas' => $linhas, 'filtro' => $filtro, 'busca' => $busca,
             'contagem' => collect($todas)->countBy('situacao'), 'total' => count($todas),
-            'lancados' => collect($todas)->whereNotNull('lancado')->count(),
+            'lancados' => collect($todas)->whereNotNull('lancado')->where('revisar', false)->count(),
+            'revisar' => collect($todas)->where('revisar', true)->count(),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -90,32 +102,44 @@ class SistemaPresencaController extends Controller
             'ano_letivo' => ['bail', 'required', 'uuid', Rule::in([$ano->id])],
             'periodo' => ['required', 'integer', Rule::in(array_keys(SistemaPresenca::PERIODOS))],
             'lancado' => ['required', Rule::in(['0', '1'])],
+            'source_hash' => ['nullable', 'string', 'size:64', 'regex:/\A[0-9a-f]{64}\z/'],
         ], [
             'ano_letivo.required' => $avisoAno,
             'ano_letivo.uuid' => $avisoAno,
             'ano_letivo.in' => $avisoAno,
         ]);
-        $existe = StudentEnrollment::query()->where('school_id', $school->id)->where('school_year_id', $ano->id)
-            ->where('student_id', $data['aluno'])->exists();
-        abort_unless($existe, 404);
-
         DB::connection('tenant')->transaction(function () use ($school, $ano, $data, $request): void {
+            // Serializa marcações concorrentes mesmo quando ainda não há
+            // linha de PresenceRegistration (a constraint continua valendo).
+            Student::query()->whereHas('enrollments', fn ($q) => $q->where('school_id', $school->id)->where('school_year_id', $ano->id))
+                ->lockForUpdate()->findOrFail($data['aluno'], ['id']);
+            $linha = collect($this->presenca->para([$school->id], $ano, (int) $data['periodo'], $data['aluno'])->get($school->id, []))->first();
+            abort_if($linha === null, 404);
+            if ($data['lancado'] === '1' && isset($data['source_hash']) && ! hash_equals($linha['source_hash'], $data['source_hash'])) {
+                throw ValidationException::withMessages(['source_hash' => 'A frequência mudou. Confira novamente os dados antes de confirmar o lançamento.']);
+            }
             $registro = PresenceRegistration::query()->where('school_id', $school->id)->where('school_year_id', $ano->id)
                 ->where('student_id', $data['aluno'])->where('period', (int) $data['periodo'])->lockForUpdate()->first();
             $auditoria = app(AuditTrail::class);
+            $fields = ['id', 'school_id', 'school_year_id', 'student_id', 'period'];
             if ($data['lancado'] === '1' && $registro === null) {
                 $registro = PresenceRegistration::query()->create([
                     'id' => (string) Str::uuid(), 'school_id' => $school->id, 'school_year_id' => $ano->id,
                     'student_id' => $data['aluno'], 'period' => (int) $data['periodo'],
                     'registered_by' => (string) $request->user()->getAuthIdentifier(), 'registered_at' => now(),
                 ]);
-                $auditoria->record('tenant', 'presence_registration.marked', PresenceRegistration::class, $registro->id, null, $registro->only(['id', 'school_id', 'school_year_id', 'student_id', 'period']));
+                $auditoria->record('tenant', 'presence_registration.marked', PresenceRegistration::class, $registro->id, null,
+                    [...$registro->only($fields), 'source_hash' => $linha['source_hash']]);
+            } elseif ($data['lancado'] === '1' && $registro !== null && $linha['revisar']) {
+                $registro->update(['registered_by' => (string) $request->user()->getAuthIdentifier(), 'registered_at' => now()]);
+                $auditoria->record('tenant', 'presence_registration.remarked', PresenceRegistration::class, $registro->id, null,
+                    [...$registro->only($fields), 'source_hash' => $linha['source_hash']]);
             } elseif ($data['lancado'] === '0' && $registro !== null) {
-                $antes = $registro->only(['id', 'school_id', 'school_year_id', 'student_id', 'period']);
+                $antes = $registro->only($fields);
                 $registro->delete();
                 $auditoria->record('tenant', 'presence_registration.unmarked', PresenceRegistration::class, $antes['id'], $antes, null);
             }
-        });
+        }, 3);
 
         return redirect()->to(route('school.presence.index', [
             'municipio' => $municipality->slug, 'escola' => $school->id, 'periodo' => $data['periodo'],

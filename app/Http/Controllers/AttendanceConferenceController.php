@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\PedagogicalAccess;
 use App\Attendance\AttendanceConferenceAccess;
+use App\Attendance\DailyAttendancePath;
 use App\Attendance\DailyAttendanceReconciliation;
 use App\Auth\SchoolAccess;
 use App\Models\Tenant\School;
@@ -74,6 +75,14 @@ class AttendanceConferenceController extends Controller
         }
         $totals = DailyAttendanceReconciliation::aggregate($reports);
         $detail = $nominal ? ($reports[$classId] ?? null) : null;
+        if ($detail !== null && $year !== null) {
+            $paths = app(DailyAttendancePath::class)->forConference($actor, $municipality, $school, $class, $year, collect(array_keys($detail['links'])));
+            foreach ($detail['links'] as $id => &$link) {
+                $link['annual_path'] = $paths[$id] ?? ['state' => 'pending', 'present' => null, 'marks' => null,
+                    'origin_present' => null, 'origin_marks' => null, 'percentage' => null];
+            }
+            unset($link);
+        }
         $canSchool = $school !== null && $access->school($actor, $municipality, $school);
         $params = ['municipio' => $municipality->slug];
         if ($school !== null) {

@@ -32,7 +32,7 @@
 
     <section class="folha" aria-labelledby="titulo-filtro">
         <div class="folha-cabecalho"><div><h2 id="titulo-filtro">Período e busca</h2>
-            <p>{{ $total }} aluno(s) de 4 a 17 anos. Abaixo do mínimo: {{ $contagem[SistemaPresenca::ABAIXO] ?? 0 }}. Mês sem frequência: {{ $contagem[SistemaPresenca::SEM_CHAMADA] ?? 0 }}. Lançados: {{ $lancados }}.</p></div></div>
+            <p>{{ $total }} aluno(s) de 4 a 17 anos. Abaixo do mínimo: {{ $contagem[SistemaPresenca::ABAIXO] ?? 0 }}. Mês sem frequência: {{ $contagem[SistemaPresenca::SEM_CHAMADA] ?? 0 }}. Lançados: {{ $lancados }}. Revisar lançamento: {{ $revisar }}. Vínculo ou fronteira a conferir: {{ $contagem[SistemaPresenca::PENDENTE] ?? 0 }}.</p></div></div>
         <form class="busca busca-matriculas" method="GET" action="{{ route('school.presence.index', $parametros) }}" role="search">
             <div class="filtro-ano">
                 <label class="sr-only" for="periodo">Período</label>
@@ -61,7 +61,11 @@
     </section>
 
     <section class="folha presenca-lista" aria-labelledby="titulo-lista">
-        <div class="folha-cabecalho"><div><h2 id="titulo-lista">Frequência por aluno</h2><p>Percentual de presença em cada mês, sobre as chamadas registradas enquanto o aluno estava na turma.</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-lista">Frequência por aluno</h2><p>Percentual de presença em cada mês, sobre marcas efetivas desta escola dentro da vigência do vínculo. Mês sem registro ou com fronteira ambígua exige conferência.</p></div></div>
+        <div class="folha-corpo"><p class="texto-ajuda">Marcar lançado é controle manual local, não é recibo do MEC. Confira a frequência e eventuais pendências diretamente no Sistema Presença. Correção posterior da fonte sinaliza Revisar lançamento.</p></div>
+        @error('source_hash')
+            <div class="folha-corpo"><p class="status-erro" role="alert">{{ $message }}</p></div>
+        @enderror
         @error('ano_letivo')
             <div class="folha-corpo"><p class="status-erro" role="alert">{{ $message }}</p></div>
         @enderror
@@ -74,7 +78,7 @@
                         <th scope="col">Aluno</th><th scope="col">Turma</th><th scope="col">Mínimo</th>
                         <th scope="col">{{ ucfirst(SistemaPresenca::NOMES_DOS_MESES[$mes1]) }}</th>
                         <th scope="col">{{ ucfirst(SistemaPresenca::NOMES_DOS_MESES[$mes2]) }}</th>
-                        <th scope="col">Situação</th><th scope="col">No Presença</th>
+                        <th scope="col">Situação</th><th scope="col">Controle local</th>
                     </tr></thead>
                     <tbody>
                         @foreach ($linhas as $linha)
@@ -84,7 +88,7 @@
                                 <td>{{ $linha['minimo'] }}%</td>
                                 @foreach ([$mes1, $mes2] as $mes)
                                     @php($dados = $linha['meses'][$mes])
-                                    <td><strong>{{ $pct($dados['percentual']) }}</strong>@if ($dados['aulas'] > 0)<br><span class="texto-suave">{{ $dados['faltas'] }} falta(s) em {{ $dados['aulas'] }}@if ($dados['justificadas'] > 0), {{ $dados['justificadas'] }} justificada(s)@endif</span>@endif</td>
+                                    <td><strong>{{ $dados['pendente'] ? 'A conferir' : $pct($dados['percentual']) }}</strong>@if ($dados['aulas'] > 0 && ! $dados['pendente'])<br><span class="texto-suave">{{ $dados['faltas'] }} falta(s) em {{ $dados['aulas'] }}@if ($dados['justificadas'] > 0), {{ $dados['justificadas'] }} justificada(s)@endif</span>@endif</td>
                                 @endforeach
                                 <td>{{ SistemaPresenca::SITUACOES[$linha['situacao']] }}</td>
                                 <td>
@@ -94,7 +98,12 @@
                                         <input type="hidden" name="ano_letivo" value="{{ $ano->id }}">
                                         <input type="hidden" name="periodo" value="{{ $periodo }}">
                                         <input type="hidden" name="situacao" value="{{ $filtro }}">
-                                        @if ($linha['lancado'])
+                                        <input type="hidden" name="source_hash" value="{{ $linha['source_hash'] }}">
+                                        @if ($linha['revisar'])
+                                            <input type="hidden" name="lancado" value="1">
+                                            <span class="presenca-lancado">Revisar lançamento</span>
+                                            <button class="botao secundario" type="submit">Confirmar revisão</button>
+                                        @elseif ($linha['lancado'])
                                             <input type="hidden" name="lancado" value="0">
                                             <span class="presenca-lancado">Lançado em {{ $linha['lancado']->format('d/m') }}</span>
                                             <button class="botao secundario" type="submit">Desfazer</button>
