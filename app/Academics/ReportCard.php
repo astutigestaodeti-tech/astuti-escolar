@@ -2,13 +2,13 @@
 
 namespace App\Academics;
 
+use App\Attendance\DailyAttendancePath;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
-use Illuminate\Support\Facades\DB;
 
 class ReportCard
 {
@@ -66,23 +66,11 @@ class ReportCard
             ];
         });
 
-        // A frequência vem da chamada diária existente. Justificadas contam
-        // como ausência no percentual, igual ao relatório mensal da escola.
-        $frequency = DB::connection('tenant')->table('attendance_marks as marca')
-            ->join('attendance_sessions as sessao', 'sessao.id', '=', 'marca.attendance_session_id')
-            ->join('school_classes as turma', 'turma.id', '=', 'sessao.school_class_id')
-            ->where('marca.student_id', $enrollment->student_id)
-            ->where('turma.school_id', $school->id)
-            ->where('turma.school_year_id', $year->id)
-            ->whereBetween('sessao.attendance_date', [
-                $year->start_date->toDateString(),
-                min(today()->toDateString(), $year->end_date->toDateString(), $through?->ends_on->toDateString() ?? $year->end_date->toDateString()),
-            ])
-            ->selectRaw("count(*) as total, sum(case when marca.status = 'present' then 1 else 0 end) as presentes")
-            ->first();
-
+        // Somente marcas oficiais do vínculo; a origem comprovada continua
+        // separada no bloco de transferências, sem somar duas vezes.
+        $frequency = app(DailyAttendancePath::class)->localTotals($year, collect([$enrollment]), $through?->ends_on ?? $year->end_date)->get($enrollment->id);
         $sessions = (int) ($frequency?->total ?? 0);
-        $present = (int) ($frequency?->presentes ?? 0);
+        $present = (int) ($frequency?->present ?? 0);
 
         return [
             'periods' => $periods,

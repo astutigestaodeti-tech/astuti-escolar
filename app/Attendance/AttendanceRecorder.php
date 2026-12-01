@@ -159,6 +159,7 @@ final class AttendanceRecorder
                 ->get()->keyBy('student_id');
             $beforeCounts = $this->counts($existing->all());
             $changed = false;
+            $changedStudents = [];
             foreach ($validated['presencas'] as $studentId => $input) {
                 $status = $input['situacao'];
                 $observation = $status === 'present' ? null : (trim((string) ($input['observacao'] ?? '')) ?: null);
@@ -176,10 +177,14 @@ final class AttendanceRecorder
                         'observation' => $observation,
                     ]);
                     $changed = true;
+                    $changedStudents[] = $studentId;
                     app(AuditTrail::class)->record('tenant', 'attendance_mark.created', AttendanceMark::class, $mark->id, null,
                         $mark->only(['id', 'attendance_session_id', 'student_id', 'status']));
                 } elseif ($mark->status !== $status || $mark->observation !== $observation) {
                     $before = $mark->only(['id', 'attendance_session_id', 'student_id', 'status']);
+                    if ($mark->status !== $status) {
+                        $changedStudents[] = $studentId;
+                    }
                     $mark->update(['status' => $status, 'observation' => $observation]);
                     $changed = true;
                     app(AuditTrail::class)->record('tenant', 'attendance_mark.updated', AttendanceMark::class, $mark->id, $before,
@@ -203,6 +208,10 @@ final class AttendanceRecorder
                 ]);
                 app(AuditTrail::class)->record('tenant', 'attendance_session.corrected', AttendanceSession::class,
                     $session->id, $before, $this->sessionSnapshot($session, $afterCounts));
+            }
+
+            if ($changedStudents !== []) {
+                app(AttendanceReview::class)->changed($class, $date, $changedStudents);
             }
 
             return ['conflict' => false, 'version' => $session->version, ...$afterCounts];

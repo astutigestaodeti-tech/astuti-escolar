@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Academics\ReportCard;
 use App\Academics\ReportCardContent;
+use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ReportCardPublication;
@@ -40,7 +41,9 @@ final class ReportCardPublicationController extends Controller
         $publications = ReportCardPublication::query()->where('school_class_id', $class->id)->whereNotNull('sealed_at')
             ->withCount('snapshots')->orderByDesc('version')->get()->groupBy('academic_period_id');
 
-        return response()->view('academics.report-publications', compact('municipality', 'school', 'class', 'periods', 'publications'))
+        $attendanceReview = app(AttendanceReview::class)->flagged(ReportCardPublication::class, AttendanceReview::PUBLICATION, $publications->flatten(1)->pluck('id'));
+
+        return response()->view('academics.report-publications', compact('municipality', 'school', 'class', 'periods', 'publications', 'attendanceReview'))
             ->header('Cache-Control', 'private, no-store');
     }
 
