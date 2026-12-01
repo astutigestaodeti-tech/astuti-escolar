@@ -174,6 +174,44 @@ class DailyAttendanceReconciliationTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_conferencia_lista_apenas_dias_relevantes_sem_alterar_totais(): void
+    {
+        $this->tenant(function (): void {
+            SchoolCalendarDay::query()->create([
+                'id' => Str::uuid()->toString(), 'school_year_id' => $this->ids['year'],
+                'date' => '2027-04-09', 'kind' => 'holiday', 'description' => 'Feriado fictício',
+            ]);
+            AttendanceOperation::query()->create([
+                'operation_id' => Str::uuid()->toString(), 'school_class_id' => $this->ids['classes']['main'],
+                'attendance_date' => '2027-04-15', 'user_id' => $this->auditFixtureUser->id, 'status' => 'review',
+                'known_version' => 0, 'declared_at' => now(), 'received_at' => now(), 'result_code' => 'conflict', 'http_status' => 409,
+                'review_marks' => [['student_id' => StudentEnrollment::query()->findOrFail($this->ids['first'])->student_id, 'status' => 'absent']],
+            ]);
+        });
+        $before = $this->tenant(fn (): array => $this->report(until: '2027-04-30'));
+        $this->login('school_director');
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->ids['classes']['main'].'/conferencia-chamadas';
+        $response = $this->get($url.'?mes=2027-04')->assertOk()
+            ->assertSee('Cobertura: 7/10 (70,0%)')->assertSee('Frequência registrada: 75,0%')
+            ->assertSee('P: 6 | F: 1 | J: 1 | Marcas: 8')
+            ->assertSee('data-omitted-days="15"', false)
+            ->assertSee('15 dias omitidos');
+        // Completa, registro fora do calendário, incompleta, revisão, sem chamada, hoje.
+        foreach (['05', '09', '14', '15', '16', '19'] as $day) {
+            $response->assertSee('data-conference-date="2027-04-'.$day.'"', false);
+        }
+        foreach (['10', '11', '17', '18', '20', '30'] as $day) {
+            $response->assertDontSee('data-conference-date="2027-04-'.$day.'"', false);
+        }
+        $this->assertSame(11, substr_count($response->getContent(), 'data-conference-date='));
+        $this->assertCount(26, $before['days']);
+        $this->assertSame($before, $this->tenant(fn (): array => $this->report(until: '2027-04-30')));
+        $this->get($url.'?mes=2027-05')->assertOk()
+            ->assertSee('data-omitted-days="31"', false)
+            ->assertSee('Nenhum dia com registro ou pendência neste intervalo.')
+            ->assertDontSee('data-conference-date=', false);
+    }
+
     public function test_f10_etapa_pre_escola_sem_retencao_e_eja_parametro_anual_sem_arredondar(): void
     {
         $this->tenant(function (): void {

@@ -65,17 +65,29 @@
         @endif
     </section>
     @if ($detail !== null)
+        @php
+            $visibleDays = array_filter($detail['days'], fn (array $day): bool => $day['review']
+                || in_array($day['state'], ['missing', 'incomplete', 'expected', 'review'], true)
+                || ($day['state'] === 'complete' && $day['marked'] > 0)
+                || ($day['state'] === 'interrupted' && $day['registered']));
+            $omittedDays = count($detail['days']) - count($visibleDays);
+        @endphp
         <section class="folha">
             <div class="folha-cabecalho"><h2>Dias e pendências de conferência</h2></div>
             <div class="folha-corpo"><p class="texto-ajuda">Datas anteriores incompletas ou sem chamada exigem conferência. Revisão offline não acrescenta marcas à sessão existente.</p></div>
             <div class="rolagem"><table class="tabela">
                 <thead><tr><th scope="col">Data</th><th scope="col">Estado</th><th scope="col">Marcas / alunos</th><th scope="col">P</th><th scope="col">F</th><th scope="col">J</th></tr></thead>
                 <tbody>
-                    @foreach ($detail['days'] as $day)
-                        <tr><td>{{ \Illuminate\Support\Carbon::parse($day['date'])->format('d/m/Y') }}</td><td>{{ \App\Attendance\DailyAttendanceReconciliation::STATES[$day['state']] }} @if ($day['review'] && $day['state'] !== 'review') (revisão offline) @endif @if ($day['incomplete'] && $day['state'] === 'expected') (incompleta, dia em curso) @endif</td><td>{{ $day['marked'] }}/{{ $day['roster'] }}</td><td>{{ $day['present'] }}</td><td>{{ $day['absent'] }}</td><td>{{ $day['justified'] }}</td></tr>
-                    @endforeach
+                    @forelse ($visibleDays as $day)
+                        <tr data-conference-date="{{ $day['date'] }}"><td>{{ \Illuminate\Support\Carbon::parse($day['date'])->format('d/m/Y') }}</td><td>{{ \App\Attendance\DailyAttendanceReconciliation::STATES[$day['state']] }} @if ($day['review'] && $day['state'] !== 'review') (revisão offline) @endif @if ($day['incomplete'] && $day['state'] === 'expected') (incompleta, dia em curso) @endif</td><td>{{ $day['marked'] }}/{{ $day['roster'] }}</td><td>{{ $day['present'] }}</td><td>{{ $day['absent'] }}</td><td>{{ $day['justified'] }}</td></tr>
+                    @empty
+                        <tr><td colspan="6">Nenhum dia com registro ou pendência neste intervalo.</td></tr>
+                    @endforelse
                 </tbody>
             </table></div>
+            @if ($omittedDays > 0)
+                <div class="folha-corpo"><p class="texto-ajuda" data-omitted-days="{{ $omittedDays }}">{{ $omittedDays }} {{ $omittedDays === 1 ? 'dia omitido' : 'dias omitidos' }} sem registro ou pendência relevante (datas futuras, não letivas ou completas sem marcas).</p></div>
+            @endif
         </section>
         <section class="folha">
             <div class="folha-cabecalho"><h2>Frequência registrada por vínculo</h2></div>
