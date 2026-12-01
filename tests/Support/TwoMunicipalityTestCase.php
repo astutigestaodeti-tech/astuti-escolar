@@ -160,6 +160,13 @@ abstract class TwoMunicipalityTestCase extends TestCase
                     DB::connection('tenant')->statement('TRUNCATE TABLE issued_documents');
                 }
 
+                // Marcas e revisões de justificativa têm FKs em ambas as
+                // direções. Limpeza atômica somente nestas bases *_test, sem
+                // CASCADE, sem desativar FKs ou gatilhos de imutabilidade.
+                if (Schema::connection('tenant')->hasTable('absence_justification_effects')) {
+                    DB::connection('tenant')->statement('TRUNCATE TABLE absence_justification_effects, attendance_marks, absence_justification_revisions, absence_justifications');
+                }
+
                 // Apagar primeiro os vinculos de teste, antes das FKs de
                 // escolas e anos, sem desativar a integridade referencial.
                 foreach (['lesson_records', 'presence_registrations', 'class_council_students', 'class_councils', 'inep_identifiers', 'class_teacher_assignment_census', 'staff_manager_census', 'staff_census', 'school_infrastructure_census', 'school_census', 'transport_route_census', 'student_census', 'school_class_census', 'multiprofessional_referrals', 'multiprofessional_attendances', 'multiprofessional_requests', 'institution_profile', 'literacy_assessments', 'literacy_cycle_settings', 'active_search_contacts', 'school_meal_servings', 'school_meal_menus', 'integral_fundeb_expenses', 'integral_fundeb_finances', 'integral_pact_targets', 'census_parameters', 'vaar_conditions', 'student_special_education', 'student_final_results', 'report_card_snapshots', 'report_card_publications', 'external_assessment_equivalences', 'external_assessments', 'descriptive_assessments', 'enrollment_transfer_links', 'assessment_attempts', 'assessment_instruments', 'assessment_policies', 'grade_entries', 'class_year_closures', 'academic_periods', 'waitlist_status_changes', 'waitlist_preferences', 'waitlist_requests', 'attendance_operations', 'attendance_marks', 'attendance_sessions', 'postal_code_cache', 'transport_import_receipts', 'student_import_receipts', 'issued_documents', 'active_search_cases', 'active_search_parameters', 'academic_year_parameters', 'student_enrollment_destinations', 'student_enrollments', 'student_exits', 'student_health_alerts', 'student_health_profiles', 'student_pickup_restrictions', 'student_pickup_authorizations', 'student_guardians', 'guardians', 'students', 'class_teacher_assignments', 'staff_members', 'school_classes', 'school_calendar_days', 'school_years', 'schools', 'audit_logs'] as $table) {

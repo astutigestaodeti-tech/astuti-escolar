@@ -88,7 +88,7 @@
                         @foreach ($students as $student)
                             @php
                                 $currentStatus = old('presencas.'.$student->id.'.situacao', $marks->get($student->id)?->status ?? 'present');
-                                $currentObservation = old('presencas.'.$student->id.'.observacao', $marks->get($student->id)?->observation ?? '');
+                                $currentObservation = $canViewAttendanceObservation ? old('presencas.'.$student->id.'.observacao', $marks->get($student->id)?->observation ?? '') : '';
                             @endphp
                             <article class="chamada-aluno">
                                 <div class="chamada-identificacao">
@@ -115,10 +115,12 @@
                                         <input type="radio" name="presencas[{{ $student->id }}][situacao]" value="justified" {{ $currentStatus === 'justified' ? 'checked' : '' }}>
                                         <span>Falta justificada</span>
                                     </label>
+                                    @if ($canViewAttendanceObservation)
                                     <div class="chamada-observacao">
                                         <label for="chamada-obs-{{ $student->id }}">Observação opcional, até 160 caracteres. Não registre dados de saúde</label>
                                         <input id="chamada-obs-{{ $student->id }}" type="text" name="presencas[{{ $student->id }}][observacao]" maxlength="160" value="{{ $currentObservation }}" placeholder="Informação breve para acompanhamento interno">
                                     </div>
+                                    @endif
                                 </fieldset>
                             </article>
                         @endforeach

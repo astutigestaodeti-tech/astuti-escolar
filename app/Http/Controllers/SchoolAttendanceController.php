@@ -22,6 +22,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 class SchoolAttendanceController extends Controller
@@ -55,6 +56,7 @@ class SchoolAttendanceController extends Controller
             ->whereDate('attendance_date', $date->toDateString())
             ->with('marks')
             ->first();
+        $canViewAttendanceObservation = Gate::allows('manageHealth', [$school, $municipality]);
         $marks = $session !== null ? $session->marks->keyBy('student_id') : collect();
         $historical = $date->lt(today());
         $lessonPermissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class, $date);
@@ -114,7 +116,7 @@ class SchoolAttendanceController extends Controller
             'present', 'absent', 'justified', 'healthAlerts', 'calendarNotice',
             'lessonPermissions', 'lessonRecords', 'lessonComponents', 'lessonPolivalent', 'lessonComponent',
             'lessonSelected', 'lessonClosed', 'lessonDateAllowed', 'lessonCanEdit', 'periodClosed', 'attendanceNeedsReason',
-            'contentOnly', 'lessonRequiresConfirmation', 'lessonConfirmation', 'lessonPlanned', 'lessonAssignments',
+            'canViewAttendanceObservation', 'contentOnly', 'lessonRequiresConfirmation', 'lessonConfirmation', 'lessonPlanned', 'lessonAssignments',
         ))->header('Cache-Control', 'private, no-store');
     }
 

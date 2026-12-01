@@ -110,6 +110,7 @@ class AuditTrail
         AttendanceSession::class => ['id', 'school_class_id', 'attendance_date', 'recorded_by', 'recorded_at', 'last_corrected_by', 'last_corrected_at', 'correction_reason', 'present_count', 'absent_count', 'justified_count'],
         ClassTeacherAssignment::class => ['id', 'school_class_id', 'staff_member_id', 'subject', 'curricular_component_id', 'is_main', 'starts_on', 'ends_on'],
         StaffMember::class => ['id', 'school_id', 'full_name', 'registration_number', 'role', 'institutional_email', 'phone', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'created_at', 'updated_at'],
+        'absence_justification' => ['revision_id', 'version', 'status', 'author_id', 'refusal_reason', 'closed_reason'],
         AttendanceMark::class => ['id', 'attendance_session_id', 'student_id', 'status'],
         Guardian::class => ['id', 'full_name', 'cpf', 'phone', 'email', 'phone_secondary', 'workplace', 'work_phone', 'photo_updated_at', 'rg_number', 'rg_state'],
         // Educação especial: só quais campos mudaram, nunca os valores.

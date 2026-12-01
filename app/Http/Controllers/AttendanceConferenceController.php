@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\PedagogicalAccess;
+use App\Attendance\AbsenceJustificationAccess;
 use App\Attendance\AttendanceConferenceAccess;
 use App\Attendance\DailyAttendancePath;
 use App\Attendance\DailyAttendanceReconciliation;
@@ -10,6 +11,7 @@ use App\Auth\SchoolAccess;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
+use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
@@ -75,9 +77,12 @@ class AttendanceConferenceController extends Controller
         }
         $totals = DailyAttendanceReconciliation::aggregate($reports);
         $detail = $nominal ? ($reports[$classId] ?? null) : null;
+        $canViewJustifications = $nominal && app(AbsenceJustificationAccess::class)->view($actor, $municipality, $school);
         if ($detail !== null && $year !== null) {
             $paths = app(DailyAttendancePath::class)->forConference($actor, $municipality, $school, $class, $year, collect(array_keys($detail['links'])));
+            $students = $canViewJustifications ? StudentEnrollment::query()->whereIn('id', array_keys($detail['links']))->where('school_id', $school->id)->pluck('student_id', 'id') : collect();
             foreach ($detail['links'] as $id => &$link) {
+                $link['student_id'] = $students->get($id);
                 $link['annual_path'] = $paths[$id] ?? ['state' => 'pending', 'present' => null, 'marks' => null,
                     'origin_present' => null, 'origin_marks' => null, 'percentage' => null];
             }
@@ -97,7 +102,7 @@ class AttendanceConferenceController extends Controller
             default => 'attendance-conference.network',
         };
 
-        return response()->view('classes.attendance-conference', compact('municipality', 'school', 'class', 'year', 'years', 'month', 'rows', 'totals', 'detail', 'params', 'indexRoute', 'canSchool'))
+        return response()->view('classes.attendance-conference', compact('municipality', 'school', 'class', 'year', 'years', 'month', 'rows', 'totals', 'detail', 'params', 'indexRoute', 'canSchool', 'canViewJustifications'))
             ->header('Cache-Control', 'private, no-store');
     }
 }
