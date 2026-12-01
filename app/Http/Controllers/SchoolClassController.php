@@ -6,6 +6,7 @@ use App\Attendance\AttendanceSummary;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassYearClosure;
+use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
@@ -99,7 +100,7 @@ class SchoolClassController extends Controller
         $canManage = Gate::allows('manageStudents', [$school, $municipality]);
         $assignments = ClassTeacherAssignment::query()
             ->where('school_class_id', $class->id)
-            ->with('staffMember')
+            ->with(['staffMember', 'component'])
             ->orderByDesc('starts_on')
             ->get();
         $availableTeachers = $canManage
@@ -107,6 +108,7 @@ class SchoolClassController extends Controller
                 ->where('status', 'active')->where('role', 'teacher')
                 ->orderBy('full_name')->get()
             : collect();
+        $assignmentComponents = $canManage ? CurricularComponent::query()->where('active', true)->orderBy('display_order')->orderBy('name')->get() : collect();
         $recentDates = AttendanceSession::query()
             ->where('school_class_id', $class->id)
             ->whereDate('attendance_date', '<=', today())
@@ -147,7 +149,7 @@ class SchoolClassController extends Controller
         return view('classes.show', compact(
             'municipality', 'school', 'class', 'roster', 'cutoff',
             'occupied', 'capacity', 'occupancyPercentage', 'visualPercentage', 'aboveCapacity',
-            'canManage', 'canRenew', 'todaySessionExists', 'previousDates', 'assignments', 'availableTeachers',
+            'canManage', 'canRenew', 'todaySessionExists', 'previousDates', 'assignments', 'availableTeachers', 'assignmentComponents',
         ));
     }
 
