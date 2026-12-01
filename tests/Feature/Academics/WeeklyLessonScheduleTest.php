@@ -22,9 +22,9 @@ use Tests\Support\TwoMunicipalityTestCase;
 
 class WeeklyLessonScheduleTest extends TwoMunicipalityTestCase
 {
-    private function fixture(int $code = 19, bool $withMatrix = true): array
+    private function fixture(int $code = 19, bool $withMatrix = true, ?Carbon $start = null): array
     {
-        $start = today()->addYears(2)->startOfYear()->addMonth()->next(Carbon::MONDAY);
+        $start ??= today()->addYears(2)->startOfYear()->addMonth()->next(Carbon::MONDAY);
         $year = SchoolYear::query()->create([
             'id' => Str::uuid()->toString(), 'year' => $start->year,
             'start_date' => $start->toDateString(), 'end_date' => $start->copy()->addDays(27)->toDateString(), 'status' => 'active',
@@ -44,14 +44,14 @@ class WeeklyLessonScheduleTest extends TwoMunicipalityTestCase
         return [$class, $component, $matrix, $start];
     }
 
-    private function grade(SchoolClass $class, CurricularComponent $component, CurriculumMatrix $matrix, Carbon $start, int $version = 1, int $minutes = 45, array $counts = [2, 1, 0, 0, 0, 0, 0]): WeeklyLessonSchedule
+    private function grade(SchoolClass $class, CurricularComponent $component, CurriculumMatrix $matrix, Carbon $start, int $version = 1, int $minutes = 45, array $counts = [2, 1, 0, 0, 0, 0, 0], ?string $reason = null): WeeklyLessonSchedule
     {
         return WeeklyLessonSchedule::query()->create([
             'id' => Str::uuid()->toString(), 'school_class_id' => $class->id, 'curriculum_matrix_id' => $matrix->id,
             'version' => $version, 'starts_on' => $start->toDateString(), 'ends_on' => $class->schoolYear->end_date->toDateString(),
             'lesson_minutes' => $minutes, 'weekly_counts' => [$component->id => $counts],
             'created_by' => $this->auditFixtureUser->id, 'created_at' => now(),
-            'reason' => $version > 1 ? 'Nova distribuição fictícia.' : null,
+            'reason' => $reason ?? ($version > 1 ? 'Nova distribuição fictícia.' : null),
         ]);
     }
 
@@ -146,6 +146,113 @@ class WeeklyLessonScheduleTest extends TwoMunicipalityTestCase
             }
             $this->assertSame(45, $first->fresh()->lesson_minutes);
             $this->assertSame(1, $matrix->fresh()->version);
+        });
+    }
+
+    public function test_a05_primeira_vigencia_retroativa_exige_motivo_e_segunda_pode_comecar_hoje(): void
+    {
+        // Use o mesmo dia civil do PostgreSQL: o relógio simulado do PHP
+        // não altera now() no servidor de banco.
+        $today = Carbon::today('America/Sao_Paulo');
+        $start = $today->copy()->subDays(14);
+        [$classId, $componentId, $matrixId, $end] = app(TenantContext::class)->runFor($this->municipioA, function () use ($start): array {
+            [$class, $component, $matrix] = $this->fixture(start: $start);
+            try {
+                $this->grade($class, $component, $matrix, $start);
+                $this->fail('Primeira vigência retroativa sem motivo aceita pelo banco.');
+            } catch (QueryException $exception) {
+                $this->assertSame('23514', $exception->getCode());
+            }
+            $this->assertSame(0, WeeklyLessonSchedule::query()->count());
+
+            return [$class->id, $component->id, $matrix->id, $class->schoolYear->end_date->toDateString()];
+        });
+
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$classId.'/grade-semanal';
+        $director = $this->criarUsuario('direcao-vigencia@example.invalid');
+        $this->vincular($director, $this->municipioA, 'school_director', [self::ESCOLA_A1]);
+        $secret = app(Totp::class)->generateSecret();
+        $director->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at($secret, now()->getTimestamp())])->assertRedirect();
+
+        $payload = [
+            'matrix_id' => $matrixId, 'expected_version' => 0,
+            'starts_on' => $start->toDateString(), 'ends_on' => $end,
+            'lesson_minutes' => 45, 'counts' => [$componentId => array_fill(0, 7, 1)],
+        ];
+        $this->get($url)->assertOk()->assertSee('min="'.$start->toDateString().'"', false);
+        $this->post($url, $payload)->assertSessionHasErrors('reason');
+        $this->post($url, [...$payload, 'reason' => 'Implantação fictícia no decorrer do ano.'])
+            ->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->get($url)->assertOk()->assertSee('Versão 1')->assertSee('min="'.$today->toDateString().'"', false);
+
+        $next = [
+            ...$payload, 'expected_version' => 1, 'starts_on' => $today->toDateString(),
+            'lesson_minutes' => 50, 'counts' => [$componentId => array_fill(0, 7, 2)],
+            'reason' => 'Alteração fictícia válida a partir de hoje.',
+        ];
+        $this->post($url, [...$next, 'starts_on' => $today->copy()->subDay()->toDateString()])->assertSessionHasErrors('starts_on');
+        $this->post($url, $next)->assertRedirect($url)->assertSessionHasNoErrors();
+
+        app(TenantContext::class)->runFor($this->municipioA, function () use ($classId, $componentId, $start, $today): void {
+            $class = SchoolClass::query()->findOrFail($classId);
+            $versions = WeeklyLessonSchedule::query()->orderBy('version')->get();
+            $this->assertSame([1, 2], $versions->pluck('version')->all());
+            $this->assertSame($start->toDateString(), $versions[0]->starts_on->toDateString());
+            $this->assertSame('Implantação fictícia no decorrer do ano.', $versions[0]->reason);
+            $this->assertSame($today->toDateString(), $versions[1]->starts_on->toDateString());
+            $forecast = app(LessonForecast::class);
+            $before = $forecast->forRange($class, $componentId, $start, $today->copy()->subDay());
+            $this->assertSame(14, $before['planned_lessons']);
+            $this->assertSame(630, $before['minutes']);
+            $current = $forecast->forRange($class, $componentId, $today, $today);
+            $this->assertSame(2, $current['planned_lessons']);
+            $this->assertSame(100, $current['minutes']);
+            $this->assertSame(2, $current['dates'][$today->toDateString()]['version']);
+        });
+    }
+
+    public function test_a05_primeira_vigencia_em_periodo_fechado_e_recusada_no_banco_e_na_tela(): void
+    {
+        $start = Carbon::today('America/Sao_Paulo')->subDays(14);
+        [$classId, $componentId, $matrixId, $end, $openStart] = app(TenantContext::class)->runFor($this->municipioA, function () use ($start): array {
+            [$class, $component, $matrix] = $this->fixture(start: $start);
+            $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->where('number', 1)->sole();
+            $period->forceFill([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício do período.',
+            ])->save();
+            try {
+                $this->grade($class, $component, $matrix, $start, reason: 'Implantação fictícia em período fechado.');
+                $this->fail('Primeira vigência em período fechado aceita pelo banco.');
+            } catch (QueryException $exception) {
+                $this->assertSame('23514', $exception->getCode());
+            }
+
+            return [$class->id, $component->id, $matrix->id, $class->schoolYear->end_date->toDateString(), $period->ends_on->copy()->addDay()->toDateString()];
+        });
+
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$classId.'/grade-semanal';
+        $director = $this->criarUsuario('direcao-vigencia-fechada@example.invalid');
+        $this->vincular($director, $this->municipioA, 'school_director', [self::ESCOLA_A1]);
+        $secret = app(Totp::class)->generateSecret();
+        $director->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
+        $this->actingAs($director)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at($secret, now()->getTimestamp())])->assertRedirect();
+
+        $payload = [
+            'matrix_id' => $matrixId, 'expected_version' => 0,
+            'starts_on' => $start->toDateString(), 'ends_on' => $end,
+            'lesson_minutes' => 45, 'counts' => [$componentId => array_fill(0, 7, 1)],
+            'reason' => 'Implantação fictícia em período aberto.',
+        ];
+        $this->post($url, $payload)->assertSessionHasErrors('starts_on');
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $this->assertSame(0, WeeklyLessonSchedule::query()->count());
+        });
+        $this->post($url, [...$payload, 'starts_on' => $openStart])->assertRedirect($url)->assertSessionHasNoErrors();
+        app(TenantContext::class)->runFor($this->municipioA, function () use ($openStart): void {
+            $this->assertSame($openStart, WeeklyLessonSchedule::query()->sole()->starts_on->toDateString());
         });
     }
 

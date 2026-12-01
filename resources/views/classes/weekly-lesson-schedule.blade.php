@@ -4,7 +4,7 @@
 
 @php
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id];
-    $minimumStart = max(today()->toDateString(), $year->start_date->toDateString(), $latest ? max(today()->addDay()->toDateString(), $latest->starts_on->copy()->addDay()->toDateString()) : '');
+    $minimumStart = $latest ? max(today()->toDateString(), $year->start_date->toDateString(), $latest->starts_on->copy()->addDay()->toDateString()) : $year->start_date->toDateString();
 @endphp
 
 @section('trilha')
@@ -48,7 +48,7 @@
     </section>
     @if ($canWrite && $matrix && $minimumStart <= $year->end_date->toDateString())
         <section class="folha" aria-labelledby="grade-nova">
-            <div class="folha-cabecalho"><div><h2 id="grade-nova">Registrar vigência</h2><p>A grade anterior permanece preservada. Uma nova vigência não modifica datas passadas.</p></div></div>
+            <div class="folha-cabecalho"><div><h2 id="grade-nova">Registrar vigência</h2><p>{{ $latest ? 'A grade anterior permanece preservada. A nova vigência pode começar a partir de hoje.' : 'A primeira vigência pode começar no início do ano letivo, fora de períodos fechados. Justifique se começar antes de hoje.' }}</p></div></div>
             <div class="folha-corpo">
                 <form method="POST" action="{{ route('school.classes.weekly-schedule.store', $params) }}">
                     @csrf
@@ -79,7 +79,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <label class="rotulo" for="grade-motivo">Motivo {{ $latest ? '*' : '(opcional)' }}</label>
+                    <label class="rotulo" for="grade-motivo">Motivo {{ $latest ? '*' : '(obrigatório se o início for anterior a hoje)' }}</label>
                     <textarea class="entrada" id="grade-motivo" name="reason" maxlength="500" rows="2" @if ($latest) required minlength="10" @endif>{{ old('reason') }}</textarea>
                     <p class="texto-ajuda">Não inclua nomes ou informações pessoais no motivo. A gravação exige segundo fator recente.</p>
                     <div class="formulario-acoes"><button class="botao" type="submit">Registrar vigência</button></div>

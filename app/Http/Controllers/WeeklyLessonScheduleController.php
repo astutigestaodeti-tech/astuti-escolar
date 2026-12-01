@@ -67,15 +67,15 @@ class WeeklyLessonScheduleController extends Controller
             }
             $start = $input['starts_on'];
             $end = $input['ends_on'];
-            if ($start < max(today()->toDateString(), $year->start_date->toDateString()) || $end > $year->end_date->toDateString()
-                || ($latest !== null && ($start <= today()->toDateString() || $start <= $latest->starts_on->toDateString()))
+            if ($start < $year->start_date->toDateString() || $end > $year->end_date->toDateString()
+                || ($latest !== null && ($start < today()->toDateString() || $start <= $latest->starts_on->toDateString()))
                 || ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists()
                 || AcademicPeriod::query()->where('school_year_id', $year->id)->whereNotNull('closed_at')
                     ->whereDate('ends_on', '>=', $start)->whereDate('starts_on', '<=', $end)->exists()) {
-                throw ValidationException::withMessages(['starts_on' => 'Informe vigência no ano aberto, sem alterar datas passadas ou fechadas.']);
+                throw ValidationException::withMessages(['starts_on' => 'Informe vigência no ano aberto, fora de períodos fechados. Após a primeira versão, o início deve ser a partir de hoje e posterior ao início anterior.']);
             }
             $reason = trim((string) ($input['reason'] ?? ''));
-            if ($latest !== null && mb_strlen($reason) < 10) {
+            if (($latest !== null || $start < today()->toDateString()) && mb_strlen($reason) < 10) {
                 throw ValidationException::withMessages(['reason' => 'Justifique a nova vigência com pelo menos 10 caracteres.']);
             }
 

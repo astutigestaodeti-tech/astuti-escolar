@@ -52,17 +52,21 @@ BEGIN
     SELECT inep_stage_code INTO class_stage FROM school_class_census
         WHERE school_class_id = NEW.school_class_id;
     IF year_start IS NULL OR year_end IS NULL OR NEW.starts_on < year_start
-        OR NEW.ends_on > year_end OR NEW.starts_on < today_local
+        OR NEW.ends_on > year_end
         OR EXISTS (SELECT 1 FROM class_year_closures WHERE school_class_id = NEW.school_class_id AND closed_at IS NOT NULL)
         OR EXISTS (SELECT 1 FROM academic_periods WHERE school_year_id = class_year
             AND closed_at IS NOT NULL AND ends_on >= NEW.starts_on AND starts_on <= NEW.ends_on) THEN
-        RAISE EXCEPTION 'Vigência fora do ano aberto ou retroativa.' USING ERRCODE = '23514';
+        RAISE EXCEPTION 'Vigência fora do ano aberto ou em período fechado.' USING ERRCODE = '23514';
     END IF;
     SELECT version, starts_on INTO previous_version, previous_start FROM weekly_lesson_schedules
         WHERE school_class_id = NEW.school_class_id ORDER BY version DESC LIMIT 1;
     IF NEW.version <> COALESCE(previous_version, 0) + 1 OR
-        (previous_version IS NOT NULL AND (NEW.starts_on <= previous_start OR NEW.starts_on <= today_local)) THEN
-        RAISE EXCEPTION 'Nova vigência deve ser posterior e futura.' USING ERRCODE = '23514';
+        (previous_version IS NOT NULL AND (NEW.starts_on <= previous_start OR NEW.starts_on < today_local)) THEN
+        RAISE EXCEPTION 'Nova vigência deve ser posterior à anterior e começar a partir de hoje.' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.version = 1 AND NEW.starts_on < today_local
+        AND (NEW.reason IS NULL OR length(btrim(NEW.reason)) < 10) THEN
+        RAISE EXCEPTION 'Justifique a primeira vigência retroativa com pelo menos 10 caracteres.' USING ERRCODE = '23514';
     END IF;
     SELECT components INTO matrix_components FROM curriculum_matrices
         WHERE id = NEW.curriculum_matrix_id AND school_year_id = class_year
