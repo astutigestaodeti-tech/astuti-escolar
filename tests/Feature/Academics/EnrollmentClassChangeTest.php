@@ -136,7 +136,18 @@ class EnrollmentClassChangeTest extends TwoMunicipalityTestCase
         $secret = app(Totp::class)->generateSecret();
         $user->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
         $payload = $this->payload($this->ids['classes'][1]);
-        $this->actingAs($user)->put($this->url(), $payload)->assertForbidden();
+        $state = fn (): array => $this->tenant(fn (): array => [
+            'enrollment' => StudentEnrollment::query()->findOrFail($this->ids['entry'])->getAttributes(),
+            'student' => Student::query()->findOrFail($this->ids['student'])->getAttributes(),
+            'audit' => AuditLog::query()->orderBy('id')->get()->map(fn (AuditLog $event): array => $event->getAttributes())->all(),
+            'result' => StudentFinalResult::query()->findOrFail($this->ids['result'])->getAttributes(),
+            'publication' => ReportCardPublication::query()->findOrFail($this->ids['publication'])->getAttributes(),
+            'snapshot' => ReportCardSnapshot::query()->findOrFail($this->ids['snapshot'])->getAttributes(),
+            'document' => IssuedDocument::query()->findOrFail($this->ids['document'])->getAttributes(),
+        ]);
+        $beforeChallenge = $state();
+        $this->actingAs($user)->put($this->url(), $payload)->assertRedirect(route('two-factor.challenge'));
+        $this->assertSame($beforeChallenge, $state());
         $this->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at($secret, now()->getTimestamp())])->assertRedirect();
         $this->post($this->url().'/declaracoes', ['kind' => 'attendance_declaration', 'matricula' => $this->ids['entry'],
             'inicio' => '2027-04-05', 'fim' => '2027-04-06'])->assertRedirect()->assertSessionHasNoErrors();
