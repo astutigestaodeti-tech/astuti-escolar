@@ -79,6 +79,8 @@ class EnrollmentDiagnosticsTest extends TwoMunicipalityTestCase
             $this->assertSame('review', $service->assessment($rows[$this->ids['unclassified']]));
             $this->assertSame('conflict', $service->assessment($rows[$this->ids['origin']]));
             $this->assertSame('eligible', $service->assessment($rows[$this->ids['homonym_link']]));
+            $this->assertCount(2, $service->forPerson($this->ids['person'], [self::ESCOLA_A1], $this->ids['year'])->get());
+            $this->assertCount(1, $service->forPerson($this->ids['homonym'], [self::ESCOLA_A1], $this->ids['year'])->get());
             foreach (['AEE', 'Integral', 'Complementar', null] as $modality) {
                 $this->assertSame('unclassified', EnrollmentEligibility::classification($modality));
             }
@@ -114,6 +116,23 @@ class EnrollmentDiagnosticsTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_m10_diagnostico_de_registros_existentes_sem_corrigir(): void
+    {
+        $this->tenant(function (): void {
+            $db = DB::connection('tenant');
+            $id = $this->ids['homonym_link'];
+            $service = app(EnrollmentEligibility::class);
+            $db->table('student_enrollments')->where('id', $id)->update(['started_at' => '2027-12-17', 'ended_at' => '2027-01-31']);
+            foreach (['inverted_window', 'outside_year', 'active_with_exit'] as $issue) {
+                $this->assertSame($id, $service->diagnostics([self::ESCOLA_A1], $this->ids['year'], $issue)->sole()->enrollment_id);
+            }
+            $db->table('student_enrollments')->where('id', $id)->update(['status' => 'transferred', 'started_at' => '2027-02-01', 'ended_at' => '2027-12-17']);
+            $before = $db->table('student_enrollments')->where('id', $id)->first();
+            $this->assertSame($id, $service->diagnostics([self::ESCOLA_A1], $this->ids['year'], 'missing_transfer_link')->sole()->enrollment_id);
+            $this->assertEquals($before, $db->table('student_enrollments')->where('id', $id)->first());
+        });
+    }
+
     public function test_m25_m26_tela_somente_leitura_com_ano_e_escopo_de_direcao(): void
     {
         $this->login('school_director', [self::ESCOLA_A1]);
@@ -126,7 +145,7 @@ class EnrollmentDiagnosticsTest extends TwoMunicipalityTestCase
         $this->get($url.'?ano='.$this->ids['next'])->assertNotFound();
         $this->get('/m/municipio-a/matriculas/diagnostico')->assertForbidden();
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/matriculas/diagnostico')->assertForbidden();
-        $this->get('/m/municipio-b/escolas/'.self::ESCOLA_B1.'/matriculas/diagnostico')->assertStatus(404);
+        $this->get('/m/municipio-b/escolas/'.self::ESCOLA_B1.'/matriculas/diagnostico')->assertForbidden();
         $this->login('school_secretary', [self::ESCOLA_A1]);
         $this->get($url)->assertForbidden();
         $this->login('teacher', [self::ESCOLA_A1]);

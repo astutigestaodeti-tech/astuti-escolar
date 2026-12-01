@@ -18,7 +18,7 @@ final class EnrollmentEligibility
         'outside_year' => 'Data fora do ano letivo',
         'active_with_exit' => 'Vínculo ativo com data de saída',
         'missing_transfer_link' => 'Transferência sem elo válido',
-        'class_scope' => 'Turma de outra escola ou ano',
+        'class_scope' => 'Turma de outra escola ou ano, ou indisponível',
         'unclassified' => 'Classificação do vínculo a conferir',
         'incomplete_window' => 'Janela sem data suficiente',
     ];
