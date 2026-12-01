@@ -11,9 +11,12 @@
     <div class="folha-titulo">
         <div><span class="contexto">Frequência escolar</span><h1>Conferência de chamadas</h1>
             <p>{{ $class?->name ?? $school?->name ?? 'Rede municipal' }} | Apuração somente de leitura.</p></div>
+        <div class="acoes-titulo">
+            <a class="botao" href="{{ route(match (true) { $class !== null => 'school.classes.attendance-conference.consolidated', $school !== null => 'school.attendance-conference.consolidated', default => 'attendance-conference.consolidated' }, [...$params, ...$selection]) }}">Relatório consolidado</a>
         @if ($class && $canSchool)
-            <div class="acoes-titulo"><a class="botao secundario" href="{{ route('school.attendance-conference.index', ['municipio' => $municipality->slug, 'escola' => $school->id, ...$selection]) }}">Resumo da escola</a></div>
+            <a class="botao secundario" href="{{ route('school.attendance-conference.index', ['municipio' => $municipality->slug, 'escola' => $school->id, ...$selection]) }}">Resumo da escola</a>
         @endif
+        </div>
     </div>
     <section class="folha">
         <div class="folha-cabecalho"><h2>Período de consulta</h2></div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\ActiveSearchController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
 use App\Http\Controllers\AttendanceConferenceController;
+use App\Http\Controllers\AttendanceConsolidatedController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CensusReadinessController;
@@ -407,6 +408,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('justificativa')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.students.justifications.decide');
     Route::get('/conferencia-chamadas', [AttendanceConferenceController::class, 'network'])->name('attendance-conference.network');
+    Route::get('/frequencia-consolidada', [AttendanceConsolidatedController::class, 'network'])->name('attendance-conference.consolidated');
+    Route::get('/escolas/{escola}/frequencia-consolidada', [AttendanceConsolidatedController::class, 'school'])
+        ->whereUuid('escola')->name('school.attendance-conference.consolidated');
+    Route::get('/escolas/{escola}/turmas/{turma}/frequencia-consolidada', [AttendanceConsolidatedController::class, 'classroom'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.attendance-conference.consolidated');
     Route::get('/escolas/{escola}/conferencia-chamadas', [AttendanceConferenceController::class, 'school'])
         ->whereUuid('escola')->name('school.attendance-conference.index');
     Route::get('/escolas/{escola}/turmas/{turma}/conferencia-chamadas', [AttendanceConferenceController::class, 'index'])
