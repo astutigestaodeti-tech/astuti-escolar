@@ -127,7 +127,9 @@ final class DailyAttendanceReconciliation
                 // Preserve o conjunto completo de vínculos por aluno para não
                 // resolver artificialmente sobreposição de janelas entre etapas.
                 $roster = $roster->filter(fn (Collection $studentLinks): bool => $studentLinks->contains(fn (StudentEnrollment $entry): bool => $selectedLinks->has($entry->id)));
-                $dayMarks = $dayMarks->only($roster->keys()->all());
+                // A coleção Eloquent usa a chave primária do modelo em only().
+                // Aqui o índice é student_id, não o id da marca (nem foi carregado).
+                $dayMarks = $dayMarks->filter(fn (AttendanceMark $mark, string $studentId): bool => $roster->has($studentId));
             }
             $counts = ['present' => 0, 'absent' => 0, 'justified' => 0];
             $marked = 0;

@@ -111,8 +111,12 @@ class AttendanceConsolidatedTest extends TwoMunicipalityTestCase
         $this->assertSame(10, $totals['present']);
         $this->assertEquals(100 * 10 / 12, $totals['frequency']);
         $this->assertSame(20, $totals['expected']);
-        $this->get($url.'?'.http_build_query([...$query, 'etapa' => 'infant']))->assertOk()
-            ->assertSee('Frequência registrada: 1/2 (50,0%)')->assertSee('Cobertura: 2/10 (20,0%)');
+        $infant = $this->get($url.'?'.http_build_query([...$query, 'etapa' => 'infant']))->assertOk();
+        $filtered = $infant->viewData('totals');
+        $this->assertSame([1, 1, 0, 2, 10, 2], [$filtered['present'], $filtered['absent'], $filtered['justified'], $filtered['marks'], $filtered['expected'], $filtered['registered']]);
+        $this->assertCount(1, $infant->viewData('rows'));
+        $this->assertSame(self::ESCOLA_A2, $infant->viewData('rows')[0]['id']);
+        $infant->assertSee('Frequência registrada: 1/2 (50,0%)')->assertSee('Cobertura: 2/10 (20,0%)');
         $this->get($url.'?'.http_build_query([...$query, 'escola_id' => self::ESCOLA_A1, 'turma_id' => $this->ids['a']]))->assertOk()
             ->assertSee('Frequência registrada: 9/10 (90,0%)')->assertDontSee('Aluno reservado');
         $this->get($url.'?'.http_build_query([...$query, 'escola_id' => self::ESCOLA_A1, 'turma_id' => $this->ids['b']]))->assertNotFound();
@@ -121,6 +125,42 @@ class AttendanceConsolidatedTest extends TwoMunicipalityTestCase
         $this->get($url.'?'.http_build_query([...$query, 'periodo' => 'ano']))->assertOk()->assertSee('Frequência registrada: 10/12 (83,3%)');
         $this->get($url.'?'.http_build_query([...$query, 'periodo' => 'bimestre', 'bimestre' => 1]))->assertOk()
             ->assertSee('1º bimestre')->assertSee('Frequência registrada: 10/12 (83,3%)');
+    }
+
+    public function test_etapa_regular_prevalece_censo_e_multisseriada_separa_marcas_por_vinculo(): void
+    {
+        $this->tenant(function (): void {
+            $year = SchoolYear::query()->findOrFail($this->ids['year']);
+            $class = SchoolClass::query()->findOrFail($this->ids['a']);
+            $entry = StudentEnrollment::query()->findOrFail($this->ids['a_entry']);
+            $entry->update(['inep_stage_code' => 2]);
+            $service = app(DailyAttendanceReconciliation::class);
+            $from = Carbon::parse('2027-04-05');
+            $until = Carbon::parse('2027-04-30');
+            $regular = $service->forClasses(collect([$class]), $year, $from, $until, today(), false, 'early');
+            $this->assertSame(10, $regular[$class->id]['totals']['marks']);
+            $this->assertSame([], $service->forClasses(collect([$class]), $year, $from, $until, today(), false, 'infant'));
+
+            // Na multisseriada, a etapa de cada vínculo prevalece; as marcas
+            // dos demais alunos não somem do total geral nem viram pendência.
+            SchoolClassCensus::query()->findOrFail($class->id)->update(['inep_stage_code' => 22]);
+            $student = Student::query()->create(['id' => Str::uuid()->toString(), 'full_name' => 'Aluno fictício multi']);
+            StudentEnrollment::query()->create(['id' => Str::uuid()->toString(), 'student_id' => $student->id,
+                'school_id' => $class->school_id, 'school_year_id' => $year->id, 'school_class_id' => $class->id,
+                'inep_stage_code' => 14, 'status' => 'active', 'started_at' => '2027-04-05']);
+            $session = AttendanceSession::query()->where('school_class_id', $class->id)->whereDate('attendance_date', '2027-04-05')->sole();
+            AttendanceMark::query()->create(['id' => Str::uuid()->toString(), 'attendance_session_id' => $session->id,
+                'student_id' => $student->id, 'status' => 'absent']);
+            $infant = $service->forClasses(collect([$class]), $year, $from, $until, today(), false, 'infant')[$class->id]['totals'];
+            $early = $service->forClasses(collect([$class]), $year, $from, $until, today(), false, 'early')[$class->id]['totals'];
+            $all = $service->forClasses(collect([$class]), $year, $from, $until, today())[$class->id]['totals'];
+            $this->assertSame([9, 0, 1, 10], [$infant['present'], $infant['absent'], $infant['justified'], $infant['marks']]);
+            $this->assertSame([0, 1, 0, 1], [$early['present'], $early['absent'], $early['justified'], $early['marks']]);
+            $this->assertSame(11, $all['marks']);
+            $this->assertSame(10, $infant['complete']);
+            $this->assertSame(1, $early['complete']);
+            $this->assertSame(9, $early['incomplete']);
+        });
     }
 
     public function test_f15_f24_escopo_nominal_percurso_separado_e_impressao_agregada(): void
