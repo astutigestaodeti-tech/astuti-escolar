@@ -146,7 +146,7 @@ final class DailyAttendancePath
                     $audit->selectRaw('1')->from('audit_logs as movement')
                         ->where('movement.auditable_type', StudentEnrollment::class)
                         ->where('movement.action', 'updated')
-                        ->whereColumn('movement.auditable_id', $entry.'.id')
+                        ->whereRaw("movement.auditable_id = CAST(".$entry.".id AS text)")
                         ->whereRaw("movement.before->>'school_class_id' = CAST(".$class." AS text)")
                         ->whereRaw("jsonb_exists(CAST(movement.after AS jsonb), 'school_class_id')")
                         ->whereRaw("movement.before->>'school_class_id' IS DISTINCT FROM movement.after->>'school_class_id'");

@@ -237,6 +237,16 @@ class AttendanceConsumersTest extends TwoMunicipalityTestCase
             $this->assertSame(66.7, app(ReportCard::class)->build($entry->school, $entry->schoolYear, $entry)['frequency']);
             $this->assertSame(66.7, app(YearEndResults::class)->forClass($destination)['records']->sole()['frequency']);
             $this->assertSame($history, app(TranscriptAcademicSources::class)->frequency(collect([$entry])));
+
+            // Outro vínculo na turma A reivindica a data da chamada antiga:
+            // não a atribuir a dois vínculos, mesmo com trilha de troca.
+            $competing = StudentEnrollment::query()->create(['id' => Str::uuid()->toString(), 'student_id' => $entry->student_id,
+                'school_id' => $origin->school_id, 'school_year_id' => $origin->school_year_id, 'school_class_id' => $origin->id,
+                'status' => 'completed', 'started_at' => '2027-04-06', 'ended_at' => '2027-04-06']);
+            $totals = app(DailyAttendancePath::class)->localTotals($entry->schoolYear, collect([$entry, $competing]), today());
+            $this->assertSame(2, $totals->get($entry->id)->total);
+            $this->assertSame(1, $totals->get($entry->id)->present);
+            $this->assertNull($totals->get($competing->id));
         });
     }
 
