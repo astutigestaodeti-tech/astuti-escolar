@@ -31,6 +31,7 @@ use App\Http\Controllers\GuardianController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IdentificationPhotoController;
 use App\Http\Controllers\InstitutionProfileController;
+use App\Http\Controllers\LessonReconciliationController;
 use App\Http\Controllers\LessonRecordController;
 use App\Http\Controllers\LiteracyController;
 use App\Http\Controllers\MonthlySecretariatReportController;
@@ -370,6 +371,14 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     // Diário: escrita por docente atribuído ou direção/coordenação, com 2FA; consulta conforme o fluxo.
     Route::post('/escolas/{escola}/turmas/{turma}/conteudo-da-aula', [LessonRecordController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.classes.lessons.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/apuracao-aulas', [LessonReconciliationController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.lesson-reconciliation.index');
+    Route::get('/escolas/{escola}/turmas/{turma}/apuracao-aulas/relatorio', [LessonReconciliationController::class, 'report'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.lesson-reconciliation.report');
+    Route::get('/escolas/{escola}/apuracao-aulas', [LessonReconciliationController::class, 'school'])
+        ->whereUuid('escola')->name('school.lesson-reconciliation.index');
+    Route::get('/escolas/{escola}/apuracao-aulas/relatorio', [LessonReconciliationController::class, 'schoolReport'])
+        ->whereUuid('escola')->name('school.lesson-reconciliation.report');
     Route::get('/escolas/{escola}/turmas/{turma}/grade-semanal', [WeeklyLessonScheduleController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.weekly-schedule.index');
     Route::post('/escolas/{escola}/turmas/{turma}/grade-semanal', [WeeklyLessonScheduleController::class, 'store'])
