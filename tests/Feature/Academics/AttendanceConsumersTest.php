@@ -15,7 +15,6 @@ use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\ReportCardPublication;
-use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
@@ -285,8 +284,8 @@ class AttendanceConsumersTest extends TwoMunicipalityTestCase
                     $this->assertCount($selected->count(), $totals);
                     $this->assertSame($selected->count() + 1, $totals->sum('total'));
                     $this->assertSame(1, $totals->sum('present'));
-                    $this->assertStringContainsString('e.school_id', $queries[0]['query']);
-                    $this->assertStringContainsString('e.school_class_id', $queries[0]['query']);
+                    $this->assertStringContainsString('"c"."school_id" = "e"."school_id"', $queries[0]['query']);
+                    $this->assertStringContainsString('"e"."school_class_id" = "s"."school_class_id"', $queries[0]['query']);
                 } finally {
                     $db->disableQueryLog();
                     $db->flushQueryLog();
