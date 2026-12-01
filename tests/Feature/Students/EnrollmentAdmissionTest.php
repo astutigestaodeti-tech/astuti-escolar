@@ -117,7 +117,7 @@ class EnrollmentAdmissionTest extends TwoMunicipalityTestCase
         $entry = $this->tenant(function (): string {
             $entry = app(EnrollmentAdmission::class)->existing($this->ids['student'], self::ESCOLA_A1, $this->ids['year'], '2027-02-01', (string) Str::uuid());
             $entry->update(['school_class_id' => $this->ids['classes'][0]]);
-            DB::connection('tenant')->table('class_year_closures')->insert(['school_class_id' => $this->ids['classes'][1],
+            DB::connection('tenant')->table('class_year_closures')->where('school_class_id', $this->ids['classes'][1])->update([
                 'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício']);
 
             return $entry->id;
