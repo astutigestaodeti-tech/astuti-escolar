@@ -32,6 +32,7 @@ final class LessonReconciliation
     {
         $classes = SchoolClass::query()->where('school_id', $school->id)->where('school_year_id', $period->school_year_id)
             ->where('status', 'active')->with('schoolYear')->orderBy('name')->get();
+
         return $this->selection($this->sources($classes, $period, $cutoff), $period, $component, $cutoff);
     }
 
