@@ -10,6 +10,8 @@ use App\Models\Tenant\SchoolClass;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +22,12 @@ class EnrollmentRenewalController extends Controller
     {
         [$municipality, $school, $class] = $this->authorizedClass($request, $escola, $turma);
         $data = $renewal->preview($class, app(SchoolAccess::class)->manageableSchoolIds($request->user(), $municipality));
+        $request->session()->put('renewal.preview.'.$class->id, $data['version']);
+        $data['confirmation'] = Crypt::encryptString(json_encode([
+            'class' => $class->id, 'year' => $data['nextYear']?->id,
+            'municipality' => $municipality->id, 'user' => $request->user()->id,
+            'version' => $data['version'], 'operation' => (string) Str::uuid(),
+        ], JSON_THROW_ON_ERROR));
         app(AuditTrail::class)->record('tenant', 'enrollment.renewal.viewed', SchoolClass::class, $class->id);
 
         return response()->view('academics.renewal', compact('municipality', 'school', 'class', 'data'))
@@ -33,6 +41,7 @@ class EnrollmentRenewalController extends Controller
             'ano_destino' => ['required', 'uuid'],
             'destinos' => ['nullable', 'array'],
             'destinos.*' => ['nullable', 'uuid'],
+            'confirmation' => ['nullable', 'string', 'max:4096'],
         ]);
         $selected = $input['destinos'] ?? [];
         foreach (array_keys($selected) as $id) {
@@ -41,7 +50,30 @@ class EnrollmentRenewalController extends Controller
             }
         }
 
-        $summary = $renewal->renew($class, $selected, $input['ano_destino'], app(SchoolAccess::class)->manageableSchoolIds($request->user(), $municipality));
+        // A página atual sempre envia a confirmação opaca. O fallback
+        // mantém a compatibilidade dos envios diretos anteriores, e usa a
+        // última prévia da sessão quando ela existe.
+        $version = $request->session()->get('renewal.preview.'.$class->id);
+        $operation = null;
+        if (isset($input['confirmation'])) {
+            try {
+                $confirmation = json_decode(Crypt::decryptString($input['confirmation']), true, 512, JSON_THROW_ON_ERROR);
+            } catch (DecryptException|\JsonException) {
+                throw ValidationException::withMessages(['destinos' => 'Confirmação inválida. Consulte novamente.']);
+            }
+            if (! is_array($confirmation) || ($confirmation['class'] ?? null) !== $class->id
+                || ($confirmation['year'] ?? null) !== $input['ano_destino']
+                || ($confirmation['municipality'] ?? null) !== $municipality->id
+                || ($confirmation['user'] ?? null) !== $request->user()->id
+                || ! Str::isUuid($confirmation['operation'] ?? '')
+                || ! is_string($confirmation['version'] ?? null)) {
+                throw ValidationException::withMessages(['destinos' => 'Confirmação inválida. Consulte novamente.']);
+            }
+            $version = $confirmation['version'];
+            $operation = $confirmation['operation'];
+        }
+
+        $summary = $renewal->renew($class, $selected, $input['ano_destino'], app(SchoolAccess::class)->manageableSchoolIds($request->user(), $municipality), $version, $operation);
 
         return redirect()->route('school.classes.renewal.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id])
             ->with('renewal_summary', $summary);

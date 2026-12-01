@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Security;
 
+use App\Academics\EnrollmentRenewal;
 use App\Audit\AuditActor;
 use App\Audit\AuditTrail;
 use App\Documents\VerificationCode;
@@ -672,6 +673,143 @@ class PostgresProductionRolesTest extends TestCase
                 $this->assertSame($before, (array) $db->table('student_enrollments')->where('id', $prior)->sole());
                 $this->assertSame($operation, $db->table('student_enrollments')->where('student_id', $student)->where('status', 'active')->sole()->id);
                 $this->assertSame(1, $db->table('audit_logs')->where('auditable_id', $operation)->where('action', 'created')->count());
+            });
+        } finally {
+            if ($process !== null && $process->isRunning()) {
+                $process->stop();
+            }
+            DB::purge('tenant');
+            config()->set('database.connections.tenant', $migration);
+        }
+    }
+
+    public function test_renovacao_contra_ingresso_e_transferencia_com_papel_web_restrito(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\\A[a-z0-9_]+_test\\z/D', $name)
+            || ! preg_match('/\\A[a-z0-9_]+_test\\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $settings = array_replace($migration, ['username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD')]);
+        $municipality = new Municipality;
+        $municipality->forceFill(['id' => (string) Str::uuid(), 'db_key' => 'renovacao_teste', 'slug' => 'renovacao-teste', 'legal_name' => 'Monte Sereno Fictício', 'status' => 'active']);
+        $municipality->exists = true;
+        config()->set('tenancy.connections', ['renovacao_teste' => $settings]);
+        config()->set('tenancy.deployed_db_key', 'renovacao_teste');
+        $actor = (string) Str::uuid();
+        $process = null;
+        try {
+            app(TenantContext::class)->runFor($municipality, function () use ($municipality, $platform, $settings, $actor, &$process): void {
+                $db = DB::connection('tenant');
+                $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+                $years = [];
+                foreach ([2094, 2095] as $number) {
+                    $db->table('school_years')->insertOrIgnore(['id' => (string) Str::uuid(), 'year' => $number,
+                        'start_date' => $number.'-02-01', 'end_date' => $number.'-12-17', 'status' => 'planned']);
+                    $years[] = $db->table('school_years')->where('year', $number)->value('id');
+                }
+                $schools = [];
+                for ($i = 0; $i < 3; $i++) {
+                    $schools[] = $school = (string) Str::uuid();
+                    $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                }
+                $source = (string) Str::uuid();
+                $destination = (string) Str::uuid();
+                foreach ([[$source, $years[0], '2º Ano A'], [$destination, $years[1], '3º Ano A']] as [$class, $year, $name]) {
+                    $db->table('school_classes')->insert(['id' => $class, 'school_id' => $schools[0], 'school_year_id' => $year,
+                        'name' => $name, 'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active', 'capacity' => 1]);
+                }
+                $students = [];
+                foreach (['ingresso', 'transferencia', 'ingresso-primeiro'] as $scenario) {
+                    $student = (string) Str::uuid();
+                    $entry = (string) Str::uuid();
+                    $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno fictício '.$scenario.' '.Str::random(8)]);
+                    $db->table('student_enrollments')->insert(['id' => $entry, 'student_id' => $student, 'school_id' => $schools[0],
+                        'school_year_id' => $years[0], 'school_class_id' => $source, 'status' => 'active', 'started_at' => '2094-02-01']);
+                    $db->table('student_final_results')->insert(['id' => (string) Str::uuid(), 'student_enrollment_id' => $entry,
+                        'school_class_id' => $source, 'result' => 'aprovado', 'suggested_result' => 'aprovado',
+                        'confirmed_by' => $actor, 'confirmed_at' => now()]);
+                    $students[$scenario] = [$student, $entry];
+                }
+                $db->table('class_year_closures')->where('school_class_id', $source)->update([
+                    'closed_at' => now(), 'closed_by' => $actor, 'close_reason' => 'Fechamento fictício']);
+                foreach ($students as $scenario => [$student, $entry]) {
+                    $label = 'renovacao-'.Str::random(12);
+                    $operation = (string) Str::uuid();
+                    $script = 'tests/Support/EnrollmentAdmissionWorker.php';
+                    $input = ['tenant' => $settings, 'platform' => $platform, 'municipality' => $municipality->getAttributes(),
+                        'actor' => $actor, 'student' => $student, 'school' => $schools[1], 'year' => $years[1],
+                        'start' => '2095-02-01', 'operation' => $operation, 'label' => $label,
+                        'source' => $source, 'entry' => $entry, 'destination' => $destination];
+                    $prior = null;
+                    if ($scenario === 'transferencia') {
+                        // A transferência já tem uma origem ativa no ano
+                        // destino. Ela deve ganhar sem criar renovação extra.
+                        $prior = (string) Str::uuid();
+                        $db->table('student_enrollments')->insert(['id' => $prior, 'student_id' => $student, 'school_id' => $schools[1],
+                            'school_year_id' => $years[1], 'status' => 'active', 'started_at' => '2095-02-01']);
+                    }
+                    $db->beginTransaction();
+                    try {
+                        app(AuditActor::class)->runAs($actor, function () use ($scenario, $source, $entry, $destination, $years, $student, $schools, $operation, &$script, $prior): void {
+                            if ($scenario === 'ingresso') {
+                                $summary = app(EnrollmentRenewal::class)->renew(SchoolClass::query()->findOrFail($source),
+                                    [$entry => $destination], $years[1]);
+                                $this->assertSame(1, $summary['renewed']);
+                            } elseif ($scenario === 'ingresso-primeiro') {
+                                app(EnrollmentAdmission::class)->existing($student, $schools[1], $years[1], '2095-02-01', $operation);
+                                $script = 'tests/Support/EnrollmentRenewalWorker.php';
+                            } else {
+                                $old = StudentEnrollment::query()->selectRaw('student_enrollments.*, xmin::text AS row_token')->findOrFail($prior);
+                                app(EnrollmentMovementService::class)->transfer($old, (string) $old->row_token, $schools[2], '2095-03-01');
+                                $script = 'tests/Support/EnrollmentRenewalWorker.php';
+                            }
+                        });
+                        $process = new Process([PHP_BINARY, base_path($script)], base_path());
+                        $process->setInput(json_encode($input, JSON_THROW_ON_ERROR));
+                        $process->setTimeout(25);
+                        $process->start();
+                        $blocked = false;
+                        for ($i = 0; $i < 100 && $process->isRunning(); $i++) {
+                            $db->select('SELECT pg_stat_clear_snapshot()');
+                            $activity = $db->selectOne('SELECT wait_event_type FROM pg_stat_activity WHERE application_name = ?', [$label]);
+                            if ($activity?->wait_event_type === 'Lock') {
+                                $blocked = true;
+                                break;
+                            }
+                            usleep(100000);
+                        }
+                        $this->assertTrue($blocked, 'A segunda conexão deve aguardar o commit da primeira.');
+                        $db->commit();
+                    } finally {
+                        if ($db->transactionLevel() > 0) {
+                            $db->rollBack();
+                        }
+                    }
+                    $process->wait();
+                    $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
+                    $this->assertStringContainsString('conflict', $process->getOutput());
+                    $this->assertStringNotContainsString('accepted', $process->getOutput());
+                    $entries = StudentEnrollment::query()->where('student_id', $student)->where('school_year_id', $years[1])->get();
+                    $this->assertCount($scenario === 'transferencia' ? 2 : 1, $entries);
+                    $this->assertSame(1, $entries->where('status', 'active')->count());
+                    $this->assertSame($scenario === 'ingresso' ? $schools[0] : ($scenario === 'transferencia' ? $schools[2] : $schools[1]),
+                        $entries->where('status', 'active')->sole()->school_id);
+                    $this->assertSame('active', StudentEnrollment::query()->findOrFail($entry)->status);
+                }
             });
         } finally {
             if ($process !== null && $process->isRunning()) {

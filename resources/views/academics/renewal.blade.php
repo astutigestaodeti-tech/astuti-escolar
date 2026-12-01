@@ -49,7 +49,7 @@
     @endif
 
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Condições para renovar</h2><p>Somente resultados confirmados de ano fechado. A matrícula anterior não é alterada.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Condições para renovar</h2><p>Somente resultados confirmados, sem pendência de revisão, de ano fechado. A matrícula anterior não é alterada.</p></div></div>
         <div class="folha-corpo">
             @unless ($data['closed'])
                 <p class="renovacao-aviso">O ano letivo desta turma ainda não está fechado. Conclua o fechamento antes de renovar.</p>
@@ -69,8 +69,9 @@
         <form method="POST" action="{{ route('school.classes.renewal.store', $params) }}" id="renovacao-turma">
             @csrf
             <input type="hidden" name="ano_destino" value="{{ $data['nextYear']->id }}">
+            <input type="hidden" name="confirmation" value="{{ $data['confirmation'] }}">
             <section class="folha">
-                <div class="folha-cabecalho"><div><h2>Alunos e turmas de destino</h2><p>Troque o destino sugerido ou escolha Não renovar para desmarcar o aluno. Matrículas já existentes no ano seguinte não são duplicadas.</p></div></div>
+                <div class="folha-cabecalho"><div><h2>Alunos e turmas de destino</h2><p>Troque o destino sugerido ou escolha Não renovar para desmarcar o aluno. Matrículas já existentes no ano seguinte não são duplicadas. Se a lista ou o fechamento mudar, consulte uma nova prévia.</p></div></div>
                 <div class="rolagem renovacao-rolagem">
                     <table class="tabela renovacao-tabela">
                         <thead><tr><th scope="col">Aluno</th><th scope="col">Resultado confirmado</th><th scope="col">Turma de destino ou situação</th></tr></thead>
