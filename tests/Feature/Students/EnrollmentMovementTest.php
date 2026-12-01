@@ -320,7 +320,7 @@ class EnrollmentMovementTest extends TwoMunicipalityTestCase
         });
     }
 
-    public function test_m17_m18_chamada_e_nota_posteriores_bloqueiam_movimentacao_sem_apagar_fontes(): void
+    public function test_m17_m18_chamada_posterior_bloqueia_e_nota_do_periodo_em_curso_nao_impede_encerramento(): void
     {
         $this->travelTo(Carbon::parse('2027-04-15 10:00:00'));
         try {
@@ -350,13 +350,11 @@ class EnrollmentMovementTest extends TwoMunicipalityTestCase
             $url = $this->actionUrl($fixture, 'transferir');
             $this->post($url, $this->transferData($fixture, ['data' => '2027-04-12']))->assertSessionHasErrors(['data' => 'Há chamada registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
             $end = $this->actionUrl($fixture, 'encerrar');
-            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-14', 'confirmar' => '1'])
-                ->assertSessionHasErrors(['data' => 'Há nota ou avaliação registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
             $this->assertSame($before, $this->tenant(fn (): array => [StudentEnrollment::query()->get()->toArray(), GradeEntry::query()->get()->toArray(),
                 AttendanceMark::query()->get()->toArray(), AuditLog::query()->count()]));
-            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-15', 'confirmar' => '1'])
+            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-14', 'confirmar' => '1'])
                 ->assertRedirect()->assertSessionHasNoErrors();
-            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-15', 'confirmar' => '1'])
+            $this->post($end, ['versao' => $fixture['version'], 'situacao' => 'abandoned', 'data' => '2027-04-14', 'confirmar' => '1'])
                 ->assertSessionHasErrors('versao');
             $this->tenant(function () use ($fixture): void {
                 $this->assertSame('abandoned', StudentEnrollment::query()->findOrFail($fixture['enrollment'])->status);
@@ -364,6 +362,53 @@ class EnrollmentMovementTest extends TwoMunicipalityTestCase
                 $this->assertSame(1, AttendanceMark::query()->count());
                 $this->assertSame(0, DB::connection('tenant')->table('enrollment_transfer_links')->count());
             });
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_m17_transferencia_retroativa_aceita_nota_digitada_depois_mas_recusa_periodo_posterior(): void
+    {
+        $this->travelTo(Carbon::parse('2027-04-15 10:00:00'));
+        try {
+            $this->confirmed($this->account('periodos-pr4@example.invalid', 'school_director', [self::ESCOLA_A1]));
+            foreach ([false, true] as $futurePeriod) {
+                $fixture = $this->fixture(name: 'Aluno fictício '.Str::random(8));
+                [$fixture, $gradeId, $before] = $this->tenant(function () use ($fixture, $futurePeriod): array {
+                    $class = SchoolClass::query()->create(['id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1,
+                        'school_year_id' => $this->yearId, 'name' => 'Turma fictícia '.Str::random(8), 'stage' => 'Ensino Fundamental',
+                        'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active']);
+                    $entry = StudentEnrollment::query()->findOrFail($fixture['enrollment']);
+                    $entry->update(['school_class_id' => $class->id]);
+                    $period = AcademicPeriod::query()->where('school_year_id', $this->yearId)
+                        ->when($futurePeriod, fn ($q) => $q->where('starts_on', '>', '2027-04-12'),
+                            fn ($q) => $q->where('starts_on', '<=', '2027-04-12')->where('ends_on', '>=', '2027-04-12'))
+                        ->orderBy('number')->firstOrFail();
+                    $component = CurricularComponent::query()->where('active', true)->firstOrFail();
+                    $grade = GradeEntry::query()->create(['id' => (string) Str::uuid(), 'student_enrollment_id' => $entry->id,
+                        'school_class_id' => $class->id, 'academic_period_id' => $period->id, 'curricular_component_id' => $component->id,
+                        'grade' => 8, 'recorded_by' => auth()->id(), 'updated_by' => auth()->id()]);
+                    $this->assertSame('2027-04-15', $grade->created_at->toDateString());
+                    $fixture['version'] = (string) StudentEnrollment::query()->selectRaw('student_enrollments.*, xmin::text AS row_token')->findOrFail($entry->id)->row_token;
+
+                    return [$fixture, $grade->id, $grade->fresh()->getAttributes()];
+                });
+                $url = $this->actionUrl($fixture, 'transferir');
+                $response = $this->post($url, $this->transferData($fixture, ['data' => '2027-04-12']));
+                if ($futurePeriod) {
+                    $response->assertSessionHasErrors(['data' => 'Há nota ou avaliação registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
+                } else {
+                    $response->assertRedirect()->assertSessionHasNoErrors();
+                }
+                $this->tenant(function () use ($fixture, $futurePeriod, $gradeId, $before): void {
+                    $entry = StudentEnrollment::query()->findOrFail($fixture['enrollment']);
+                    $this->assertSame($futurePeriod ? 'active' : 'transferred', $entry->status);
+                    $this->assertSame($futurePeriod ? null : '2027-04-12', $entry->ended_at?->toDateString());
+                    $this->assertSame($futurePeriod ? 1 : 2, StudentEnrollment::query()->where('student_id', $fixture['student'])->count());
+                    $this->assertSame($futurePeriod ? 0 : 1, DB::connection('tenant')->table('enrollment_transfer_links')->where('source_enrollment_id', $entry->id)->count());
+                    $this->assertSame($before, GradeEntry::query()->findOrFail($gradeId)->getAttributes());
+                });
+            }
         } finally {
             $this->travelBack();
         }

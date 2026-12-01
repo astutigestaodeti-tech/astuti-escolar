@@ -143,16 +143,17 @@ class EnrollmentMovementService
             throw ValidationException::withMessages(['data' => 'Há chamada registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
         }
 
-        // Nota consolidada não possui data pedagógica própria: usa-se a
-        // data do lançamento/correção. Tentativa tem data explícita.
-        $timezone = config('app.timezone');
-        $laterGrade = GradeEntry::query()->where('student_enrollment_id', $enrollment->id)
-            ->where(fn ($q) => $q->whereNotNull('grade')->orWhereNotNull('absences'))
-            ->whereRaw('(GREATEST(created_at, updated_at) AT TIME ZONE ?)::date > CAST(? AS date)', [$timezone, $date])->exists();
+        // Nota consolidada e parecer pertencem ao período pedagógico,
+        // não ao dia em que foram digitados ou corrigidos.
+        $laterGrade = GradeEntry::query()->join('academic_periods as period', 'period.id', '=', 'grade_entries.academic_period_id')
+            ->where('grade_entries.student_enrollment_id', $enrollment->id)
+            ->where('period.school_year_id', $enrollment->school_year_id)->where('period.starts_on', '>', $date)
+            ->where(fn ($q) => $q->whereNotNull('grade_entries.grade')->orWhereNotNull('grade_entries.absences'))->exists();
         $laterAttempt = AssessmentAttempt::query()->where('student_enrollment_id', $enrollment->id)
             ->whereNotNull('grade')->where('assessment_date', '>', $date)->exists();
-        $laterOpinion = DescriptiveAssessment::query()->where('student_enrollment_id', $enrollment->id)
-            ->whereRaw('(created_at AT TIME ZONE ?)::date > CAST(? AS date)', [$timezone, $date])->exists();
+        $laterOpinion = DescriptiveAssessment::query()->join('academic_periods as period', 'period.id', '=', 'descriptive_assessments.academic_period_id')
+            ->where('descriptive_assessments.student_enrollment_id', $enrollment->id)
+            ->where('period.school_year_id', $enrollment->school_year_id)->where('period.starts_on', '>', $date)->exists();
         if ($laterGrade || $laterAttempt || $laterOpinion) {
             throw ValidationException::withMessages(['data' => 'Há nota ou avaliação registrada neste vínculo depois da data pretendida. Confira a data da movimentação.']);
         }
