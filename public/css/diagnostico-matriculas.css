@@ -1,3 +1,7 @@
 .diagnostico-matriculas-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}
 .diagnostico-matriculas-filtros>div{display:grid;gap:8px;min-width:0;align-content:start}
 .diagnostico-matriculas-filtros .entrada{width:100%;min-width:0;max-width:100%}
+.diagnostico-matriculas-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px;margin:0}
+.diagnostico-matriculas-resumo>div{display:grid;gap:6px;min-width:0;padding:12px;border:1px solid var(--linha,#d8dee5);border-radius:8px}
+.diagnostico-matriculas-resumo dt{overflow-wrap:anywhere}
+.diagnostico-matriculas-resumo dd{margin:0;font-size:1.25rem;font-weight:700}

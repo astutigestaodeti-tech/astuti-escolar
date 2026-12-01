@@ -185,6 +185,32 @@ class EnrollmentDiagnosticsTest extends TwoMunicipalityTestCase
         $this->assertSame($before, $after);
     }
 
+    public function test_resumo_de_datas_separadas_em_uma_consulta_e_escopo_de_escola(): void
+    {
+        $this->tenant(function (): void {
+            $db = DB::connection('tenant');
+            $db->table('student_enrollments')->where('id', $this->ids['origin'])->update(['started_at' => null]);
+            $db->table('student_enrollments')->where('id', $this->ids['homonym_link'])->update(['status' => 'abandoned', 'ended_at' => null]);
+            $db->table('student_enrollments')->where('id', $this->ids['other'])->update(['started_at' => null]);
+            $service = app(EnrollmentEligibility::class);
+            $db->flushQueryLog();
+            $db->enableQueryLog();
+            try {
+                $counts = $service->issueCounts([self::ESCOLA_A1], $this->ids['year']);
+                $queries = $db->getQueryLog();
+            } finally {
+                $db->disableQueryLog();
+                $db->flushQueryLog();
+            }
+            $this->assertCount(1, $queries);
+            $this->assertSame(1, $counts['missing_start_date']);
+            $this->assertSame(1, $counts['missing_end_date']);
+            $this->assertSame(0, $counts['regular_overlap']);
+            $this->assertSame($this->ids['origin'], $service->diagnostics([self::ESCOLA_A1], $this->ids['year'], 'missing_start_date')->sole()->enrollment_id);
+            $this->assertSame($this->ids['homonym_link'], $service->diagnostics([self::ESCOLA_A1], $this->ids['year'], 'missing_end_date')->sole()->enrollment_id);
+        });
+    }
+
     public function test_m32_uma_consulta_para_um_e_mil_vinculos_com_escopo_sql(): void
     {
         $this->tenant(function (): void {

@@ -45,11 +45,13 @@ final class EnrollmentDiagnosticsController extends Controller
         $year = $filters['ano'] ?? null;
         abort_if($year !== null && ! $years->contains('id', $year), 404);
         $issue = $filters['tipo'] ?? null;
-        $rows = app(EnrollmentEligibility::class)->diagnostics($scope, $year, $issue)->paginate(25)->withQueryString();
+        $eligibility = app(EnrollmentEligibility::class);
+        $rows = $eligibility->diagnostics($scope, $year, $issue)->paginate(25)->withQueryString();
+        $counts = $eligibility->issueCounts($scope, $year);
 
         return response()->view('enrollments.diagnostics', [
             'municipality' => $municipality, 'school' => $school, 'years' => $years, 'year' => $year,
-            'issue' => $issue, 'rows' => $rows, 'issues' => EnrollmentEligibility::ISSUES,
+            'issue' => $issue, 'rows' => $rows, 'issues' => EnrollmentEligibility::ISSUES, 'counts' => $counts,
         ])->header('Cache-Control', 'private, no-store');
     }
 }

@@ -32,6 +32,6 @@
                 </tbody>
             </table>
         </div>
-        @if ($requests->hasPages())<div class="folha-corpo equipe-apos">{{ $requests->links() }}</div>@endif
+        {{ $requests->links('pagination.astuti', ['rotulo' => 'Páginas da equipe multiprofissional']) }}
     </section>
 @endsection
