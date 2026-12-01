@@ -22,6 +22,7 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentGuardian;
 use App\Security\TwoFactorSession;
+use App\Students\EnrollmentAdmission;
 use App\Validation\Cpf;
 use App\Validation\IdentityDocuments;
 use Closure;
@@ -342,6 +343,7 @@ class ConfirmedStudentImportController extends Controller
         $linkedGuardians = 0;
         try {
             DB::connection('tenant')->transaction(function () use ($payload, $acceptedRows, $ignoredCount, $completeAddresses, &$completedAddresses, &$linkedGuardians, $school, $request): void {
+                app(EnrollmentAdmission::class)->lockIdentityCreation();
                 $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->lockForUpdate()->find($payload['year_id'] ?? null);
                 if ($year === null || School::query()->where('status', 'active')->whereKey($school->id)->lockForUpdate()->first() === null) {
                     throw ValidationException::withMessages(['lote' => 'Escola ou ano letivo deixou de estar disponível. Refaça a conferência.']);
@@ -443,7 +445,7 @@ class ConfirmedStudentImportController extends Controller
                     if (($guardian = $this->validatedGuardian($row)) !== null) {
                         $guardians->link($student, $guardian);
                     }
-                    StudentEnrollment::query()->create([
+                    app(EnrollmentAdmission::class)->create([
                         'id' => (string) Str::uuid(),
                         'student_id' => $student->id,
                         'school_id' => $school->id,
