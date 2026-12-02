@@ -136,7 +136,7 @@ class AuditTrail
         StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'administrative_correction_reason', 'destination_note', 'source_enrollment_id', 'destination_enrollment_id', 'transfer_date', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         WaitlistRequest::class => ['id', 'status', 'stage', 'intake_year', 'requested_at', 'cpf', 'guardian_phone', 'priority_criteria', 'status_reason', 'deleted_at', 'student_id', 'enrollment_id', 'school_id', 'school_class_id'],
         'student_pickup_restriction' => ['student_id', 'blocked_type', 'blocked_id', 'verified_type', 'verified_id', 'recorded_at', 'closed_at', 'verified_count'],
-        'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count'],
+        'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count', 'operation_id', 'selection_hash'],
         'student_import_receipt' => ['id', 'school_id', 'school_year_id', 'student_count', 'ignored_count', 'address_completed_count'],
         PresenceRegistration::class => ['id', 'school_id', 'school_year_id', 'student_id', 'period', 'source_hash'],
         'educacenso_return' => ['file_sha256', 'census_year', 'schools', 'linked', 'skipped', 'students', 'staff', 'classes', 'enrollments', 'conflicts', 'mismatches', 'not_found'],
