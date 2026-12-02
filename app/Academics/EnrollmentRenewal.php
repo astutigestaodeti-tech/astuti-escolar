@@ -466,11 +466,9 @@ class EnrollmentRenewal
 
     private function supported(SchoolClass $class): bool
     {
-        $modality = self::normalized((string) $class->modality);
         $census = SchoolClassCensus::query()->find($class->id);
 
         return RenewalStage::supported($class)
-            && in_array($modality, ['regular', 'ensino regular', 'ensino fundamental', 'educacao infantil', 'multisseriada', 'multietapa', 'multiano'], true)
             && ($census?->class_type === null || in_array($census->class_type, [6, 9], true));
     }
 

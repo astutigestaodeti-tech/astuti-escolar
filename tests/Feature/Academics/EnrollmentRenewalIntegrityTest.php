@@ -285,6 +285,33 @@ class EnrollmentRenewalIntegrityTest extends TwoMunicipalityTestCase
             ->assertSessionHas('renewal_summary.renewed', 3)->assertSessionHas('renewal_summary.warnings', []);
     }
 
+    public function test_m12_modalidade_textual_fundamental_i_nao_impede_renovacao(): void
+    {
+        $this->tenant(function (): void {
+            foreach ([$this->sourceId, $this->nextMorningId, $this->nextAfternoonId, $this->retainedId] as $id) {
+                SchoolClass::query()->findOrFail($id)->update(['modality' => 'Fundamental I']);
+            }
+        });
+        $this->login('school_director');
+        $page = $this->get($this->url())->assertOk();
+        $rows = $page->viewData('data')['rows']->keyBy('entry.id');
+        $this->assertNull($rows[$this->entries['approved']]['reason']);
+        $this->assertSame($this->nextMorningId, $rows[$this->entries['approved']]['suggestion']);
+        $this->assertSame($this->retainedId, $rows[$this->entries['retained']]['suggestion']);
+        $this->post($this->url(), [...$this->payload(), 'confirmation' => $page->viewData('data')['confirmation']])
+            ->assertSessionHas('renewal_summary.renewed', 3);
+        $this->tenant(function (): void {
+            foreach (['approved' => $this->nextMorningId, 'followup' => $this->nextMorningId, 'retained' => $this->retainedId] as $key => $destination) {
+                $original = StudentEnrollment::query()->findOrFail($this->entries[$key]);
+                $renewed = StudentEnrollment::query()->where('student_id', $original->student_id)
+                    ->where('school_year_id', $this->nextYearId)->sole();
+                $this->assertNotSame($original->id, $renewed->id);
+                $this->assertSame($destination, $renewed->school_class_id);
+                $this->assertSame('active', $original->status);
+            }
+        });
+    }
+
     public function test_m12_infantil_sem_retencao_e_modalidade_sem_regra_pendente(): void
     {
         $this->tenant(function (): void {
@@ -299,7 +326,7 @@ class EnrollmentRenewalIntegrityTest extends TwoMunicipalityTestCase
                 'close_reason' => 'Fechamento fictício'])->save();
             $this->assertSame('review', app(EnrollmentRenewal::class)->preview($source)['rows']->first()['reason']);
             $source = SchoolClass::query()->findOrFail($this->sourceId);
-            $source->update(['modality' => 'Modalidade fictícia não regulamentada']);
+            $source->update(['modality' => 'Educação de Jovens e Adultos']);
             $rows = app(EnrollmentRenewal::class)->preview($source)['rows']->keyBy('entry.id');
             $this->assertSame('unknown_grade', $rows[$this->entries['approved']]['reason']);
         });
