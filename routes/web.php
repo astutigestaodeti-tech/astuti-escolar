@@ -138,6 +138,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('pedido')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('waitlist.status');
     Route::get('/lista-de-espera/{pedido}/matricular', [WaitlistController::class, 'enrollForm'])
         ->whereUuid('pedido')->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.enroll.form');
+    Route::post('/lista-de-espera/{pedido}/matricular/buscar', [WaitlistController::class, 'enrollForm'])
+        ->whereUuid('pedido')->middleware([RequireConfirmedTwoFactor::class, 'throttle:20,1'])->name('waitlist.enroll.search');
     Route::post('/lista-de-espera/{pedido}/matricular', [WaitlistController::class, 'enroll'])
         ->whereUuid('pedido')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('waitlist.enroll');
     Route::post('/lista-de-espera/{pedido}/arquivar', [WaitlistController::class, 'archive'])
