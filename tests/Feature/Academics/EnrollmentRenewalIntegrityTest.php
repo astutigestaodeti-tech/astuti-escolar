@@ -4,6 +4,7 @@ namespace Tests\Feature\Academics;
 
 use App\Academics\AssessmentCalculation;
 use App\Academics\EnrollmentRenewal;
+use App\Academics\YearEndResults;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\AuditLog;
@@ -262,9 +263,16 @@ class EnrollmentRenewalIntegrityTest extends TwoMunicipalityTestCase
             SchoolClassCensus::query()->create(['school_class_id' => $this->sourceId, 'inep_stage_code' => 15]);
             $values = AssessmentCalculation::compatible('early');
             unset($values['id'], $values['version']);
-            AssessmentPolicy::query()->create([...$values, 'id' => Str::uuid()->toString(), 'school_year_id' => $this->yearId,
-                'stage_group' => 'early', 'version' => 1, 'form' => 'numeric_opinion', 'created_by' => $this->auditFixtureUser->id,
-                'created_at' => now()]);
+            // Política explícita, não um congelamento dos valores compatíveis.
+            $policy = AssessmentPolicy::query()->create([...$values, 'id' => Str::uuid()->toString(), 'school_year_id' => $this->yearId,
+                'stage_group' => 'early', 'version' => 1, 'compatible' => false, 'form' => 'numeric_opinion',
+                'minimum' => 7.5, 'created_by' => $this->auditFixtureUser->id, 'created_at' => now()]);
+            $annual = app(YearEndResults::class)->forClass(SchoolClass::query()->findOrFail($this->sourceId));
+            $row = $annual['records']->first(fn (array $row): bool => $row['enrollment']->id === $this->entries['approved']);
+            $this->assertNotNull($row);
+            $this->assertSame($policy->id, $row['policy_id']);
+            $this->assertNull($row['confirmed']->assessment_policy_id);
+            $this->assertTrue($row['needsReview']);
         });
         $this->post($this->url(), $payload)->assertSessionHasErrors('destinos');
         $page = $this->get($this->url())->assertOk()->assertSee('Resultado confirmado a revisar');
