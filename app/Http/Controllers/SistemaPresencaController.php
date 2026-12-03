@@ -107,7 +107,7 @@ class SistemaPresencaController extends Controller
             if ($year->status !== 'active' || $year->start_date === null || $year->end_date === null
                 || ! today()->betweenIncluded($year->start_date, $year->end_date)) {
                 throw ValidationException::withMessages([
-                    'ano_letivo' => $avisoAno,
+                    'ano_letivo' => 'Não há ano letivo disponível para registrar o lançamento.',
                 ]);
             }
             // Serializa marcações concorrentes mesmo quando ainda não há
