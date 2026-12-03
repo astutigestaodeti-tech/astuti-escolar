@@ -136,4 +136,5 @@ class AnnualWriteGuardsPostgresProductionRolesTest extends TestCase
             DB::purge('annual_completion');
             config()->set('database.connections.tenant', $migration);
         }
+    }
 }
