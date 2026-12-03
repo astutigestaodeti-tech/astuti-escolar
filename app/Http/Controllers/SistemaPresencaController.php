@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearWriteGuard;
 use App\Attendance\SchoolAbsenceAlerts;
 use App\Attendance\SistemaPresenca;
 use App\Audit\AuditTrail;
@@ -109,6 +110,8 @@ class SistemaPresencaController extends Controller
             'ano_letivo.in' => $avisoAno,
         ]);
         DB::connection('tenant')->transaction(function () use ($school, $ano, $data, $request): void {
+            $year = app(SchoolYearWriteGuard::class)->lock($ano->id, field: 'ano_letivo');
+            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'ano_letivo');
             // Serializa marcações concorrentes mesmo quando ainda não há
             // linha de PresenceRegistration (a constraint continua valendo).
             Student::query()->whereHas('enrollments', fn ($q) => $q->where('school_id', $school->id)->where('school_year_id', $ano->id))

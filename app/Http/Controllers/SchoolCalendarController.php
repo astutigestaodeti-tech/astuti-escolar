@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\SchoolYearReference;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Calendar\BrazilianHolidays;
 use App\Calendar\SchoolCalendar;
@@ -87,19 +88,18 @@ class SchoolCalendarController extends Controller
             abort(403);
         }
 
-        $year = SchoolYear::query()->findOrFail($validated['school_year_id']);
         $date = Carbon::parse($validated['date']);
-        if ($year->start_date === null || $year->end_date === null
-            || $date->lt($year->start_date) || $date->gt($year->end_date)) {
-            throw ValidationException::withMessages([
-                'date' => 'A data deve estar entre o início e o fim do ano letivo escolhido.',
-            ]);
-        }
-
         $description = preg_replace('/\s+/u', ' ', trim($validated['description']));
         $scopeId = $validated['scope'] === 'municipality' ? null : $school->id;
         try {
-            DB::connection('tenant')->transaction(function () use ($year, $scopeId, $validated, $description): void {
+            $year = DB::connection('tenant')->transaction(function () use ($validated, $scopeId, $description, $date): SchoolYear {
+                $year = app(SchoolYearWriteGuard::class)->lock($validated['school_year_id'], allowPlanned: true);
+                if ($year->start_date === null || $year->end_date === null
+                    || $date->lt($year->start_date) || $date->gt($year->end_date)) {
+                    throw ValidationException::withMessages([
+                        'date' => 'A data deve estar entre o início e o fim do ano letivo escolhido.',
+                    ]);
+                }
                 $entry = SchoolCalendarDay::query()->create([
                     'id' => (string) Str::uuid(),
                     'school_year_id' => $year->id,
@@ -110,6 +110,8 @@ class SchoolCalendarController extends Controller
                     'follows_weekday' => $validated['follows_weekday'] ?? null,
                 ]);
                 app(AuditTrail::class)->record('tenant', 'created', SchoolCalendarDay::class, $entry->id, null, $entry->getAttributes());
+
+                return $year;
             });
         } catch (QueryException $exception) {
             if ($exception->getCode() !== '23505') {
@@ -138,13 +140,13 @@ class SchoolCalendarController extends Controller
             'school_year_id.required' => 'Escolha o ano letivo.',
             'school_year_id.uuid' => 'Escolha um ano letivo válido.',
         ]);
-        $year = SchoolYear::query()->findOrFail($validated['school_year_id']);
-        if ($year->start_date === null || $year->end_date === null) {
-            throw ValidationException::withMessages(['school_year_id' => 'Informe o início e o fim do ano letivo antes de incluir feriados.']);
-        }
         $scopeId = $this->municipalManager($request) ? null : $school->id;
 
-        [$added, $skipped] = DB::connection('tenant')->transaction(function () use ($year, $school, $scopeId, $calendar): array {
+        [$year, $added, $skipped] = DB::connection('tenant')->transaction(function () use ($validated, $school, $scopeId, $calendar): array {
+            $year = app(SchoolYearWriteGuard::class)->lock($validated['school_year_id'], allowPlanned: true);
+            if ($year->start_date === null || $year->end_date === null) {
+                throw ValidationException::withMessages(['school_year_id' => 'Informe o início e o fim do ano letivo antes de incluir feriados.']);
+            }
             $taken = $calendar->entries($year->id, $school->id)->map(fn (SchoolCalendarDay $day): string => $day->date->toDateString())->flip();
             $added = 0;
             $skipped = 0;
@@ -167,7 +169,7 @@ class SchoolCalendarController extends Controller
                 }
             }
 
-            return [$added, $skipped];
+            return [$year, $added, $skipped];
         });
 
         $message = $added === 0
@@ -182,7 +184,16 @@ class SchoolCalendarController extends Controller
     public function destroy(Request $request, string $municipio, string $escola, string $dia): RedirectResponse
     {
         [$municipality, $school] = $this->managedSchool($request, $escola);
+        $yearId = SchoolCalendarDay::query()->where(function ($query) use ($school): void {
+            $query->whereNull('school_id')->orWhere('school_id', $school->id);
+        })->whereKey($dia)->value('school_year_id');
+        abort_if($yearId === null, 404);
         DB::connection('tenant')->transaction(function () use ($request, $school, $dia): void {
+            $yearId = SchoolCalendarDay::query()->where(function ($query) use ($school): void {
+                $query->whereNull('school_id')->orWhere('school_id', $school->id);
+            })->whereKey($dia)->value('school_year_id');
+            abort_if($yearId === null, 404);
+            app(SchoolYearWriteGuard::class)->lock($yearId, allowPlanned: true);
             $entry = SchoolCalendarDay::query()
                 ->where(function ($query) use ($school): void {
                     $query->whereNull('school_id')->orWhere('school_id', $school->id);

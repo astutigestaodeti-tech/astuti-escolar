@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\AssessmentCalculation;
 use App\Academics\GradeAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AcademicYearParameter;
@@ -83,7 +84,7 @@ class AcademicConfigController extends Controller
         $enabled = (bool) $data['secretary_can_record_grades'];
 
         DB::connection('tenant')->transaction(function () use ($ano, $request, $enabled): void {
-            $year = SchoolYear::query()->lockForUpdate()->findOrFail($ano);
+            $year = app(SchoolYearWriteGuard::class)->lock($ano, allowPlanned: true);
             $parameter = AcademicYearParameter::query()->where('school_year_id', $year->id)->first();
             $before = $parameter?->secretary_can_record_grades ?? false;
             if ($before === $enabled) {
@@ -124,7 +125,7 @@ class AcademicConfigController extends Controller
         }
 
         DB::connection('tenant')->transaction(function () use ($ano, $data, $count): void {
-            $year = SchoolYear::query()->lockForUpdate()->findOrFail($ano);
+            $year = app(SchoolYearWriteGuard::class)->lock($ano, allowPlanned: true);
             $old = AcademicPeriod::query()->where('school_year_id', $year->id)->orderBy('number')->lockForUpdate()->get();
             $start = $year->start_date->toDateString();
             $end = $year->end_date->toDateString();
@@ -225,7 +226,7 @@ class AcademicConfigController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']]);
 
         DB::connection('tenant')->transaction(function () use ($ano, $periodo, $request, $data): void {
-            SchoolYear::query()->lockForUpdate()->findOrFail($ano);
+            app(SchoolYearWriteGuard::class)->lock($ano, field: 'reason');
             $period = AcademicPeriod::query()->where('school_year_id', $ano)->lockForUpdate()->findOrFail($periodo);
             if ($period->closed_at !== null) {
                 throw ValidationException::withMessages(['reason' => 'Este período já está fechado.']);

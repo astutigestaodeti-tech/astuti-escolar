@@ -10,6 +10,7 @@ use App\Academics\EnrollmentAcademicPath;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\CurricularComponent;
@@ -18,7 +19,6 @@ use App\Models\Tenant\ExternalAssessment;
 use App\Models\Tenant\ExternalAssessmentEquivalence;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
 use Illuminate\Http\RedirectResponse;
@@ -104,8 +104,15 @@ final class AssessmentRecordsController extends Controller
         ]);
         DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $enrollment, $calculation, $data): void {
             $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($enrollment->school_class_id);
-            $year = SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id);
             $period = AcademicPeriod::query()->where('school_year_id', $year->id)->lockForUpdate()->findOrFail($data['periodo']);
+            $date = today()->min($period->ends_on);
+            $calendar = app(DiaryCalendar::class);
+            $state = $calendar->state($class, $date, true);
+            $state['dateAllowed'] = $state['dateAllowed'] && $date->gte($period->starts_on);
+            $state['periodClosed'] = $period->closed_at !== null;
+            $reason = $calendar->authorize($state, $data['action'] !== 'author', $data['action'] === 'equivalence',
+                app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), $data['reason'] ?? null, 'periodo');
             $entry = StudentEnrollment::query()->where('school_class_id', $class->id)->where('school_year_id', $year->id)
                 ->where('school_id', $school->id)->where('student_id', $enrollment->student_id)->where('status', 'active')
                 ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))->lockForUpdate()->findOrFail($enrollment->id);
@@ -114,7 +121,6 @@ final class AssessmentRecordsController extends Controller
             if ($policy['version'] !== (int) $data['policy_version']) {
                 throw ValidationException::withMessages(['policy_version' => 'A política mudou. Atualize a página.']);
             }
-            $date = today()->min($period->ends_on);
             $roles = $this->roles($request, $municipality->id, $school->id);
             $action = $data['action'];
             abort_unless(match ($action) {
@@ -123,14 +129,8 @@ final class AssessmentRecordsController extends Controller
                 'intake' => in_array('school_secretary', $roles, true),
                 'equivalence' => in_array('school_director', $roles, true),
             }, 403);
-            $calendar = app(DiaryCalendar::class);
-            $state = $calendar->state($class, $date, true);
-            $state['dateAllowed'] = $state['dateAllowed'] && $date->gte($period->starts_on);
-            $state['periodClosed'] = $period->closed_at !== null;
             // Receber documento histórico não altera nota local. Após fechar,
             // a recepção também exige motivo e 2FA recente; autoria permanece vedada.
-            $reason = $calendar->authorize($state, $action !== 'author', $action === 'equivalence',
-                app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), $data['reason'] ?? null, 'periodo');
             if (in_array($action, ['author', 'review'], true)) {
                 if (! AssessmentProvenance::hasOpinion($policy)) {
                     throw ValidationException::withMessages(['action' => 'A política da etapa não prevê parecer descritivo.']);

@@ -141,13 +141,13 @@ class EnrollmentRenewal
                 throw ValidationException::withMessages(['destinos' => 'A turma de origem mudou. Consulte novamente.']);
             }
             $years = SchoolYear::query()->whereIn('id', [$source->school_year_id, $expectedYear])
-                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                ->orderBy('id')->sharedLock()->get()->keyBy('id');
             $sourceYear = $years->get($source->school_year_id);
             $nextYear = $years->get($expectedYear);
-            if ($sourceYear === null || $nextYear === null || $nextYear->year !== $sourceYear->year + 1
-                || ! in_array($nextYear->status, ['active', 'planned'], true)) {
+            if ($sourceYear === null || $nextYear === null || $nextYear->year !== $sourceYear->year + 1) {
                 throw ValidationException::withMessages(['destinos' => 'O ano seguinte não está disponível. Consulte novamente.']);
             }
+            app(SchoolYearWriteGuard::class)->assertStatus($nextYear, allowPlanned: true, field: 'destinos');
             $source->setRelation('schoolYear', $sourceYear);
             SchoolClassCensus::query()->whereIn('school_class_id', $classIds)->orderBy('school_class_id')->lockForUpdate()->get(['school_class_id']);
 

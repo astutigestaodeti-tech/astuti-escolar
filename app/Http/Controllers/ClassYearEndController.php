@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Academics\Literacy;
 use App\Academics\RenewalStage;
+use App\Academics\SchoolYearWriteGuard;
 use App\Academics\YearEndResults;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentFinalResult;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,7 +74,8 @@ class ClassYearEndController extends Controller
 
         $changed = DB::connection('tenant')->transaction(function () use ($request, $class, $results, $all, $data, $reason): int {
             SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
-            SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'result');
+            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'result');
             $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
             if ($closure->closed_at !== null) {
                 throw ValidationException::withMessages(['result' => 'O ano letivo da turma está fechado. Somente a gestão municipal pode reabrir.']);
@@ -173,7 +174,8 @@ class ClassYearEndController extends Controller
 
         DB::connection('tenant')->transaction(function () use ($request, $class, $results, $payload): void {
             SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
-            SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'reason');
+            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'reason');
             $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
             if ($closure->closed_at !== null) {
                 throw ValidationException::withMessages(['reason' => 'Esta turma já está fechada.']);

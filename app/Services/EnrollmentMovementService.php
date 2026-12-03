@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Academics\SchoolYearWriteGuard;
 use App\Attendance\DailyAttendancePath;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AssessmentAttempt;
@@ -9,7 +10,6 @@ use App\Models\Tenant\DescriptiveAssessment;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Students\EnrollmentAdmission;
@@ -105,7 +105,7 @@ class EnrollmentMovementService
             if ($enrollment->school_class_id !== null) {
                 SchoolClass::query()->withTrashed()->whereKey($enrollment->school_class_id)->lockForUpdate()->firstOrFail();
             }
-            SchoolYear::query()->whereKey($enrollment->school_year_id)->lockForUpdate()->firstOrFail();
+            app(SchoolYearWriteGuard::class)->lock($enrollment->school_year_id, allowPlanned: true, field: 'versao');
             School::query()->whereIn('id', array_unique(array_filter([$enrollment->school_id, $destinationId])))
                 ->orderBy('id')->lockForUpdate()->get(['id']);
             $student = Student::query()->lockForUpdate()->findOrFail($enrollment->student_id);

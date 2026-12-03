@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\CurriculumMatrices;
 use App\Academics\GradeAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\CurriculumMatrix;
@@ -51,7 +52,7 @@ class CurriculumMatrixController extends Controller
         ]);
 
         DB::connection('tenant')->transaction(function () use ($request, $ano, $input, $matrices): void {
-            $year = SchoolYear::query()->lockForUpdate()->findOrFail($ano);
+            $year = app(SchoolYearWriteGuard::class)->lock($ano, allowPlanned: true);
             $code = (int) $input['code'];
             $current = $matrices->current($year->id, $code);
             $version = $current?->version ?? 0;

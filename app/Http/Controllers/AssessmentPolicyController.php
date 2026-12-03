@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\AssessmentCalculation;
 use App\Academics\AssessmentStage;
 use App\Academics\GradeAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AssessmentAttempt;
@@ -94,7 +95,7 @@ final class AssessmentPolicyController extends Controller
         $group = $data['stage_group'];
 
         DB::connection('tenant')->transaction(function () use ($ano, $request, $access, $municipality, $calculation, $data, $group, $values): void {
-            $year = SchoolYear::query()->lockForUpdate()->findOrFail($ano);
+            $year = app(SchoolYearWriteGuard::class)->lock($ano, allowPlanned: true);
             abort_unless($access->isMunicipalManager($request->user(), $municipality)
                 && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), 403);
             $periods = AcademicPeriod::query()->where('school_year_id', $ano)->orderBy('number')->lockForUpdate()->get();

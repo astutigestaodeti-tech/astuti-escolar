@@ -284,9 +284,9 @@ trait HasSchoolHistory
     {
         $parentsPresent = match (true) {
             $this instanceof SchoolClass => School::query()->whereKey($this->getAttribute('school_id'))->lockForUpdate()->first(['id']) !== null
-                && SchoolYear::query()->whereKey($this->getAttribute('school_year_id'))->lockForUpdate()->first(['id']) !== null,
+                && SchoolYear::query()->whereKey($this->getAttribute('school_year_id'))->sharedLock()->first(['id']) !== null,
             $this instanceof StudentEnrollment => School::query()->whereKey($this->getAttribute('school_id'))->lockForUpdate()->first(['id']) !== null
-                && SchoolYear::query()->whereKey($this->getAttribute('school_year_id'))->lockForUpdate()->first(['id']) !== null
+                && SchoolYear::query()->whereKey($this->getAttribute('school_year_id'))->sharedLock()->first(['id']) !== null
                 && Student::query()->whereKey($this->getAttribute('student_id'))->lockForUpdate()->first(['id']) !== null,
             default => true,
         };

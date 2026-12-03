@@ -5,13 +5,13 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Academics\ReportCard;
 use App\Academics\ReportCardContent;
+use App\Academics\SchoolYearWriteGuard;
 use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ReportCardPublication;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +61,8 @@ final class ReportCardPublicationController extends Controller
             // Mesmo ordenamento dos lançamentos. Lock exclusivo do ano
             // também estabiliza notas de outras turmas da cadeia de origem.
             SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
-            SchoolYear::query()->lockForUpdate()->findOrFail($class->school_year_id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'periodo');
+            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'periodo');
             abort_unless(app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), 403);
             $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->lockForUpdate()->findOrFail($data['periodo']);
             if ($period->closed_at === null) {

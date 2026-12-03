@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearWriteGuard;
 use App\Academics\CouncilRoster;
 use App\Academics\GradeAccess;
 use App\Academics\PedagogicalAccess;
@@ -63,6 +64,8 @@ class ClassCouncilController extends Controller
         }
         DB::connection('tenant')->transaction(function () use ($request, $class, $director, $data): void {
             SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'periodo');
+            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'periodo');
             $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->lockForUpdate()->findOrFail($data['periodo']);
             $council = ClassCouncil::query()->where('school_class_id', $class->id)->where('academic_period_id', $period->id)->lockForUpdate()->first();
             abort_if($council?->status === 'completed', 409, 'Conselho concluído. Solicite reabertura à direção.');
@@ -122,6 +125,8 @@ class ClassCouncilController extends Controller
         $data = $validator->validated();
         DB::connection('tenant')->transaction(function () use ($request, $class, $data): void {
             SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'periodo');
+            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'periodo');
             $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->lockForUpdate()->findOrFail($data['periodo']);
             $council = ClassCouncil::query()->where('school_class_id', $class->id)->where('academic_period_id', $period->id)->lockForUpdate()->firstOrFail();
             if ($data['acao'] === 'complete') {
