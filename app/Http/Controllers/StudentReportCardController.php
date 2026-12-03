@@ -7,6 +7,7 @@ use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
 use App\Academics\ReportCard;
+use App\Academics\SchoolYearReference;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ReportCardPublication;
 use App\Models\Tenant\School;
@@ -42,11 +43,32 @@ class StudentReportCardController extends Controller
             ->where('status', 'active')
             ->with(['schoolYear', 'schoolClass'])
             ->get();
-        $enrollment = $access->reportEnrollment($enrollments, $school);
-        abort_if($enrollment === null, 404);
-        abort_unless(app(LessonAccess::class)->canViewReport($request->user(), $municipality, $school, $enrollment), 403);
+        $lessonAccess = app(LessonAccess::class);
+        $reportEnrollments = $access->reportEnrollments($enrollments, $school)
+            ->filter(fn (StudentEnrollment $item): bool => $lessonAccess->canViewReport($request->user(), $municipality, $school, $item))
+            ->values();
+        abort_if($reportEnrollments->isEmpty(), 403);
 
-        $selection = $request->validate(['periodo' => ['nullable', 'uuid'], 'versao' => ['nullable', 'integer', 'min:1'], 'previa' => ['nullable', 'boolean']]);
+        $selection = $request->validate([
+            'matricula' => ['nullable', 'uuid'],
+            'periodo' => ['nullable', 'uuid'],
+            'versao' => ['nullable', 'integer', 'min:1'],
+            'previa' => ['nullable', 'boolean'],
+        ]);
+        $enrollment = $access->reportEnrollment($reportEnrollments, $school, $selection['matricula'] ?? null);
+        abort_if(isset($selection['matricula']) && $enrollment === null, 404);
+        if ($enrollment === null) {
+            $reference = SchoolYearReference::current();
+
+            return response()->view('academics.report-card-selection', [
+                'municipality' => $municipality,
+                'school' => $school,
+                'student' => $student,
+                'reportEnrollments' => $reportEnrollments,
+                'reference' => $reference,
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
         $periods = AcademicPeriod::query()->where('school_year_id', $enrollment->school_year_id)->orderBy('number')->get();
         $period = isset($selection['periodo']) ? $periods->firstWhere('id', $selection['periodo']) : null;
         abort_if(isset($selection['periodo']) && $period === null, 404);
@@ -68,6 +90,7 @@ class StudentReportCardController extends Controller
                     'municipality' => $municipality, 'school' => $school, 'student' => $student, 'enrollment' => $enrollment,
                     'content' => $snapshot->content, 'publication' => $publication, 'superseded' => $superseded,
                     'periods' => $periods, 'period' => $period, 'publications' => $publications,
+                    'reportEnrollments' => $reportEnrollments, 'reference' => SchoolYearReference::current(),
                 ])->header('Cache-Control', 'private, no-store');
             }
         }
@@ -84,6 +107,7 @@ class StudentReportCardController extends Controller
             'student' => $student,
             'enrollment' => $enrollment,
             'data' => $data, 'periods' => $periods, 'period' => $period, 'publications' => $publications,
+            'reportEnrollments' => $reportEnrollments, 'reference' => SchoolYearReference::current(),
         ])->header('Cache-Control', 'private, no-store');
     }
 }

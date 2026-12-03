@@ -43,8 +43,8 @@ class GradeAccess
             || AssessmentStage::forEnrollment(AssessmentStage::classCode($class), $enrollment) === 'infant');
     }
 
-    /** Escolhe a matrícula do boletim antes da autorização, sem recuar para um vínculo antigo. */
-    public function reportEnrollment(Collection $enrollments, School $school): ?StudentEnrollment
+    /** Vínculos elegíveis ao boletim; a autorização do usuário é aplicada pelo LessonAccess. */
+    public function reportEnrollments(Collection $enrollments, School $school): Collection
     {
         return $enrollments->filter(fn (StudentEnrollment $item): bool => $item->status === 'active'
             && $item->school_id === $school->id && $item->schoolClass !== null
@@ -54,7 +54,23 @@ class GradeAccess
             && $this->supportsReport($item))
             ->sortBy('id')
             ->sortByDesc(fn (StudentEnrollment $item): int => (int) $item->schoolYear->year)
-            ->first();
+            ->values();
+    }
+
+    /** A seleção explícita nunca ultrapassa os vínculos que este serviço considera elegíveis. */
+    public function reportEnrollment(Collection $enrollments, School $school, ?string $selectedId = null): ?StudentEnrollment
+    {
+        $eligible = $this->reportEnrollments($enrollments, $school);
+        if ($selectedId !== null) {
+            return $eligible->firstWhere('id', $selectedId);
+        }
+
+        $reference = SchoolYearReference::current();
+        if ($reference->year === null || $reference->type === SchoolYearReference::PLANNING) {
+            return null;
+        }
+
+        return $eligible->firstWhere('school_year_id', $reference->year->id);
     }
 
     public function isSchoolDirector(User $user, Municipality $municipality, School $school): bool
