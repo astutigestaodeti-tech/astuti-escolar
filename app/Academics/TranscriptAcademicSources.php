@@ -129,9 +129,22 @@ final class TranscriptAcademicSources
             $conflicts = app(DailyAttendancePath::class)->conflictedTransferMarks(
                 $year, $yearEntries->pluck('id'), $year->start_date, $year->end_date->copy()->min(today()),
             );
-            foreach (array_keys($conflicts) as $key) {
-                [, $day] = explode('|', $key, 2);
-                $pendingDays[$day] = true;
+            $byId = $yearEntries->keyBy('id');
+            $byDay = collect(array_keys($conflicts))->groupBy(fn (string $key): string => explode('|', $key, 2)[1]);
+            foreach ($byDay as $day => $keys) {
+                // A consulta comprova o conflito nas janelas persistidas.
+                // Respeitar também as janelas da projeção recebida; se um
+                // dos vínculos fornecidos foi recortado, a marca única vale.
+                // Em recorte de uma escola, o outro lado não precisa ser fornecido.
+                if ($keys->every(function (string $key) use ($byId, $day): bool {
+                    [$id] = explode('|', $key, 2);
+                    $entry = $byId->get($id);
+
+                    return ($entry->started_at === null || $entry->started_at->toDateString() <= $day)
+                        && ($entry->ended_at === null || $entry->ended_at->toDateString() >= $day);
+                })) {
+                    $pendingDays[$day] = true;
+                }
             }
         }
         ksort($pendingDays);

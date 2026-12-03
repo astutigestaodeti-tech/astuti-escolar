@@ -309,8 +309,9 @@ class SchoolTranscriptTransferBoundaryTest extends TwoMunicipalityTestCase
         });
         $warning = 'Frequência diária pendente na data 01/06/2027: dupla chamada na transferência. A escola precisa corrigir a chamada.';
         $data = $this->get($url)->assertOk()->assertSee($warning)->viewData('data');
-        $this->assertSame([2026], array_column($data['years'], 'year'));
-        $row = collect($data['previewYears'])->firstWhere('year', 2027);
+        $this->assertSame([2026, 2027], array_column($data['years'], 'year'));
+        $row = collect($data['years'])->firstWhere('year', 2027);
+        $this->assertSame($row, collect($data['previewYears'])->firstWhere('year', 2027));
         $this->assertSame('Pendente', $row['situation']);
         $this->assertNull($row['frequency']);
         $this->assertSame(2, $row['frequency_source']['recorded_days']);

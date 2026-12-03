@@ -297,6 +297,13 @@ class SchoolTranscriptBuilder
                     $row['situation'] = 'Cursando (pendente)';
                     $inProgress[$year] = (int) $year;
                 }
+                // #388: o ano academicamente concluído permanece listado,
+                // ainda que sua frequência esteja pendente. A emissão segue
+                // bloqueada pelos avisos existentes, não pela ausência do ano.
+                if ($row['result'] !== null && isset($row['frequency_source'])
+                    && collect($warnings[$year])->every(fn (string $warning): bool => str_starts_with($warning, TranscriptAcademicSources::BOUNDARY_WARNING_PREFIX))) {
+                    $years[$year] = $row;
+                }
             } elseif ($row['result'] !== null || in_array($row['situation'], YearEndResults::EXIT_LABELS, true)) {
                 $years[$year] = $row;
             }
