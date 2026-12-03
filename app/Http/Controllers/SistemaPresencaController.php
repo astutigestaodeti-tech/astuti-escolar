@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Academics\SchoolYearWriteGuard;
 use App\Attendance\SchoolAbsenceAlerts;
 use App\Attendance\SistemaPresenca;
 use App\Audit\AuditTrail;
@@ -102,13 +101,16 @@ class SistemaPresencaController extends Controller
             'ano_letivo.uuid' => $avisoAno,
             'ano_letivo.in' => $avisoAno,
         ]);
-        DB::connection('tenant')->transaction(function () use ($school, $data, $request): void {
-            $year = app(SchoolYearWriteGuard::class)->lock($data['ano_letivo'], field: 'ano_letivo');
-            if ($year->status !== 'active' || $year->start_date === null || $year->end_date === null
-                || ! today()->betweenIncluded($year->start_date, $year->end_date)) {
+        DB::connection('tenant')->transaction(function () use ($school, $data, $request, $avisoAno): void {
+            $year = SchoolYear::query()->sharedLock()->findOrFail($data['ano_letivo']);
+            if ($year->status !== 'active') {
                 throw ValidationException::withMessages([
                     'ano_letivo' => 'Não há ano letivo disponível para registrar o lançamento.',
                 ]);
+            }
+            if ($year->start_date === null || $year->end_date === null
+                || ! today()->betweenIncluded($year->start_date, $year->end_date)) {
+                throw ValidationException::withMessages(['ano_letivo' => $avisoAno]);
             }
             // Serializa marcações concorrentes mesmo quando ainda não há
             // linha de PresenceRegistration (a constraint continua valendo).
