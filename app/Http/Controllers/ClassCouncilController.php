@@ -42,6 +42,7 @@ class ClassCouncilController extends Controller
     {
         [$municipality, $school, $class, $director] = $this->context($request, $escola, $turma);
         $validator = Validator::make($request->all(), [
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
             'periodo' => ['required', 'uuid'],
             'meeting_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'participants' => ['nullable', 'string', 'max:500'],
@@ -63,9 +64,10 @@ class ClassCouncilController extends Controller
             }
         }
         DB::connection('tenant')->transaction(function () use ($request, $class, $director, $data): void {
-            SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
-            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'periodo');
-            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'periodo');
+            $lockedClass = SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear($data['school_year_id'] ?? null, $lockedClass->school_year_id);
+            $class = $lockedClass;
+            app(SchoolYearWriteGuard::class)->lock($lockedClass->school_year_id, field: 'periodo');
             $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->lockForUpdate()->findOrFail($data['periodo']);
             $council = ClassCouncil::query()->where('school_class_id', $class->id)->where('academic_period_id', $period->id)->lockForUpdate()->first();
             abort_if($council?->status === 'completed', 409, 'Conselho concluído. Solicite reabertura à direção.');
@@ -115,6 +117,7 @@ class ClassCouncilController extends Controller
             abort(403, 'Confirme novamente o segundo fator antes de concluir ou reabrir o conselho.');
         }
         $validator = Validator::make($request->all(), [
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
             'periodo' => ['required', 'uuid'],
             'acao' => ['required', Rule::in(['complete', 'reopen'])],
             'motivo' => ['required_if:acao,reopen', 'nullable', 'string', 'min:10', 'max:500'],
@@ -124,9 +127,10 @@ class ClassCouncilController extends Controller
         }
         $data = $validator->validated();
         DB::connection('tenant')->transaction(function () use ($request, $class, $data): void {
-            SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
-            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'periodo');
-            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'periodo');
+            $lockedClass = SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear($data['school_year_id'] ?? null, $lockedClass->school_year_id);
+            $class = $lockedClass;
+            app(SchoolYearWriteGuard::class)->lock($lockedClass->school_year_id, field: 'periodo');
             $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->lockForUpdate()->findOrFail($data['periodo']);
             $council = ClassCouncil::query()->where('school_class_id', $class->id)->where('academic_period_id', $period->id)->lockForUpdate()->firstOrFail();
             if ($data['acao'] === 'complete') {

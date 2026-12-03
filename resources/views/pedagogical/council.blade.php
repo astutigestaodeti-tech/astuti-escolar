@@ -49,6 +49,7 @@
     @if ($period !== null)
         <form method="POST" action="{{ route('pedagogical.council.save', $params) }}" class="pedagogico-secao">
             @csrf
+            <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
             <input type="hidden" name="periodo" value="{{ $period->id }}">
             <section class="folha">
                 <div class="folha-cabecalho"><div><h2>Reunião</h2><p>Use apenas informações pedagógicas necessárias. Não informe laudos, diagnósticos ou relatos familiares.</p></div></div>
@@ -112,6 +113,7 @@
                     <p class="texto-ajuda">Concluir ou reabrir exige segundo fator confirmado nos últimos 15 minutos. <a href="{{ route('two-factor.challenge') }}">Confirmar novamente</a>, se necessário.</p>
                     <form method="POST" action="{{ route('pedagogical.council.transition', $params) }}" class="pedagogico-campos">
                         @csrf
+                        <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                         <input type="hidden" name="periodo" value="{{ $period->id }}">
                         @if ($status === 'completed')
                             <input type="hidden" name="acao" value="reopen">

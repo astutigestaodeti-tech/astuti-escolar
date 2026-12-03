@@ -90,17 +90,10 @@ class SistemaPresencaController extends Controller
     public function mark(Request $request, string $municipio, string $escola): RedirectResponse
     {
         [$municipality, $school] = $this->authorizedSchool($request, $escola);
-        $ano = $this->anos->currentYear();
-        if ($ano === null) {
-            return redirect()->route('school.presence.index', [
-                'municipio' => $municipality->slug, 'escola' => $school->id,
-            ])->withErrors(['ano_letivo' => 'Não há ano letivo disponível para registrar o lançamento.']);
-        }
-
         $avisoAno = 'A página está desatualizada. Confira o ano letivo exibido e tente novamente.';
         $data = $request->validate([
             'aluno' => ['required', 'uuid'],
-            'ano_letivo' => ['bail', 'required', 'uuid', Rule::in([$ano->id])],
+            'ano_letivo' => ['bail', 'required', 'uuid'],
             'periodo' => ['required', 'integer', Rule::in(array_keys(SistemaPresenca::PERIODOS))],
             'lancado' => ['required', Rule::in(['0', '1'])],
             'source_hash' => ['nullable', 'string', 'size:64', 'regex:/\A[0-9a-f]{64}\z/'],
@@ -109,25 +102,30 @@ class SistemaPresencaController extends Controller
             'ano_letivo.uuid' => $avisoAno,
             'ano_letivo.in' => $avisoAno,
         ]);
-        DB::connection('tenant')->transaction(function () use ($school, $ano, $data, $request): void {
-            $year = app(SchoolYearWriteGuard::class)->lock($ano->id, field: 'ano_letivo');
-            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'ano_letivo');
+        DB::connection('tenant')->transaction(function () use ($school, $data, $request, $avisoAno): void {
+            $year = app(SchoolYearWriteGuard::class)->lock($data['ano_letivo'], field: 'ano_letivo');
+            if ($year->status !== 'active' || $year->start_date === null || $year->end_date === null
+                || ! today()->betweenIncluded($year->start_date, $year->end_date)) {
+                throw ValidationException::withMessages([
+                    'ano_letivo' => $avisoAno,
+                ]);
+            }
             // Serializa marcações concorrentes mesmo quando ainda não há
             // linha de PresenceRegistration (a constraint continua valendo).
-            Student::query()->whereHas('enrollments', fn ($q) => $q->where('school_id', $school->id)->where('school_year_id', $ano->id))
+            Student::query()->whereHas('enrollments', fn ($q) => $q->where('school_id', $school->id)->where('school_year_id', $year->id))
                 ->lockForUpdate()->findOrFail($data['aluno'], ['id']);
-            $linha = collect($this->presenca->para([$school->id], $ano, (int) $data['periodo'], $data['aluno'])->get($school->id, []))->first();
+            $linha = collect($this->presenca->para([$school->id], $year, (int) $data['periodo'], $data['aluno'])->get($school->id, []))->first();
             abort_if($linha === null, 404);
             if ($data['lancado'] === '1' && isset($data['source_hash']) && ! hash_equals($linha['source_hash'], $data['source_hash'])) {
                 throw ValidationException::withMessages(['source_hash' => 'A frequência mudou. Confira novamente os dados antes de confirmar o lançamento.']);
             }
-            $registro = PresenceRegistration::query()->where('school_id', $school->id)->where('school_year_id', $ano->id)
+            $registro = PresenceRegistration::query()->where('school_id', $school->id)->where('school_year_id', $year->id)
                 ->where('student_id', $data['aluno'])->where('period', (int) $data['periodo'])->lockForUpdate()->first();
             $auditoria = app(AuditTrail::class);
             $fields = ['id', 'school_id', 'school_year_id', 'student_id', 'period'];
             if ($data['lancado'] === '1' && $registro === null) {
                 $registro = PresenceRegistration::query()->create([
-                    'id' => (string) Str::uuid(), 'school_id' => $school->id, 'school_year_id' => $ano->id,
+                    'id' => (string) Str::uuid(), 'school_id' => $school->id, 'school_year_id' => $year->id,
                     'student_id' => $data['aluno'], 'period' => (int) $data['periodo'],
                     'registered_by' => (string) $request->user()->getAuthIdentifier(), 'registered_at' => now(),
                 ]);

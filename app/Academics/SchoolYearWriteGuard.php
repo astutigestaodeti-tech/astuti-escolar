@@ -34,17 +34,11 @@ final class SchoolYearWriteGuard
         }
     }
 
-    public function assertCurrentReference(SchoolYear $year, string $field = 'school_year_id'): void
+    public function assertSubmittedYear(?string $submittedYearId, string $expectedYearId, string $field = 'school_year_id'): void
     {
-        $this->assertCurrentReferenceId($year->id, $field);
-    }
-
-    public function assertCurrentReferenceId(string $yearId, string $field = 'school_year_id'): void
-    {
-        $reference = SchoolYearReference::current()->year;
-        if ($reference === null || $reference->id !== $yearId) {
+        if ($submittedYearId !== null && ! hash_equals($expectedYearId, $submittedYearId)) {
             throw ValidationException::withMessages([
-                $field => 'A página está desatualizada. Confira o ano letivo atual e tente novamente.',
+                $field => 'A página está desatualizada. Confira o ano letivo da turma e tente novamente.',
             ]);
         }
     }

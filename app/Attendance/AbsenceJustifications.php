@@ -33,9 +33,11 @@ final class AbsenceJustifications
         $db->transaction(function () use ($db, $entry, $data, $actor): void {
             $class = SchoolClass::query()->where('school_id', $entry->school_id)->lockForUpdate()->findOrFail($entry->school_class_id);
             $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'starts_on');
-            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'starts_on');
             $entry = StudentEnrollment::query()->where('school_id', $class->school_id)->where('school_class_id', $class->id)
                 ->with('schoolYear')->lockForUpdate()->findOrFail($entry->id);
+            if ($entry->school_year_id !== $class->school_year_id) {
+                throw ValidationException::withMessages(['enrollment' => 'A página está desatualizada. Confira o vínculo e tente novamente.']);
+            }
             $db->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['absence-protocol:'.$entry->school_id.':'.$data['protocol']]);
             if ($year === null || $year->start_date === null || $year->end_date === null || $entry->started_at === null || $data['starts_on'] < $entry->started_at->toDateString()
                 || $data['starts_on'] < $year->start_date->toDateString()
@@ -61,8 +63,7 @@ final class AbsenceJustifications
         $db = DB::connection('tenant');
         $db->transaction(function () use ($db, $request, $item, $data, $roles): void {
             $class = SchoolClass::query()->where('school_id', $item->school_id)->lockForUpdate()->findOrFail($item->school_class_id);
-            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'version');
-            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'version');
+            app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'version');
             $current = $db->table('absence_justification_revisions')->where('absence_justification_id', $item->id)->orderByDesc('version')->first();
             if ((int) $data['version'] !== (int) $current->version || $current->status === 'refused' || $current->status === $data['status']) {
                 throw ValidationException::withMessages(['version' => 'Justificativa alterada ou decisão já registrada. Atualize a página.']);
@@ -74,6 +75,9 @@ final class AbsenceJustifications
                 ->whereDate('starts_on', '<=', $item->ends_on)->whereDate('ends_on', '>=', $item->starts_on)->whereNotNull('closed_at')->exists();
             $entry = StudentEnrollment::query()->where('school_id', $item->school_id)->where('student_id', $item->student_id)
                 ->where('school_class_id', $class->id)->lockForUpdate()->findOrFail($item->student_enrollment_id);
+            if ($entry->school_year_id !== $class->school_year_id) {
+                throw ValidationException::withMessages(['version' => 'A página está desatualizada. Confira o vínculo e tente novamente.']);
+            }
             $director = count(array_intersect($roles, ['school_director', 'school_coordinator'])) > 0;
             abort_unless($closed ? $director : count(array_intersect($roles, ['school_director', 'school_secretary'])) > 0, 403);
             if ($state['yearClosed'] || ! $state['dateAllowed'] || ! $end['dateAllowed']

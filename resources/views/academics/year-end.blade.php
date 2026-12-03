@@ -75,6 +75,7 @@
             @if ($canConfirm && ! $closure->closed_at)
                 <form method="POST" action="{{ route('school.classes.year-end.confirm', $params) }}" class="fechamento-acoes">
                     @csrf
+                    <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                     <input type="hidden" name="all" value="1">
                     <button class="botao" type="submit">Confirmar todas as sugestões pendentes</button>
                     <span class="texto-ajuda">Confirma apenas os alunos pendentes, sem sobrescrever decisões já tomadas.</span>
@@ -145,6 +146,7 @@
                                     @if ($enrollment->status === 'active')
                                         <form class="fechamento-confirmar" method="POST" action="{{ route('school.classes.year-end.confirm', $params) }}">
                                             @csrf
+                                            <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                                             <input type="hidden" name="enrollment" value="{{ $enrollment->id }}">
                                             <label for="resultado-{{ $enrollment->id }}">Decisão
                                                 <select id="resultado-{{ $enrollment->id }}" name="result" required>
@@ -181,6 +183,7 @@
             <div class="folha-corpo">
                 <form method="POST" action="{{ route('school.classes.year-end.close', $params) }}" class="fechamento-acoes">
                     @csrf
+                    <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                     <label for="motivo-encerramento">Motivo do fechamento (mínimo 10 caracteres)
                         <textarea class="entrada" id="motivo-encerramento" name="reason" rows="2" minlength="10" maxlength="500" required></textarea>
                     </label>
@@ -200,6 +203,7 @@
             <div class="folha-corpo">
                 <form method="POST" action="{{ route('school.classes.year-end.reopen', $params) }}" class="fechamento-acoes">
                     @csrf
+                    <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                     <label for="motivo-reabertura">Motivo da reabertura
                         <textarea class="entrada" id="motivo-reabertura" name="reason" rows="2" minlength="10" maxlength="500" required></textarea>
                     </label>

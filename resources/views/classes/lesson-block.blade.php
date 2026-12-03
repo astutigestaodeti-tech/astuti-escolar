@@ -54,6 +54,7 @@
                 @if ($periodClosed)<p class="texto-ajuda" role="status">Período fechado. A correção exige motivo e segundo fator recente.</p>@endif
                 <form method="POST" action="{{ route('school.classes.lessons.store', $params) }}" class="aula-campos">
                     @csrf
+                    <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                     <input type="hidden" name="data" value="{{ $date->toDateString() }}">
                     <input type="hidden" name="componente" value="{{ $lessonComponent }}">
                     <input type="hidden" name="versao" value="{{ $lessonSelected?->version ?? 0 }}">

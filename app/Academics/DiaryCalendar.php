@@ -32,7 +32,6 @@ final class DiaryCalendar
 
         return [
             'dateAllowed' => $this->dateAllowed($year, $date),
-            'schoolYearId' => $year->id,
             'schoolYearStatus' => $year->status,
             'yearClosed' => $closure->closed_at !== null,
             'periodClosed' => $periods->contains(fn (AcademicPeriod $period): bool => $period->closed_at !== null),
@@ -55,9 +54,6 @@ final class DiaryCalendar
         }
         if (($state['schoolYearStatus'] ?? null) === 'planned') {
             throw ValidationException::withMessages([$yearField => 'Ano letivo planejado. Chamada, notas e conteúdo de aula só podem ser registrados quando o ano estiver em andamento.']);
-        }
-        if (isset($state['schoolYearId'])) {
-            app(SchoolYearWriteGuard::class)->assertCurrentReferenceId($state['schoolYearId'], $yearField);
         }
         if (! $state['dateAllowed']) {
             throw ValidationException::withMessages(['data' => 'Escolha uma data dentro do ano letivo, até hoje.']);

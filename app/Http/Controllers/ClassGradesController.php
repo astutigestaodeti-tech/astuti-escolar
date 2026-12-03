@@ -167,6 +167,7 @@ class ClassGradesController extends Controller
         abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
 
         $data = $request->validate([
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
             'periodo' => ['required', 'uuid'],
             'componente' => ['required', 'uuid'],
             'grades' => ['required', 'array', 'max:2000'],
@@ -177,10 +178,11 @@ class ClassGradesController extends Controller
         ]);
 
         $changed = DB::connection('tenant')->transaction(function () use ($request, $municipality, $class, $school, $data, $override, $diaryAccess): int {
-            SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+            $lockedClass = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear($data['school_year_id'] ?? null, $lockedClass->school_year_id);
+            $class = $lockedClass;
             // Serializa a autorização com a alteração da opção, mesmo quando ainda não existe registro.
-            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'periodo');
-            app(SchoolYearWriteGuard::class)->assertCurrentReference($year, 'periodo');
+            app(SchoolYearWriteGuard::class)->lock($lockedClass->school_year_id, field: 'periodo');
             $permissions = $diaryAccess->forGrades($request->user(), $municipality, $school, $class);
             abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
             $period = AcademicPeriod::query()

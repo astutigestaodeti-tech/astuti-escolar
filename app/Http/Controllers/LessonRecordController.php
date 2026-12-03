@@ -6,6 +6,7 @@ use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\LessonConfirmations;
 use App\Academics\LessonDiary;
+use App\Academics\SchoolYearWriteGuard;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\LessonConfirmation;
@@ -30,6 +31,7 @@ class LessonRecordController extends Controller
         abort_unless($permissions['write'], 403);
 
         $validator = Validator::make($request->all(), [
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
             'data' => ['required', 'date_format:Y-m-d'],
             'componente' => ['nullable', 'uuid'],
             'conteudo' => ['nullable', 'string', 'max:1000'],
@@ -72,7 +74,9 @@ class LessonRecordController extends Controller
 
         try {
             DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $access, $diary, $date, $component, $data): void {
-                SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+                $lockedClass = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+                app(SchoolYearWriteGuard::class)->assertSubmittedYear($data['school_year_id'] ?? null, $lockedClass->school_year_id);
+                $class = $lockedClass;
                 $permissions = $access->forClass($request->user(), $municipality, $school, $class, $date);
                 abort_unless($permissions['write'], 403);
                 $confirmations = app(LessonConfirmations::class);

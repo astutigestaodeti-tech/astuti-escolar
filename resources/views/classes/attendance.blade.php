@@ -80,6 +80,7 @@
             @if ($canSubmit)
                 <form class="folha-corpo" method="POST" action="{{ $historical ? route('school.classes.attendance.correct', $params) : route('school.classes.attendance.store', $params) }}">
                     @csrf
+                    <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                     <input type="hidden" name="data" value="{{ $date->toDateString() }}">
             @else
                 <div class="folha-corpo">
