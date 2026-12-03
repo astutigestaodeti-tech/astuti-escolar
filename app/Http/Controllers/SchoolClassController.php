@@ -323,7 +323,13 @@ class SchoolClassController extends Controller
 
     private function assertAllowedYear(string $yearId): void
     {
-        app(SchoolYearWriteGuard::class)->lock($yearId, allowPlanned: true);
+        try {
+            app(SchoolYearWriteGuard::class)->lock($yearId, allowPlanned: true);
+        } catch (ValidationException) {
+            throw ValidationException::withMessages([
+                'school_year_id' => 'Escolha um ano letivo em andamento ou planejado.',
+            ]);
+        }
     }
 
     private function assertUniqueName(School $school, array $data, ?string $exceptId = null): void

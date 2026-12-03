@@ -67,6 +67,7 @@ class SchoolAttendanceController extends Controller
         $lessonDateAllowed = $calendar['dateAllowed'];
         $canWriteDay = app(DiaryCalendar::class)->allowsWrite($calendar, $lessonPermissions);
         $canSubmit = $canWriteDay && (! $historical || ($canManage && $session !== null));
+        $plannedYear = $class->schoolYear?->status === 'planned';
         $attendanceNeedsReason = $historical || $periodClosed;
         $calendarNotice = app(SchoolCalendar::class)->nonSchoolNotice($class->school_year_id, $school->id, $date);
         $present = $marks->where('status', 'present')->count();
@@ -112,7 +113,7 @@ class SchoolAttendanceController extends Controller
 
         return response()->view('classes.attendance', compact(
             'municipality', 'school', 'class', 'date', 'students',
-            'session', 'marks', 'historical', 'canManage', 'canSubmit',
+            'session', 'marks', 'historical', 'canManage', 'canSubmit', 'plannedYear',
             'present', 'absent', 'justified', 'healthAlerts', 'calendarNotice',
             'lessonPermissions', 'lessonRecords', 'lessonComponents', 'lessonPolivalent', 'lessonComponent',
             'lessonSelected', 'lessonClosed', 'lessonDateAllowed', 'lessonCanEdit', 'periodClosed', 'attendanceNeedsReason',
