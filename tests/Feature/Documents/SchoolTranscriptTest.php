@@ -591,11 +591,18 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->assertSame([$this->currentEnrollmentId, $destination], array_column($data['years'][1]['segments'], 'enrollment_id'));
         $this->assertArrayHasKey('assessment_policy_id', $data['years'][1]);
         $this->assertArrayHasKey('assessment_input_hash', $data['years'][1]);
-        $this->assertSame(66.7, $data['years'][1]['frequency']);
-        $this->assertSame(3, $data['years'][1]['frequency_source']['recorded_days']);
+        // #388: nenhuma das duas marcas da fronteira comprovada conta.
+        $this->assertNull($data['years'][1]['frequency']);
+        $this->assertSame(2, $data['years'][1]['frequency_source']['recorded_days']);
         $this->assertEquals(200, $data['years'][1]['workload_hours']);
-        $this->assertSame(2, $data['years'][1]['frequency_source']['present_days']);
+        $this->assertSame(1, $data['years'][1]['frequency_source']['present_days']);
         $this->assertSame('chamada_diaria', $data['years'][1]['frequency_source']['source']);
+        $warning = 'Frequência diária pendente na data 01/06/2027: dupla chamada na transferência. A escola precisa corrigir a chamada.';
+        $this->assertSame('Pendente', $data['years'][1]['situation']);
+        $this->assertSame([$warning], $data['warnings'][2027]);
+        $this->get($url)->assertOk()->assertSee($warning);
+        $this->post($url.'/emitir', ['operation_id' => (string) Str::uuid()])
+            ->assertSessionHasErrors(['observations' => 'Resolva as pendências do percurso por ano antes de emitir o histórico definitivo. '.$warning]);
         $this->tenant(function () use ($destination): void {
             $origin = StudentEnrollment::query()->findOrFail($this->currentEnrollmentId);
             $entry = StudentEnrollment::query()->findOrFail($destination);

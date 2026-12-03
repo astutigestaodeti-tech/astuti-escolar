@@ -239,6 +239,8 @@ class SchoolTranscriptBuilder
                             $row['segments'][$index] = array_merge($row['segments'][$index], $academic);
                         }
                         if (collect($row['segments'])->every(fn (array $segment): bool => array_key_exists('components', $segment))) {
+                            // A fronteira dupla usa os mesmos avisos impeditivos
+                            // da frequência diária, sem mudar as regras de emissão.
                             $frequency = $this->sources->frequency($ordered);
                             $warnings[$year] = array_merge($warnings[$year] ?? [], $frequency['warnings']);
                             unset($frequency['warnings']);
@@ -294,6 +296,13 @@ class SchoolTranscriptBuilder
                     && ($entry->school_class_id === null || ClassYearClosure::query()->find($entry->school_class_id)?->closed_at === null))) {
                     $row['situation'] = 'Cursando (pendente)';
                     $inProgress[$year] = (int) $year;
+                }
+                // #388: o ano academicamente concluído permanece listado,
+                // ainda que sua frequência esteja pendente. A emissão segue
+                // bloqueada pelos avisos existentes, não pela ausência do ano.
+                if ($row['result'] !== null && isset($row['frequency_source'])
+                    && collect($warnings[$year])->every(fn (string $warning): bool => str_starts_with($warning, TranscriptAcademicSources::BOUNDARY_WARNING_PREFIX))) {
+                    $years[$year] = $row;
                 }
             } elseif ($row['result'] !== null || in_array($row['situation'], YearEndResults::EXIT_LABELS, true)) {
                 $years[$year] = $row;

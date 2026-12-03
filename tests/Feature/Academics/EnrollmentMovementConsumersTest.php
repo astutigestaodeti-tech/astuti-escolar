@@ -254,12 +254,12 @@ class EnrollmentMovementConsumersTest extends TwoMunicipalityTestCase
             }
             $history = app(SchoolTranscriptBuilder::class)->forStudent($student, $this->municipioA);
             $this->assertSame($entries->pluck('id')->all(), array_column($history['previewYears'][0]['segments'], 'enrollment_id'));
-            // O histórico mantém sua regra própria: na fronteira comprovada,
-            // prevalece a marca do destino, sem contar um dia duas vezes.
+            // A mesma fronteira dupla fica pendente no histórico (#388).
             $frequency = app(TranscriptAcademicSources::class)->frequency($entries);
-            $this->assertSame(5, $frequency['recorded_days']);
-            $this->assertSame(4, $frequency['present_days']);
-            $this->assertSame(80.0, $frequency['frequency']);
+            $this->assertSame(4, $frequency['recorded_days']);
+            $this->assertSame(3, $frequency['present_days']);
+            $this->assertNull($frequency['frequency']);
+            $this->assertSame(['Frequência diária pendente na data 08/02/2027: dupla chamada na transferência. A escola precisa corrigir a chamada.'], $frequency['warnings']);
             $this->assertSame(1, app(CensusReadiness::class)->forNetwork(null, $year->id, true)['rows']->where('student_id', $student->id)->count());
             $this->assertSame(0, app(EnrollmentEligibility::class)->issueCounts(null, $year->id)['regular_overlap']);
         });
