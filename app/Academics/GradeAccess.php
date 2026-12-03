@@ -69,6 +69,13 @@ class GradeAccess
             return $eligible->firstWhere('id', $selectedId);
         }
 
+        if ($eligible->count() === 1) {
+            $only = $eligible->first();
+
+            return SchoolYearReference::forYear($only->schoolYear)->type === SchoolYearReference::PLANNING
+                ? null : $only;
+        }
+
         $reference = SchoolYearReference::current();
         if ($reference->year === null || $reference->type === SchoolYearReference::PLANNING) {
             return null;

@@ -138,6 +138,23 @@ class AnnualDocumentConsumersTest extends TwoMunicipalityTestCase
             $this->tenant(fn () => app(GradeAccess::class)->reportEnrollment($enrollments, $school, $this->plannedEnrollmentId)?->id));
     }
 
+    public function test_unico_vinculo_nao_planejado_abre_o_boletim_diretamente(): void
+    {
+        $this->tenant(function (): void {
+            $current = SchoolYear::query()->findOrFail($this->currentYearId);
+            $current->status = 'completed';
+            $current->save();
+            $plannedEnrollment = StudentEnrollment::query()->findOrFail($this->plannedEnrollmentId);
+            $plannedEnrollment->status = 'completed';
+            $plannedEnrollment->save();
+        });
+        $this->loginDirector();
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId.'/boletim';
+
+        $this->get($url)->assertOk()->assertSee('Boletim parcial do ano letivo 2026')
+            ->assertDontSee('Escolha o vínculo e o ano letivo');
+    }
+
     public function test_tela_do_boletim_abre_o_ano_de_referencia_e_muda_somente_com_escolha_explicita(): void
     {
         $this->loginDirector();
