@@ -109,7 +109,7 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
         $this->get($url.'/matriculas')->assertOk()->assertSee('Todos os anos - contagem de vínculos, não de pessoas')
             ->assertSee('Aluno fictício somente futuro')
             ->assertViewHas('allYears', true)
-            ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 2 && $rows->contains('id', $this->ids[2027]['entry']) && $rows->contains('id', $this->ids[2028]['entry']));
+            ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 3 && $rows->contains('id', $this->ids[2027]['entry']) && $rows->contains('id', $this->ids[2028]['entry']) && $rows->pluck('student_id')->unique()->count() === 2);
         $this->get($url.'/matriculas?ano_letivo=2027')->assertOk()->assertSee('Ano vigente')
             ->assertDontSee('Aluno fictício somente futuro')
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 1 && $rows->first()->id === $this->ids[2027]['entry']);
@@ -242,7 +242,7 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
             });
             foreach (['turmas', 'matriculas'] as $page) {
                 $queries = 0;
-                $response = $this->get($this->schoolUrl().'/'.$page)->assertOk();
+                $response = $this->get($this->schoolUrl().'/'.$page.($page === 'matriculas' ? '?ano_letivo=2027' : ''))->assertOk();
                 if ($page === 'matriculas') {
                     $this->assertSame($size, $response->viewData('enrollments')->total());
                 }
