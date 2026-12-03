@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Academics\SchoolYearWriteGuard;
 use App\Academics\RenewalStage;
+use App\Academics\SchoolYearWriteGuard;
 use App\Address\BrazilianStates;
 use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
