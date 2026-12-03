@@ -102,7 +102,7 @@ class SistemaPresencaController extends Controller
             'ano_letivo.uuid' => $avisoAno,
             'ano_letivo.in' => $avisoAno,
         ]);
-        DB::connection('tenant')->transaction(function () use ($school, $data, $request, $avisoAno): void {
+        DB::connection('tenant')->transaction(function () use ($school, $data, $request): void {
             $year = app(SchoolYearWriteGuard::class)->lock($data['ano_letivo'], field: 'ano_letivo');
             if ($year->status !== 'active' || $year->start_date === null || $year->end_date === null
                 || ! today()->betweenIncluded($year->start_date, $year->end_date)) {
