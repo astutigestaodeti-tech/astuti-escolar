@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\RenewalStage;
 use App\Address\BrazilianStates;
+use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\ClassYearClosure;
@@ -14,6 +15,8 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
 use App\Students\DuplicateStudents;
+use App\Students\EnrollmentAdmission;
+use App\Students\StudentIdentityConflict;
 use App\Validation\Cpf;
 use App\Validation\IdentityDocuments;
 use App\Validation\SedRa;
@@ -39,7 +42,7 @@ class StudentRecordController extends Controller
 {
     private const NAME_RULES = ['required', 'string', 'min:5', 'max:180', 'regex:/\A\p{L}[\p{L}\p{M}\' .-]*\z/u'];
 
-    private const BIRTH_RULES = ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before:today'];
+    private const BIRTH_RULES = ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:today'];
 
     private const ADDRESS_FIELDS = ['address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'postal_code', 'residence_zone'];
 
@@ -67,6 +70,7 @@ class StudentRecordController extends Controller
     public const NATIONALITY_LABELS = ['brasileira' => 'Brasileira', 'naturalizada' => 'Brasileira nascida no exterior ou naturalizada', 'estrangeira' => 'Estrangeira'];
 
     private const VALIDATION_MESSAGES = [
+        'birth_date.before_or_equal' => 'A data de nascimento não pode ser no futuro.',
         'social_name.regex' => 'O nome social aceita letras, espaços, apóstrofo, ponto e hífen.',
         'sex.in' => 'Selecione o sexo na lista.',
         'race_color.in' => 'Selecione a cor/raça na lista. Se a família não declarou, escolha "Não declarada".',
@@ -180,6 +184,7 @@ class StudentRecordController extends Controller
                 // Clique duplo ou duas abas: a trava por nome faz o segundo envio esperar o primeiro
                 // e encontrá-lo. Mesmo com a confirmação de homônimo, o mesmo aluno não entra duas
                 // vezes na mesma escola e ano em menos de 10 minutos.
+                app(EnrollmentAdmission::class)->lockIdentityCreation();
                 DuplicateStudents::lock($data['full_name']);
                 if (! $confirmed && DuplicateStudents::exists($data['full_name'], $data['birth_date'] ?? null)) {
                     throw ValidationException::withMessages(['full_name' => $duplicateMessage]);
@@ -187,10 +192,9 @@ class StudentRecordController extends Controller
                 if ($this->sameSchoolJustNow($data['full_name'], $data['birth_date'] ?? null, $school->id, $year->id)) {
                     throw ValidationException::withMessages(['full_name' => 'Este aluno acabou de ser cadastrado nesta escola (o formulário foi enviado duas vezes). Abra a lista de alunos para conferir.']);
                 }
+                $this->assertOpenAllocation([$data['school_class_id'] ?? null], $year->id);
+                $this->assertClassMatches($data['school_class_id'] ?? null, $school, $year->id);
                 $code = $this->validatedStageCode($data['school_class_id'] ?? null, $data['inep_stage_code'] ?? null, $school, $year->id);
-                if ($code !== null && ClassYearClosure::query()->whereKey($data['school_class_id'])->lockForUpdate()->first()?->closed_at !== null) {
-                    throw ValidationException::withMessages(['inep_stage_code' => 'A turma está fechada. Selecione uma turma aberta.']);
-                }
                 $student = Student::query()->create([
                     'id' => (string) Str::uuid(),
                     'full_name' => $data['full_name'],
@@ -207,7 +211,7 @@ class StudentRecordController extends Controller
                     'residence_zone' => $data['residence_zone'] ?? null,
                 ]);
 
-                $enrollment = StudentEnrollment::query()->create([
+                $enrollment = app(EnrollmentAdmission::class)->create([
                     'id' => (string) Str::uuid(),
                     'student_id' => $student->id,
                     'school_id' => $school->id,
@@ -224,7 +228,7 @@ class StudentRecordController extends Controller
                 return $student;
             });
         } catch (QueryException $exception) {
-            $this->rethrowRaConflict($exception);
+            StudentIdentityConflict::rethrow($exception);
         }
 
         return redirect()
@@ -297,11 +301,23 @@ class StudentRecordController extends Controller
 
         try {
             $changed = DB::connection('tenant')->transaction(function () use ($aluno, $school, $data, $request, $raSubmitted, $addressFieldsSubmitted): bool {
-                $locked = Student::query()->selectRaw('students.*, xmin::text AS row_token')->lockForUpdate()->findOrFail($aluno);
                 $enrollmentQuery = $this->activeEnrollmentOf($school, $aluno);
                 if (! empty($data['enrollment_id'])) {
                     $enrollmentQuery->whereKey($data['enrollment_id']);
                 }
+                $preview = null;
+                if ($request->exists('school_class_id') || $request->exists('inep_stage_code')) {
+                    // Notas/chamada/publicação travam primeiro a turma. Obter as
+                    // duas turmas em ordem de UUID antes da pessoa e matrícula.
+                    $preview = (clone $enrollmentQuery)->firstOrFail();
+                    $target = $request->exists('school_class_id') ? ($data['school_class_id'] ?? null) : $preview->school_class_id;
+                    if ($target !== $preview->school_class_id) {
+                        $this->assertClassMatches($target, $school, $preview->school_year_id);
+                    }
+                    SchoolClass::query()->where('school_id', $school->id)->where('school_year_id', $preview->school_year_id)
+                        ->whereIn('id', array_filter([$preview->school_class_id, $target]))->orderBy('id')->lockForUpdate()->get(['id']);
+                }
+                $locked = Student::query()->selectRaw('students.*, xmin::text AS row_token')->lockForUpdate()->findOrFail($aluno);
                 $enrollment = $enrollmentQuery->lockForUpdate()->firstOrFail();
 
                 // As duas versões são conferidas antes de qualquer alteração.
@@ -311,7 +327,8 @@ class StudentRecordController extends Controller
                     ]);
                 }
                 if (($request->exists('school_class_id') || $request->exists('inep_stage_code'))
-                    && (string) $enrollment->row_token !== $data['versao_matricula']) {
+                    && ((string) $enrollment->row_token !== $data['versao_matricula']
+                        || $preview?->school_class_id !== $enrollment->school_class_id)) {
                     throw ValidationException::withMessages([
                         'versao_matricula' => 'Esta matrícula foi alterada por outra pessoa. Abra a ficha de novo antes de escolher uma turma.',
                     ]);
@@ -339,8 +356,18 @@ class StudentRecordController extends Controller
                 if ($request->exists('school_class_id')) {
                     $enrollment->fill(['school_class_id' => $data['school_class_id'] ?? null]);
                 }
+                if ($enrollment->isDirty('school_class_id')) {
+                    $this->assertOpenAllocation([$enrollment->getOriginal('school_class_id'), $enrollment->school_class_id], $enrollment->school_year_id);
+                    $this->assertClassMatches($enrollment->school_class_id, $school, $enrollment->school_year_id);
+                }
                 if ($request->exists('inep_stage_code') || $enrollment->isDirty('school_class_id')) {
                     $submittedCode = isset($data['inep_stage_code']) ? (int) $data['inep_stage_code'] : null;
+                    if ($enrollment->isDirty('school_class_id') && $enrollment->school_class_id !== null) {
+                        $destination = SchoolClass::query()->findOrFail($enrollment->school_class_id);
+                        if (RenewalStage::isMulti($destination) && RenewalStage::supported($destination) && $submittedCode === null) {
+                            throw ValidationException::withMessages(['inep_stage_code' => 'Informe a etapa individual da turma multisseriada.']);
+                        }
+                    }
                     $code = $enrollment->isDirty('school_class_id') || $submittedCode !== $enrollment->inep_stage_code
                         ? $this->validatedStageCode($enrollment->school_class_id, $submittedCode, $school, $enrollment->school_year_id)
                         : $enrollment->inep_stage_code;
@@ -352,6 +379,7 @@ class StudentRecordController extends Controller
                     }
                 }
                 $stageDirty = $enrollment->isDirty('inep_stage_code');
+                $allocationChanged = $enrollment->isDirty('school_class_id');
                 $classDirty = $enrollment->isDirty();
 
                 if ($studentDirty) {
@@ -360,14 +388,17 @@ class StudentRecordController extends Controller
                 if ($classDirty) {
                     $enrollment->save();
                 }
+                if ($allocationChanged) {
+                    app(AttendanceReview::class)->allocationChanged($enrollment);
+                }
                 if ($stageDirty) {
                     app(AuditTrail::class)->record('tenant', 'enrollment.inep_stage.changed', StudentEnrollment::class, $enrollment->id, null, $enrollment->only(['id', 'school_id', 'school_year_id', 'school_class_id']));
                 }
 
                 return $studentDirty || $classDirty;
-            });
+            }, 3);
         } catch (QueryException $exception) {
-            $this->rethrowRaConflict($exception);
+            StudentIdentityConflict::rethrow($exception);
         }
 
         return redirect()
@@ -440,6 +471,17 @@ class StudentRecordController extends Controller
         }
     }
 
+    /** A turma é o pai que o fechamento também trava; protege inclusive etapa nula. */
+    private function assertOpenAllocation(array $classIds, string $yearId): void
+    {
+        $classIds = array_values(array_unique(array_filter($classIds)));
+        SchoolClass::query()->whereIn('id', $classIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        if (SchoolYear::query()->whereKey($yearId)->where('status', 'completed')->exists()
+            || ClassYearClosure::query()->whereIn('school_class_id', $classIds)->orderBy('school_class_id')->lockForUpdate()->get()->whereNotNull('closed_at')->isNotEmpty()) {
+            throw ValidationException::withMessages(['school_class_id' => 'Reabra o ano da turma antes de alterar sua alocação.']);
+        }
+    }
+
     /** Campo do registro 60 do Censo; só se aplica a turma multisseriada. */
     private function validatedStageCode(?string $classId, mixed $value, School $school, string $yearId): ?int
     {
@@ -477,26 +519,13 @@ class StudentRecordController extends Controller
         }
     }
 
-    /** Preserva a mensagem de cadastro em corridas concorrentes pelo mesmo RA. */
-    private function rethrowRaConflict(QueryException $exception): never
-    {
-        if ($exception->getCode() === '23505'
-            && str_contains($exception->getMessage(), 'students_ra_normalized_unique')) {
-            throw ValidationException::withMessages([
-                'ra' => 'Este RA já está cadastrado. Confira o registro existente antes de prosseguir.',
-            ]);
-        }
-
-        throw $exception;
-    }
-
     private function censusRules(): array
     {
         return [
             'social_name' => ['nullable', 'string', 'min:3', 'max:180', 'regex:/\A\p{L}[\p{L}\p{M}\' .-]*\z/u'],
-            'sex' => ['nullable', 'in:'.implode(',', array_keys(self::SEX_LABELS))],
-            'race_color' => ['nullable', 'in:'.implode(',', array_keys(self::RACE_LABELS))],
-            'nationality' => ['nullable', 'in:'.implode(',', array_keys(self::NATIONALITY_LABELS))],
+            'sex' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::SEX_LABELS))],
+            'race_color' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::RACE_LABELS))],
+            'nationality' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::NATIONALITY_LABELS))],
             'birthplace_city' => ['nullable', 'string', 'max:120'],
             'birthplace_state' => ['nullable', 'string', 'size:2', BrazilianStates::VALIDATION_RULE],
             'cpf' => ['nullable', 'string', 'max:20', new Cpf],
@@ -529,32 +558,35 @@ class StudentRecordController extends Controller
         foreach (['sex', 'race_color', 'nationality'] as $field) {
             if ($request->exists($field)) {
                 $value = $request->input($field);
-                $merge[$field] = is_string($value) && trim($value) !== '' ? trim($value) : null;
+                $merge[$field] = is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value;
             }
         }
         if ($request->exists('birthplace_state')) {
             $value = $request->input('birthplace_state');
-            $merge['birthplace_state'] = is_string($value) && trim($value) !== '' ? strtoupper(trim($value)) : null;
+            $merge['birthplace_state'] = is_string($value) ? (trim($value) === '' ? null : strtoupper(trim($value))) : $value;
         }
         if ($request->exists('cpf')) {
             $value = $request->input('cpf');
-            $merge['cpf'] = is_string($value) && trim($value) !== '' ? (Cpf::normalize($value) ?? trim($value)) : null;
+            $merge['cpf'] = is_string($value) ? (trim($value) === '' ? null : (Cpf::normalize($value) ?? trim($value))) : $value;
         }
         if ($request->exists('rg_number')) {
-            $merge['rg_number'] = IdentityDocuments::normalizeRg(is_string($request->input('rg_number')) ? $request->input('rg_number') : null);
+            $value = $request->input('rg_number');
+            $merge['rg_number'] = is_string($value) && preg_match('/\A[0-9Xx.\s\/-]*\z/u', $value) === 1 ? IdentityDocuments::normalizeRg($value) : $value;
         }
         if ($request->exists('rg_issuer')) {
             $value = $request->input('rg_issuer');
-            $merge['rg_issuer'] = is_string($value) && trim($value) !== '' ? strtoupper(trim($value)) : null;
+            $merge['rg_issuer'] = is_string($value) ? (trim($value) === '' ? null : strtoupper(trim($value))) : $value;
         }
         foreach (['rg_state', 'rg_issued_at'] as $field) {
             if ($request->exists($field)) {
                 $value = $request->input($field);
-                $merge[$field] = is_string($value) && trim($value) !== '' ? ($field === 'rg_state' ? strtoupper(trim($value)) : trim($value)) : null;
+                $merge[$field] = is_string($value) ? (trim($value) === '' ? null : ($field === 'rg_state' ? strtoupper(trim($value)) : trim($value))) : $value;
             }
         }
         if ($request->exists('birth_certificate')) {
-            $merge['birth_certificate'] = IdentityDocuments::normalizeBirthCertificate(is_string($request->input('birth_certificate')) ? $request->input('birth_certificate') : null);
+            $value = $request->input('birth_certificate');
+            $normalized = is_string($value) ? IdentityDocuments::normalizeBirthCertificate($value) : $value;
+            $merge['birth_certificate'] = $normalized === '' ? $value : $normalized;
         }
         $request->merge($merge);
     }

@@ -149,6 +149,99 @@ class StudentAddressPreviewTest extends TestCase
         $this->assertContains('endereco', array_map(fn (ImportIssue $issue): string => $issue->field, $student->issuesOf(ImportIssue::PENDING)));
     }
 
+    public function test_numero_divergente_nao_e_importado_nem_repreenchido_por_linha_repetida(): void
+    {
+        $header = ['Nome', 'Data de nascimento', 'Turma', 'Endereço completo', 'Número'];
+        $conflict = ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 45 - Centro', '46'];
+        $compatible = ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 45 - Centro', '45'];
+        foreach ([[$conflict], [$conflict, $compatible], [$compatible, $conflict], [$compatible, $conflict, $compatible]] as $rows) {
+            $preview = (new StudentSpreadsheetPreview(new XlsxReader))->fromSheets([
+                new XlsxSheet('Alunos', array_combine(range(1, count($rows) + 1), [$header, ...$rows])),
+            ], $this->target());
+            $this->assertCount(1, $preview->students);
+            $student = $preview->students[0];
+            $this->assertNull($student->number);
+            $this->assertSame('Rua das Flores', $student->street);
+            $this->assertSame('Centro', $student->district);
+            $this->assertContains('Números divergentes nas colunas de endereço. O número não foi importado; confira na ficha.', array_map(fn (ImportIssue $issue): string => $issue->message, $student->issuesOf(ImportIssue::PENDING)));
+        }
+    }
+
+    public function test_numero_divergente_entre_linhas_repetidas_fica_pendente(): void
+    {
+        $preview = (new StudentSpreadsheetPreview(new XlsxReader))->fromSheets([
+            new XlsxSheet('Alunos', [
+                1 => ['Nome', 'Data de nascimento', 'Turma', 'Endereço completo'],
+                2 => ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 45 - Centro'],
+                3 => ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 46 - Centro'],
+                4 => ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 45 - Centro'],
+            ]),
+        ], $this->target());
+
+        $student = $preview->students[0];
+        $this->assertNull($student->number);
+        $this->assertContains('Números divergentes entre linhas repetidas. O número não foi importado; confira na ficha.', array_map(fn (ImportIssue $issue): string => $issue->message, $student->issuesOf(ImportIssue::PENDING)));
+    }
+
+    public function test_numero_zero_compativel_ou_complementar_e_preservado(): void
+    {
+        $preview = (new StudentSpreadsheetPreview(new XlsxReader))->fromSheets([
+            new XlsxSheet('Alunos', [
+                1 => ['Nome', 'Data de nascimento', 'Turma', 'Endereço completo', 'Número'],
+                2 => ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua das Flores, 0 - Centro', '0'],
+                3 => ['Breno Oliveira Fictício', '03/04/2018', '1A', 'Rua do Sol - Centro', '0'],
+            ]),
+        ], $this->target());
+
+        $this->assertCount(2, $preview->students);
+        foreach ($preview->students as $student) {
+            $this->assertSame('0', $student->number);
+            $this->assertFalse($student->numberConflict);
+        }
+    }
+
+    public function test_logradouro_equivalente_em_linhas_repetidas_preserva_grafia_da_primeira_origem(): void
+    {
+        foreach ([['Rua São João', 'RUA SAO JOAO'], ['RUA SAO JOAO', 'Rua São João'], ['Rua São João', 'rua são joão']] as [$first, $second]) {
+            $preview = (new StudentSpreadsheetPreview(new XlsxReader))->fromSheets([
+                new XlsxSheet('Alunos', [
+                    1 => ['Nome', 'Data de nascimento', 'Turma', 'Logradouro', 'Número', 'Bairro'],
+                    2 => ['Ana Clara Fictícia', '01/02/2018', '1A', $first, '45', 'Centro'],
+                    3 => ['Ana Clara Fictícia', '01/02/2018', '1A', $second, '45', 'Centro'],
+                ]),
+            ], $this->target());
+
+            $this->assertCount(1, $preview->students);
+            $student = $preview->students[0];
+            $this->assertCount(2, $student->sources);
+            $this->assertSame($first, $student->street);
+            $this->assertSame('45', $student->number);
+            $this->assertSame('Centro', $student->district);
+            $fields = array_map(fn (ImportIssue $issue): string => $issue->field, $student->issuesOf(ImportIssue::CONFIRM));
+            $this->assertContains('duplicidade', $fields);
+            $this->assertNotContains('street', $fields);
+        }
+    }
+
+    public function test_logradouros_realmente_diferentes_em_linhas_repetidas_exigem_conferencia(): void
+    {
+        $preview = (new StudentSpreadsheetPreview(new XlsxReader))->fromSheets([
+            new XlsxSheet('Alunos', [
+                1 => ['Nome', 'Data de nascimento', 'Turma', 'Logradouro', 'Número', 'Bairro'],
+                2 => ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua São João', '45', 'Centro'],
+                3 => ['Ana Clara Fictícia', '01/02/2018', '1A', 'Rua São Pedro', '45', 'Centro'],
+            ]),
+        ], $this->target());
+
+        $this->assertCount(1, $preview->students);
+        $student = $preview->students[0];
+        $this->assertCount(2, $student->sources);
+        $this->assertSame('Rua São João', $student->street);
+        $fields = array_map(fn (ImportIssue $issue): string => $issue->field, $student->issuesOf(ImportIssue::CONFIRM));
+        $this->assertContains('duplicidade', $fields);
+        $this->assertContains('street', $fields);
+    }
+
     private function target(): ImportTarget
     {
         return new ImportTarget('escola-ficticia', [

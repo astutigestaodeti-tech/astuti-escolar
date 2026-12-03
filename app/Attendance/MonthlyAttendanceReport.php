@@ -20,6 +20,7 @@ class MonthlyAttendanceReport
         'abandoned' => 'Abandono',
         'completed' => 'Conclusão',
         'deceased' => 'Falecimento',
+        'corrected_death' => 'Encerramento administrativo (óbito corrigido)',
     ];
 
     private const SYMBOLS = [
@@ -40,9 +41,16 @@ class MonthlyAttendanceReport
         $from = max($month->copy()->startOfMonth()->toDateString(), $year->start_date->toDateString());
         $until = min($month->copy()->endOfMonth()->toDateString(), $year->end_date->toDateString());
 
+        return $this->forRange($class, $from, $until);
+    }
+
+    /** Mesma grade histórica para qualquer intervalo inclusivo do ano. */
+    public function forRange(SchoolClass $class, string $from, string $until, ?Carbon $today = null): array
+    {
         $sessions = AttendanceSession::query()
             ->where('school_class_id', $class->id)
             ->whereBetween('attendance_date', [$from, $until])
+            ->when($today !== null, fn ($query) => $query->whereDate('attendance_date', '<=', $today->toDateString()))
             ->orderBy('attendance_date')
             ->get(['id', 'attendance_date']);
 
@@ -84,7 +92,7 @@ class MonthlyAttendanceReport
         $dailyTotals = $sessions->mapWithKeys(fn (AttendanceSession $session): array => [$session->id => 0])->all();
 
         $students = $enrollments->groupBy('student_id')
-            ->map(function (Collection $links, string $studentId) use ($sessions, $marks, $month, &$dailyTotals): array {
+            ->map(function (Collection $links, string $studentId) use ($sessions, $marks, $from, $until, &$dailyTotals): array {
                 $first = $links->first();
                 $studentMarks = $marks->get($studentId, collect());
                 $totals = ['present' => 0, 'absent' => 0, 'justified' => 0];
@@ -109,7 +117,7 @@ class MonthlyAttendanceReport
                 $recorded = array_sum($totals);
                 $ending = $links->contains(fn (StudentEnrollment $link): bool => $link->status === 'active') ? null
                     : $links->first(fn (StudentEnrollment $link): bool => isset(self::ENDINGS[$link->status])
-                        && $link->ended_at !== null && $link->ended_at->format('Y-m') === $month->format('Y-m'));
+                        && $link->ended_at !== null && $link->ended_at->toDateString() >= $from && $link->ended_at->toDateString() <= $until);
 
                 return [
                     'id' => $studentId,
@@ -117,6 +125,7 @@ class MonthlyAttendanceReport
                     'marks' => $symbols,
                     'outside' => $outside,
                     'totals' => $totals,
+                    'lessons' => count(array_filter($outside, fn (bool $outside): bool => ! $outside)),
                     'percentage' => $recorded > 0 ? (int) round($totals['present'] * 100 / $recorded) : null,
                     'endedAt' => $ending?->ended_at,
                     'endedLabel' => $ending === null ? null : self::ENDINGS[$ending->status],

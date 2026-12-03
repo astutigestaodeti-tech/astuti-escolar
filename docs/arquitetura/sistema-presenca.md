@@ -24,9 +24,9 @@ Apoio ao operador escolar no acompanhamento da condicionalidade de educação do
   - botão "Marcar lançado", só para o controle do trabalho do operador.
 - **Falta justificada conta como falta.** A justificativa é o que vira motivo no Presença.
 - Matrícula encerrada no período aparece com aviso, pelas chamadas enquanto o aluno estava na turma.
-- Consultas fixas por tela, independentemente do número de alunos (agregação no banco).
+- Consultas em lote por seleção, sem consulta por aluno. A apuração local limita marcas à escola, turma, ano, janela inclusiva do vínculo e data de hoje. A fronteira com mais de uma marca válida fica pendente em ambas as escolas; nenhum rateio. Mês sem marca é sem registro, não 0%. Na rede, somam-se presenças e marcas locais válidas e contam-se alunos distintos, sem duplicar transferência; linhas por escola são participações locais, não somáveis como alunos distintos. A idade continua no início do período; conclusão da educação básica e lista de beneficiários são conferidas pelo operador no sistema federal, sem inferência pelo fim de uma matrícula.
 
 ## Dados gravados
 
 - Tabela `presence_registrations` (migration tenant 000060): escola, ano letivo, aluno, período, quem marcou e quando. Só isso.
-- Auditoria `presence_registration.marked` e `.unmarked` com os identificadores, sem nome nem frequência.
+- Auditoria `presence_registration.marked`, `.remarked` e `.unmarked` com identificadores e, na marcação/reconferência, hash SHA-256 da fonte numérica (sem dados nominais, observação ou motivo). Mudança de marcas, versão da sessão ou janela torna o lançamento a revisar. Marcações antigas sem hash também exigem reconferência, sem apagar autoria ou histórico. O POST serializa pelo aluno e compara o hash da tela quando fornecido, não duplica marcações nem auditoria em reenvio sem mudança. Marcação é controle local, não confirmação de recebimento federal; nada é transmitido.

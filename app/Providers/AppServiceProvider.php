@@ -9,6 +9,7 @@ use App\Tenancy\TenantConnectionManager;
 use App\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -27,6 +28,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(School::class, SchoolPolicy::class);
+        Paginator::defaultView('pagination.astuti');
+        Paginator::defaultSimpleView('pagination.astuti-simple');
 
         RateLimiter::for('astuti-login', fn (Request $request) => Limit::perMinute(5)->by(
             hash('sha256', strtolower(trim((string) $request->input('email'))).'|'.(string) $request->ip()),

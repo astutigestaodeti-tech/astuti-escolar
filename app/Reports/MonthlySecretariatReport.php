@@ -94,7 +94,7 @@ class MonthlySecretariatReport
     {
         $base = StudentEnrollment::query()->where('school_year_id', $year->id)
             ->whereIn('school_id', $schools->pluck('id'))
-            ->whereIn('status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased'])
+            ->whereIn('status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased', 'corrected_death'])
             ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'));
 
         return [
@@ -118,7 +118,7 @@ class MonthlySecretariatReport
                 ->whereColumn('student_enrollments.school_class_id', 'room.id')
                 ->whereColumn('student_enrollments.school_id', 'room.school_id')
                 ->where('student_enrollments.school_year_id', $year->id)
-                ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased'])
+                ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'deceased', 'corrected_death'])
                 ->where(fn ($query) => $query->whereNull('student_enrollments.started_at')
                     ->orWhereColumn('student_enrollments.started_at', '<=', 'session.attendance_date'))
                 ->where(fn ($query) => $query->whereNull('student_enrollments.ended_at')

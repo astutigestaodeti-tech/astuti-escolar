@@ -12,6 +12,11 @@ final class PedagogicalAccess
     /** Secretaria municipal não herda permissão de escrita do conselho. */
     public function directs(User $user, Municipality $municipality, School $school): bool
     {
+        return $this->directsSchool($user, $municipality, $school->id);
+    }
+
+    public function directsSchool(User $user, Municipality $municipality, string $schoolId): bool
+    {
         if ($user->status !== 'active' || $municipality->status !== 'active') {
             return false;
         }
@@ -22,6 +27,6 @@ final class PedagogicalAccess
             ->where('membership.municipality_id', $municipality->id)
             ->where('membership.status', 'active')
             ->whereIn('membership.role', ['school_director', 'school_coordinator'])
-            ->where('scope.school_id', $school->id)->exists();
+            ->where('scope.school_id', $schoolId)->exists();
     }
 }

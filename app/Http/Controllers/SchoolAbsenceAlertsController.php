@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Attendance\AttendanceCommunication;
 use App\Attendance\SchoolAbsenceAlerts;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -18,13 +20,16 @@ class SchoolAbsenceAlertsController extends Controller
         'ano' => 'Abaixo de 75% no ano',
     ];
 
-    public function index(Request $request, string $municipio, string $escola, SchoolAbsenceAlerts $alerts): View
+    public function index(Request $request, string $municipio, string $escola, SchoolAbsenceAlerts $alerts): View|RedirectResponse
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $school = School::query()->where('status', 'active')->findOrFail($escola);
 
         // Autorizar antes da consulta, dos filtros e dos contatos familiares.
         Gate::authorize('manageStudents', [$school, $municipality]);
+        if (app(AttendanceCommunication::class)->roles($request->user(), $municipality, $school) === []) {
+            return redirect()->route('active-search.network', ['municipio' => $municipio]);
+        }
 
         $year = $alerts->currentYear();
         $classes = $year === null ? collect() : SchoolClass::query()

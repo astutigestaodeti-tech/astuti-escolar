@@ -1,0 +1,37 @@
+.apuracao-relatorio,.apuracao-turma{min-width:0;overflow-wrap:anywhere}
+.apuracao-filtros{display:grid;gap:16px}
+.apuracao-form{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.apuracao-form label{display:grid;gap:6px;flex:1 1 180px;min-width:0}
+.apuracao-form select{width:100%;min-width:0}
+.apuracao-totais{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin:16px 0}
+.apuracao-totais div{border:1px solid var(--linha);border-radius:6px;padding:10px;min-width:0}
+.apuracao-totais dt{font-weight:600}.apuracao-totais dd{margin:4px 0 0}
+.apuracao-turma h3{margin:20px 0 8px}
+.apuracao-datas-omitidas{font-size:.85em;margin:6px 0;break-after:avoid}
+.apuracao-tabela{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0 16px}
+.apuracao-tabela th,.apuracao-tabela td{border:1px solid var(--linha);padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.apuracao-tabela th:first-child{width:16%}
+.apuracao-tabela th:last-child{width:29%}
+.apuracao-tabela small{display:block}
+.apuracao-timbre{display:none}
+@media screen and (max-width:650px){
+    .apuracao-tabela th,.apuracao-tabela td{font-size:10px;padding:3px 2px}
+    .apuracao-tabela th:first-child{width:17%}
+    .apuracao-tabela th:last-child{width:26%}
+}
+@page apuracao-aulas{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@media print{
+    body.impressao-apuracao-aulas .lateral,body.impressao-apuracao-aulas .topo,body.impressao-apuracao-aulas .conteudo>:not(.apuracao-relatorio){display:none!important}
+    body.impressao-apuracao-aulas,body.impressao-apuracao-aulas .app,body.impressao-apuracao-aulas .area,body.impressao-apuracao-aulas .conteudo{display:block;width:auto;max-width:none;min-height:0;margin:0;padding:0;background:white}
+    .impressao-apuracao-aulas .apuracao-relatorio{page:apuracao-aulas;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;color:#111;font-size:10pt;overflow:visible}
+    .impressao-apuracao-aulas .apuracao-relatorio .folha-corpo{padding:0;margin:0}
+    .impressao-apuracao-aulas .apuracao-relatorio .folha-cabecalho{display:none}
+    .impressao-apuracao-aulas .apuracao-timbre{display:block;margin:0 0 4mm;break-inside:avoid}
+    .impressao-apuracao-aulas .apuracao-totais{grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm;margin:3mm 0}
+    .impressao-apuracao-aulas .apuracao-totais div{border:0;padding:0;break-inside:avoid}
+    .impressao-apuracao-aulas h3{break-after:avoid;margin:4mm 0 2mm}
+    .impressao-apuracao-aulas .apuracao-tabela{font-size:8.5pt}
+    .impressao-apuracao-aulas .apuracao-tabela th,.impressao-apuracao-aulas .apuracao-tabela td{border:1px solid #555;padding:1.5mm 1mm}
+    .impressao-apuracao-aulas .apuracao-tabela thead{display:table-header-group}
+    .impressao-apuracao-aulas .apuracao-tabela tr{break-inside:avoid;page-break-inside:avoid}
+}

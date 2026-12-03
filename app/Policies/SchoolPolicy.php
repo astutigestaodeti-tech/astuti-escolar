@@ -104,6 +104,33 @@ class SchoolPolicy
             ->where('scope.school_id', $school->id)->exists();
     }
 
+    /** Impedimentos de retirada: mesma abrangência restrita à direção e gestão municipal. */
+    public function managePickupRestrictions(User $user, School $school, Municipality $municipality): bool
+    {
+        return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);
+    }
+
+    public function viewEnrollmentDiagnostics(User $user, School $school, Municipality $municipality): bool
+    {
+        return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);
+    }
+
+    /** Óbito lançado por erro: somente direção com vínculo explícito nesta escola. */
+    public function correctDeathEnrollment(User $user, School $school, Municipality $municipality): bool
+    {
+        if ($user->status !== 'active' || $municipality->status !== 'active') {
+            return false;
+        }
+
+        return DB::connection('platform')->table('memberships as membership')
+            ->join('school_scopes as scope', 'scope.membership_id', '=', 'membership.id')
+            ->where('membership.user_id', $user->id)
+            ->where('membership.municipality_id', $municipality->id)
+            ->where('membership.status', 'active')
+            ->where('membership.role', 'school_director')
+            ->where('scope.school_id', $school->id)->exists();
+    }
+
     public function deleteEnrollment(User $user, School $school, Municipality $municipality): bool
     {
         return $this->access->mayDeleteEnrollment($user, $municipality, $school->id);

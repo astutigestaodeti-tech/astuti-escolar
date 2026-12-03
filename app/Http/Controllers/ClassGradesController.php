@@ -2,7 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\AssessmentCalculation;
+use App\Academics\AssessmentStage;
+use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
+use App\Academics\LessonAccess;
+use App\Academics\PedagogicalAccess;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
@@ -10,6 +15,7 @@ use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,23 +74,40 @@ class ClassGradesController extends Controller
                 ->get()
                 ->keyBy('student_enrollment_id');
 
+        $calculation = app(AssessmentCalculation::class);
+        $policies = $calculation->policies($class->school_year_id);
+        $classCode = AssessmentStage::classCode($class);
+        $assessmentPolicies = $enrollments->mapWithKeys(fn (StudentEnrollment $entry): array => [
+            $entry->id => $calculation->forEnrollment($policies, $classCode, $entry),
+        ]);
+
+        $supplemental = $period === null || $component === null
+            ? ['instruments' => collect(), 'attempts' => collect()]
+            : $calculation->supplemental($class->id, $enrollments->pluck('id'), collect([$period]));
+        $supplementalHistory = $enrollments->mapWithKeys(function (StudentEnrollment $entry) use ($assessmentPolicies, $supplemental, $component): array {
+            $group = $assessmentPolicies[$entry->id]['stage_group'] ?? null;
+            $attempts = $supplemental['attempts']->get($entry->id, collect());
+
+            return [$entry->id => $attempts->where('curricular_component_id', $component?->id)->where('stage_group', $group)->isNotEmpty()
+                || $supplemental['instruments']->where('curricular_component_id', $component?->id)->where('stage_group', $group)->isNotEmpty()];
+        });
+
         $yearIsClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
-        $isManagement = $access->isManagement($request->user(), $municipality, $school);
-        $assigned = $access->isAssignedTeacher($request->user(), $municipality, $school, $class);
-        $canWrite = ! $yearIsClosed
-            && $access->canWrite($request->user(), $municipality, $school, $class)
-            && $period !== null && $component !== null
-            && ($period->closed_at === null || $isManagement);
+        $permissions = app(LessonAccess::class)->forGrades($request->user(), $municipality, $school, $class);
+        $isManagement = $permissions['director'];
+        $canWrite = $period !== null && $component !== null && app(DiaryCalendar::class)->allowsWrite([
+            'dateAllowed' => true, 'yearClosed' => $yearIsClosed, 'periodClosed' => $period->closed_at !== null,
+        ], $permissions);
 
         $readOnlyReason = null;
         if (! $canWrite) {
             $readOnlyReason = $yearIsClosed
                 ? 'Ano letivo encerrado. Somente a gestão municipal pode reabrir a turma para correção de notas.'
                 : ($period?->closed_at !== null
-                    ? 'Período fechado: professores só consultam. A direção, a secretaria e a gestão podem corrigir mediante motivo e segundo fator recente.'
-                    : ($isManagement || $assigned
+                    ? 'Período fechado: professores só consultam, assim como a secretaria escolar. A direção e a coordenação podem corrigir mediante motivo e segundo fator recente.'
+                    : ($permissions['write']
                         ? 'Cadastre os períodos e componentes para iniciar os lançamentos.'
-                        : 'Sua conta está em consulta. Para lançar, é necessário vínculo teacher nesta escola e o mesmo e-mail institucional do servidor com atribuição vigente à turma.'));
+                        : 'Sua conta está em consulta. A direção e a coordenação podem lançar; a secretaria escolar, somente quando autorizada pela Prefeitura neste ano letivo.'));
         }
 
         return response()->view('academics.grades', [
@@ -97,6 +120,8 @@ class ClassGradesController extends Controller
             'component' => $component,
             'enrollments' => $enrollments,
             'grades' => $grades,
+            'assessmentPolicies' => $assessmentPolicies,
+            'supplementalHistory' => $supplementalHistory,
             'isManagement' => $isManagement,
             'canWrite' => $canWrite,
             'readOnlyReason' => $readOnlyReason,
@@ -132,24 +157,26 @@ class ClassGradesController extends Controller
         bool $override,
     ): RedirectResponse {
         [$municipality, $school, $class] = $this->authorizedClass($request, $escola, $turma, $access);
-        abort_unless($access->canWrite($request->user(), $municipality, $school, $class), 403);
-        if ($override) {
-            abort_unless($access->isManagement($request->user(), $municipality, $school), 403);
-        }
+        $diaryAccess = app(LessonAccess::class);
+        $permissions = $diaryAccess->forGrades($request->user(), $municipality, $school, $class);
+        abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
 
         $data = $request->validate([
             'periodo' => ['required', 'uuid'],
             'componente' => ['required', 'uuid'],
             'grades' => ['required', 'array', 'max:2000'],
-            'grades.*' => ['required', 'array'],
-            'grades.*.grade' => ['nullable', 'string', 'regex:/\A(?:10(?:[.,]0)?|[0-9](?:[.,][0-9])?)\z/D'],
+            'grades.*' => ['required', 'array:grade,absences'],
+            'grades.*.grade' => ['nullable', 'string', 'max:6'],
             'grades.*.absences' => ['nullable', 'integer', 'between:0,32767'],
             'reason' => $override ? ['required', 'string', 'min:10', 'max:500'] : ['nullable', 'string', 'max:500'],
-        ], [
-            'grades.*.grade.regex' => 'Informe nota entre 0 e 10, com no máximo uma casa decimal.',
         ]);
 
-        $changed = DB::connection('tenant')->transaction(function () use ($request, $class, $school, $data, $override): int {
+        $changed = DB::connection('tenant')->transaction(function () use ($request, $municipality, $class, $school, $data, $override, $diaryAccess): int {
+            SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+            // Serializa a autorização com a alteração da opção, mesmo quando ainda não existe registro.
+            SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $permissions = $diaryAccess->forGrades($request->user(), $municipality, $school, $class);
+            abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
             $period = AcademicPeriod::query()
                 ->where('school_year_id', $class->school_year_id)
                 ->lockForUpdate()->findOrFail($data['periodo']);
@@ -174,7 +201,7 @@ class ClassGradesController extends Controller
                 ->where('school_class_id', $class->id)
                 ->where('status', 'active')
                 ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
-                ->lockForUpdate()->get(['id'])
+                ->lockForUpdate()->get(['id', 'inep_stage_code'])
                 ->keyBy('id');
             if ($enrollments->count() !== count($ids)) {
                 throw ValidationException::withMessages([
@@ -183,21 +210,35 @@ class ClassGradesController extends Controller
             }
 
             $existing = GradeEntry::query()
-                ->where('school_class_id', $class->id)
                 ->where('academic_period_id', $period->id)
                 ->where('curricular_component_id', $component->id)
                 ->whereIn('student_enrollment_id', $ids)
                 ->lockForUpdate()->get()->keyBy('student_enrollment_id');
 
+            $calculation = app(AssessmentCalculation::class);
+            $policies = $calculation->policies($class->school_year_id);
+            $classCode = AssessmentStage::classCode($class);
             $changed = 0;
             foreach ($data['grades'] as $enrollmentId => $value) {
+                $policy = $calculation->forEnrollment($policies, $classCode, $enrollments->get($enrollmentId));
                 $rawGrade = $value['grade'] ?? null;
-                $grade = $rawGrade === null || $rawGrade === ''
-                    ? null
-                    : number_format((float) str_replace(',', '.', (string) $rawGrade), 1, '.', '');
+                if (! $calculation->validGrade($rawGrade, $policy)) {
+                    throw ValidationException::withMessages([
+                        'grades.'.$enrollmentId.'.grade' => 'Nota incompatível com a forma, escala ou precisão da política da etapa.',
+                    ]);
+                }
+                $grade = array_key_exists('grade', $value)
+                    ? ($rawGrade === null || $rawGrade === '' ? null : GradeEntry::normalizedGrade((float) str_replace(',', '.', $rawGrade)))
+                    : $existing->get($enrollmentId)?->grade;
                 $absences = isset($value['absences']) && $value['absences'] !== ''
                     ? (int) $value['absences'] : null;
                 $entry = $existing->get($enrollmentId);
+                if ($entry !== null && $entry->school_class_id !== $class->id) {
+                    if ($rawGrade === null && $absences === null) {
+                        continue;
+                    }
+                    throw ValidationException::withMessages(['grades.'.$enrollmentId.'.grade' => 'Já existe lançamento consolidado deste vínculo no período e componente em outra turma. Preserve a origem e solicite revisão da direção.']);
+                }
                 $isNew = $entry === null;
                 $old = $entry === null ? ['grade' => null, 'absences' => null] : [
                     'grade' => $entry->grade, 'absences' => $entry->absences,
@@ -239,6 +280,7 @@ class ClassGradesController extends Controller
                         'curricular_component_id' => $component->id,
                         'change_reason' => $override ? trim($data['reason']) : null,
                     ],
+                    role: $permissions['secretary'] ? 'school_secretary' : null,
                 );
                 $changed++;
             }
@@ -261,13 +303,15 @@ class ClassGradesController extends Controller
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $school = School::query()->where('status', 'active')->findOrFail($schoolId);
-        Gate::authorize('view', [$school, $municipality]);
+        abort_unless(Gate::allows('view', [$school, $municipality])
+            || app(PedagogicalAccess::class)->directs($request->user(), $municipality, $school), 403);
 
         $class = SchoolClass::query()->where('school_id', $school->id)
             ->where('status', 'active')
             ->with('schoolYear')
             ->findOrFail($classId);
-        abort_unless($access->isElementary($class), 404);
+        abort_unless($access->supportsAssessment($class), 404);
+        abort_unless(app(LessonAccess::class)->canViewGrades($request->user(), $municipality, $school, $class), 403);
 
         return [$municipality, $school, $class];
     }

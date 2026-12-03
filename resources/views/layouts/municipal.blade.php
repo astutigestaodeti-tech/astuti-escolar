@@ -22,12 +22,13 @@
     $monograma = mb_strtoupper(mb_substr($partes[0] ?? '', 0, 1).mb_substr($partes[count($partes) - 1] ?? '', 0, 1));
     $usuario = auth()->user();
     $nomesPapeis = ['municipal_manager' => 'Gestão municipal', 'school_director' => 'Direção escolar', 'school_secretary' => 'Secretaria escolar', 'teacher' => 'Professor(a)', 'psicologo' => 'Psicologia', 'assistente_social' => 'Serviço Social', 'pedagogo_equipe' => 'Pedagogia da equipe'];
-    $papelUsuario = $usuario
+    $papeisUsuario = $usuario
         ? \App\Models\Platform\Membership::query()
             ->where('user_id', $usuario->id)->where('municipality_id', $municipality->id)->where('status', 'active')
-            ->pluck('role')->unique()->sortBy(fn ($papel) => array_search($papel, array_keys($nomesPapeis), true))
-            ->map(fn ($papel) => $nomesPapeis[$papel] ?? null)->filter()->first()
-        : null;
+            ->pluck('role')->unique()
+        : collect();
+    $papelUsuario = $papeisUsuario->sortBy(fn ($papel) => array_search($papel, array_keys($nomesPapeis), true))
+        ->map(fn ($papel) => $nomesPapeis[$papel] ?? null)->filter()->first();
     $iniciaisUsuario = mb_strtoupper(collect(preg_split('/\s+/u', trim((string) ($usuario?->name ?? ''))) ?: [])->filter()->take(2)->map(fn ($p) => mb_substr($p, 0, 1))->implode(''));
     $painelAtivo = request()->routeIs('network.panel.*');
     $relatorioSecretariaAtivo = request()->routeIs('secretariat.monthly.*');
@@ -46,6 +47,7 @@
     $parametrosEscola = [...$parametrosMunicipio, 'escola' => request()->route('escola')];
     $voltarFallback = match (request()->route()?->getName()) {
         'schools.index' => route('home'),
+        'diary.home' => route('schools.index', $parametrosMunicipio),
         'waitlist.index' => route('schools.index', $parametrosMunicipio),
         'waitlist.create', 'waitlist.show' => route('waitlist.index', $parametrosMunicipio),
         'waitlist.enroll.form' => route('waitlist.show', [...$parametrosMunicipio, 'pedido' => request()->route('pedido')]),
@@ -72,7 +74,8 @@
         'equity.vaar.school' => route('schools.show', $parametrosEscola),
         'equity.vaar.condition', 'equity.vaar.evidence' => route('equity.vaar.index', $parametrosMunicipio),
         'academic.components.index', 'academic.periods.index' => route('schools.index', $parametrosMunicipio),
-        'schools.show' => route('schools.index', $parametrosMunicipio),
+        'schools.show', 'enrollments.diagnostics.network' => route('schools.index', $parametrosMunicipio),
+        'school.enrollments.diagnostics' => route('school.enrollments.index', $parametrosEscola),
         'school.staff.index', 'school.staff.create', 'school.staff.store', 'school.staff.edit', 'school.staff.update', 'school.staff.remove.form', 'school.staff.destroy',
         'school.classes.index', 'school.students.index', 'school.enrollments.index', 'school.absences.index', 'school.pendencies.index', 'school.transport.routes.index' => route('schools.show', $parametrosEscola),
         'school.classes.show', 'school.classes.create', 'school.classes.store', 'school.classes.edit', 'school.classes.update'
@@ -167,6 +170,16 @@
                 <span>Escolas</span>
             </a>
             @endcan
+            @if ($papeisUsuario->contains('municipal_manager') || $papeisUsuario->contains('school_director'))
+                <a class="menu-item {{ request()->routeIs('diary.management.*') ? 'ativo' : '' }}" href="{{ route('diary.management.index', $parametrosMunicipio) }}" @if (request()->routeIs('diary.management.*')) aria-current="page" @endif>
+                    <x-icon name="escola" /><span>Diário offline</span>
+                </a>
+            @endif
+            @if ($papeisUsuario->contains('teacher'))
+                <a class="menu-item {{ request()->routeIs('diary.home') ? 'ativo' : '' }}" href="{{ route('diary.home', $parametrosMunicipio) }}" @if (request()->routeIs('diary.home')) aria-current="page" @endif>
+                    <x-icon name="escola" /><span>Astuti Diário</span>
+                </a>
+            @endif
             @can('viewWaitlist', [\App\Models\Tenant\School::class, $municipality])
                 <a class="menu-item {{ $listaEsperaAtiva ? 'ativo' : '' }}" href="{{ route('waitlist.index', $parametrosMunicipio) }}" @if ($listaEsperaAtiva) aria-current="page" @endif>
                     <x-icon name="alunos" /><span>Lista de espera</span>

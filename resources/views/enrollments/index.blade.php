@@ -20,6 +20,14 @@
         <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }}</span>
     </div>
 
+    @can('viewEnrollmentDiagnostics', [$school, $municipality])
+        <div class="nota"><x-icon name="info" /><div><a href="{{ route('school.enrollments.diagnostics', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Diagnóstico de matrículas</a>. Confira vínculos com inconsistências, sem alterar dados.</div></div>
+    @endcan
+
+    @can('deleteEnrollment', [$school, $municipality])
+        <div class="nota"><x-icon name="escudo" /><div><a href="{{ route('school.enrollments.corrections.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Correções administrativas</a>. Para erro comprovado de arquivamento ou de lançamento de óbito, não para retorno após saída.</div></div>
+    @endcan
+
     @if (session('status'))
         <div class="status-sucesso" role="status"><x-icon name="info" :size="18" /> {{ session('status') }}</div>
     @endif
@@ -38,6 +46,7 @@
         @can('manageStudents', [$school, $municipality])
             <div class="folha-corpo">
                 <div class="formulario-acoes">
+                    <a class="botao" href="{{ route('school.enrollments.ingress.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Matricular aluno já cadastrado</a>
                     <a class="botao secundario" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Consultar matrículas ativas</a>
                     <a class="botao secundario" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'situacao' => 'transferidas']) }}">Consultar matrículas transferidas</a>
                     <a class="botao secundario" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'situacao' => 'concluidas']) }}">Consultar matrículas concluídas</a>
@@ -89,7 +98,7 @@
                                 @endif
                             </td>
                             <td><span class="etiqueta neutra numero">Ano letivo {{ $enrollment->schoolYear?->year ?? 'Não informado' }}</span></td>
-                            <td><span class="etiqueta {{ ($transfers || $completed) ? 'neutra' : 'ok' }}">{{ $transfers ? 'Transferida' : ($completed ? 'Concluída' : 'Ativa') }}</span></td>
+                            <td><span class="etiqueta {{ ($transfers || $completed) ? 'neutra' : 'ok' }}">{{ $transfers ? 'Transferida' : ($completed ? 'Concluída' : 'Ativa') }}</span>@if (! $transfers && ! $completed && $enrollment->school_class_id === null) <span class="etiqueta neutra">Sem turma alocada</span>@endif</td>
                             <td class="numero">{{ $enrollment->started_at?->format('d/m/Y') ?? 'Não informada' }}</td>
                         </tr>
                     @endforeach
@@ -117,5 +126,5 @@
         @endif
     </section>
 
-    <div class="nota"><x-icon name="escudo" /><div><strong>Somente consulta, por enquanto</strong><p>Transferências internas e encerramentos auditados podem ser feitos na ficha do aluno por pessoas autorizadas. Outras alterações continuam indisponíveis. Utilize apenas dados fictícios.</p></div></div>
+    <div class="nota"><x-icon name="escudo" /><div><strong>Histórico escolar preservado</strong><p>Transferências internas e encerramentos auditados podem ser feitos na ficha do aluno por pessoas autorizadas. Para retorno real, use o ingresso de aluno já cadastrado e crie outro vínculo. Utilize apenas dados fictícios.</p></div></div>
 @endsection

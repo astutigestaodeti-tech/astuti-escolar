@@ -122,7 +122,7 @@
                 </table>
             </div>
             @if ($items->hasPages())
-                <div class="folha-corpo">{{ $items->links() }}</div>
+                {{ $items->links('pagination.astuti', ['rotulo' => 'Páginas da lista de espera']) }}
             @endif
         @endif
     </section>

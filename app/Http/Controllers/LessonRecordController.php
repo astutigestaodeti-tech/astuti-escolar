@@ -2,17 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
+use App\Academics\LessonConfirmations;
 use App\Academics\LessonDiary;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\LessonConfirmation;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Security\TwoFactorSession;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class LessonRecordController extends Controller
@@ -25,12 +32,20 @@ class LessonRecordController extends Controller
         $validator = Validator::make($request->all(), [
             'data' => ['required', 'date_format:Y-m-d'],
             'componente' => ['nullable', 'uuid'],
-            'conteudo' => ['required', 'string', 'max:1000'],
+            'conteudo' => ['nullable', 'string', 'max:1000'],
             'atividade' => ['nullable', 'string', 'max:500'],
             'bncc' => ['nullable', 'string', 'max:300'],
             'versao' => ['required', 'integer', 'min:0', 'max:2147483646'],
             'motivo' => ['nullable', 'string', 'max:500'],
             'operation_id' => ['prohibited'],
+            'aulas_dadas' => ['nullable', 'integer', 'between:0,24'],
+            'aulas_nao_dadas' => ['nullable', 'integer', 'between:0,24'],
+            'motivo_nao_dadas' => ['nullable', Rule::in(array_keys(LessonConfirmation::REASONS))],
+            'reposicao_data' => ['nullable', 'date_format:Y-m-d'],
+            'docente_atribuicao' => ['nullable', 'uuid'],
+            'confirmation_version' => ['nullable', 'integer', 'min:0', 'max:2147483646'],
+            'confirmation_operation_id' => ['nullable', 'uuid'],
+            'conferir_aulas' => ['nullable', 'boolean'],
         ]);
         // Não guardar textos livres do diário na sessão ao retornar erros.
         if ($validator->fails()) {
@@ -48,14 +63,7 @@ class LessonRecordController extends Controller
         if (! $diary->dateAllowed($class, $date)) {
             return $return()->withErrors(['data' => 'Escolha uma data dentro do ano letivo, até hoje.'], 'lesson');
         }
-        $requiresReason = $permissions['director'] || $date->lt(today());
-        if ($requiresReason && mb_strlen(trim($data['motivo'] ?? '')) < 10) {
-            return $return()->withErrors(['motivo' => 'Informe o motivo, de 10 a 500 caracteres.'], 'lesson');
-        }
-        if ($requiresReason && ! app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user())) {
-            abort(403, 'Confirme novamente o segundo fator antes de registrar uma correção.');
-        }
-        $data['motivo'] = $requiresReason ? trim($data['motivo']) : null;
+        abort_unless($access->forClass($request->user(), $municipality, $school, $class, $date)['write'], 403);
         $codes = preg_split('/[\s,;]+/u', trim($data['bncc'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
         if ($codes === false || count($codes) > 10 || collect($codes)->contains(fn ($code) => preg_match(LessonDiary::BNCC_FORMAT, $code) !== 1)) {
             return $return()->withErrors(['bncc' => 'Informe até 10 códigos BNCC no formato oficial, separados por espaço, vírgula ou ponto e vírgula.'], 'lesson');
@@ -63,12 +71,41 @@ class LessonRecordController extends Controller
         $data['bncc_codes'] = array_values(array_unique($codes));
 
         try {
-            $diary->save($class, $date, $component, $data, $request->user()->id);
+            DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $access, $diary, $date, $component, $data): void {
+                SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+                $permissions = $access->forClass($request->user(), $municipality, $school, $class, $date);
+                abort_unless($permissions['write'], 403);
+                $confirmations = app(LessonConfirmations::class);
+                $recent = app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user());
+                if ($confirmations->applies($class, $component)) {
+                    abort_if(app(GradeAccess::class)->isMunicipalManager($request->user(), $municipality), 403);
+                    if (! CurricularComponent::query()->whereKey($component)->where('active', true)->exists()
+                        && ! $diary->day($class, $date)->contains('curricular_component_id', $component)
+                        && $confirmations->current($class, $date, $component) === null) {
+                        throw ValidationException::withMessages(['componente' => 'Selecione um componente válido.']);
+                    }
+                    $confirmations->save($class, $date, $component, $data, $request->user(), $permissions['director'], $recent);
+                } else {
+                    if (collect(['aulas_dadas', 'aulas_nao_dadas', 'motivo_nao_dadas', 'reposicao_data', 'docente_atribuicao', 'confirmation_version', 'confirmation_operation_id', 'conferir_aulas'])->contains(fn ($field): bool => isset($data[$field]))) {
+                        throw ValidationException::withMessages(['componente' => 'Turmas polivalentes usam a unidade diária.']);
+                    }
+                    if (! filled($data['conteudo'] ?? null)) {
+                        throw ValidationException::withMessages(['conteudo' => 'Informe o conteúdo da aula.']);
+                    }
+                    $diary->save($class, $date, $component, $data, $request->user()->id, $permissions['director'], $recent);
+                }
+            });
         } catch (ValidationException $exception) {
             return $return()->withErrors($exception->errors(), 'lesson');
+        } catch (QueryException $exception) {
+            if ($exception->getCode() !== '23505') {
+                throw $exception;
+            }
+
+            return $return()->withErrors(['confirmation_operation_id' => 'O registro mudou ou esta operação já foi utilizada. Reabra o formulário.'], 'lesson');
         }
 
-        return $return()->with('lesson_status', 'Conteúdo da aula salvo.');
+        return $return()->with('lesson_status', app(LessonConfirmations::class)->applies($class, $component) ? 'Registro da aula salvo.' : 'Conteúdo da aula salvo.');
     }
 
     public function report(Request $request, string $municipio, string $escola, string $turma, LessonAccess $access, LessonDiary $diary): Response

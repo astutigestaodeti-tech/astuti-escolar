@@ -6,9 +6,13 @@ use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
 use App\Models\Platform\PlatformAuditLog;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AcademicYearParameter;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\ActiveSearchContact;
 use App\Models\Tenant\ActiveSearchParameter;
+use App\Models\Tenant\AssessmentAttempt;
+use App\Models\Tenant\AssessmentInstrument;
+use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
@@ -19,16 +23,22 @@ use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassTeacherAssignmentCensus;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
+use App\Models\Tenant\CurriculumMatrix;
+use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\ExternalAssessment;
+use App\Models\Tenant\ExternalAssessmentEquivalence;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\Guardian;
 use App\Models\Tenant\IntegralFundebExpense;
 use App\Models\Tenant\IntegralFundebFinance;
 use App\Models\Tenant\IntegralPactTarget;
 use App\Models\Tenant\IssuedDocument;
+use App\Models\Tenant\LessonConfirmation;
 use App\Models\Tenant\LessonRecord;
 use App\Models\Tenant\LiteracyAssessment;
 use App\Models\Tenant\LiteracyCycleSetting;
 use App\Models\Tenant\PresenceRegistration;
+use App\Models\Tenant\ReportCardPublication;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolCensus;
@@ -53,6 +63,7 @@ use App\Models\Tenant\StudentPriorSchoolYear;
 use App\Models\Tenant\StudentSpecialEducation;
 use App\Models\Tenant\VaarCondition;
 use App\Models\Tenant\WaitlistRequest;
+use App\Models\Tenant\WeeklyLessonSchedule;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -69,23 +80,37 @@ class AuditTrail
         ActiveSearchCase::class => ['id', 'status', 'opened_at', 'returned_at', 'updated_by', 'reason_changed'],
         ActiveSearchContact::class => ['id', 'active_search_case_id', 'contact_date', 'recorded_by'],
         SchoolMealMenu::class => ['id', 'school_year_id', 'week_start', 'weekday', 'stage', 'meal_type', 'description', 'updated_by'],
-        SchoolMealServing::class => ['id', 'school_id', 'school_year_id', 'meal_date', 'stage', 'meal_type', 'quantity', 'suggested_present', 'confirmed_by', 'confirmed_at'],
+        SchoolMealServing::class => ['id', 'school_id', 'school_year_id', 'meal_date', 'stage', 'meal_type', 'quantity', 'suggested_present', 'confirmed_by', 'confirmed_at', 'assessment_policy_id'],
         IntegralFundebExpense::class => ['id', 'school_year_id', 'description', 'amount_cents', 'created_by', 'has_evidence'],
         IntegralFundebFinance::class => ['id', 'school_year_id', 'revenue_cents', 'updated_by'],
         IntegralPactTarget::class => ['id', 'school_year_id', 'stage', 'target_enrollments', 'updated_by'],
         VaarCondition::class => ['id', 'reference_year', 'condition_number', 'status', 'responsible', 'updated_by', 'has_evidence'],
         CensusParameter::class => ['id', 'reference_year', 'vaaf_base', 'source_note', 'updated_by'],
+        LessonConfirmation::class => ['version', 'review_state', 'school_class_id', 'curricular_component_id', 'lesson_date', 'replacement_count'],
         LessonRecord::class => ['version', 'changed_fields'],
         ClassCouncil::class => ['status', 'changed_fields'],
         ClassCouncilStudent::class => ['changed_fields'],
         ClassYearClosure::class => ['school_class_id', 'closed_at', 'closed_by', 'close_reason', 'reopened_at', 'reopened_by', 'reopen_reason'],
-        StudentFinalResult::class => ['id', 'school_class_id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at'],
+        StudentFinalResult::class => ['id', 'school_class_id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash', 'assessment_needs_review'],
+        ReportCardPublication::class => ['id', 'school_class_id', 'academic_period_id', 'version', 'published_by', 'published_at', 'reason_changed', 'snapshot_count'],
+        AssessmentPolicy::class => ['school_year_id', 'stage_group', 'version', 'compatible', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts', 'instruments', 'parallel_recovery', 'final_recovery', 'recovery_rule', 'recalculated', 'recalculated_components', 'reason_changed', 'created_by'],
+        AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
+        CurriculumMatrix::class => ['school_year_id', 'inep_stage_code', 'version'],
+        WeeklyLessonSchedule::class => ['school_class_id', 'curriculum_matrix_id', 'version', 'starts_on', 'ends_on', 'lesson_minutes'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
+        DescriptiveAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'assessment_policy_id', 'revision', 'author_id', 'created_at', 'reviewed_by', 'reviewed_at', 'reason_changed'],
+        ExternalAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'recorded_by', 'created_at', 'reason_changed'],
+        ExternalAssessmentEquivalence::class => ['id', 'external_assessment_id', 'assessment_policy_id', 'revision', 'equivalent_grade', 'decided_by', 'created_at', 'reason_changed'],
+        AssessmentInstrument::class => ['school_class_id', 'academic_period_id', 'curricular_component_id', 'assessment_policy_id', 'stage_group', 'name', 'assessment_date', 'weight', 'recorded_by', 'updated_by', 'change_reason', 'reason_changed'],
+        AssessmentAttempt::class => ['school_class_id', 'student_enrollment_id', 'academic_period_id', 'curricular_component_id', 'assessment_policy_id', 'assessment_instrument_id', 'stage_group', 'kind', 'revision', 'assessment_date', 'grade', 'recorded_by', 'reason_changed'],
         GradeEntry::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'grade', 'absences', 'recorded_by', 'updated_by', 'change_reason'],
+        'teacher_device' => ['id', 'user_id', 'municipality_id', 'offline_valid_until', 'revoked_at', 'revoked_by', 'revoke_reason', 'revoke_detail'],
+        'attendance_operation' => ['operation_id', 'device_id', 'school_class_id', 'attendance_date', 'user_id', 'status', 'known_version', 'declared_at', 'received_at', 'result_version', 'result_code', 'http_status', 'resolved_by', 'resolved_at', 'resolution_reason'],
         AttendanceSession::class => ['id', 'school_class_id', 'attendance_date', 'recorded_by', 'recorded_at', 'last_corrected_by', 'last_corrected_at', 'correction_reason', 'present_count', 'absent_count', 'justified_count'],
-        ClassTeacherAssignment::class => ['id', 'school_class_id', 'staff_member_id', 'subject', 'is_main', 'starts_on', 'ends_on'],
+        ClassTeacherAssignment::class => ['id', 'school_class_id', 'staff_member_id', 'subject', 'curricular_component_id', 'is_main', 'starts_on', 'ends_on'],
         StaffMember::class => ['id', 'school_id', 'full_name', 'registration_number', 'role', 'institutional_email', 'phone', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'created_at', 'updated_at'],
+        'absence_justification' => ['revision_id', 'version', 'status', 'author_id', 'refusal_reason', 'closed_reason'],
         AttendanceMark::class => ['id', 'attendance_session_id', 'student_id', 'status'],
         Guardian::class => ['id', 'full_name', 'cpf', 'phone', 'email', 'phone_secondary', 'workplace', 'work_phone', 'photo_updated_at', 'rg_number', 'rg_state'],
         // Educação especial: só quais campos mudaram, nunca os valores.
@@ -96,26 +121,27 @@ class AuditTrail
         ClassTeacherAssignmentCensus::class => ['assignment_id', 'changed_fields'],
         SchoolCensus::class => ['school_id', 'changed_fields'],
         SchoolInfrastructureCensus::class => ['school_id', 'census_year', 'changed_fields'],
-        StudentPriorSchoolYear::class => ['id', 'student_id', 'school_year', 'school_stage', 'result', 'attendance_percent', 'grades_changed', 'deleted_at', 'deleted_by'],
-        IssuedDocument::class => ['id', 'student_id', 'school_id', 'enrollment_id', 'issued_by', 'issued_at', 'verification_code', 'revoked_at', 'revoked_by', 'revoke_reason'],
+        StudentPriorSchoolYear::class => ['id', 'student_id', 'school_year', 'revision_number', 'source_identified', 'confirmed', 'grades_changed', 'deleted_at', 'deleted_by'],
+        IssuedDocument::class => ['id', 'student_id', 'school_id', 'enrollment_id', 'issued_by', 'issued_at', 'verification_code', 'revoked_at', 'revoked_by', 'revoke_reason', 'transcript_version', 'previous_transcript_id', 'reason_changed'],
         StudentGuardian::class => ['id', 'student_id', 'guardian_id', 'relationship', 'is_legal_guardian', 'is_primary_contact', 'motivo'],
         StudentHealthProfile::class => ['student_id', 'blood_type', 'informed_by', 'informed_on'],
         StudentHealthAlert::class => ['id', 'student_id', 'kind', 'severity', 'alert_text', 'care_instructions', 'motivo'],
         StudentExit::class => ['id', 'student_id', 'school_id', 'person_type', 'person_id', 'person_name', 'person_relationship', 'exited_at', 'cancelled_at', 'cancelled_by', 'cancel_reason'],
         StudentPickupAuthorization::class => ['id', 'student_id', 'full_name', 'relationship', 'phone', 'document', 'expires_at', 'notes', 'motivo', 'photo_updated_at'],
-        SchoolCalendarDay::class => ['id', 'school_year_id', 'school_id', 'date', 'kind', 'created_at', 'updated_at'],
+        SchoolCalendarDay::class => ['id', 'school_year_id', 'school_id', 'date', 'kind', 'follows_weekday', 'created_at', 'updated_at'],
         School::class => ['id', 'name', 'inep_code', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at', 'latitude', 'longitude', 'geo_source', 'geo_updated_at', 'postal_code', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'routes_changed'],
         SchoolYear::class => ['id', 'year', 'start_date', 'end_date', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         SchoolClass::class => ['id', 'school_id', 'school_year_id', 'name', 'stage', 'modality', 'shift', 'daily_hours', 'capacity', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         Student::class => ['id', 'full_name', 'birth_date', 'ra', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'postal_code', 'residence_zone', 'social_name', 'sex', 'race_color', 'nationality', 'birthplace_city', 'birthplace_state', 'cpf', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at', 'photo_updated_at', 'rg_number', 'rg_issuer', 'rg_state', 'rg_issued_at', 'birth_certificate', 'latitude', 'longitude', 'geo_source', 'geo_updated_at', 'printed_groups', 'print_purpose'],
-        StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'destination_note', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
-        WaitlistRequest::class => ['id', 'status', 'stage', 'intake_year', 'requested_at', 'cpf', 'guardian_phone', 'priority_criteria', 'status_reason', 'deleted_at', 'student_id', 'enrollment_id', 'school_id', 'school_class_id'],
-        'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count'],
+        StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'administrative_correction_reason', 'destination_note', 'source_enrollment_id', 'destination_enrollment_id', 'transfer_date', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
+        WaitlistRequest::class => ['id', 'status', 'stage', 'intake_year', 'requested_at', 'cpf', 'guardian_phone', 'priority_criteria', 'status_reason', 'deleted_at', 'student_id', 'enrollment_id', 'school_id', 'school_class_id', 'selection_hash', 'occupied', 'capacity'],
+        'student_pickup_restriction' => ['student_id', 'blocked_type', 'blocked_id', 'verified_type', 'verified_id', 'recorded_at', 'closed_at', 'verified_count'],
+        'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count', 'operation_id', 'selection_hash'],
         'student_import_receipt' => ['id', 'school_id', 'school_year_id', 'student_count', 'ignored_count', 'address_completed_count'],
-        PresenceRegistration::class => ['id', 'school_id', 'school_year_id', 'student_id', 'period'],
+        PresenceRegistration::class => ['id', 'school_id', 'school_year_id', 'student_id', 'period', 'source_hash'],
         'educacenso_return' => ['file_sha256', 'census_year', 'schools', 'linked', 'skipped', 'students', 'staff', 'classes', 'enrollments', 'conflicts', 'mismatches', 'not_found'],
         'transport_import_receipt' => ['id', 'school_id', 'school_year_id', 'row_count', 'changed_count'],
-        Municipality::class => ['status'],
+        Municipality::class => ['status', 'diary_offline_hours'],
     ];
 
     /**
@@ -197,8 +223,21 @@ class AuditTrail
 
                 continue;
             }
+            // Observações de retirada podem mencionar saúde ou restrições familiares.
+            if ($value !== null && $entity === StudentPickupAuthorization::class && $key === 'notes') {
+                $values[$key] = '[REDACTED]';
+
+                continue;
+            }
+            // A origem da informação de saúde é texto livre e pode conter
+            // dados familiares ou de saúde. Preservar apenas a presença do campo.
+            if ($value !== null && $entity === StudentHealthProfile::class && $key === 'informed_by') {
+                $values[$key] = '[REDACTED]';
+
+                continue;
+            }
             // Dados sensíveis: a auditoria registra que mudou, sem guardar o valor.
-            if ($value !== null && preg_match('/\A(?:password|senha|token|secret|segredo|laudo|medical|saude|saúde|diagnos(?:tico)?|cid|access_key|race_color|cpf|document|phone|institutional_email|phone_secondary|work_phone|transport_stop|transport_adapted_vehicle|guardian_phone|priority_criteria|status_reason|correction_reason|cancel_reason|revoke_reason|verification_code|blood_type|alert_text|care_instructions|rg_number|birth_certificate)\z/iu', (string) $key)) {
+            if ($value !== null && preg_match('/\A(?:password|senha|token|secret|segredo|laudo|medical|saude|saúde|diagnos(?:tico)?|cid|access_key|race_color|cpf|document|phone|institutional_email|phone_secondary|work_phone|transport_stop|transport_adapted_vehicle|guardian_phone|priority_criteria|status_reason|correction_reason|cancel_reason|revoke_reason|revoke_detail|resolution_reason|verification_code|blood_type|alert_text|care_instructions|rg_number|birth_certificate)\z/iu', (string) $key)) {
                 $values[$key] = '[REDACTED]';
             } elseif (is_array($value)) {
                 $values[$key] = '[REDACTED]';

@@ -7,24 +7,31 @@ use App\Audit\AuditTrail;
 use App\Auth\WaitlistAccess;
 use App\Documents\VerificationCode;
 use App\Import\Students\ImportedGuardianLinker;
+use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
-use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\WaitlistRequest;
 use App\Services\PostalCodeLookupService;
+use App\Students\DuplicateStudents;
 use App\Validation\Cpf;
+use App\Validation\SedRa;
 use App\Waitlist\StageCalculator;
+use App\Waitlist\WaitlistAdmission;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use JsonException;
 
 class WaitlistController extends Controller
 {
@@ -282,6 +289,19 @@ class WaitlistController extends Controller
     {
         [$municipality, $record, $canChange] = $this->authorizedRequest($request, $pedido, $access);
         $record->load(['preferences.school']);
+        $visible = $access->visibleSchoolIds($request->user(), $municipality);
+        $positions = [];
+        if (in_array($record->status, self::OPEN_STATUSES, true)) {
+            foreach ($record->preferences->whereIn('school_id', $visible) as $preference) {
+                $ranked = DB::connection('tenant')->table('waitlist_requests as p')
+                    ->join('waitlist_preferences as pref', 'pref.waitlist_request_id', '=', 'p.id')
+                    ->where('pref.school_id', $preference->school_id)->whereNull('p.deleted_at')
+                    ->where('p.intake_year', $record->intake_year)->where('p.stage', $record->stage)
+                    ->whereIn('p.status', self::OPEN_STATUSES)->select('p.id')
+                    ->selectRaw('ROW_NUMBER() OVER (ORDER BY p.priority_count DESC, p.requested_at, p.id) AS position');
+                $positions[$preference->school_id] = DB::connection('tenant')->query()->fromSub($ranked, 'fila')->where('id', $record->id)->value('position');
+            }
+        }
         $history = DB::connection('tenant')->table('waitlist_status_changes')
             ->where('waitlist_request_id', $record->id)->orderByDesc('changed_at')->get();
 
@@ -291,6 +311,7 @@ class WaitlistController extends Controller
             'municipality' => $municipality,
             'record' => $record,
             'history' => $history,
+            'positions' => $positions,
             'canChange' => $canChange,
             'statuses' => WaitlistRequest::STATUSES,
             'stages' => WaitlistRequest::STAGES,
@@ -316,6 +337,9 @@ class WaitlistController extends Controller
         DB::connection('tenant')->transaction(function () use ($record, $data, $request): void {
             $locked = WaitlistRequest::query()->lockForUpdate()->findOrFail($record->id);
             $before = $locked->status;
+            if ($locked->enrollment_id !== null || $data['status'] === 'atendido') {
+                throw ValidationException::withMessages(['status' => 'Atendimento exige matrícula vinculada; o pedido já atendido não pode ser reaberto.']);
+            }
             if ($before === $data['status']) {
                 throw ValidationException::withMessages(['status' => 'Escolha uma situação diferente da atual.']);
             }
@@ -367,131 +391,138 @@ class WaitlistController extends Controller
             ->with('status', 'Pedido arquivado sem exclusão dos registros.');
     }
 
-    /**
-     * Matrícula a partir da fila: a criança vira aluno da turma escolhida, o
-     * responsável é vinculado e o pedido fica "Atendido", tudo numa transação.
-     * Só para escolas de preferência que a pessoa pode gerir.
-     */
     public function enrollForm(Request $request, string $municipio, string $pedido, WaitlistAccess $access): Response|RedirectResponse
     {
         [$municipality, $record, $canChange] = $this->authorizedRequest($request, $pedido, $access);
         abort_unless($canChange, 403);
-        if (! in_array($record->status, self::OPEN_STATUSES, true)) {
+        if (! in_array($record->status, self::OPEN_STATUSES, true) || $record->enrollment_id !== null) {
             return redirect()->route('waitlist.show', ['municipio' => $municipality->slug, 'pedido' => $record->id])
                 ->withErrors(['matricula' => 'Só pedidos aguardando ou convocados podem ser matriculados.']);
         }
 
+        $admission = app(WaitlistAdmission::class);
         $options = $this->enrollmentOptions($request, $municipality, $record);
-        $duplicate = $this->existingStudent($record);
+        $duplicate = $admission->candidates($record)->withTrashed()->exists()
+            || DuplicateStudents::exists($record->child_name, $record->birth_date->toDateString());
+        $results = [];
+        $message = null;
+        if ($request->isMethod('POST')) {
+            // Mesmo contrato de identidade mínima do ingresso #379. A consulta
+            // é POST, sem valores de documentos na URL, resposta ou old input.
+            $validator = Validator::make($request->only(['name', 'birth_date', 'ra', 'cpf']), [
+                'name' => ['nullable', 'string', 'max:120'],
+                'birth_date' => ['nullable', 'date_format:Y-m-d'],
+                'ra' => ['nullable', 'string', 'max:32', new SedRa],
+                'cpf' => ['nullable', 'string', 'max:20', new Cpf],
+            ]);
+            if ($validator->fails()) {
+                $message = 'Confira os dados de identificação informados.';
+            } else {
+                $data = $validator->validated();
+                $name = trim($data['name'] ?? '');
+                $birth = $data['birth_date'] ?? null;
+                $ra = $data['ra'] ?? null;
+                $cpf = Cpf::normalize($data['cpf'] ?? null);
+                if ($ra === null && $cpf === null && (mb_strlen($name) < 3 || $birth === null)) {
+                    $message = 'Informe nome completo e nascimento, ou RA ou CPF completo.';
+                } else {
+                    $query = $admission->selectable($record)->select(['id', 'full_name', 'birth_date']);
+                    if ($ra !== null) {
+                        $query->whereRaw("replace(upper(ra), '-', '') = replace(upper(?), '-', '')", [strtoupper(preg_replace('/\s+/', '', $ra) ?? '')]);
+                    }
+                    if ($cpf !== null) {
+                        $query->where('cpf', $cpf);
+                    }
+                    if ($name !== '') {
+                        $query->whereRaw(DuplicateStudents::NAME_KEY." = regexp_replace(public.f_unaccent(lower(btrim(?))), '\\s+', ' ', 'g')", [$name]);
+                    }
+                    if ($birth !== null) {
+                        $query->whereDate('birth_date', $birth);
+                    }
+                    $people = $query->orderBy('full_name')->orderBy('id')->limit(26)->get();
+                    app(AuditTrail::class)->record('tenant', 'waitlist.identity_search.viewed', WaitlistRequest::class, $record->id);
+                    if ($people->count() > 25) {
+                        $message = 'Há muitos resultados. Refine a identificação pelo RA ou CPF.';
+                    } elseif ($people->isEmpty()) {
+                        $message = 'Nenhum cadastro compatível com o pedido e a identificação informada.';
+                    } else {
+                        $current = DB::connection('tenant')->table('student_enrollments as e')->join('schools as s', 's.id', '=', 'e.school_id')
+                            ->whereIn('e.student_id', $people->pluck('id'))->where('e.status', 'active')->whereNull('e.deleted_at')->whereNull('s.deleted_at')
+                            ->select(['e.student_id', 's.name'])->distinct()->orderBy('s.name')->get()->groupBy('student_id');
+                        $results = $people->map(fn (Student $person): array => [
+                            'name' => $person->full_name, 'birth' => $person->birth_date?->format('d/m/Y'),
+                            'schools' => $current->get($person->id, collect())->pluck('name')->all(),
+                            'confirmation' => $this->confirmation($request, $municipality, $record, $person->id),
+                        ])->all();
+                    }
+                }
+            }
+        }
 
         return response()->view('waitlist.enroll', [
-            'municipality' => $municipality,
-            'record' => $record,
-            'options' => $options,
-            'duplicate' => $duplicate,
-            'stages' => WaitlistRequest::STAGES,
-            'shifts' => self::SHIFTS,
-            // Início sugerido: hoje, ou o primeiro dia do ano letivo de ingresso se ele ainda não começou.
+            'municipality' => $municipality, 'record' => $record, 'options' => $options,
+            'duplicate' => $duplicate, 'results' => $results, 'searchMessage' => $message,
+            'confirmation' => $this->confirmation($request, $municipality, $record, null),
+            'stages' => WaitlistRequest::STAGES, 'shifts' => self::SHIFTS,
             'today' => ($options !== [] && $options[0]['year']->start_date->isFuture() ? $options[0]['year']->start_date : today())->format('Y-m-d'),
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function confirmation(Request $request, mixed $municipality, WaitlistRequest $record, ?string $student): string
+    {
+        return Crypt::encryptString(json_encode([
+            'request' => $record->id, 'municipality' => $municipality->id, 'user' => $request->user()->id,
+            'student' => $student, 'operation' => (string) Str::uuid(), 'expires' => now()->addMinutes(15)->timestamp,
+        ], JSON_THROW_ON_ERROR));
     }
 
     public function enroll(Request $request, string $municipio, string $pedido, WaitlistAccess $access): RedirectResponse
     {
         [$municipality, $record, $canChange] = $this->authorizedRequest($request, $pedido, $access);
         abort_unless($canChange, 403);
+        $back = redirect()->route('waitlist.enroll.form', ['municipio' => $municipio, 'pedido' => $pedido]);
 
-        $data = $request->validate([
-            'school_class_id' => ['required', 'uuid'],
-            'started_at' => ['required', 'date_format:Y-m-d'],
-            'relationship' => ['required', Rule::in(ImportedGuardianLinker::RELATIONSHIPS)],
-        ], [
-            'school_class_id.required' => 'Escolha a turma.',
-            'started_at.required' => 'Informe a data de início da matrícula.',
-        ]);
-
-        $choice = collect($this->enrollmentOptions($request, $municipality, $record))
-            ->flatMap(fn (array $option): array => array_map(fn (array $class): array => [...$class, 'school' => $option['school'], 'year' => $option['year']], $option['classes']))
-            ->firstWhere('id', $data['school_class_id']);
-        if ($choice === null) {
-            throw ValidationException::withMessages(['school_class_id' => 'Escolha uma turma de uma das escolas de preferência que você pode gerir.']);
+        try {
+            $data = Validator::make($request->only(['school_class_id', 'started_at', 'relationship', 'confirmation']), [
+                'school_class_id' => ['required', 'uuid'],
+                'started_at' => ['required', 'date_format:Y-m-d'],
+                'relationship' => ['required', Rule::in(ImportedGuardianLinker::RELATIONSHIPS)],
+                'confirmation' => ['nullable', 'string', 'max:4096'],
+            ])->validate();
+            $studentId = null;
+            $operation = null;
+            if (isset($data['confirmation'])) {
+                $selection = json_decode(Crypt::decryptString($data['confirmation']), true, 512, JSON_THROW_ON_ERROR);
+                if (! is_array($selection) || ($selection['request'] ?? null) !== $record->id
+                    || ($selection['municipality'] ?? null) !== $municipality->id || ($selection['user'] ?? null) !== $request->user()->id
+                    || ! Str::isUuid($selection['operation'] ?? '')
+                    || (($selection['expires'] ?? 0) < now()->timestamp && $record->enrollment_id !== $selection['operation'])
+                    || ! array_key_exists('student', $selection) || ($selection['student'] !== null && ! Str::isUuid($selection['student']))) {
+                    throw ValidationException::withMessages(['matricula' => 'Seleção inválida ou vencida. Consulte novamente o pedido.']);
+                }
+                $studentId = $selection['student'];
+                $operation = $selection['operation'];
+            }
+            $result = app(WaitlistAdmission::class)->attend($record->id, $data['school_class_id'], $data['started_at'], $data['relationship'],
+                $studentId, $operation, $request->user()->id,
+                fn (School $school): bool => Gate::allows('manageStudents', [$school, $municipality])
+                    && in_array($school->id, $access->writableSchoolIds($request->user(), $municipality), true));
+        } catch (DecryptException|JsonException) {
+            return $back->withErrors(['matricula' => 'Seleção inválida ou vencida. Consulte novamente o pedido.']);
+        } catch (ValidationException $exception) {
+            return $back->withErrors($exception->errors());
         }
-        $year = $choice['year'];
-        if ($data['started_at'] < $year->start_date->format('Y-m-d') || $data['started_at'] > $year->end_date->format('Y-m-d')) {
-            throw ValidationException::withMessages(['started_at' => 'A data de início precisa estar dentro do ano letivo '.$year->year.'.']);
-        }
 
-        $result = DB::connection('tenant')->transaction(function () use ($record, $data, $choice, $year, $request): array {
-            $locked = WaitlistRequest::query()->lockForUpdate()->findOrFail($record->id);
-            if (! in_array($locked->status, self::OPEN_STATUSES, true) || $locked->enrollment_id !== null) {
-                throw ValidationException::withMessages(['matricula' => 'Este pedido já foi encerrado ou matriculado. Nada foi gravado.']);
-            }
-            if ($this->existingStudent($locked) !== null) {
-                throw ValidationException::withMessages(['matricula' => 'Já existe na rede um aluno com o mesmo nome e data de nascimento, ou com o mesmo CPF. Matricule pela ficha desse aluno e depois registre aqui a situação "Atendido". Nada foi gravado.']);
-            }
-            $class = SchoolClass::query()->whereKey($choice['id'])->whereIn('status', ['active', 'planned'])->lockForUpdate()->first();
-            if ($class === null) {
-                throw ValidationException::withMessages(['school_class_id' => 'A turma deixou de estar disponível. Escolha outra.']);
-            }
-
-            $student = Student::query()->create([
-                'id' => (string) Str::uuid(),
-                'full_name' => $locked->child_name,
-                'birth_date' => $locked->birth_date->format('Y-m-d'),
-                'cpf' => $locked->cpf,
-                'address_street' => $locked->address_street,
-                'address_number' => $locked->address_number,
-                'address_complement' => $locked->address_complement,
-                'address_district' => $locked->address_district,
-                'address_city' => $locked->address_city,
-                'address_state' => $locked->address_state,
-                'postal_code' => $locked->postal_code,
-            ]);
-            $enrollment = StudentEnrollment::query()->create([
-                'id' => (string) Str::uuid(),
-                'student_id' => $student->id,
-                'school_id' => $class->school_id,
-                'school_year_id' => $year->id,
-                'school_class_id' => $class->id,
-                'status' => 'active',
-                'started_at' => $data['started_at'],
-            ]);
-            (new ImportedGuardianLinker)->link($student, [
-                'name' => $locked->guardian_name,
-                'relationship' => $data['relationship'],
-                'phone' => $locked->guardian_phone,
-                'cpf' => null,
-            ]);
-
-            $before = $locked->status;
-            $locked->forceFill(['status' => 'atendido', 'student_id' => $student->id, 'enrollment_id' => $enrollment->id])->save();
-            DB::connection('tenant')->table('waitlist_status_changes')->insert([
-                'id' => (string) Str::uuid(),
-                'waitlist_request_id' => $locked->id,
-                'previous_status' => $before,
-                'new_status' => 'atendido',
-                'reason' => 'Matriculado pela lista de espera na turma '.$class->name.' de '.$choice['school']->name.'.',
-                'changed_by' => $request->user()->id,
-                'changed_at' => now(),
-            ]);
-            app(AuditTrail::class)->record('tenant', 'waitlist.enrolled', WaitlistRequest::class, $locked->id,
-                ['status' => $before],
-                ['status' => 'atendido', 'student_id' => $student->id, 'enrollment_id' => $enrollment->id, 'school_id' => $class->school_id, 'school_class_id' => $class->id]);
-
-            return [$student, $class];
-        });
-
-        [$student, $class] = $result;
-
-        return redirect()->route('school.students.show', ['municipio' => $municipality->slug, 'escola' => $class->school_id, 'aluno' => $student->id])
-            ->with('status', 'Matrícula feita pela lista de espera (protocolo '.$record->protocol.'). Confira a ficha e complete os dados do Censo.');
+        return redirect()->route('school.students.show', ['municipio' => $municipality->slug, 'escola' => $result['school_id'], 'aluno' => $result['student_id']])
+            ->with('status', 'Matrícula feita pela lista de espera (protocolo '.$record->protocol.'). Confira a ficha e complete os dados do Censo. '.WaitlistAdmission::capacityMessage($result))
+            ->with('waitlist_receipt', ['enrollment_id' => $result['enrollment_id'], 'occupied' => $result['occupied'], 'capacity' => $result['capacity']]);
     }
 
     /**
      * Escolas de preferência que a pessoa pode gerir, com as turmas do ano de
      * ingresso. A turma da mesma etapa vem marcada como sugestão.
      *
-     * @return list<array{school: School, year: SchoolYear, classes: list<array{id: string, label: string, suggested: bool}>}>
+     * @return list<array{school: School, year: SchoolYear, classes: list<array{id: string, label: string, suggested: bool, capacity: string}>}>
      */
     private function enrollmentOptions(Request $request, mixed $municipality, WaitlistRequest $record): array
     {
@@ -502,13 +533,14 @@ class WaitlistController extends Controller
 
         $stageWords = array_filter(preg_split('/\s+/u', mb_strtolower(WaitlistRequest::STAGES[$record->stage] ?? '')) ?: []);
         $options = [];
+        $writable = app(WaitlistAccess::class)->writableSchoolIds($request->user(), $municipality);
         foreach ($record->preferences()->with('school')->orderBy('preference_order')->get() as $preference) {
             $school = $preference->school;
-            if ($school === null || $school->status !== 'active' || ! Gate::allows('manageStudents', [$school, $municipality])) {
+            if ($school === null || $school->status !== 'active' || ! in_array($school->id, $writable, true) || ! Gate::allows('manageStudents', [$school, $municipality])) {
                 continue;
             }
             $classes = SchoolClass::query()->where('school_id', $school->id)->where('school_year_id', $year->id)
-                ->whereIn('status', ['active', 'planned'])->orderBy('name')->get();
+                ->whereIn('status', ['active', 'planned'])->whereNotIn('id', ClassYearClosure::query()->whereNotNull('closed_at')->select('school_class_id'))->orderBy('name')->get();
             if ($classes->isEmpty()) {
                 continue;
             }
@@ -523,24 +555,13 @@ class WaitlistController extends Controller
                         'id' => $class->id,
                         'label' => $class->name.' - '.$class->stage.' - '.$class->shift,
                         'suggested' => $suggested,
+                        'capacity' => WaitlistAdmission::capacityMessage(app(WaitlistAdmission::class)->capacity($class)),
                     ];
                 })->sortByDesc('suggested')->values()->all(),
             ];
         }
 
         return $options;
-    }
-
-    private function existingStudent(WaitlistRequest $record): ?Student
-    {
-        return Student::query()
-            ->where(function ($query) use ($record): void {
-                $query->where(fn ($q) => $q->whereRaw('public.f_unaccent(lower(full_name)) = public.f_unaccent(lower(?))', [$record->child_name])
-                    ->whereDate('birth_date', $record->birth_date->format('Y-m-d')));
-                if ($record->cpf !== null) {
-                    $query->orWhere('cpf', $record->cpf);
-                }
-            })->first();
     }
 
     public function postalLookup(

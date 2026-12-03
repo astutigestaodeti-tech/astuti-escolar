@@ -10,7 +10,7 @@
 @section('content')
     <div class="folha-titulo"><div><span class="contexto">{{ $school->name }}</span><h1>Busca ativa escolar</h1><p>Identifique riscos pela chamada e acompanhe as providências com a família.</p></div></div>
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Período de acompanhamento</h2><p>Uso restrito à gestão da unidade e à gestão municipal.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Período de acompanhamento</h2><p>Uso restrito à equipe autorizada da unidade e à gestão municipal.</p></div></div>
         <div class="folha-corpo">
             <form method="GET" action="{{ route('school.active-search.index', $params) }}" class="busca-ativa-form">
                 <label>Ano letivo <select class="entrada" name="ano" required>@foreach($years as $option)<option value="{{ $option->year }}" @selected($option->id === $year?->id)>{{ $option->year }}</option>@endforeach</select></label>
@@ -18,25 +18,26 @@
                 <button type="submit" class="botao">Consultar</button>
             </form>
             @if ($withoutContact)
-                <p>Exibindo alertas sem contato registrado. <a href="{{ route('school.active-search.index', [...$params, 'ano' => $year?->year]) }}">Ver todos os alertas</a>.</p>
+                <p>Exibindo alertas sem contato registrado e todos os gatilhos legais. <a href="{{ route('school.active-search.index', [...$params, 'ano' => $year?->year]) }}">Ver todos os alertas</a>.</p>
             @endif
-            @if($settings)<p class="texto-ajuda">Alerta: {{ $settings['days'] }} faltas não justificadas consecutivas em dias letivos ou frequência mensal inferior a {{ $settings['percentage'] }}%. Dias sem chamada não são considerados faltas.</p>@endif
+            @if($settings)<p class="texto-ajuda">Alerta pedagógico: parâmetros por modalidade, com padrão anterior de {{ $settings['days'] }} faltas não justificadas consecutivas ou frequência mensal abaixo de {{ $settings['percentage'] }}%. Dias sem chamada não contam. O gatilho legal não depende de contato ou caso.</p>@endif
         </div>
     </section>
     @if($year)
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>Alertas automáticos</h2><p>Confira a frequência antes de iniciar contato ou encaminhamento.</p></div></div>
             <div class="rolagem busca-ativa-rolagem"><table class="tabela busca-ativa-tabela">
-                <thead><tr><th scope="col">Aluno</th><th scope="col">Turma</th><th scope="col">Faltas seguidas</th><th scope="col">Frequência mensal</th><th scope="col">Ficha</th></tr></thead>
+                <thead><tr><th scope="col">Aluno</th><th scope="col">Turma</th><th scope="col">Faltas seguidas</th><th scope="col">Frequência mensal</th><th scope="col">Camadas para revisão</th><th scope="col">Ficha</th></tr></thead>
                 <tbody>
                 @forelse($alerted as $entry)
-                    <tr><th scope="row">{{ $entry->student->full_name }}</th><td>{{ $entry->schoolClass->name }}</td><td>{{ $summaries[$entry->id]['streak'] }}</td><td>{{ $summaries[$entry->id]['monthly'] === null ? 'Sem chamada' : number_format($summaries[$entry->id]['monthly'], 2, ',', '.').'%' }}</td><td><a href="{{ route('school.active-search.detail', [...$params, 'matricula' => $entry->id]) }}">Consultar ficha</a></td></tr>
+                    <tr><th scope="row">{{ $entry->student->full_name }}</th><td>{{ $entry->schoolClass->name }}</td><td>{{ $summaries[$entry->id]['streak'] }}</td><td>{{ $summaries[$entry->id]['monthly'] === null ? 'Sem chamada' : number_format($summaries[$entry->id]['monthly'], 2, ',', '.').'%' }}</td><td>@include('active-search.alert-layers', ['summary' => $summaries[$entry->id]])</td><td>@if($canManageCases)<a href="{{ route('school.active-search.detail', [...$params, 'matricula' => $entry->id]) }}">Consultar ficha</a>@else Consulta restrita @endif</td></tr>
                 @empty
-                    <tr><td colspan="5">Nenhum alerta automático para o recorte.</td></tr>
+                    <tr><td colspan="6">Nenhum alerta automático para o recorte.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>
         </section>
+        @if($canManageCases)
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>Casos registrados</h2><p>O histórico permanece mesmo quando o alerta deixa de aparecer.</p></div></div>
             <div class="rolagem busca-ativa-rolagem"><table class="tabela busca-ativa-tabela">
@@ -53,6 +54,7 @@
                 </tbody>
             </table></div>
         </section>
+        @endif
     @else
         <section class="folha"><div class="folha-corpo"><p>Nenhum ano letivo disponível.</p></div></section>
     @endif

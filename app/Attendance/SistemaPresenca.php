@@ -2,12 +2,13 @@
 
 namespace App\Attendance;
 
+use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\PresenceRegistration;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -34,9 +35,12 @@ final class SistemaPresenca
 
     public const EM_DIA = 'em_dia';
 
+    public const PENDENTE = 'pendente';
+
     public const SITUACOES = [
         self::ABAIXO => 'Abaixo do mínimo',
         self::SEM_CHAMADA => 'Mês sem frequência registrada',
+        self::PENDENTE => 'Vínculo ou fronteira a conferir',
         self::EM_DIA => 'Frequência mínima atingida',
     ];
 
@@ -76,65 +80,122 @@ final class SistemaPresenca
      * @param  list<string>  $escolas
      * @return Collection<string, list<array>> escola => linhas
      */
-    public function para(array $escolas, SchoolYear $ano, int $periodo): Collection
+    public function para(array $escolas, SchoolYear $ano, int $periodo, ?string $studentId = null): Collection
     {
         [$mesInicial, $mesFinal] = self::PERIODOS[$periodo];
         $inicio = CarbonImmutable::create($ano->year, $mesInicial, 1);
         $fim = CarbonImmutable::create($ano->year, $mesFinal, 1)->endOfMonth();
         $meses = [$mesInicial, $mesFinal];
+        if ($ano->start_date === null || $ano->end_date === null) {
+            return collect();
+        }
 
         $matriculas = StudentEnrollment::query()
             ->join('students as aluno', 'aluno.id', '=', 'student_enrollments.student_id')
             ->join('school_classes as turma', 'turma.id', '=', 'student_enrollments.school_class_id')
             ->whereIn('student_enrollments.school_id', $escolas)
             ->where('student_enrollments.school_year_id', $ano->id)
-            ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed'])
+            ->when($studentId !== null, fn ($q) => $q->where('student_enrollments.student_id', $studentId))
+            ->whereColumn('turma.school_id', 'student_enrollments.school_id')->whereColumn('turma.school_year_id', 'student_enrollments.school_year_id')
+            ->whereNull('turma.deleted_at')
+            ->whereIn('student_enrollments.status', ['active', 'transferred', 'left_network', 'abandoned', 'completed', 'corrected_death'])
             ->whereNull('aluno.deleted_at')
             ->where(fn ($q) => $q->whereNull('student_enrollments.started_at')->orWhereDate('student_enrollments.started_at', '<=', $fim->toDateString()))
             ->where(fn ($q) => $q->whereNull('student_enrollments.ended_at')->orWhereDate('student_enrollments.ended_at', '>=', $inicio->toDateString()))
             ->get([
                 'student_enrollments.id', 'student_enrollments.student_id', 'student_enrollments.school_id',
-                'student_enrollments.school_class_id', 'student_enrollments.status',
+                'student_enrollments.school_class_id', 'student_enrollments.status', 'student_enrollments.started_at', 'student_enrollments.ended_at',
                 'aluno.full_name', 'aluno.birth_date', 'turma.name as class_name',
             ]);
 
-        $turmas = $matriculas->pluck('school_class_id')->unique()->values();
-        // Marcas por aluno, mês e situação, só nas turmas das matrículas.
-        $marcas = $turmas->isEmpty() ? collect() : DB::connection('tenant')->table('attendance_marks as m')
-            ->join('attendance_sessions as s', 's.id', '=', 'm.attendance_session_id')
-            ->whereIn('s.school_class_id', $turmas)
-            ->whereIn('m.student_id', $matriculas->pluck('student_id')->unique())
-            ->whereBetween('s.attendance_date', [$inicio->toDateString(), $fim->toDateString()])
-            ->selectRaw('m.student_id, extract(month from s.attendance_date)::int as mes, m.status, count(*) as total')
-            ->groupBy('m.student_id', 'mes', 'm.status')->get()
-            ->groupBy('student_id');
+        $students = $matriculas->pluck('student_id')->unique();
+        $paths = app(DailyAttendancePath::class);
+        $source = $paths->evidence($ano, $students, Carbon::parse($inicio), Carbon::parse($fim));
         $lancados = PresenceRegistration::query()->where('school_year_id', $ano->id)->where('period', $periodo)
-            ->whereIn('student_id', $matriculas->pluck('student_id')->unique())->get()->keyBy(fn ($r) => $r->school_id.'|'.$r->student_id);
+            ->whereIn('school_id', $escolas)->whereIn('student_id', $students)->get()->keyBy(fn ($r) => $r->school_id.'|'.$r->student_id);
+        // O hash da fonte fica na auditoria imutável; não precisa de coluna
+        // nova nem de guardar nomes, benefício ou motivo oficial.
+        $hashes = AuditLog::query()->where('auditable_type', PresenceRegistration::class)
+            ->whereIn('auditable_id', $lancados->pluck('id'))
+            ->whereIn('action', ['presence_registration.marked', 'presence_registration.remarked'])
+            ->orderByDesc('occurred_at')->orderByDesc('id')->get(['auditable_id', 'after'])
+            ->unique('auditable_id')->keyBy('auditable_id');
 
         $linhas = [];
         foreach ($matriculas->groupBy(fn ($m) => $m->school_id.'|'.$m->student_id) as $vinculos) {
             $m = $vinculos->sortByDesc(fn ($v) => $v->status === 'active')->first();
-            $idade = $m->birth_date === null ? null : (int) CarbonImmutable::parse($m->birth_date)->diffInYears($inicio);
+            $idade = $m->birth_date === null ? null : (int) CarbonImmutable::parse($m->birth_date)->diffInYears($inicio, false);
             $minimo = self::minimo($idade);
             if ($minimo === null) {
                 continue;
             }
             $porMes = [];
             $situacao = self::EM_DIA;
-            foreach ($meses as $mes) {
-                $contas = ['present' => 0, 'absent' => 0, 'justified' => 0];
-                foreach ($marcas->get($m->student_id, collect())->where('mes', $mes) as $linha) {
-                    $contas[$linha->status] = (int) $linha->total;
+            $entries = $source['entries']->get($m->student_id, collect());
+            $local = $entries->where('school_id', $m->school_id);
+            $fingerprint = [];
+            $ambiguous = [];
+            $countsByMonth = [];
+            $dates = [];
+            foreach ($source['marks']->get($m->student_id, collect()) as $mark) {
+                $matching = $entries->filter(fn (StudentEnrollment $entry): bool => $paths->belongs($entry, $mark));
+                if ($matching->isEmpty()) {
+                    continue;
                 }
+                // A mesma evidência diária não pode contribuir duas vezes
+                // no mesmo aluno, nem na escola isolada nem na rede.
+                $dates[$mark->day][] = [$mark, $matching];
+            }
+            foreach ($dates as $day => $items) {
+                $month = (int) substr($day, 5, 2);
+                foreach ($items as [$mark, $matching]) {
+                    if ($mark->school_id !== $m->school_id) {
+                        continue;
+                    }
+                    if (count($items) !== 1 || $matching->count() !== 1) {
+                        $ambiguous[$month] = true;
+                        $fingerprint[] = [$mark->id, $day, 'ambiguous', $mark->version, $mark->updated_at];
+
+                        continue;
+                    }
+                    $entry = $matching->first();
+                    if (! $paths->validWindow($entry) || $source['changed']->contains($entry->id)) {
+                        $ambiguous[$month] = true;
+
+                        continue;
+                    }
+                    $countsByMonth[$month][$mark->status] = ($countsByMonth[$month][$mark->status] ?? 0) + 1;
+                    $fingerprint[] = [$entry->id, $mark->id, $day, $mark->status, $mark->version, $mark->updated_at];
+                }
+            }
+            foreach ($local->sortBy('id') as $entry) {
+                $fingerprint[] = [$entry->id, $entry->school_class_id, $entry->status, $entry->started_at?->toDateString(), $entry->ended_at?->toDateString()];
+                if (! $paths->validWindow($entry) || $source['changed']->contains($entry->id)) {
+                    foreach ($meses as $mes) {
+                        $monthStart = CarbonImmutable::create($ano->year, $mes, 1);
+                        if (($entry->started_at === null || $entry->started_at->toDateString() <= $monthStart->endOfMonth()->toDateString())
+                            && ($entry->ended_at === null || $entry->ended_at->toDateString() >= $monthStart->toDateString())) {
+                            $ambiguous[$mes] = true;
+                        }
+                    }
+                }
+            }
+            foreach ($meses as $mes) {
+                $contas = array_replace(['present' => 0, 'absent' => 0, 'justified' => 0], $countsByMonth[$mes] ?? []);
                 $total = array_sum($contas);
-                $percentual = $total > 0 ? (int) floor($contas['present'] * 100 / $total) : null;
-                $porMes[$mes] = ['percentual' => $percentual, 'faltas' => $contas['absent'] + $contas['justified'], 'justificadas' => $contas['justified'], 'aulas' => $total];
-                if ($percentual !== null && $percentual < $minimo) {
+                $pending = isset($ambiguous[$mes]);
+                $percentual = $total > 0 && ! $pending ? (int) floor($contas['present'] * 100 / $total) : null;
+                $porMes[$mes] = ['percentual' => $percentual, 'faltas' => $contas['absent'] + $contas['justified'], 'justificadas' => $contas['justified'],
+                    'aulas' => $total, 'presencas' => $contas['present'], 'pendente' => $pending];
+                if ($pending) {
+                    $situacao = self::PENDENTE;
+                } elseif ($situacao !== self::PENDENTE && $percentual !== null && 100 * $contas['present'] < $minimo * $total) {
                     $situacao = self::ABAIXO;
-                } elseif ($percentual === null && $situacao !== self::ABAIXO) {
+                } elseif ($percentual === null && $situacao === self::EM_DIA) {
                     $situacao = self::SEM_CHAMADA;
                 }
             }
+            $hash = hash('sha256', json_encode([$fingerprint, $porMes, $minimo], JSON_THROW_ON_ERROR));
             $somaPresencas = 0;
             $somaAulas = 0;
             foreach ($porMes as $mes => $dados) {
@@ -150,10 +211,12 @@ final class SistemaPresenca
                 'idade' => $idade,
                 'minimo' => $minimo,
                 'meses' => $porMes,
-                'bimestre' => $somaAulas > 0 ? (int) floor($somaPresencas * 100 / $somaAulas) : null,
+                'bimestre' => $somaAulas > 0 && $situacao !== self::PENDENTE ? (int) floor($somaPresencas * 100 / $somaAulas) : null,
                 'situacao' => $situacao,
                 'encerrada' => $m->status !== 'active',
                 'lancado' => $registro?->registered_at,
+                'revisar' => $registro !== null && ($hashes->get($registro->id)?->after['source_hash'] ?? null) !== $hash,
+                'source_hash' => $hash,
             ];
         }
 

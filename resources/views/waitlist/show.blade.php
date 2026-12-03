@@ -52,7 +52,7 @@
         <div class="folha-corpo">
             <ol class="lista-espera-itens">
                 @foreach ($record->preferences as $preference)
-                    <li>{{ $preference->school?->name ?? 'Escola indisponível' }}</li>
+                    <li>{{ $preference->school?->name ?? 'Escola indisponível' }}@if (isset($positions[$preference->school_id])) - Posição {{ $positions[$preference->school_id] }} na fila @endif</li>
                 @endforeach
             </ol>
         </div>
@@ -99,14 +99,14 @@
         </section>
     @elseif ($canChange && in_array($record->status, ['aguardando', 'convocado'], true))
         <section class="folha lista-espera-secao" aria-labelledby="titulo-matricular">
-            <div class="folha-cabecalho"><div><h2 id="titulo-matricular">Matricular a criança</h2><p>Abriu a vaga? A criança vira aluna da turma escolhida, o responsável fica vinculado e o pedido é encerrado como atendido, sem digitar os dados de novo.</p></div></div>
+            <div class="folha-cabecalho"><div><h2 id="titulo-matricular">Matricular a criança</h2><p>Escolha a turma e confira a identidade. O pedido será encerrado apenas com a matrícula vinculada. Se a criança já estiver cadastrada, sua ficha será preservada.</p></div></div>
             <div class="folha-corpo">
                 <a class="botao" href="{{ route('waitlist.enroll.form', ['municipio' => $municipality->slug, 'pedido' => $record->id]) }}">Matricular pela lista de espera</a>
             </div>
         </section>
     @endif
 
-    @if ($canChange)
+    @if ($canChange && $record->enrollment_id === null)
         <section class="folha lista-espera-secao" aria-labelledby="titulo-mudar-situacao">
             <div class="folha-cabecalho"><div><h2 id="titulo-mudar-situacao">Alterar situação</h2><p>Exige segundo fator confirmado recentemente e motivo obrigatório.</p></div></div>
             <div class="folha-corpo">
@@ -116,7 +116,7 @@
                         <select id="new_status" name="status" required>
                             <option value="">Selecione</option>
                             @foreach ($statuses as $key => $label)
-                                @if ($key !== $record->status)
+                                @if ($key !== $record->status && $key !== 'atendido')
                                     <option value="{{ $key }}" @selected(old('status') === $key)>{{ $label }}</option>
                                 @endif
                             @endforeach
@@ -132,6 +132,9 @@
                 </form>
             </div>
         </section>
+    @endif
+
+    @if ($canChange)
         <section class="folha lista-espera-secao" aria-labelledby="titulo-arquivar-pedido">
             <div class="folha-cabecalho"><div><h2 id="titulo-arquivar-pedido">Arquivar pedido</h2><p>Exclusão lógica. O registro e a auditoria serão preservados.</p></div></div>
             <div class="folha-corpo">
