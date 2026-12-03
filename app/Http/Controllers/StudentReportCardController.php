@@ -43,8 +43,10 @@ class StudentReportCardController extends Controller
             ->where('status', 'active')
             ->with(['schoolYear', 'schoolClass'])
             ->get();
+        $eligibleEnrollments = $access->reportEnrollments($enrollments, $school);
+        abort_if($eligibleEnrollments->isEmpty(), 404);
         $lessonAccess = app(LessonAccess::class);
-        $reportEnrollments = $access->reportEnrollments($enrollments, $school)
+        $reportEnrollments = $eligibleEnrollments
             ->filter(fn (StudentEnrollment $item): bool => $lessonAccess->canViewReport($request->user(), $municipality, $school, $item))
             ->values();
         abort_if($reportEnrollments->isEmpty(), 403);
