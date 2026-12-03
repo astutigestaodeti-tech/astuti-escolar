@@ -80,12 +80,15 @@ class MonthlyAttendanceReport
             ]);
 
         $studentIds = $enrollments->pluck('student_id')->unique()->values();
+        $superseded = app(DailyAttendancePath::class)->supersededMarkIds($class->school_year_id, $studentIds, Carbon::parse($from), Carbon::parse($until));
         $marks = $sessions->isEmpty() || $studentIds->isEmpty()
             ? collect()
             : AttendanceMark::query()
                 ->whereIn('attendance_session_id', $sessions->pluck('id'))
                 ->whereIn('student_id', $studentIds)
-                ->get(['attendance_session_id', 'student_id', 'status'])
+                ->select(['attendance_session_id', 'student_id', 'status'])
+                ->selectRaw('CASE WHEN attendance_marks.id IN ('.$superseded->toSql().') THEN 1 ELSE 0 END AS boundary_superseded', $superseded->getBindings())
+                ->get()
                 ->groupBy('student_id')
                 ->map(fn (Collection $items) => $items->keyBy('attendance_session_id'));
 
@@ -105,8 +108,10 @@ class MonthlyAttendanceReport
                         ($link->started_at === null || $link->started_at->toDateString() <= $date)
                         && ($link->ended_at === null || $link->ended_at->toDateString() >= $date)
                     ));
+                    $mark = $studentMarks->get($session->id);
+                    $active = $active && ! (bool) $mark?->boundary_superseded;
                     $outside[$session->id] = ! $active;
-                    $status = $active ? $studentMarks->get($session->id)?->status : null;
+                    $status = $active ? $mark?->status : null;
                     if ($status !== null && isset(self::SYMBOLS[$status])) {
                         $totals[$status]++;
                         $dailyTotals[$session->id]++;

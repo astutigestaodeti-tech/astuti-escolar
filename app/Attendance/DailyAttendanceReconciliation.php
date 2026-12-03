@@ -68,7 +68,7 @@ final class DailyAttendanceReconciliation
         $reviews = AttendanceOperation::query()->whereIn('school_class_id', $ids)->where('status', 'review')
             ->whereBetween('attendance_date', [$from->toDateString(), min($until->toDateString(), $cutoff->toDateString())])
             ->get(['school_class_id', 'attendance_date'])->groupBy('school_class_id');
-        $conflicts = app(DailyAttendancePath::class)->conflictedTransferMarks($year, $enrollments->flatten(1)->pluck('id'), $from, $until->copy()->min($cutoff));
+        $superseded = app(DailyAttendancePath::class)->supersededTransferMarks($year, $enrollments->flatten(1)->pluck('id'), $from, $until->copy()->min($cutoff));
         $period = new AcademicPeriod(['starts_on' => $from, 'ends_on' => $until]);
         $reports = [];
         foreach ($classes as $class) {
@@ -84,13 +84,13 @@ final class DailyAttendanceReconciliation
             }
             $reports[$class->id] = $this->reconcile($class, $from, $until, $cutoff, $planned,
                 $entries,
-                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal, $stageGroup === null ? null : $selectedEntries->pluck('id')->flip(), $daily, $conflicts);
+                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal, $stageGroup === null ? null : $selectedEntries->pluck('id')->flip(), $daily, $superseded);
         }
 
         return $reports;
     }
 
-    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal, ?Collection $selectedLinks, bool $daily, array $conflicts): array
+    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal, ?Collection $selectedLinks, bool $daily, array $superseded): array
     {
         $planned = array_fill_keys($planned, true);
         $sessions = $sessions->keyBy(fn (AttendanceSession $session): string => $session->attendance_date->toDateString());
@@ -151,12 +151,18 @@ final class DailyAttendanceReconciliation
                     continue;
                 }
                 $entry = $studentLinks->first();
-                $conflict = isset($conflicts[$entry->id.'|'.$key]);
-                if ($conflict) {
-                    $ambiguous++;
-                    $links[$entry->id]['window_uncertain'] = true;
+                if (isset($superseded[$entry->id.'|'.$key])) {
+                    // A chamada válida do destino resolve a fronteira; não
+                    // esperar uma segunda marca nem sinalizar falta na origem.
+                    $roster->forget($studentId);
+                    $dayMarks->forget($studentId);
+                    if ($nominal) {
+                        $links[$entry->id]['days'][$key] = ['expected' => false, 'registered' => false, 'mark' => null, 'review' => false, 'state' => 'interrupted'];
+                    }
+
+                    continue;
                 }
-                $status = $future || $conflict ? null : $dayMarks->get($studentId)?->status;
+                $status = $future ? null : $dayMarks->get($studentId)?->status;
                 $recorded = $status !== null && isset($counts[$status]);
                 $expected = $letivo && ! $future;
                 if ($expected) {
@@ -174,7 +180,6 @@ final class DailyAttendanceReconciliation
                         'state' => match (true) {
                             ! $letivo => 'interrupted',
                             $future => 'future',
-                            $conflict => 'uncertain',
                             $review => 'review',
                             $recorded => 'complete',
                             $key === $today => 'expected',

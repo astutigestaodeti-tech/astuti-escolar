@@ -9,6 +9,7 @@ use App\Academics\TranscriptAcademicSources;
 use App\Academics\YearEndResults;
 use App\Attendance\ActiveSearchAlerts;
 use App\Attendance\AttendanceReview;
+use App\Attendance\AttendanceSummary;
 use App\Attendance\DailyAttendancePath;
 use App\Attendance\DailyAttendanceReconciliation;
 use App\Attendance\MonthlyAttendanceReport;
@@ -218,9 +219,10 @@ class EnrollmentMovementConsumersTest extends TwoMunicipalityTestCase
 
             $report = app(ReportCard::class)->build($third->school, $year, $third);
             $this->assertCount(2, $report['internalTransfers']);
-            $this->assertSame(4, $report['sessions'] + $report['internalTransfers']->sum('data.sessions'));
-            $this->assertSame(3, $report['present'] + $report['internalTransfers']->sum('data.present'));
-            foreach ([[$first, $a, $g1, 100.0], [$second, $b, $g2, 50.0], [$third, $c, $g3, 100.0]] as [$entry, $class, $grade, $frequency]) {
+            $this->assertSame(5, $report['sessions'] + $report['internalTransfers']->sum('data.sessions'));
+            $this->assertSame(4, $report['present'] + $report['internalTransfers']->sum('data.present'));
+            $this->assertEquals(80.0, 100 * ($report['present'] + $report['internalTransfers']->sum('data.present')) / ($report['sessions'] + $report['internalTransfers']->sum('data.sessions')));
+            foreach ([[$first, $a, $g1, 100.0], [$second, $b, $g2, 66.7], [$third, $c, $g3, 100.0]] as [$entry, $class, $grade, $frequency]) {
                 $row = app(YearEndResults::class)->forClass($class)['records']->sole();
                 $this->assertSame($entry->id, $row['enrollment']->id);
                 $this->assertSame($frequency, $row['frequency']);
@@ -228,34 +230,55 @@ class EnrollmentMovementConsumersTest extends TwoMunicipalityTestCase
             }
             $reports = $this->consolidate(collect([$a, $b, $c]), $year, '2027-02-01', '2027-02-28');
             $total = DailyAttendanceReconciliation::aggregate($reports);
-            $this->assertSame([3, 1, 0, 4], [$total['present'], $total['absent'], $total['justified'], $total['marks']]);
-            $this->assertSame('uncertain', $reports[$a->id]['links'][$first->id]['days']['2027-02-08']['state']);
-            $this->assertNull($reports[$b->id]['links'][$second->id]['days']['2027-02-08']['mark']);
+            $this->assertSame([4, 1, 0, 5], [$total['present'], $total['absent'], $total['justified'], $total['marks']]);
+            $this->assertEquals(80, $total['frequency']);
+            $boundary = $reports[$a->id]['links'][$first->id]['days']['2027-02-08'];
+            $this->assertFalse($boundary['expected']);
+            $this->assertFalse($boundary['registered']);
+            $this->assertFalse($boundary['review']);
+            $this->assertNull($boundary['mark']);
+            $this->assertNotSame('uncertain', $boundary['state']);
+            $this->assertFalse($reports[$a->id]['links'][$first->id]['window_uncertain']);
+            $this->assertSame(0, $reports[$a->id]['totals']['uncertain_links']);
+            $this->assertSame('present', $reports[$b->id]['links'][$second->id]['days']['2027-02-08']['mark']);
+            $this->assertSame('present', $reports[$b->id]['links'][$second->id]['days']['2027-02-15']['mark']);
+            $this->assertSame(0, collect($reports[$a->id]['days'])->firstWhere('date', '2027-02-08')['roster']);
+            $this->assertFalse(collect($reports[$a->id]['days'])->firstWhere('date', '2027-02-08')['incomplete']);
+            $this->assertSame(1, app(MonthlyAttendanceReport::class)->forClass($a, Carbon::parse('2027-02-01'))['students']->sole()['totals']['present']);
+            $this->assertSame(0, app(MonthlyAttendanceReport::class)->forClass($a, Carbon::parse('2027-02-01'))['students']->sole()['totals']['absent']);
+            $summary = app(AttendanceSummary::class);
+            $this->assertSame(1, $summary->forStudents($a, collect([$student->id]), Carbon::parse('2027-02-28'))[$student->id]['sessions']);
+            $this->assertSame(100, $summary->alertsForSchool($third->school, $year, collect([$student->id]), today())[$student->id]['year_percentage']);
             // Mesmo recorte de uma escola isolada, sem precisar selecionar a outra.
             $local = $this->consolidate(collect([$a]), $year, '2027-02-01', '2027-02-28');
             $this->assertSame(1, $local[$a->id]['totals']['marks']);
             $path = app(DailyAttendancePath::class)->forConference(auth()->user(), $this->municipioA, $third->school, $c, $year, collect([$third->id]));
-            $this->assertSame('pending', $path[$third->id]['state']);
-            $this->assertNull($path[$third->id]['marks']);
+            $this->assertEquals(['state' => 'complete', 'present' => 4, 'marks' => 5, 'origin_present' => 3, 'origin_marks' => 4, 'percentage' => 80], $path[$third->id]);
             $this->assertStringNotContainsString($first->id, json_encode($path, JSON_THROW_ON_ERROR));
 
             $alerts = app(ActiveSearchAlerts::class);
             $annual = $alerts->summaries($third->school, $year, $alerts->enrollments($third->school, $year, $c->id), today())[$third->id]['annual'];
-            $this->assertSame(4, $annual['marks']);
-            $this->assertTrue($annual['pending']);
+            $this->assertSame(5, $annual['marks']);
+            $this->assertSame(4, $annual['present']);
+            $this->assertEquals(80, $annual['frequency']);
+            $this->assertFalse($annual['pending']);
             $this->assertFalse($annual['legal_trigger']);
             $presence = app(SistemaPresenca::class)->para([self::ESCOLA_A1, self::ESCOLA_A2], $year, 1, $student->id);
             $lines = $presence->flatten(1);
             $this->assertCount(2, $lines);
-            $this->assertSame(4, $lines->sum('meses.2.aulas'));
-            foreach ($lines as $line) {
-                $this->assertSame(SistemaPresenca::PENDENTE, $line['situacao']);
-                $this->assertNull($line['meses'][2]['percentual']);
+            $this->assertSame(5, $lines->sum('meses.2.aulas'));
+            $this->assertSame(4, $lines->sum('meses.2.presencas'));
+            $this->assertSame(100, $presence->get(self::ESCOLA_A1)[0]['meses'][2]['percentual']);
+            $this->assertSame(66, $presence->get(self::ESCOLA_A2)[0]['meses'][2]['percentual']);
+            foreach ([self::ESCOLA_A1, self::ESCOLA_A2] as $school) {
+                $this->assertFalse($presence->get($school)[0]['meses'][2]['pendente']);
+                $this->assertNotSame(SistemaPresenca::PENDENTE, $presence->get($school)[0]['situacao']);
+                $this->assertSame($presence->get($school), app(SistemaPresenca::class)->para([$school], $year, 1, $student->id)->get($school));
             }
             $history = app(SchoolTranscriptBuilder::class)->forStudent($student, $this->municipioA);
             $this->assertSame($entries->pluck('id')->all(), array_column($history['previewYears'][0]['segments'], 'enrollment_id'));
-            // O histórico mantém sua regra própria: na fronteira comprovada,
-            // prevalece a marca do destino, sem contar um dia duas vezes.
+            // Todos os consumidores seguem a regra vigente do histórico:
+            // prevalece a marca do destino no elo comprovado.
             $frequency = app(TranscriptAcademicSources::class)->frequency($entries);
             $this->assertSame(5, $frequency['recorded_days']);
             $this->assertSame(4, $frequency['present_days']);
@@ -469,6 +492,21 @@ class EnrollmentMovementConsumersTest extends TwoMunicipalityTestCase
                     $this->assertCount($size, $records);
                     $this->assertTrue($records->every(fn (array $row): bool => $row['frequency'] === 100.0));
                     $counts[$size]['year_end'] = count($db->getQueryLog());
+                    $db->flushQueryLog();
+                    $monthly = app(MonthlyAttendanceReport::class)->forClass($class, Carbon::parse('2027-02-01'));
+                    $this->assertCount($size, $monthly['students']);
+                    $this->assertSame($size, $monthly['students']->sum('totals.present'));
+                    $counts[$size]['monthly'] = count($db->getQueryLog());
+                    $db->flushQueryLog();
+                    $presence = app(SistemaPresenca::class)->para([$class->school_id], $year, 1)->get($class->school_id);
+                    $this->assertCount($size, $presence);
+                    $this->assertSame($size, collect($presence)->sum('meses.2.aulas'));
+                    $counts[$size]['presence'] = count($db->getQueryLog());
+                    $db->flushQueryLog();
+                    $summary = app(AttendanceSummary::class)->forStudents($class, $links->pluck('student_id'), Carbon::parse('2027-02-28'));
+                    $this->assertCount($size, $summary);
+                    $this->assertSame($size, collect($summary)->sum('sessions'));
+                    $counts[$size]['summary'] = count($db->getQueryLog());
                 } finally {
                     $db->disableQueryLog();
                     $db->flushQueryLog();

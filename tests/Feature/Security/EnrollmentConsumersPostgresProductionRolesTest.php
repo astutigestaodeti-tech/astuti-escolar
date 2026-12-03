@@ -88,10 +88,11 @@ class EnrollmentConsumersPostgresProductionRolesTest extends TestCase
                     $db->table('attendance_marks')->insert(['id' => (string) Str::uuid(), 'attendance_session_id' => $session, 'student_id' => $student, 'status' => $status]);
                 }
                 $totals = app(DailyAttendancePath::class)->localTotals($year, $entries, today());
-                $this->assertSame(4, $totals->sum('total'));
-                $this->assertSame(3, $totals->sum('present'));
+                $this->assertSame(5, $totals->sum('total'));
+                $this->assertSame(4, $totals->sum('present'));
                 $reports = app(DailyAttendanceReconciliation::class)->forClasses($classes, $year, Carbon::parse('2097-02-01'), Carbon::parse('2097-02-28'), today());
-                $this->assertSame(4, DailyAttendanceReconciliation::aggregate($reports)['marks']);
+                $this->assertSame(5, DailyAttendanceReconciliation::aggregate($reports)['marks']);
+                $this->assertSame(4, DailyAttendanceReconciliation::aggregate($reports)['present']);
                 $this->assertSame(6, $db->table('attendance_marks')->where('student_id', $student)->count());
             });
         } finally {

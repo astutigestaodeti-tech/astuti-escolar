@@ -142,8 +142,8 @@ final class SistemaPresenca
                 if ($matching->isEmpty()) {
                     continue;
                 }
-                // A mesma evidência diária não pode contribuir duas vezes
-                // no mesmo aluno, nem na escola isolada nem na rede.
+                // A origem substituída pelo destino já foi excluída de evidence.
+                // Duplicidades sem elo comprovado continuam em conferência.
                 $dates[$mark->day][] = [$mark, $matching];
             }
             foreach ($dates as $day => $items) {
