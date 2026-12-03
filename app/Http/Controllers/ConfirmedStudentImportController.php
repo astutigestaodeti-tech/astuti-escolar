@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearWriteGuard;
 use App\Address\BrazilianStates;
 use App\Audit\AuditTrail;
 use App\Import\Ocr\DocumentTableReader;
@@ -344,7 +345,11 @@ class ConfirmedStudentImportController extends Controller
         try {
             DB::connection('tenant')->transaction(function () use ($payload, $acceptedRows, $ignoredCount, $completeAddresses, &$completedAddresses, &$linkedGuardians, $school, $request): void {
                 app(EnrollmentAdmission::class)->lockIdentityCreation();
-                $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->lockForUpdate()->find($payload['year_id'] ?? null);
+                $yearId = (string) ($payload['year_id'] ?? '');
+                $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->find($yearId);
+                if ($year !== null) {
+                    $year = app(SchoolYearWriteGuard::class)->lock($year->id, allowPlanned: true, field: 'lote');
+                }
                 if ($year === null || School::query()->where('status', 'active')->whereKey($school->id)->lockForUpdate()->first() === null) {
                     throw ValidationException::withMessages(['lote' => 'Escola ou ano letivo deixou de estar disponível. Refaça a conferência.']);
                 }

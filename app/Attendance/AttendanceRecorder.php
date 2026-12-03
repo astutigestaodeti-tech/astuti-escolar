@@ -5,6 +5,7 @@ namespace App\Attendance;
 use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
@@ -40,6 +41,7 @@ final class AttendanceRecorder
             $request->merge(['motivo' => trim($request->input('motivo'))]);
         }
         $validated = $request->validate([
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
             'data' => ['required', 'date_format:Y-m-d'],
             'presencas' => ['required', 'array', 'min:1', 'max:500'],
             'presencas.*.situacao' => ['required', Rule::in(self::STATUSES)],
@@ -71,11 +73,14 @@ final class AttendanceRecorder
 
         $counts = DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $validated, $date, $historical, $access, $offline, $knownVersion, $review): array {
             // A turma serializa chamadas concorrentes e a lista é rechecada no lock.
-            SchoolClass::query()
+            $lockedClass = SchoolClass::query()
                 ->where('school_id', $school->id)
                 ->where('status', 'active')
                 ->lockForUpdate()
                 ->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear(
+                $validated['school_year_id'] ?? null, $lockedClass->school_year_id);
+            $class = $lockedClass;
             $permissions = $access->forClass($request->user(), $municipality, $school, $class, $date);
             abort_unless($permissions['write'] && (! $historical || $permissions['director']), 403);
             if ($offline) {

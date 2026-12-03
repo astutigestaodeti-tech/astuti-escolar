@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Academics\LessonForecast;
 use App\Academics\PedagogicalAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\WeeklyLessonSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,7 +59,7 @@ class WeeklyLessonScheduleController extends Controller
 
         DB::connection('tenant')->transaction(function () use ($request, $class, $input, $forecast): void {
             $class = SchoolClass::query()->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
-            $year = SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id, allowPlanned: true);
             $matrix = $forecast->matrix($class);
             $latest = $forecast->versions($class)->last();
             if ($matrix === null || $matrix->id !== $input['matrix_id'] || ($latest?->version ?? 0) !== (int) $input['expected_version']) {

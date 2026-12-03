@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\SchoolYearReference;
+use App\Academics\SchoolYearWriteGuard;
 use App\Attendance\AttendanceSummary;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassTeacherAssignment;
@@ -231,7 +232,7 @@ class SchoolClassController extends Controller
                     ]);
                 }
 
-                $this->assertAllowedYear($data['school_year_id'], $class->school_year_id);
+                $this->assertAllowedYear($data['school_year_id']);
                 if ($data['school_year_id'] !== $class->school_year_id
                     && StudentEnrollment::withTrashed()->where('school_class_id', $class->id)->exists()) {
                     throw ValidationException::withMessages([
@@ -320,11 +321,11 @@ class SchoolClassController extends Controller
         ], self::MESSAGES, self::ATTRIBUTES);
     }
 
-    private function assertAllowedYear(string $yearId, ?string $currentYearId = null): void
+    private function assertAllowedYear(string $yearId): void
     {
-        $year = SchoolYear::query()->lockForUpdate()->find($yearId);
-
-        if ($year === null || (in_array($year->status, ['active', 'planned'], true) === false && $yearId !== $currentYearId)) {
+        try {
+            app(SchoolYearWriteGuard::class)->lock($yearId, allowPlanned: true);
+        } catch (ValidationException) {
             throw ValidationException::withMessages([
                 'school_year_id' => 'Escolha um ano letivo em andamento ou planejado.',
             ]);

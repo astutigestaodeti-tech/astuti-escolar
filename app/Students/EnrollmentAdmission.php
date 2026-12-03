@@ -2,8 +2,8 @@
 
 namespace App\Students;
 
+use App\Academics\SchoolYearWriteGuard;
 use App\Models\Tenant\School;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +47,7 @@ final class EnrollmentAdmission
         return DB::connection('tenant')->transaction(function () use ($studentId, $schoolId, $yearId, $start, $operationId): StudentEnrollment {
             // O save auditado adquire locks exclusivos dos pais.
             // Antecipar o lock evita upgrade tardio após travar a pessoa.
-            $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->lockForUpdate()->find($yearId);
+            $year = app(SchoolYearWriteGuard::class)->lock($yearId, allowPlanned: true, field: 'started_at');
             $school = School::query()->where('status', 'active')->lockForUpdate()->find($schoolId);
             if ($year === null || $school === null || $start < $year->start_date->toDateString() || $start > $year->end_date->toDateString()) {
                 throw ValidationException::withMessages(['started_at' => 'Escolha uma escola e um ano disponíveis, com data de início dentro do ano letivo.']);

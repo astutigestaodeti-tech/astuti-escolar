@@ -2,10 +2,10 @@
 
 namespace App\Students;
 
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +72,7 @@ final class EnrollmentAdministrativeCorrection
             // Mesma ordem da movimentação: turma, ano, escola, pessoa, vínculo.
             // A correção e o ingresso concorrem pela mesma trava de pessoa.
             $class = $entry->school_class_id === null ? null : SchoolClass::withTrashed()->lockForUpdate()->find($entry->school_class_id);
-            $year = SchoolYear::query()->lockForUpdate()->find($entry->school_year_id);
+            $year = app(SchoolYearWriteGuard::class)->lock($entry->school_year_id, allowPlanned: true, field: 'matricula');
             $school = School::query()->where('status', 'active')->lockForUpdate()->find($entry->school_id);
             $student = Student::query()->lockForUpdate()->find($entry->student_id);
             if ($year === null || $school === null || $student === null

@@ -32,6 +32,7 @@ final class DiaryCalendar
 
         return [
             'dateAllowed' => $this->dateAllowed($year, $date),
+            'schoolYearStatus' => $year->status,
             'yearClosed' => $closure->closed_at !== null,
             'periodClosed' => $periods->contains(fn (AcademicPeriod $period): bool => $period->closed_at !== null),
         ];
@@ -41,12 +42,19 @@ final class DiaryCalendar
     public function allowsWrite(array $state, array $permissions): bool
     {
         return $permissions['write'] && $state['dateAllowed'] && ! $state['yearClosed']
+            && ! in_array($state['schoolYearStatus'] ?? null, ['planned', 'completed'], true)
             && (! $state['periodClosed'] || $permissions['director']);
     }
 
     /** Retorna o motivo normalizado apenas quando exigido pela operação. */
     public function authorize(array $state, bool $director, bool $requiresReason, bool $recent, ?string $reason, string $yearField): ?string
     {
+        if (($state['schoolYearStatus'] ?? null) === 'completed') {
+            throw ValidationException::withMessages([$yearField => 'Ano letivo concluído. Solicite a reabertura à gestão municipal antes de alterar registros acadêmicos.']);
+        }
+        if (($state['schoolYearStatus'] ?? null) === 'planned') {
+            throw ValidationException::withMessages([$yearField => 'Ano letivo planejado. Chamada, notas e conteúdo de aula só podem ser registrados quando o ano estiver em andamento.']);
+        }
         if (! $state['dateAllowed']) {
             throw ValidationException::withMessages(['data' => 'Escolha uma data dentro do ano letivo, até hoje.']);
         }

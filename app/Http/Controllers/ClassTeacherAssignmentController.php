@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\CurricularComponent;
@@ -38,6 +39,7 @@ class ClassTeacherAssignmentController extends Controller
             $class = SchoolClass::query()
                 ->where('school_id', $school->id)->where('status', 'active')
                 ->lockForUpdate()->findOrFail($turma);
+            app(SchoolYearWriteGuard::class)->lock($class->school_year_id, allowPlanned: true);
             $staff = StaffMember::query()->where('school_id', $school->id)
                 ->where('status', 'active')->where('role', 'teacher')
                 ->lockForUpdate()->find($data['staff_member_id']);
@@ -105,6 +107,7 @@ class ClassTeacherAssignmentController extends Controller
             $class = SchoolClass::query()
                 ->where('school_id', $school->id)->where('status', 'active')
                 ->lockForUpdate()->findOrFail($turma);
+            app(SchoolYearWriteGuard::class)->lock($class->school_year_id, allowPlanned: true, field: 'ends_on');
             $assignment = ClassTeacherAssignment::query()
                 ->where('school_class_id', $class->id)
                 ->whereNull('ends_on')->lockForUpdate()->findOrFail($atribuicao);

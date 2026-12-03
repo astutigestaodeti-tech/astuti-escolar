@@ -50,7 +50,7 @@
         </div>
 
         @if ($calendarNotice !== null)
-            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">{{ $date->isSameDay(today()) ? 'Hoje não é dia letivo' : 'Esta data não é dia letivo' }} pelo calendário ({{ $calendarNotice }}). @if ($canSubmit) A chamada continua disponível para registro. @endif</div></div>
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">{{ $date->isSameDay(today()) ? 'Hoje não é dia letivo' : 'Esta data não é dia letivo' }} pelo calendário ({{ $calendarNotice }}). @if ($canSubmit) A chamada continua disponível para registro. @elseif ($plannedYear) A chamada continua disponível para registro. Neste ano planejado, o envio está bloqueado; somente anos em andamento aceitam lançamentos. @endif</div></div>
         @endif
 
         @if ($lessonClosed)
@@ -80,6 +80,7 @@
             @if ($canSubmit)
                 <form class="folha-corpo" method="POST" action="{{ $historical ? route('school.classes.attendance.correct', $params) : route('school.classes.attendance.store', $params) }}">
                     @csrf
+                    <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                     <input type="hidden" name="data" value="{{ $date->toDateString() }}">
             @else
                 <div class="folha-corpo">

@@ -92,6 +92,7 @@
         @else
             <form method="POST" action="{{ route($period->closed_at ? 'school.classes.grades.correct' : 'school.classes.grades.store', $params) }}">
                 @csrf
+                <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                 <input type="hidden" name="periodo" value="{{ $period->id }}">
                 <input type="hidden" name="componente" value="{{ $component->id }}">
                 <div class="rolagem notas-rolagem">

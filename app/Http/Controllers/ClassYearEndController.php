@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Academics\Literacy;
 use App\Academics\RenewalStage;
+use App\Academics\SchoolYearWriteGuard;
 use App\Academics\YearEndResults;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentFinalResult;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,6 +64,7 @@ class ClassYearEndController extends Controller
         abort_unless($this->canConfirm($request, $municipality->id, $school->id), 403);
 
         $data = $request->validate([
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
             'all' => ['nullable', 'boolean'],
             'enrollment' => ['required_unless:all,1', 'nullable', 'uuid'],
             'result' => ['required_unless:all,1', 'nullable', Rule::in(RenewalStage::isInfant($class) ? ['aprovado', 'cursando'] : (Literacy::grade($class) === null ? self::OPTIONS : [...self::OPTIONS, 'acompanhado']))],
@@ -73,8 +74,10 @@ class ClassYearEndController extends Controller
         $reason = trim((string) ($data['reason'] ?? ''));
 
         $changed = DB::connection('tenant')->transaction(function () use ($request, $class, $results, $all, $data, $reason): int {
-            SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
-            SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $lockedClass = SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear($data['school_year_id'] ?? null, $lockedClass->school_year_id);
+            $class = $lockedClass;
+            app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'result');
             $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
             if ($closure->closed_at !== null) {
                 throw ValidationException::withMessages(['result' => 'O ano letivo da turma está fechado. Somente a gestão municipal pode reabrir.']);
@@ -169,11 +172,16 @@ class ClassYearEndController extends Controller
     ): RedirectResponse {
         [$municipality, $school, $class] = $this->classFor($request, $escola, $turma, $access);
         abort_unless($this->canConfirm($request, $municipality->id, $school->id), 403);
-        $payload = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']]);
+        $payload = $request->validate([
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
 
         DB::connection('tenant')->transaction(function () use ($request, $class, $results, $payload): void {
-            SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
-            SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $lockedClass = SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear($payload['school_year_id'] ?? null, $lockedClass->school_year_id);
+            $class = $lockedClass;
+            app(SchoolYearWriteGuard::class)->lock($class->school_year_id, field: 'reason');
             $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
             if ($closure->closed_at !== null) {
                 throw ValidationException::withMessages(['reason' => 'Esta turma já está fechada.']);
@@ -214,9 +222,14 @@ class ClassYearEndController extends Controller
     ): RedirectResponse {
         [$municipality, $school, $class] = $this->classFor($request, $escola, $turma, $access);
         abort_unless($access->isMunicipalManager($request->user(), $municipality), 403);
-        $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']]);
+        $data = $request->validate([
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
 
         DB::connection('tenant')->transaction(function () use ($request, $class, $data): void {
+            $lockedClass = SchoolClass::query()->lockForUpdate()->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear($data['school_year_id'] ?? null, $lockedClass->school_year_id);
             $closure = ClassYearClosure::query()->lockForUpdate()->findOrFail($class->id);
             if ($closure->closed_at === null) {
                 throw ValidationException::withMessages(['reason' => 'Este ano letivo ainda não está fechado.']);

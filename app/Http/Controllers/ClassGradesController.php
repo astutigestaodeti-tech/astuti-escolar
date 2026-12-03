@@ -8,6 +8,7 @@ use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
@@ -15,7 +16,6 @@ use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -97,17 +97,22 @@ class ClassGradesController extends Controller
         $isManagement = $permissions['director'];
         $canWrite = $period !== null && $component !== null && app(DiaryCalendar::class)->allowsWrite([
             'dateAllowed' => true, 'yearClosed' => $yearIsClosed, 'periodClosed' => $period->closed_at !== null,
+            'schoolYearStatus' => $class->schoolYear?->status,
         ], $permissions);
 
         $readOnlyReason = null;
         if (! $canWrite) {
             $readOnlyReason = $yearIsClosed
                 ? 'Ano letivo encerrado. Somente a gestão municipal pode reabrir a turma para correção de notas.'
-                : ($period?->closed_at !== null
+                : (in_array($class->schoolYear?->status, ['planned', 'completed'], true)
+                    ? ($class->schoolYear?->status === 'planned'
+                        ? 'Ano letivo planejado. Os lançamentos de notas ficam disponíveis quando o ano estiver em andamento.'
+                        : 'Ano letivo concluído. Solicite a reabertura à gestão municipal antes de alterar notas.')
+                    : ($period?->closed_at !== null
                     ? 'Período fechado: professores só consultam, assim como a secretaria escolar. A direção e a coordenação podem corrigir mediante motivo e segundo fator recente.'
                     : ($permissions['write']
                         ? 'Cadastre os períodos e componentes para iniciar os lançamentos.'
-                        : 'Sua conta está em consulta. A direção e a coordenação podem lançar; a secretaria escolar, somente quando autorizada pela Prefeitura neste ano letivo.'));
+                        : 'Sua conta está em consulta. A direção e a coordenação podem lançar; a secretaria escolar, somente quando autorizada pela Prefeitura neste ano letivo.')));
         }
 
         return response()->view('academics.grades', [
@@ -162,6 +167,7 @@ class ClassGradesController extends Controller
         abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
 
         $data = $request->validate([
+            'school_year_id' => ['sometimes', 'required', 'uuid'],
             'periodo' => ['required', 'uuid'],
             'componente' => ['required', 'uuid'],
             'grades' => ['required', 'array', 'max:2000'],
@@ -172,9 +178,11 @@ class ClassGradesController extends Controller
         ]);
 
         $changed = DB::connection('tenant')->transaction(function () use ($request, $municipality, $class, $school, $data, $override, $diaryAccess): int {
-            SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+            $lockedClass = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
+            app(SchoolYearWriteGuard::class)->assertSubmittedYear($data['school_year_id'] ?? null, $lockedClass->school_year_id);
+            $class = $lockedClass;
             // Serializa a autorização com a alteração da opção, mesmo quando ainda não existe registro.
-            SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            app(SchoolYearWriteGuard::class)->lock($lockedClass->school_year_id, field: 'periodo');
             $permissions = $diaryAccess->forGrades($request->user(), $municipality, $school, $class);
             abort_unless($permissions['write'] && (! $override || $permissions['director']), 403);
             $period = AcademicPeriod::query()

@@ -41,6 +41,7 @@
                     @if ($period->closed_at)
                         <form method="POST" action="{{ route('school.classes.report-publications.store', $params) }}" class="politica-avaliacao-form">
                             @csrf
+                            <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                             <input type="hidden" name="periodo" value="{{ $period->id }}">
                             <input type="hidden" name="version" value="{{ $latest?->version ?? 0 }}">
                             @if ($latest)

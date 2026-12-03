@@ -7,6 +7,7 @@ use App\Academics\AssessmentStage;
 use App\Academics\DiaryCalendar;
 use App\Academics\LessonAccess;
 use App\Academics\PedagogicalAccess;
+use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AssessmentAttempt;
@@ -16,7 +17,6 @@ use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
 use Illuminate\Database\Eloquent\Builder;
@@ -78,6 +78,7 @@ final class SupplementalAssessmentController extends Controller
         $yearClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
         $canWrite = app(DiaryCalendar::class)->allowsWrite([
             'dateAllowed' => today()->gte($period->starts_on), 'yearClosed' => $yearClosed, 'periodClosed' => $period->closed_at !== null,
+            'schoolYearStatus' => $class->schoolYear?->status,
         ], $permissions);
         $lastPeriod = $periods->last()?->id === $period->id;
         $numeric = AssessmentCalculation::numeric($policy);
@@ -105,15 +106,25 @@ final class SupplementalAssessmentController extends Controller
         ]);
         DB::connection('tenant')->transaction(function () use ($request, $municipality, $school, $class, $calculation, $data): void {
             $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
-            $year = SchoolYear::query()->sharedLock()->findOrFail($class->school_year_id);
+            $year = app(SchoolYearWriteGuard::class)->lock($class->school_year_id);
             $periods = AcademicPeriod::query()->where('school_year_id', $year->id)->orderBy('number')->lockForUpdate()->get();
             $period = $periods->firstWhere('id', $data['periodo']);
             abort_if($period === null, 404);
             $component = CurricularComponent::query()->where('active', true)->findOrFail($data['componente']);
+            $kind = $data['kind'];
+            $date = Carbon::createFromFormat('!Y-m-d', $data['data']);
+            $permissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class, $date);
+            abort_unless($permissions['write'], 403);
+            $calendar = app(DiaryCalendar::class);
+            $state = $calendar->state($class, $date, true);
+            $state['dateAllowed'] = $state['dateAllowed'] && $date->betweenIncluded($period->starts_on, $period->ends_on);
+            $state['periodClosed'] = $period->closed_at !== null || $state['periodClosed'];
+            $reason = $calendar->authorize($state, $permissions['director'], false,
+                app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()),
+                $data['motivo'] ?? null, 'periodo');
             $enrollment = $this->enrollments($class)->lockForUpdate()->findOrFail($data['matricula']);
             $policy = $calculation->forEnrollment($calculation->policies($year->id), AssessmentStage::classCode($class), $enrollment);
             $group = $policy['stage_group'] ?? null;
-            $kind = $data['kind'];
             if ($policy['id'] !== $data['policy_id'] || ! AssessmentCalculation::numeric($policy) || $group === null) {
                 throw ValidationException::withMessages(['policy_id' => 'A política vigente mudou ou não admite este lançamento. Atualize a tela.']);
             }
@@ -125,16 +136,6 @@ final class SupplementalAssessmentController extends Controller
             if (! $enabled) {
                 throw ValidationException::withMessages(['kind' => 'Esta modalidade não está habilitada na política ou no período selecionado.']);
             }
-            $date = Carbon::createFromFormat('!Y-m-d', $data['data']);
-            $permissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class, $date);
-            abort_unless($permissions['write'], 403);
-            $calendar = app(DiaryCalendar::class);
-            $state = $calendar->state($class, $date, true);
-            $state['dateAllowed'] = $state['dateAllowed'] && $date->betweenIncluded($period->starts_on, $period->ends_on);
-            $state['periodClosed'] = $period->closed_at !== null || $state['periodClosed'];
-            $reason = $calendar->authorize($state, $permissions['director'], false,
-                app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()),
-                $data['motivo'] ?? null, 'periodo');
             $instrument = null;
             if (! empty($data['instrument_id'])) {
                 $instrument = AssessmentInstrument::query()->where('school_class_id', $class->id)

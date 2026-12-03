@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\RenewalStage;
+use App\Academics\SchoolYearWriteGuard;
 use App\Address\BrazilianStates;
 use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
@@ -185,6 +186,7 @@ class StudentRecordController extends Controller
                 // e encontrá-lo. Mesmo com a confirmação de homônimo, o mesmo aluno não entra duas
                 // vezes na mesma escola e ano em menos de 10 minutos.
                 app(EnrollmentAdmission::class)->lockIdentityCreation();
+                $year = app(SchoolYearWriteGuard::class)->lock($year->id, allowPlanned: true);
                 DuplicateStudents::lock($data['full_name']);
                 if (! $confirmed && DuplicateStudents::exists($data['full_name'], $data['birth_date'] ?? null)) {
                     throw ValidationException::withMessages(['full_name' => $duplicateMessage]);
