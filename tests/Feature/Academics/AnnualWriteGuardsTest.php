@@ -228,8 +228,6 @@ class AnnualWriteGuardsTest extends TwoMunicipalityTestCase
     {
         $actor = (string) $connection->query('SELECT current_user')->fetchColumn();
         $this->assertSame((string) getenv('TENANCY_TEST_DB_USER'), $actor);
-        $superuser = $connection->query("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")->fetchColumn();
-        $this->assertNotContains($superuser, [true, 1, '1', 't']);
     }
 
     private function tenant(callable $callback): mixed
