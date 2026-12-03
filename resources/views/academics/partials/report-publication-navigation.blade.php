@@ -11,7 +11,7 @@
                     @endforeach
                 </select>
             </label>
-            <button class="botao secundario" type="submit">Consultar vínculo</button>
+            <div class="formulario-acoes"><button class="botao secundario" type="submit">Consultar vínculo</button></div>
         </form>
     </div>
     <div class="folha-cabecalho"><div><h2 id="titulo-versoes-boletim">Prévia e versões publicadas</h2><p>Selecione o período ou consulte os lançamentos atuais. A prévia não substitui o boletim publicado.</p></div></div>
