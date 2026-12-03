@@ -68,6 +68,7 @@ final class DailyAttendanceReconciliation
         $reviews = AttendanceOperation::query()->whereIn('school_class_id', $ids)->where('status', 'review')
             ->whereBetween('attendance_date', [$from->toDateString(), min($until->toDateString(), $cutoff->toDateString())])
             ->get(['school_class_id', 'attendance_date'])->groupBy('school_class_id');
+        $conflicts = app(DailyAttendancePath::class)->conflictedTransferMarks($year, $enrollments->flatten(1)->pluck('id'), $from, $until->copy()->min($cutoff));
         $period = new AcademicPeriod(['starts_on' => $from, 'ends_on' => $until]);
         $reports = [];
         foreach ($classes as $class) {
@@ -83,13 +84,13 @@ final class DailyAttendanceReconciliation
             }
             $reports[$class->id] = $this->reconcile($class, $from, $until, $cutoff, $planned,
                 $entries,
-                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal, $stageGroup === null ? null : $selectedEntries->pluck('id')->flip(), $daily);
+                $sessions->get($class->id) ?? collect(), $marks, $reviews->get($class->id) ?? collect(), $census?->inep_stage_code, $policies, $nominal, $stageGroup === null ? null : $selectedEntries->pluck('id')->flip(), $daily, $conflicts);
         }
 
         return $reports;
     }
 
-    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal, ?Collection $selectedLinks, bool $daily): array
+    private function reconcile(SchoolClass $class, Carbon $from, Carbon $until, Carbon $cutoff, array $planned, Collection $entries, Collection $sessions, Collection $marks, Collection $reviews, ?int $classCode, Collection $policies, bool $nominal, ?Collection $selectedLinks, bool $daily, array $conflicts): array
     {
         $planned = array_fill_keys($planned, true);
         $sessions = $sessions->keyBy(fn (AttendanceSession $session): string => $session->attendance_date->toDateString());
@@ -150,7 +151,12 @@ final class DailyAttendanceReconciliation
                     continue;
                 }
                 $entry = $studentLinks->first();
-                $status = $future ? null : $dayMarks->get($studentId)?->status;
+                $conflict = isset($conflicts[$entry->id.'|'.$key]);
+                if ($conflict) {
+                    $ambiguous++;
+                    $links[$entry->id]['window_uncertain'] = true;
+                }
+                $status = $future || $conflict ? null : $dayMarks->get($studentId)?->status;
                 $recorded = $status !== null && isset($counts[$status]);
                 $expected = $letivo && ! $future;
                 if ($expected) {
@@ -168,6 +174,7 @@ final class DailyAttendanceReconciliation
                         'state' => match (true) {
                             ! $letivo => 'interrupted',
                             $future => 'future',
+                            $conflict => 'uncertain',
                             $review => 'review',
                             $recorded => 'complete',
                             $key === $today => 'expected',

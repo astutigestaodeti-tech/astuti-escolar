@@ -191,6 +191,49 @@ final class DailyAttendancePath
     }
 
     /**
+     * A fronteira só é ambígua quando há duas marcas em lados de um elo
+     * comprovado, no mesmo dia. Não escolher uma das escolas nem excluir
+     * uma marca única. Preservar a evidência bruta para auditoria e correção.
+     * A consulta externa usa os aliases e/s/m da projeção acadêmica.
+     */
+    private function ambiguousBoundary(Builder $query): void
+    {
+        $query->selectRaw('1')->from('enrollment_transfer_links as edge')
+            ->join('student_enrollments as origin', 'origin.id', '=', 'edge.source_enrollment_id')
+            ->join('student_enrollments as destination', 'destination.id', '=', 'edge.destination_enrollment_id')
+            ->join('student_enrollments as counterpart', function ($join): void {
+                $join->on('counterpart.id', '=', DB::raw('CASE WHEN edge.source_enrollment_id = e.id THEN edge.destination_enrollment_id ELSE edge.source_enrollment_id END'));
+            })
+            ->join('school_classes as other_class', function ($join): void {
+                $join->on('other_class.school_id', '=', 'counterpart.school_id')
+                    ->on('other_class.school_year_id', '=', 'counterpart.school_year_id');
+            })
+            ->join('attendance_sessions as other_session', 'other_session.school_class_id', '=', 'other_class.id')
+            ->join('attendance_marks as other_mark', fn ($join) => $join->on('other_mark.attendance_session_id', '=', 'other_session.id')
+                ->on('other_mark.student_id', '=', 'counterpart.student_id'))
+            ->where(fn ($edge) => $edge->whereColumn('edge.source_enrollment_id', 'e.id')->orWhereColumn('edge.destination_enrollment_id', 'e.id'))
+            ->whereColumn('edge.transfer_date', 's.attendance_date')->whereColumn('other_session.attendance_date', 's.attendance_date')
+            ->whereColumn('origin.student_id', 'destination.student_id')->whereColumn('origin.school_year_id', 'destination.school_year_id')
+            ->whereColumn('origin.school_id', '<>', 'destination.school_id')->where('origin.status', 'transferred')
+            ->whereColumn('origin.ended_at', 'edge.transfer_date')->whereColumn('destination.started_at', 'edge.transfer_date')
+            ->whereNull('origin.deleted_at')->whereNull('destination.deleted_at')->whereNull('other_class.deleted_at')
+            ->whereIn('counterpart.status', self::STATUSES)
+            ->where(fn ($window) => $window->whereNull('counterpart.started_at')->orWhereColumn('counterpart.started_at', '<=', 's.attendance_date'))
+            ->where(fn ($window) => $window->whereNull('counterpart.ended_at')->orWhereColumn('counterpart.ended_at', '>=', 's.attendance_date'));
+        $this->academicClass($query, 'counterpart', 'other_class.id');
+    }
+
+    /** Apenas chaves internas da pendência, em lote, também para a escola isolada. */
+    public function conflictedTransferMarks(SchoolYear $year, Collection $enrollmentIds, Carbon $from, Carbon $until): array
+    {
+        return $this->academicMarksQuery()->where('e.school_year_id', $year->id)->whereIn('e.id', $enrollmentIds)
+            ->whereBetween('s.attendance_date', [$from->toDateString(), $until->toDateString()])
+            ->whereExists(fn (Builder $query) => $this->ambiguousBoundary($query))
+            ->distinct()->get(['e.id as enrollment_id', 's.attendance_date as day'])
+            ->mapWithKeys(fn ($row): array => [$row->enrollment_id.'|'.$row->day => true])->all();
+    }
+
+    /**
      * Projeção do boletim e resultado, inclusive troca de turma no mesmo
      * vínculo. Histórico escolar conserva sua consulta própria por turma.
      * Em duas chamadas no mesmo dia, a turma atual prevalece; nas demais,
@@ -205,6 +248,7 @@ final class DailyAttendancePath
         $marks = $this->academicMarksQuery()
             ->whereIn('e.id', $entries->keys())->where('e.school_year_id', $year->id)
             ->whereBetween('s.attendance_date', [$year->start_date->toDateString(), min($until->toDateString(), $year->end_date->toDateString(), today()->toDateString())])
+            ->whereNotExists(fn (Builder $query) => $this->ambiguousBoundary($query))
             ->orderBy('s.attendance_date')->orderByRaw('CASE WHEN s.school_class_id = e.school_class_id THEN 0 ELSE 1 END')->orderBy('m.id')
             ->get(['e.id as enrollment_id', 'e.student_id', 'c.school_id', 's.school_class_id', 's.attendance_date as day', 'm.status']);
 
