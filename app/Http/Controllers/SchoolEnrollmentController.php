@@ -1,4 +1,3 @@
-6b4ca223ef132a793a0d79f43e5273242a5d60cb
 <?php
 
 namespace App\Http\Controllers;
