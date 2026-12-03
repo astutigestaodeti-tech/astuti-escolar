@@ -27,11 +27,15 @@ class GradeAccess
 
     public function supportsAssessment(SchoolClass $class): bool
     {
+        if ($this->isElementary($class)) {
+            return true;
+        }
+
         $code = AssessmentStage::classCode($class);
 
         // Conserva a entrada legada do fundamental; habilita os grupos
         // explicitamente identificados no Censo, sem inferir a política pelo texto.
-        return $this->isElementary($class) || in_array(AssessmentStage::group($code), ['early', 'late', 'eja'], true)
+        return in_array(AssessmentStage::group($code), ['early', 'late', 'eja'], true)
             || in_array($code, [22, 23, 56], true);
     }
 

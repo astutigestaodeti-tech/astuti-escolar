@@ -124,7 +124,11 @@ class AnnualDocumentConsumersTest extends TwoMunicipalityTestCase
 
     public function test_referencia_em_planejamento_nao_abre_boletim_automaticamente(): void
     {
-        $this->tenant(fn () => SchoolYear::query()->whereKey($this->currentYearId)->update(['status' => 'completed']));
+        $this->tenant(function (): void {
+            $year = SchoolYear::query()->findOrFail($this->currentYearId);
+            $year->status = 'completed';
+            $year->save();
+        });
         $school = $this->tenant(fn () => School::query()->findOrFail(self::ESCOLA_A1));
         $enrollments = $this->loadedEnrollments();
 
