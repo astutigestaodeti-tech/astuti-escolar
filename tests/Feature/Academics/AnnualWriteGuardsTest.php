@@ -146,6 +146,9 @@ class AnnualWriteGuardsTest extends TwoMunicipalityTestCase
         $this->loginDirector();
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->currentClass.'/notas')->assertOk();
         $this->travelTo(Carbon::parse('2028-04-15 09:00:00'));
+        $this->post('/seguranca/segundo-fator/desafio', [
+            'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
+        ])->assertRedirect();
 
         $this->post('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->currentClass.'/notas',
             $this->gradePayload($this->currentYear, $this->currentEnrollment))->assertSessionHasErrors('periodo');
