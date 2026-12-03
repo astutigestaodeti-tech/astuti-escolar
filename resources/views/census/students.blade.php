@@ -40,16 +40,37 @@
         </div>
     </div>
 
+    <section class="folha" aria-label="Referência anual">
+        <div class="folha-corpo">
+            <form method="GET" action="{{ route('school.census.students.index', $parametros) }}" class="formulario-acoes">
+                <div class="formulario-campo">
+                    <label class="rotulo" for="filtro-ano-anual">Ano letivo</label>
+                    <select class="entrada" id="filtro-ano-anual" name="ano" required>
+                        @if ($year === null)
+                            <option value="" selected>Selecione o ano</option>
+                        @endif
+                        @foreach ($years as $option)
+                            <option value="{{ $option->id }}" @selected($year?->id === $option->id)>{{ $option->year }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <input type="hidden" name="situacao" value="{{ $filter }}">
+                <button class="botao secundario" type="submit">Consultar</button>
+            </form>
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
+        </div>
+    </section>
+
     @if ($linhas->isEmpty())
-        <div class="folha vazio">Nenhum aluno com matrícula ativa no ano letivo atual.</div>
+        <div class="folha vazio">Nenhum aluno com matrícula ativa no ano letivo selecionado.</div>
     @else
         <section class="folha" aria-labelledby="titulo-alunos-censo">
             <div class="folha-cabecalho">
                 <div><h2 id="titulo-alunos-censo">Alunos com matrícula ativa</h2><p>Cada envio ao Educacenso substitui a escola inteira: um aluno com pendência impede o envio da escola.</p></div>
                 @if ($filter === 'pendentes')
-                    <a class="botao secundario" href="{{ route('school.census.students.index', $parametros) }}">Mostrar todos</a>
+                    <a class="botao secundario" href="{{ route('school.census.students.index', [...$parametros, 'ano' => $year?->id]) }}">Mostrar todos</a>
                 @else
-                    <a class="botao secundario" href="{{ route('school.census.students.index', [...$parametros, 'situacao' => 'pendentes']) }}">Só os com pendência</a>
+                    <a class="botao secundario" href="{{ route('school.census.students.index', [...$parametros, 'ano' => $year?->id, 'situacao' => 'pendentes']) }}">Só os com pendência</a>
                 @endif
             </div>
             <div class="rolagem">

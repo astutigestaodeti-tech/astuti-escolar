@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Attendance\SchoolAbsenceAlerts;
+use App\Academics\SchoolYearReference;
 use App\Audit\AuditTrail;
 use App\Educacenso\ConferenciaDeTurmas;
 use App\Educacenso\Registro20;
@@ -11,6 +11,7 @@ use App\Educacenso\Tabelas;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
+use App\Models\Tenant\SchoolYear;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -35,7 +36,11 @@ class ClassCensusController extends Controller
     public function index(Request $request, string $municipio, string $escola, ConferenciaDeTurmas $conferencia): Response
     {
         [$municipality, $school] = $this->managedSchool($request, $escola);
-        $year = app(SchoolAbsenceAlerts::class)->currentYear();
+        $input = $request->validate(['ano' => ['nullable', 'uuid']]);
+        $years = SchoolYear::query()->orderByDesc('year')->get();
+        $defaultReference = SchoolYearReference::current();
+        $reference = isset($input['ano']) ? SchoolYearReference::select($years, $input['ano']) : $defaultReference;
+        $year = $reference->year;
         $rows = $year === null ? [] : ($conferencia->para(collect([$school]), $year)->get($school->id) ?? []);
         $suggestions = [];
         foreach ($rows as $row) {
@@ -46,8 +51,11 @@ class ClassCensusController extends Controller
             'municipality' => $municipality,
             'school' => $school,
             'year' => $year,
+            'years' => $years,
+            'reference' => $reference,
             'rows' => $rows,
             'suggestions' => $suggestions,
+            'canBatch' => $year !== null && $year->id === $defaultReference->year?->id,
             'tabelas' => Tabelas::do(Tabelas::anoMaisRecente()),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -108,8 +116,9 @@ class ClassCensusController extends Controller
     public function batch(Request $request, string $municipio, string $escola): RedirectResponse
     {
         [$municipality, $school] = $this->managedSchool($request, $escola);
-        $year = app(SchoolAbsenceAlerts::class)->currentYear();
+        $year = SchoolYearReference::current()->year;
         $data = $request->validate([
+            'ano' => ['nullable', 'uuid'],
             'turmas' => ['required', 'array', 'min:1'],
             'turmas.*' => ['uuid'],
             'aplicar_etapa_sugerida' => ['nullable', 'boolean'],
@@ -127,13 +136,16 @@ class ClassCensusController extends Controller
             'semana_inicio.required_with' => 'Informe o início e o fim do horário.',
             'semana_fim.required_with' => 'Informe o início e o fim do horário.',
         ]);
+        if ($year === null || (isset($data['ano']) && $data['ano'] !== $year->id)) {
+            throw ValidationException::withMessages(['ano' => 'Selecione novamente o ano letivo de referência antes de aplicar o lote.']);
+        }
         $week = null;
         if (! empty($data['semana_inicio'])) {
             $week = $this->schedule($data['semana_inicio'], $data['semana_fim'], 'semana_inicio');
         }
 
         $classes = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')
-            ->when($year, fn ($query) => $query->where('school_year_id', $year->id))
+            ->where('school_year_id', $year->id)
             ->whereIn('id', $data['turmas'])->get();
         if ($classes->count() !== count(array_unique($data['turmas']))) {
             throw ValidationException::withMessages(['turmas' => 'Escolha turmas ativas desta escola.']);

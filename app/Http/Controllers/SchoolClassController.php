@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearReference;
 use App\Attendance\AttendanceSummary;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassTeacherAssignment;
@@ -61,15 +62,20 @@ class SchoolClassController extends Controller
         [$municipality, $school] = $this->school($request, $escola);
         Gate::authorize('view', [$school, $municipality]);
 
+        $input = $request->validate(['ano' => ['nullable', 'uuid']]);
+        $years = SchoolYear::query()->orderByDesc('year')->get();
+        $reference = SchoolYearReference::select($years, $input['ano'] ?? null);
+        $year = $reference->year;
         $classes = SchoolClass::query()
             ->where('school_id', $school->id)
             ->where('status', 'active')
+            ->when($year !== null, fn (Builder $query) => $query->where('school_year_id', $year->id), fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->with('schoolYear')
             ->orderBy('name')
             ->get();
         $canManage = Gate::allows('manageStudents', [$school, $municipality]);
 
-        return view('classes.index', compact('municipality', 'school', 'classes', 'canManage'));
+        return view('classes.index', compact('municipality', 'school', 'classes', 'canManage', 'years', 'year', 'reference'));
     }
 
     public function show(Request $request, string $municipio, string $escola, string $turma): View

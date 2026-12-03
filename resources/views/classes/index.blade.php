@@ -15,12 +15,12 @@
         <div>
             <span class="contexto">Organização acadêmica</span>
             <h1>Turmas de {{ $school->name }}</h1>
-            <p>Somente as turmas ativas desta unidade.</p>
+            <p>Somente as turmas ativas desta unidade no ano selecionado.</p>
         </div>
         <div class="acoes-titulo">
-            <span class="marcador"><x-icon name="turmas" :size="16" /> {{ $classes->count() }} {{ $classes->count() === 1 ? 'turma' : 'turmas' }}</span>
+            <span class="marcador"><x-icon name="turmas" :size="16" /> {{ $classes->count() }} {{ $classes->count() === 1 ? 'turma' : 'turmas' }} - {{ $year?->year ?? 'sem ano' }}</span>
             @if ($canManage)
-                <a class="botao secundario" href="{{ route('school.census.classes.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}"><x-icon name="conferir" :size="16" /> Turmas no Censo</a>
+                <a class="botao secundario" href="{{ route('school.census.classes.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $year?->id]) }}"><x-icon name="conferir" :size="16" /> Turmas no Censo</a>
                 <a class="botao" href="{{ route('school.classes.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}"><x-icon name="turmas" :size="16" /> Nova turma</a>
             @endif
         </div>
@@ -29,6 +29,26 @@
     @if (session('status'))
         <div class="status-sucesso" role="status"><x-icon name="info" :size="18" /> {{ session('status') }}</div>
     @endif
+
+    <section class="folha" aria-label="Referência anual">
+        <div class="folha-corpo">
+            <form method="GET" action="{{ route('school.classes.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" class="formulario-acoes">
+                <div class="formulario-campo">
+                    <label class="rotulo" for="filtro-ano-anual">Ano letivo</label>
+                    <select class="entrada" id="filtro-ano-anual" name="ano" required>
+                        @if ($year === null)
+                            <option value="" selected>Selecione o ano</option>
+                        @endif
+                        @foreach ($years as $option)
+                            <option value="{{ $option->id }}" @selected($year?->id === $option->id)>{{ $option->year }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button class="botao secundario" type="submit">Consultar</button>
+            </form>
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
+        </div>
+    </section>
 
     <section class="folha" aria-labelledby="titulo-tabela">
         <div class="folha-cabecalho"><div><h2 id="titulo-tabela">Turmas ativas</h2><p>Etapa, modalidade, turno e vagas de cada turma.</p></div></div>

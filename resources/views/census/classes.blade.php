@@ -43,11 +43,32 @@
         </div>
     @endif
 
+    <section class="folha" aria-label="Referência anual">
+        <div class="folha-corpo">
+            <form method="GET" action="{{ route('school.census.classes.index', $parametros) }}" class="formulario-acoes">
+                <div class="formulario-campo">
+                    <label class="rotulo" for="filtro-ano-anual">Ano letivo</label>
+                    <select class="entrada" id="filtro-ano-anual" name="ano" required>
+                        @if ($year === null)
+                            <option value="" selected>Selecione o ano</option>
+                        @endif
+                        @foreach ($years as $option)
+                            <option value="{{ $option->id }}" @selected($year?->id === $option->id)>{{ $option->year }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button class="botao secundario" type="submit">Consultar</button>
+            </form>
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
+        </div>
+    </section>
+
     @if ($rows === [])
-        <div class="folha vazio">Nenhuma turma ativa no ano letivo atual.</div>
+        <div class="folha vazio">Nenhuma turma ativa no ano letivo selecionado.</div>
     @else
         <form method="POST" action="{{ route('school.census.classes.batch', $parametros) }}">
             @csrf
+            <input type="hidden" name="ano" value="{{ $year->id }}">
             <section class="folha" aria-labelledby="titulo-turmas">
                 <div class="folha-cabecalho"><div><h2 id="titulo-turmas">Turmas ativas</h2><p>Cada envio ao Educacenso substitui a escola inteira: uma turma com pendência impede o envio da escola.</p></div></div>
                 <div class="rolagem">
@@ -64,7 +85,7 @@
                                     $pendencias = array_values(array_filter($registro->pendencias, fn ($p) => $p->recusa()));
                                 @endphp
                                 <tr>
-                                    <td><input type="checkbox" name="turmas[]" value="{{ $turma->id }}" aria-label="Escolher {{ $turma->name }}" @checked(in_array($turma->id, old('turmas', []), true))></td>
+                                    <td><input type="checkbox" name="turmas[]" @disabled(! $canBatch) value="{{ $turma->id }}" aria-label="Escolher {{ $turma->name }}" @checked(in_array($turma->id, old('turmas', []), true))></td>
                                     <th scope="row">{{ $turma->name }}<br><small class="texto-ajuda">{{ $turma->stage }} · {{ $turma->shift }}</small></th>
                                     <td>
                                         @if ($etapa)
@@ -100,6 +121,7 @@
                 </div>
             </section>
 
+            @if ($canBatch)
             <section class="folha censo-secao" aria-labelledby="titulo-lote">
                 <div class="folha-cabecalho"><div><h2 id="titulo-lote">Valores comuns às turmas escolhidas</h2><p>Marque as turmas na lista acima. Só os campos preenchidos aqui são alterados; etapa, componentes e o restante se ajustam em cada turma.</p></div></div>
                 <div class="folha-corpo">
@@ -156,6 +178,9 @@
                     <div class="formulario-acoes"><button class="botao" type="submit">Aplicar às turmas escolhidas</button></div>
                 </div>
             </section>
+            @else
+                <div class="nota"><p>Consulta de outro ano. O lote permanece disponível somente na referência padrão.</p></div>
+            @endif
         </form>
     @endif
 @endsection

@@ -17,7 +17,7 @@
             <h1>Matrículas {{ $transfers ? 'transferidas' : ($completed ? 'concluídas' : 'ativas') }} de {{ $school->name }}</h1>
             <p>Relação de vínculos desta escola, com ano letivo e situação. Acesso restrito à sua conta.</p>
         </div>
-        <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }}</span>
+        <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }} - {{ $allYears ? 'todos os anos (vínculos)' : ($selectedYear ?? 'sem ano') }}</span>
     </div>
 
     @can('viewEnrollmentDiagnostics', [$school, $municipality])
@@ -53,6 +53,9 @@
                 </div>
             </div>
         @endcan
+        <div class="folha-corpo">
+            <p class="texto-ajuda">Referência: {{ $allYears ? 'Todos os anos - contagem de vínculos, não de pessoas' : (($selectedYear ? $selectedYear.' - ' : '').$reference->label()) }}.</p>
+        </div>
         <form class="busca busca-matriculas" method="GET" action="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" role="search">
             @if ($transfers || $completed)<input type="hidden" name="situacao" value="{{ $transfers ? 'transferidas' : 'concluidas' }}">@endif
             <div class="campo">
@@ -63,7 +66,10 @@
             <div class="filtro-ano">
                 <label class="sr-only" for="ano-letivo-matricula">Ano letivo</label>
                 <select id="ano-letivo-matricula" name="ano_letivo">
-                    <option value="">Todos os anos</option>
+                    @if (! $allYears && ! in_array($selectedYear, $availableYears, true))
+                        <option value="" selected>{{ $selectedYear === null ? 'Sem ano de referência' : 'Ano letivo '.$selectedYear.' (sem vínculos nesta situação)' }}</option>
+                    @endif
+                    <option value="todos" @selected($allYears)>Todos os anos (vínculos)</option>
                     @foreach ($availableYears as $year)
                         <option value="{{ $year }}" @selected($selectedYear === $year)>Ano letivo {{ $year }}</option>
                     @endforeach
