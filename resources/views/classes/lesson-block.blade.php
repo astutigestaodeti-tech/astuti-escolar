@@ -62,20 +62,22 @@
                         <input type="hidden" name="confirmation_version" value="{{ $lessonConfirmation?->version ?? 0 }}">
                         <input type="hidden" name="confirmation_operation_id" value="{{ \Illuminate\Support\Str::uuid() }}">
                         <p class="texto-ajuda">Previsão para esta data: {{ $lessonPlanned ?? 'Desconhecida' }}. Confirme as quantidades efetivas; a previsão não é uma confirmação.</p>
-                        <label>Aulas dadas *
-                            <input class="entrada" name="aulas_dadas" type="number" min="0" max="24" required value="{{ $lessonConfirmation?->given_count ?? $lessonPlanned }}">
-                        </label>
-                        <label>Aulas não dadas *
-                            <input class="entrada" name="aulas_nao_dadas" type="number" min="0" max="24" required value="{{ $lessonConfirmation?->not_given_count ?? 0 }}">
-                        </label>
-                        <label>Motivo das aulas não dadas
-                            <select class="entrada" name="motivo_nao_dadas">
-                                <option value="">Não se aplica</option>
-                                @foreach (\App\Models\Tenant\LessonConfirmation::REASONS as $code => $label)
-                                    <option value="{{ $code }}" @selected($lessonConfirmation?->not_given_reason === $code)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </label>
+                        <div class="aula-filtros">
+                            <label>Aulas dadas *
+                                <input class="entrada" name="aulas_dadas" type="number" min="0" max="24" required value="{{ $lessonConfirmation?->given_count ?? $lessonPlanned }}">
+                            </label>
+                            <label>Aulas não dadas *
+                                <input class="entrada" name="aulas_nao_dadas" type="number" min="0" max="24" required value="{{ $lessonConfirmation?->not_given_count ?? 0 }}">
+                            </label>
+                            <label>Motivo das aulas não dadas
+                                <select class="entrada" name="motivo_nao_dadas">
+                                    <option value="">Não se aplica</option>
+                                    @foreach (\App\Models\Tenant\LessonConfirmation::REASONS as $code => $label)
+                                        <option value="{{ $code }}" @selected($lessonConfirmation?->not_given_reason === $code)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        </div>
                         <label>Data original da reposição (se houver)
                             <input class="entrada" type="date" name="reposicao_data" min="{{ $class->schoolYear->start_date->toDateString() }}" max="{{ $date->copy()->subDay()->toDateString() }}" value="{{ $lessonConfirmation?->replacement_date?->toDateString() }}">
                         </label>
