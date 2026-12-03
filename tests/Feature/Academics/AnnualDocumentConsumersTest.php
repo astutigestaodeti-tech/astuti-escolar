@@ -18,6 +18,7 @@ use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\TwoMunicipalityTestCase;
@@ -102,7 +103,7 @@ class AnnualDocumentConsumersTest extends TwoMunicipalityTestCase
         ])->assertRedirect();
     }
 
-    private function loadedEnrollments(): \Illuminate\Support\Collection
+    private function loadedEnrollments(): Collection
     {
         return $this->tenant(fn () => StudentEnrollment::query()->where('student_id', $this->studentId)
             ->with(['schoolYear', 'schoolClass'])->get());
