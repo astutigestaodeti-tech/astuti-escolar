@@ -1,3 +1,4 @@
+6b4ca223ef132a793a0d79f43e5273242a5d60cb
 <?php
 
 namespace App\Http\Controllers;
@@ -47,7 +48,6 @@ class SchoolEnrollmentController extends Controller
             ->map(fn ($year): int => (int) $year)
             ->all();
 
-        $defaultReference = SchoolYearReference::current();
         $validator = Validator::make($request->query(), [
             'busca' => ['nullable', 'string', 'max:120'],
             'ano_letivo' => ['nullable', Rule::in([...$availableYears, 'todos'])],
@@ -80,11 +80,12 @@ class SchoolEnrollmentController extends Controller
 
         $validated = $validator->validated();
         $search = trim((string) ($validated['busca'] ?? ''));
-        // "todos" é uma consulta explícita de vínculos, nunca o default.
-        $allYears = ($validated['ano_letivo'] ?? null) === 'todos';
-        $reference = $allYears ? SchoolYearReference::forYear(null) : $defaultReference;
-        if (! $allYears && isset($validated['ano_letivo'])) {
-            $reference = SchoolYearReference::forYear(SchoolYear::query()->where('year', (int) $validated['ano_letivo'])->firstOrFail());
+        // A lista representa vínculos e mantém todos os anos como consulta padrão.
+        $yearFilter = $validated['ano_letivo'] ?? null;
+        $allYears = $yearFilter === null || $yearFilter === 'todos';
+        $reference = SchoolYearReference::forYear(null);
+        if ($yearFilter !== null && $yearFilter !== 'todos') {
+            $reference = SchoolYearReference::forYear(SchoolYear::query()->where('year', (int) $yearFilter)->firstOrFail());
         }
         $selectedYear = $reference->year === null ? null : (int) $reference->year->year;
 
@@ -112,8 +113,8 @@ class SchoolEnrollmentController extends Controller
             ->orderBy('student_enrollments.id')
             ->paginate(25)
             ->withQueryString();
-        if ($allYears || ($selectedYear !== null && in_array($selectedYear, $availableYears, true))) {
-            $enrollments->appends(['ano_letivo' => $allYears ? 'todos' : $selectedYear]);
+        if ($yearFilter === 'todos' || ($selectedYear !== null && in_array($selectedYear, $availableYears, true))) {
+            $enrollments->appends(['ano_letivo' => $yearFilter === 'todos' ? 'todos' : $selectedYear]);
         }
 
         return response()->view('enrollments.index', compact('municipality', 'school', 'enrollments', 'search', 'availableYears', 'selectedYear', 'reference', 'allYears', 'transfers', 'completed'))
