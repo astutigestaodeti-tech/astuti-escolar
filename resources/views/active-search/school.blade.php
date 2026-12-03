@@ -12,9 +12,16 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>Período de acompanhamento</h2><p>Uso restrito à equipe autorizada da unidade e à gestão municipal.</p></div></div>
         <div class="folha-corpo">
-            <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
             <form method="GET" action="{{ route('school.active-search.index', $params) }}" class="busca-ativa-form">
-                <label>Ano letivo <select class="entrada" name="ano" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif@foreach($years as $option)<option value="{{ $option->year }}" @selected($option->id === $year?->id)>{{ $option->year }}</option>@endforeach</select></label>
+                <label>Ano letivo <select class="entrada" name="ano" required>
+                    @if ($year === null)
+                        <option value="" selected>Selecione o ano</option>
+                    @endif
+                    @foreach ($years as $option)
+                        <option value="{{ $option->year }}" @selected($option->id === $year?->id)>{{ $option->year }}</option>
+                    @endforeach
+                </select></label>
                 @if ($withoutContact)<input type="hidden" name="sem_contato" value="1">@endif
                 <button type="submit" class="botao">Consultar</button>
             </form>

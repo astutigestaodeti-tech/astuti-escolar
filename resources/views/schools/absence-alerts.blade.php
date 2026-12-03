@@ -16,7 +16,7 @@
             <span class="contexto">Busca ativa da escola</span>
             <h1>Alerta de faltas</h1>
             <p>Triagem de matrículas ativas em {{ $school->name }}{{ $year ? ' no ano letivo '.$year->year : '' }}. Consulte a ficha antes de entrar em contato.</p>
-            <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
         </div>
         <span class="etiqueta">{{ $students->count() }} {{ $students->count() === 1 ? 'aluno' : 'alunos' }} em alerta</span>
     </div>
@@ -44,8 +44,12 @@
                 <div>
                     <label for="alerta-ano">Ano letivo</label>
                     <select id="alerta-ano" name="ano" required>
-                        @if ($year === null)<option value="" selected>Selecione o ano</option>@endif
-                        @foreach ($years as $item)<option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>@endforeach
+                        @if ($year === null)
+                            <option value="" selected>Selecione o ano</option>
+                        @endif
+                        @foreach ($years as $item)
+                            <option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <button class="botao secundario" type="submit">Selecionar ano</button>

@@ -124,7 +124,9 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
             $this->assertArrayNotHasKey('attendance', $items);
             $this->assertArrayNotHasKey('grades', $items);
             $this->assertArrayNotHasKey('absence', $items);
-            SchoolYear::query()->whereIn('id', [$this->ids[2027]['year'], $year->id])->update(['status' => 'completed']);
+            foreach (SchoolYear::query()->whereIn('id', [$this->ids[2027]['year'], $year->id])->get() as $item) {
+                $item->update(['status' => 'completed']);
+            }
             $this->assertSame(SchoolYearReference::NONE, SchoolYearReference::current()->type);
             $this->assertNull(SchoolYearReference::current()->year);
             $this->assertSame(SchoolYearReference::COMPLETED, SchoolYearReference::forYear($year->fresh())->type);
@@ -192,7 +194,11 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
 
     public function test_a02_sem_referencia_nao_agrega_e_ano_concluido_explicito_permanece_consultavel(): void
     {
-        $this->tenant(fn () => SchoolYear::query()->whereIn('id', [$this->ids[2027]['year'], $this->ids[2028]['year']])->update(['status' => 'completed']));
+        $this->tenant(function (): void {
+            foreach (SchoolYear::query()->whereIn('id', [$this->ids[2027]['year'], $this->ids[2028]['year']])->get() as $year) {
+                $year->update(['status' => 'completed']);
+            }
+        });
         $this->login('municipal_manager', []);
         foreach ($this->urls() as $url) {
             $response = $this->get($url)->assertOk()->assertSee('Sem ano de referência');

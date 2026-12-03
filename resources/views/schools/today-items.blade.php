@@ -7,7 +7,7 @@
     </div>
     <div class="folha-corpo">
         @isset($reference)
-            <p class="texto-ajuda">Referência: @if ($reference->year){{ $reference->year->year }} - @endif{{ $reference->label() }}.</p>
+            <p class="texto-ajuda">Referência: {{ ($reference->year ? $reference->year->year.' - ' : '').$reference->label() }}.</p>
         @endisset
         @if ($items === [])
             <p class="hoje-em-dia"><x-icon name="conferir" :size="18" /> <strong>Tudo em dia</strong></p>

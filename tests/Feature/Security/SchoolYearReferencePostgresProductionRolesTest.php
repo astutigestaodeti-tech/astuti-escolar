@@ -48,15 +48,23 @@ class SchoolYearReferencePostgresProductionRolesTest extends TestCase
             app(TenantContext::class)->runFor($municipality, function () use ($actor): void {
                 $db = DB::connection('tenant');
                 $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
-                $this->travelTo(Carbon::parse('2098-04-19 10:00:00'));
+                // A suíte de papéis compartilha a base descartável: 2098 já
+                // pertence a outro teste, como planned. Reservar anos novos,
+                // sem reaproveitar ou alterar o estado das outras fixtures.
+                $occupied = SchoolYear::query()->pluck('year')->map(fn ($year): int => (int) $year)->all();
+                $first = collect(range(2080, 2092))->first(fn (int $year): bool => ! in_array($year, $occupied, true)
+                    && ! in_array($year + 1, $occupied, true));
+                $this->assertNotNull($first, 'A fixture precisa de dois anos consecutivos livres.');
+                $second = $first + 1;
+                $this->travelTo(Carbon::parse($first.'-04-19 10:00:00'));
                 $school = (string) Str::uuid();
                 $student = (string) Str::uuid();
                 $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia referência anual '.Str::random(8), 'status' => 'active']);
-                $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno fictício referência anual '.Str::random(8), 'birth_date' => '2089-05-01']);
+                $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno fictício referência anual '.Str::random(8), 'birth_date' => ($first - 9).'-05-01']);
                 $ids = [];
-                foreach ([2098, 2099] as $number) {
-                    $db->table('school_years')->insertOrIgnore(['id' => (string) Str::uuid(), 'year' => $number,
-                        'start_date' => $number.'-02-01', 'end_date' => $number.'-12-17', 'status' => $number === 2098 ? 'active' : 'planned']);
+                foreach ([$first, $second] as $number) {
+                    $db->table('school_years')->insert(['id' => (string) Str::uuid(), 'year' => $number,
+                        'start_date' => $number.'-02-01', 'end_date' => $number.'-12-17', 'status' => $number === $first ? 'active' : 'planned']);
                     $year = SchoolYear::query()->where('year', $number)->sole();
                     $class = (string) Str::uuid();
                     $db->table('school_classes')->insert(['id' => $class, 'school_id' => $school, 'school_year_id' => $year->id,
@@ -67,15 +75,15 @@ class SchoolYearReferencePostgresProductionRolesTest extends TestCase
                     $ids[$number] = ['year' => $year->id, 'class' => $class];
                 }
                 $session = (string) Str::uuid();
-                $db->table('attendance_sessions')->insert(['id' => $session, 'school_class_id' => $ids[2098]['class'],
-                    'attendance_date' => '2098-04-05', 'recorded_by' => $actor, 'recorded_at' => now()]);
+                $db->table('attendance_sessions')->insert(['id' => $session, 'school_class_id' => $ids[$first]['class'],
+                    'attendance_date' => $first.'-04-05', 'recorded_by' => $actor, 'recorded_at' => now()]);
                 $db->table('attendance_marks')->insert(['id' => (string) Str::uuid(), 'attendance_session_id' => $session,
                     'student_id' => $student, 'status' => 'present']);
                 $reference = SchoolYearReference::current();
-                $this->assertSame($ids[2098]['year'], $reference->year->id);
+                $this->assertSame($ids[$first]['year'], $reference->year->id);
                 $this->assertSame(SchoolYearReference::CURRENT, $reference->type);
                 $years = SchoolYear::query()->whereIn('id', array_column($ids, 'year'))->get();
-                $future = SchoolYearReference::select($years, $ids[2099]['year']);
+                $future = SchoolYearReference::select($years, $ids[$second]['year']);
                 $this->assertSame(SchoolYearReference::PLANNING, $future->type);
                 foreach ([$reference, $future] as $selected) {
                     $classes = SchoolClass::query()->where('school_id', $school)->where('school_year_id', $selected->year->id)->get();

@@ -27,10 +27,17 @@
         <section class="folha">
             <div class="folha-cabecalho"><h2>Filtros</h2></div>
             <div class="folha-corpo">
-                <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
+                <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
                 @if($years->isNotEmpty())
                     <form method="GET" action="{{ route($indexRoute, $params) }}" class="consolidado-form">
-                        <label>Ano letivo <select class="entrada" name="ano" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif@foreach($years as $item)<option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>@endforeach</select></label>
+                        <label>Ano letivo <select class="entrada" name="ano" required>
+                            @if ($year === null)
+                                <option value="" selected>Selecione o ano</option>
+                            @endif
+                            @foreach ($years as $item)
+                                <option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>
+                            @endforeach
+                        </select></label>
                         <button class="botao secundario" type="submit">Selecionar ano</button>
                     </form>
                 @endif

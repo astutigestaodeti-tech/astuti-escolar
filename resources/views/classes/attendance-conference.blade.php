@@ -21,11 +21,14 @@
     <section class="folha">
         <div class="folha-cabecalho"><h2>Período de consulta</h2></div>
         <div class="folha-corpo">
-            <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
             @if ($years->isNotEmpty())
                 <form method="GET" action="{{ route($indexRoute, $params) }}" class="chamada-consulta-data">
                     <label for="conferencia-ano">Ano letivo</label>
-                    <select class="entrada" id="conferencia-ano" name="ano" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif
+                    <select class="entrada" id="conferencia-ano" name="ano" required>
+                        @if ($year === null)
+                            <option value="" selected>Selecione o ano</option>
+                        @endif
                         @foreach ($years as $item)
                             <option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>
                         @endforeach

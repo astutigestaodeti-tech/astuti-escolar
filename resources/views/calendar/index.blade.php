@@ -33,14 +33,17 @@
     <section class="folha" aria-labelledby="calendario-resumo">
         <div class="folha-cabecalho"><div><h2 id="calendario-resumo">Ano letivo e dias previstos</h2><p>Regra: segunda a sexta, menos interrupções registradas, mais dias extras.</p></div></div>
         <div class="folha-corpo">
-            <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
             @if ($years->isEmpty())
                 <p class="calendario-aviso">Ainda não há ano letivo cadastrado nesta rede.</p>
             @else
                 <form class="calendario-filtros" method="GET" action="{{ route('school.calendar.index', $params) }}">
                     <div class="formulario-campo">
                         <label class="rotulo" for="calendario-ano">Ano letivo</label>
-                        <select class="entrada" id="calendario-ano" name="ano" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif
+                        <select class="entrada" id="calendario-ano" name="ano" required>
+                            @if ($year === null)
+                                <option value="" selected>Selecione o ano</option>
+                            @endif
                             @foreach ($years as $option)
                                 <option value="{{ $option->id }}" @selected($option->id === $year?->id)>{{ $option->year }}</option>
                             @endforeach
