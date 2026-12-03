@@ -29,6 +29,7 @@ final class ConferenciaDeTurmas
         $ids = $turmas->pluck('id');
         $censos = SchoolClassCensus::query()->whereIn('school_class_id', $ids)->get()->keyBy('school_class_id');
         $alunos = StudentEnrollment::query()->whereIn('school_class_id', $ids)->where('status', 'active')
+            ->where('school_year_id', $ano->id)->whereIn('school_id', $escolas->pluck('id'))
             ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
             ->selectRaw('school_class_id, count(distinct student_id) as total')->groupBy('school_class_id')->pluck('total', 'school_class_id');
         $professores = ClassTeacherAssignment::query()->whereIn('school_class_id', $ids)

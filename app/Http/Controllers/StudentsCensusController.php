@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Attendance\SchoolAbsenceAlerts;
+use App\Academics\SchoolYearReference;
 use App\Educacenso\ConferenciaDeAlunos;
 use App\Models\Tenant\School;
+use App\Models\Tenant\SchoolYear;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +23,10 @@ class StudentsCensusController extends Controller
         $school = School::query()->where('status', 'active')->findOrFail($escola);
         Gate::authorize('manageStudents', [$school, $municipality]);
 
-        $year = app(SchoolAbsenceAlerts::class)->currentYear();
+        $input = $request->validate(['ano' => ['nullable', 'uuid']]);
+        $years = SchoolYear::query()->orderByDesc('year')->get();
+        $reference = SchoolYearReference::select($years, $input['ano'] ?? null);
+        $year = $reference->year;
         $rows = $year === null ? [] : ($conferencia->para(collect([$school]), $year)->get($school->id) ?? []);
         $filtro = $request->query('situacao') === 'pendentes' ? 'pendentes' : 'todos';
 
@@ -30,6 +34,8 @@ class StudentsCensusController extends Controller
             'municipality' => $municipality,
             'school' => $school,
             'year' => $year,
+            'years' => $years,
+            'reference' => $reference,
             'rows' => $rows,
             'filter' => $filtro,
             'canManageHealth' => Gate::allows('manageHealth', [$school, $municipality]),
