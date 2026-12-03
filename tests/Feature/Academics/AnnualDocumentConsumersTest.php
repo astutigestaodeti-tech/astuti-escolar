@@ -3,8 +3,8 @@
 namespace Tests\Feature\Academics;
 
 use App\Academics\GradeAccess;
-use App\Academics\SchoolYearReference;
 use App\Academics\SchoolTranscriptBuilder;
+use App\Academics\SchoolYearReference;
 use App\Attendance\MonthlyAttendanceReport;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
