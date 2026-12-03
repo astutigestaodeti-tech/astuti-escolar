@@ -3,6 +3,7 @@
 namespace App\Schools;
 
 use App\Academics\GradeAccess;
+use App\Academics\SchoolYearReference;
 use App\Attendance\ActiveSearchAlerts;
 use App\Calendar\SchoolCalendar;
 use App\Models\Tenant\AcademicPeriod;
@@ -55,8 +56,9 @@ class TodayAtSchool
     {
         $items = [];
         $management = $assignedClassIds === null;
+        $current = SchoolYearReference::forYear($year, $day)->type === SchoolYearReference::CURRENT;
         if ($management) {
-            if ($year !== null) {
+            if ($current) {
                 $enrollments = $this->alerts->enrollments($school, $year, summaryOnly: true);
                 // O painel diário conta apenas alertas pedagógicos sem contato.
                 // A apuração anual e legal permanece nas telas de busca ativa.
@@ -79,7 +81,7 @@ class TodayAtSchool
             }
         }
 
-        if ($year !== null && $year->status !== 'completed' && $year->start_date->lte($day)) {
+        if ($current) {
             $classes = SchoolClass::query()->where('school_id', $school->id)->where('school_year_id', $year->id)
                 ->where('status', 'active')->when(! $management, fn ($query) => $query->whereIn('id', $assignedClassIds))
                 ->whereNotIn('id', ClassYearClosure::query()->whereNotNull('closed_at')->select('school_class_id'))

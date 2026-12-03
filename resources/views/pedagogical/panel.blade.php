@@ -21,8 +21,16 @@
     <div class="folha-titulo"><div><span class="contexto">{{ $school?->name ?? 'Secretaria Municipal de Educação' }}</span><h1>Gestão pedagógica</h1><p>Conselhos, distorção idade-série e dias de aula previstos e registrados.</p></div></div>
     <section class="folha">
         <div class="folha-corpo">
+            <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
             <form method="GET" class="pedagogico-filtros">
-                <label>Ano letivo <select name="ano" class="entrada">@foreach ($years as $y)<option value="{{ $y->id }}" @selected($year?->id === $y->id)>{{ $y->year }}</option>@endforeach</select></label>
+                <label>Ano letivo <select name="ano" class="entrada" required>
+                    @if ($year === null)
+                        <option value="" selected>Selecione o ano</option>
+                    @endif
+                    @foreach ($years as $y)
+                        <option value="{{ $y->id }}" @selected($year?->id === $y->id)>{{ $y->year }}</option>
+                    @endforeach
+                </select></label>
                 @if ($school && Gate::allows('viewEquity', [$school, $municipality]))<label class="pedagogico-marcar"><input type="checkbox" name="nominal" value="1" @checked($nominal)> Mostrar lista nominal de distorção</label>@endif
                 <button class="botao secundario">Consultar</button>
             </form>

@@ -21,7 +21,8 @@
 @section('content')
     <div class="folha-titulo apuracao-acoes">
         <div><span class="contexto">Acompanhamento pedagógico</span><h1>{{ $print ? 'Relatório A4 de apuração de aulas' : 'Apuração de aulas' }}</h1>
-            <p>{{ $school->name }} @if ($class) | {{ $class->name }} @endif</p></div>
+            <p>{{ $school->name }} @if ($class) | {{ $class->name }} @endif</p>
+            @unless ($print)<p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>@endunless</div>
         <div class="acoes-titulo">
             @if ($print)
                 <a class="botao secundario" href="{{ route($indexRoute, $selection) }}">Voltar à apuração</a>
@@ -43,7 +44,14 @@
                 @if (! $class && $years->isNotEmpty())
                     <form method="GET" action="{{ route($indexRoute, $params) }}" class="apuracao-form">
                         <label>Ano letivo
-                            <select class="entrada" name="ano">@foreach ($years as $item)<option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>@endforeach</select>
+                            <select class="entrada" name="ano" required>
+                                @if ($year === null)
+                                    <option value="" selected>Selecione o ano</option>
+                                @endif
+                                @foreach ($years as $item)
+                                    <option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>
+                                @endforeach
+                            </select>
                         </label>
                         <button class="botao secundario" type="submit">Selecionar ano</button>
                     </form>

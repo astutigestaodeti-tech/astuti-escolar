@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\LessonReconciliation;
 use App\Academics\LessonReconciliationAccess;
+use App\Academics\SchoolYearReference;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
@@ -45,8 +46,8 @@ class LessonReconciliationController extends Controller
         abort_if($allowed === [], 403);
         $input = $request->validate(['ano' => ['nullable', 'uuid'], 'periodo' => ['nullable', 'uuid'], 'componente' => ['nullable', 'string', 'max:36']]);
         $years = $class !== null ? collect([$class->schoolYear]) : SchoolYear::query()->orderByDesc('year')->get();
-        $year = isset($input['ano']) ? $years->firstWhere('id', $input['ano']) : ($years->firstWhere('status', 'active') ?? $years->first());
-        abort_if(isset($input['ano']) && $year === null, 404);
+        $reference = SchoolYearReference::select($years, $input['ano'] ?? null, $class?->schoolYear);
+        $year = $reference->year;
         $periods = $year === null ? collect() : AcademicPeriod::query()->where('school_year_id', $year->id)->orderBy('number')->get();
         $period = isset($input['periodo']) ? $periods->firstWhere('id', $input['periodo']) : ($periods->first(fn ($item) => today()->betweenIncluded($item->starts_on, $item->ends_on)) ?? $periods->first());
         abort_if(isset($input['periodo']) && $period === null, 404);
@@ -86,7 +87,7 @@ class LessonReconciliationController extends Controller
         $indexRoute = $class === null ? 'school.lesson-reconciliation.index' : 'school.classes.lesson-reconciliation.index';
         $reportRoute = $class === null ? 'school.lesson-reconciliation.report' : 'school.classes.lesson-reconciliation.report';
 
-        return response()->view('classes.lesson-reconciliation', compact('municipality', 'school', 'class', 'years', 'year', 'periods', 'period', 'options', 'daily', 'component', 'data', 'cutoff', 'params', 'indexRoute', 'reportRoute', 'print', 'schoolAccess'))
+        return response()->view('classes.lesson-reconciliation', compact('municipality', 'school', 'class', 'years', 'year', 'reference', 'periods', 'period', 'options', 'daily', 'component', 'data', 'cutoff', 'params', 'indexRoute', 'reportRoute', 'print', 'schoolAccess'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

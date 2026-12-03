@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\GradeAccess;
+use App\Academics\SchoolYearReference;
 use App\Attendance\ActiveSearchAlerts;
 use App\Attendance\SchoolAbsenceAlerts;
 use App\Auth\SchoolAccess;
@@ -100,17 +101,18 @@ class SchoolController extends Controller
             ->where('status', 'active')->where('transport_status', 'active')->distinct()->count('student_id');
 
         // O total da busca ativa só é calculado e exibido para quem pode gerir alunos.
+        $todayReference = SchoolYearReference::current();
         $absenceAlertCount = null;
         $pendencySummary = null;
         if (Gate::allows('manageStudents', [$school, $municipality])) {
-            $absenceAlertCount = $alerts->alertCount($school, $alerts->currentYear(), today());
+            $absenceAlertCount = $alerts->alertCount($school, $todayReference->year, today());
             $pendencySummary = $pendencies->summary($pendencies->forSchool($school));
         }
 
-        $todayItems = $this->todayItems($request, $municipality, $school, app(ActiveSearchAlerts::class)->year(),
+        $todayItems = $this->todayItems($request, $municipality, $school, $todayReference->year,
             $pendencySummary, app(WaitlistAccess::class)->offeringSchoolIds());
 
-        return response()->view('schools.show', compact('municipality', 'school', 'transportUsers', 'absenceAlertCount', 'pendencySummary', 'todayItems'))
+        return response()->view('schools.show', compact('municipality', 'school', 'transportUsers', 'absenceAlertCount', 'pendencySummary', 'todayItems', 'todayReference'))
             ->header('Cache-Control', 'private, no-store');
     }
 

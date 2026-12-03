@@ -22,7 +22,7 @@
         <div class="status-sucesso" role="status"><x-icon name="info" :size="18" /> {{ session('status') }}</div>
     @endif
 
-    @include('schools.today-items', ['items' => $todayItems, 'unit' => $school, 'heading' => 'Hoje na escola', 'sectionId' => 'hoje-na-escola'])
+    @include('schools.today-items', ['items' => $todayItems, 'unit' => $school, 'heading' => 'Hoje na escola', 'sectionId' => 'hoje-na-escola', 'reference' => $todayReference])
 
     <div class="ficha-escola">
         <section class="folha" aria-labelledby="titulo-dados">

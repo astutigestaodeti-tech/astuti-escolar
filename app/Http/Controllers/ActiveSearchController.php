@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\GradeAccess;
+use App\Academics\SchoolYearReference;
 use App\Attendance\ActiveSearchAlerts;
 use App\Attendance\AttendanceAlertPolicy;
 use App\Attendance\AttendanceCommunication;
@@ -44,7 +45,8 @@ class ActiveSearchController extends Controller
         $municipality = $request->attributes->get('astuti.municipality');
         Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
         $years = SchoolYear::query()->orderByDesc('year')->get();
-        $year = $this->selectedYear($request, $years);
+        $reference = $this->selectedYear($request, $years);
+        $year = $reference->year;
         $settings = $year ? $this->alerts->parameters($year) : null;
         $cases = $year ? ActiveSearchCase::query()->where('school_year_id', $year->id)->get() : collect();
         $schools = School::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']);
@@ -74,7 +76,7 @@ class ActiveSearchController extends Controller
         $returned = $cases->filter(fn (ActiveSearchCase $item): bool => $item->returned_at !== null);
         $networkAverage = $returned->avg(fn (ActiveSearchCase $item): float => $item->opened_at->diffInDays($item->returned_at));
 
-        return response()->view('active-search.network', compact('municipality', 'years', 'year', 'settings', 'versions', 'rows', 'networkAverage'))
+        return response()->view('active-search.network', compact('municipality', 'years', 'year', 'reference', 'settings', 'versions', 'rows', 'networkAverage'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -129,7 +131,8 @@ class ActiveSearchController extends Controller
         }
         abort_unless($canManageCases || app(AttendanceConferenceAccess::class)->school($request->user(), $municipality, $school), 403);
         $years = SchoolYear::query()->orderByDesc('year')->get();
-        $year = $this->selectedYear($request, $years);
+        $reference = $this->selectedYear($request, $years);
+        $year = $reference->year;
         $settings = $year ? $this->alerts->parameters($year) : null;
         $enrollments = $year ? $this->alerts->enrollments($school, $year) : collect();
         $summaries = $year ? $this->alerts->summaries($school, $year, $enrollments, today()) : [];
@@ -144,7 +147,7 @@ class ActiveSearchController extends Controller
         $caseEnrollments = StudentEnrollment::query()->where('school_id', $school->id)
             ->whereIn('id', $cases->keys())->with(['student', 'schoolClass'])->get()->keyBy('id');
 
-        return response()->view('active-search.school', compact('municipality', 'school', 'years', 'year', 'settings', 'summaries', 'alerted', 'cases', 'caseEnrollments', 'withoutContact', 'canManageCases'))
+        return response()->view('active-search.school', compact('municipality', 'school', 'years', 'year', 'reference', 'settings', 'summaries', 'alerted', 'cases', 'caseEnrollments', 'withoutContact', 'canManageCases'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -527,18 +530,14 @@ class ActiveSearchController extends Controller
             ->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($id);
     }
 
-    private function selectedYear(Request $request, $years): ?SchoolYear
+    private function selectedYear(Request $request, $years): SchoolYearReference
     {
         $input = $request->validate(['ano' => ['nullable', 'integer', 'between:2024,2100']]);
-        if (! isset($input['ano'])) {
-            return $this->alerts->year();
-        }
-        $year = $years->firstWhere('year', (int) $input['ano']);
-        if ($year === null) {
+        if (isset($input['ano']) && ! $years->contains('year', (int) $input['ano'])) {
             throw ValidationException::withMessages(['ano' => 'Ano letivo não cadastrado.']);
         }
 
-        return $year;
+        return SchoolYearReference::select($years, $input['ano'] ?? null, byNumber: true);
     }
 
     private function backToCase(string $municipio, string $escola, string $matricula): RedirectResponse

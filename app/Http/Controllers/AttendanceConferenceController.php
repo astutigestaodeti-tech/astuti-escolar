@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\PedagogicalAccess;
+use App\Academics\SchoolYearReference;
 use App\Attendance\AbsenceJustificationAccess;
 use App\Attendance\AttendanceConferenceAccess;
 use App\Attendance\DailyAttendancePath;
@@ -50,8 +51,8 @@ class AttendanceConferenceController extends Controller
         $nominal = $class !== null && $access->nominal($actor, $municipality, $school, $class);
         $input = $request->validate(['ano' => ['nullable', 'uuid'], 'mes' => ['nullable', 'date_format:Y-m']]);
         $years = $class !== null ? collect([$class->schoolYear]) : SchoolYear::query()->orderByDesc('year')->get();
-        $year = isset($input['ano']) ? $years->firstWhere('id', $input['ano']) : ($years->firstWhere('status', 'active') ?? $years->first());
-        abort_if(isset($input['ano']) && $year === null, 404);
+        $reference = SchoolYearReference::select($years, $input['ano'] ?? null, $class?->schoolYear);
+        $year = $reference->year;
         $month = null;
         $reports = [];
         $rows = [];
@@ -102,7 +103,7 @@ class AttendanceConferenceController extends Controller
             default => 'attendance-conference.network',
         };
 
-        return response()->view('classes.attendance-conference', compact('municipality', 'school', 'class', 'year', 'years', 'month', 'rows', 'totals', 'detail', 'params', 'indexRoute', 'canSchool', 'canViewJustifications'))
+        return response()->view('classes.attendance-conference', compact('municipality', 'school', 'class', 'years', 'year', 'reference', 'month', 'rows', 'totals', 'detail', 'params', 'indexRoute', 'canSchool', 'canViewJustifications'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

@@ -21,7 +21,9 @@
             <p>Indicadores de todas as escolas ativas, para identificar prioridades de acompanhamento.</p>
         </div>
         @if ($year)
-            <span class="marcador">Ano letivo {{ $year->year }}</span>
+            <span class="marcador">Ano letivo {{ $year->year }} - {{ $reference->label() }}</span>
+        @else
+            <span class="marcador">{{ $reference->label() }}</span>
         @endif
     </div>
 

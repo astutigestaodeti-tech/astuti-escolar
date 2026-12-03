@@ -3,6 +3,7 @@
 namespace App\Attendance;
 
 use App\Academics\AssessmentStage;
+use App\Academics\SchoolYearReference;
 use App\Calendar\SchoolCalendar;
 use App\Models\Tenant\ActiveSearchParameter;
 use App\Models\Tenant\AttendanceSession;
@@ -17,9 +18,7 @@ class ActiveSearchAlerts
 {
     public function year(): ?SchoolYear
     {
-        return SchoolYear::query()->where('start_date', '<=', today())->where('end_date', '>=', today())
-            ->orderByDesc('year')->first()
-            ?? SchoolYear::query()->where('status', 'active')->orderByDesc('year')->first();
+        return SchoolYearReference::current()->year;
     }
 
     public function parameters(SchoolYear $year): array

@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearReference;
 use App\Attendance\AttendanceCommunication;
 use App\Attendance\SchoolAbsenceAlerts;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolYear;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +33,10 @@ class SchoolAbsenceAlertsController extends Controller
             return redirect()->route('active-search.network', ['municipio' => $municipio]);
         }
 
-        $year = $alerts->currentYear();
+        $input = $request->validate(['ano' => ['nullable', 'uuid']]);
+        $years = SchoolYear::query()->orderByDesc('year')->get();
+        $reference = SchoolYearReference::select($years, $input['ano'] ?? null);
+        $year = $reference->year;
         $classes = $year === null ? collect() : SchoolClass::query()
             ->where('school_id', $school->id)
             ->where('school_year_id', $year->id)
@@ -61,6 +66,8 @@ class SchoolAbsenceAlertsController extends Controller
             'municipality' => $municipality,
             'school' => $school,
             'year' => $year,
+            'reference' => $reference,
+            'years' => $years,
             'classes' => $classes,
             'students' => $students,
             'reasons' => self::REASONS,

@@ -16,6 +16,10 @@
 
     // Mensagens próprias do sistema em 403 (por exemplo, segundo fator) ajudam mais que o texto geral.
     $detalhe = $status === 403 && isset($exception) ? trim((string) $exception->getMessage()) : '';
+    // Somente a mensagem fixa de referência anual; não exibir detalhes de outros 404.
+    if ($status === 404 && isset($exception) && $exception->getMessage() === \App\Academics\SchoolYearReference::UNAVAILABLE_MESSAGE) {
+        $detalhe = \App\Academics\SchoolYearReference::UNAVAILABLE_MESSAGE;
+    }
     if ($detalhe === 'This action is unauthorized.' || $detalhe === 'Forbidden') {
         $detalhe = '';
     }

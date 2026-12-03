@@ -6,6 +6,9 @@
         <div><h2 id="{{ $sectionId }}-titulo">{{ $heading }}</h2><p>O que precisa de atenção, em ordem de prioridade.</p></div>
     </div>
     <div class="folha-corpo">
+        @isset($reference)
+            <p class="texto-ajuda">Referência: {{ ($reference->year ? $reference->year->year.' - ' : '').$reference->label() }}.</p>
+        @endisset
         @if ($items === [])
             <p class="hoje-em-dia"><x-icon name="conferir" :size="18" /> <strong>Tudo em dia</strong></p>
         @else
