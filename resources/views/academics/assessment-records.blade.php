@@ -14,7 +14,7 @@
 @endphp
 
 @section('trilha')
-    <a href="{{ route('school.students.report-card.show', \Illuminate\Support\Arr::except($params, ['matricula'])) }}">Boletim escolar</a>
+    <a href="{{ route('school.students.report-card.show', $params) }}">Boletim escolar</a>
     <x-icon name="seta" :size="16" />
     <span aria-current="page">Parecer e transferências</span>
 @endsection
@@ -23,7 +23,7 @@
     <div class="folha-titulo">
         <div><span class="contexto">Avaliação escolar</span><h1>Parecer e transferências</h1>
             <p>{{ $enrollment->student->full_name }} · {{ $class->name }} · {{ $year->year }}</p></div>
-        <a class="botao secundario" href="{{ route('school.students.report-card.show', \Illuminate\Support\Arr::except($params, ['matricula'])) }}">Voltar ao boletim</a>
+        <a class="botao secundario" href="{{ route('school.students.report-card.show', $params) }}">Voltar ao boletim</a>
     </div>
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="erro" role="alert"><ul>@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>@endif

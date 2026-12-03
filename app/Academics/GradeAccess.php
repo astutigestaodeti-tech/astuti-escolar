@@ -27,11 +27,15 @@ class GradeAccess
 
     public function supportsAssessment(SchoolClass $class): bool
     {
+        if ($this->isElementary($class)) {
+            return true;
+        }
+
         $code = AssessmentStage::classCode($class);
 
         // Conserva a entrada legada do fundamental; habilita os grupos
         // explicitamente identificados no Censo, sem inferir a política pelo texto.
-        return $this->isElementary($class) || in_array(AssessmentStage::group($code), ['early', 'late', 'eja'], true)
+        return in_array(AssessmentStage::group($code), ['early', 'late', 'eja'], true)
             || in_array($code, [22, 23, 56], true);
     }
 
@@ -43,8 +47,8 @@ class GradeAccess
             || AssessmentStage::forEnrollment(AssessmentStage::classCode($class), $enrollment) === 'infant');
     }
 
-    /** Escolhe a matrícula do boletim antes da autorização, sem recuar para um vínculo antigo. */
-    public function reportEnrollment(Collection $enrollments, School $school): ?StudentEnrollment
+    /** Vínculos elegíveis ao boletim; a autorização do usuário é aplicada pelo LessonAccess. */
+    public function reportEnrollments(Collection $enrollments, School $school): Collection
     {
         return $enrollments->filter(fn (StudentEnrollment $item): bool => $item->status === 'active'
             && $item->school_id === $school->id && $item->schoolClass !== null
@@ -54,7 +58,30 @@ class GradeAccess
             && $this->supportsReport($item))
             ->sortBy('id')
             ->sortByDesc(fn (StudentEnrollment $item): int => (int) $item->schoolYear->year)
-            ->first();
+            ->values();
+    }
+
+    /** A seleção explícita nunca ultrapassa os vínculos que este serviço considera elegíveis. */
+    public function reportEnrollment(Collection $enrollments, School $school, ?string $selectedId = null): ?StudentEnrollment
+    {
+        $eligible = $this->reportEnrollments($enrollments, $school);
+        if ($selectedId !== null) {
+            return $eligible->firstWhere('id', $selectedId);
+        }
+
+        if ($eligible->count() === 1) {
+            $only = $eligible->first();
+
+            return SchoolYearReference::forYear($only->schoolYear)->type === SchoolYearReference::PLANNING
+                ? null : $only;
+        }
+
+        $reference = SchoolYearReference::current();
+        if ($reference->year === null || $reference->type === SchoolYearReference::PLANNING) {
+            return null;
+        }
+
+        return $eligible->firstWhere('school_year_id', $reference->year->id);
     }
 
     public function isSchoolDirector(User $user, Municipality $municipality, School $school): bool
