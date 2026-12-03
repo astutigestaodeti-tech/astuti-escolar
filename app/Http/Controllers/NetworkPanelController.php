@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Attendance\ActiveSearchAlerts;
+use App\Academics\SchoolYearReference;
 use App\Attendance\SchoolAbsenceAlerts;
 use App\Audit\AuditTrail;
 use App\Auth\WaitlistAccess;
@@ -42,8 +42,9 @@ class NetworkPanelController extends Controller
             'ordenar' => ['nullable', Rule::in(['alertas', 'nome', 'pendencias'])],
         ]);
         $order = $validated['ordenar'] ?? 'alertas';
-        $year = $alerts->currentYear();
-        $todayYear = app(ActiveSearchAlerts::class)->year();
+        $reference = SchoolYearReference::current();
+        $year = $reference->year;
+        $todayYear = $year;
         $offering = app(WaitlistAccess::class)->offeringSchoolIds();
 
         $schools = School::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'latitude', 'longitude']);
@@ -122,6 +123,7 @@ class NetworkPanelController extends Controller
             'rows' => $rows,
             'totals' => $totals,
             'year' => $year,
+            'reference' => $reference,
             'order' => $order,
         ])->header('Cache-Control', 'private, no-store');
     }

@@ -12,8 +12,9 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>Ano letivo</h2><p>Selecione o período de acompanhamento.</p></div></div>
         <div class="folha-corpo">
+            <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
             <form method="GET" action="{{ route('active-search.network', $params) }}" class="busca-ativa-form">
-                <label>Ano <select name="ano" class="entrada" required>@foreach($years as $option)<option value="{{ $option->year }}" @selected($option->id === $year?->id)>{{ $option->year }}</option>@endforeach</select></label>
+                <label>Ano <select name="ano" class="entrada" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif@foreach($years as $option)<option value="{{ $option->year }}" @selected($option->id === $year?->id)>{{ $option->year }}</option>@endforeach</select></label>
                 <button type="submit" class="botao">Consultar</button>
             </form>
         </div>

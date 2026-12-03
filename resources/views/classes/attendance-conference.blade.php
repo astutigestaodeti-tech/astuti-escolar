@@ -21,18 +21,25 @@
     <section class="folha">
         <div class="folha-cabecalho"><h2>Período de consulta</h2></div>
         <div class="folha-corpo">
-            @if ($year && $month)
+            <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
+            @if ($years->isNotEmpty())
                 <form method="GET" action="{{ route($indexRoute, $params) }}" class="chamada-consulta-data">
                     <label for="conferencia-ano">Ano letivo</label>
-                    <select class="entrada" id="conferencia-ano" name="ano">
+                    <select class="entrada" id="conferencia-ano" name="ano" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif
                         @foreach ($years as $item)
-                            <option value="{{ $item->id }}" @selected($year->id === $item->id)>{{ $item->year }}</option>
+                            <option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>
                         @endforeach
                     </select>
-                    <label for="conferencia-mes">Mês</label>
-                    <input id="conferencia-mes" type="month" name="mes" value="{{ $month->format('Y-m') }}">
-                    <button type="submit" class="botao secundario">Consultar</button>
+                    <button type="submit" class="botao secundario">Selecionar ano</button>
                 </form>
+                @if ($year && $month)
+                    <form method="GET" action="{{ route($indexRoute, $params) }}" class="chamada-consulta-data">
+                        <input type="hidden" name="ano" value="{{ $year->id }}">
+                        <label for="conferencia-mes">Mês</label>
+                        <input id="conferencia-mes" type="month" name="mes" value="{{ $month->format('Y-m') }}">
+                        <button type="submit" class="botao secundario">Consultar</button>
+                    </form>
+                @endif
             @else
                 <p>Ano letivo sem calendário cadastrado.</p>
             @endif

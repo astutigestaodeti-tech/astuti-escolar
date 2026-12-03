@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearReference;
 use App\Audit\AuditTrail;
 use App\Calendar\BrazilianHolidays;
 use App\Calendar\SchoolCalendar;
@@ -33,7 +34,8 @@ class SchoolCalendarController extends Controller
             'ano.uuid' => 'Escolha um ano letivo válido.',
             'mes.date_format' => 'Escolha um mês válido.',
         ]);
-        $year = $years->firstWhere('id', $validated['ano'] ?? null) ?? $years->firstWhere('status', 'active') ?? $years->first();
+        $reference = SchoolYearReference::select($years, $validated['ano'] ?? null);
+        $year = $reference->year;
 
         $entries = $year === null ? collect() : $calendar->entries($year->id, $school->id);
         $plannedDays = $year === null ? 0 : $calendar->plannedDays($year, $entries);
@@ -50,7 +52,7 @@ class SchoolCalendarController extends Controller
         $isMunicipalManager = $this->municipalManager($request);
 
         return view('calendar.index', compact(
-            'municipality', 'school', 'years', 'year', 'entries', 'plannedDays',
+            'municipality', 'school', 'years', 'year', 'reference', 'entries', 'plannedDays',
             'month', 'days', 'byDate', 'canManage', 'isMunicipalManager',
         ));
     }

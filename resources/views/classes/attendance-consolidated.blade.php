@@ -27,13 +27,16 @@
         <section class="folha">
             <div class="folha-cabecalho"><h2>Filtros</h2></div>
             <div class="folha-corpo">
+                <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
                 @if($years->isNotEmpty())
                     <form method="GET" action="{{ route($indexRoute, $params) }}" class="consolidado-form">
-                        <label>Ano letivo <select class="entrada" name="ano">@foreach($years as $item)<option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>@endforeach</select></label>
+                        <label>Ano letivo <select class="entrada" name="ano" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif@foreach($years as $item)<option value="{{ $item->id }}" @selected($year?->id === $item->id)>{{ $item->year }}</option>@endforeach</select></label>
                         <button class="botao secundario" type="submit">Selecionar ano</button>
                     </form>
+                @endif
+                @if ($year)
                     <form method="GET" action="{{ route($indexRoute, $params) }}" class="consolidado-form">
-                        <input type="hidden" name="ano" value="{{ $year?->id }}">
+                        <input type="hidden" name="ano" value="{{ $year->id }}">
                         <label>Período <select name="periodo" class="entrada"><option value="mes" @selected($periodType === 'mes')>Mês</option>@if($periods->isNotEmpty())<option value="bimestre" @selected($periodType === 'bimestre')>Bimestre</option>@endif<option value="ano" @selected($periodType === 'ano')>Ano letivo</option></select></label>
                         <label>Mês (se mensal) <input class="entrada" name="mes" type="month" value="{{ $month?->format('Y-m') }}"></label>
                         @if($periods->isNotEmpty())<label>Bimestre (se bimestral) <select class="entrada" name="bimestre">@foreach($periods as $item)<option value="{{ $item->number }}" @selected($bimester?->id === $item->id)>{{ $item->number }}º ({{ $item->starts_on->format('d/m') }} a {{ $item->ends_on->format('d/m') }})</option>@endforeach</select></label>@endif

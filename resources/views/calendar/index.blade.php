@@ -33,15 +33,16 @@
     <section class="folha" aria-labelledby="calendario-resumo">
         <div class="folha-cabecalho"><div><h2 id="calendario-resumo">Ano letivo e dias previstos</h2><p>Regra: segunda a sexta, menos interrupções registradas, mais dias extras.</p></div></div>
         <div class="folha-corpo">
+            <p class="texto-ajuda">Referência: @if ($year){{ $year->year }} - @endif{{ $reference->label() }}.</p>
             @if ($years->isEmpty())
                 <p class="calendario-aviso">Ainda não há ano letivo cadastrado nesta rede.</p>
             @else
                 <form class="calendario-filtros" method="GET" action="{{ route('school.calendar.index', $params) }}">
                     <div class="formulario-campo">
                         <label class="rotulo" for="calendario-ano">Ano letivo</label>
-                        <select class="entrada" id="calendario-ano" name="ano">
+                        <select class="entrada" id="calendario-ano" name="ano" required>@if ($year === null)<option value="" selected>Selecione o ano</option>@endif
                             @foreach ($years as $option)
-                                <option value="{{ $option->id }}" @selected($option->id === $year->id)>{{ $option->year }}</option>
+                                <option value="{{ $option->id }}" @selected($option->id === $year?->id)>{{ $option->year }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -51,9 +52,14 @@
                     </div>
                     <button class="botao secundario" type="submit">Consultar</button>
                 </form>
-                <p class="calendario-total"><strong>{{ $plannedDays }} dias letivos previstos</strong> entre {{ $year->start_date?->format('d/m/Y') }} e {{ $year->end_date?->format('d/m/Y') }}.</p>
-                @if ($plannedDays < 200)
-                    <p class="calendario-aviso" role="status"><strong>Atenção: abaixo de 200 dias letivos previstos.</strong> Confira o calendário e as reposições, conforme o mínimo da LDB.</p>
+                @if ($year)
+                    <p class="calendario-total"><strong>{{ $plannedDays }} dias letivos previstos</strong> entre {{ $year->start_date?->format('d/m/Y') }} e {{ $year->end_date?->format('d/m/Y') }}.</p>
+                    @if ($plannedDays < 200)
+                        <p class="calendario-aviso" role="status"><strong>Atenção: abaixo de 200 dias letivos previstos.</strong> Confira o calendário e as reposições, conforme o mínimo da LDB.</p>
+                    @endif
+                    @if ($month->copy()->endOfMonth()->lt($year->start_date) || $month->gt($year->end_date))
+                        <p class="texto-ajuda">Mês fora do intervalo do ano letivo selecionado.</p>
+                    @endif
                 @endif
                 <p class="texto-ajuda">Feriados e recessos devem ser lançados no calendário. Eventos não alteram a contagem. Se houver interrupção e dia extra na mesma data, a interrupção prevalece.</p>
             @endif

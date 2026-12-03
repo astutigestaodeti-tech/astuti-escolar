@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\PedagogicalAccess;
 use App\Academics\PedagogicalPanel;
+use App\Academics\SchoolYearReference;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
 use Illuminate\Http\Request;
@@ -36,12 +37,13 @@ class PedagogicalPanelController extends Controller
     private function render(Request $request, $municipality, PedagogicalPanel $panel, ?School $school, bool $nominal): Response
     {
         $years = SchoolYear::query()->orderByDesc('year')->get();
-        $year = $request->filled('ano') ? $years->firstWhere('id', $request->query('ano')) : ($years->firstWhere('status', 'active') ?? $years->first());
-        abort_if($request->filled('ano') && $year === null, 404);
+        $input = $request->validate(['ano' => ['nullable', 'uuid']]);
+        $reference = SchoolYearReference::select($years, $input['ano'] ?? null);
+        $year = $reference->year;
         $data = $year === null ? null : $panel->forYear($year, $school, $nominal);
         $municipal = Gate::allows('viewNetworkPanel', [School::class, $municipality]);
 
-        return response()->view('pedagogical.panel', compact('municipality', 'school', 'years', 'year', 'data', 'nominal', 'municipal'))
+        return response()->view('pedagogical.panel', compact('municipality', 'school', 'years', 'year', 'reference', 'data', 'nominal', 'municipal'))
             ->header('Cache-Control', 'private, no-store');
     }
 }
