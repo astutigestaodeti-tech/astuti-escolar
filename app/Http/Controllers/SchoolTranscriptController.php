@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\GradeAccess;
 use App\Academics\SchoolTranscriptBuilder;
+use App\Academics\TranscriptAcademicSources;
 use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
 use App\Documents\TranscriptFingerprint;
@@ -311,7 +312,10 @@ class SchoolTranscriptController extends Controller
             $school = School::query()->whereKey($school->id)->sharedLock()->firstOrFail();
             $history = $builder->forStudent($student, $municipality, null, $request->user(), $school);
             if ($history['warnings'] !== []) {
-                throw ValidationException::withMessages(['observations' => 'Resolva as pendências do percurso por ano antes de emitir o histórico definitivo.']);
+                $boundaryWarnings = collect($history['warnings'])->flatten()
+                    ->filter(fn (string $warning): bool => str_starts_with($warning, TranscriptAcademicSources::BOUNDARY_WARNING_PREFIX))
+                    ->unique()->implode(' ');
+                throw ValidationException::withMessages(['observations' => trim('Resolva as pendências do percurso por ano antes de emitir o histórico definitivo. '.$boundaryWarnings)]);
             }
             if ($builder->stage($enrollment)['state'] !== 'included' || $history['years'] === []) {
                 throw ValidationException::withMessages(['observations' => 'Não há anos concluídos ou anteriores e vínculo emissor elegível no Ensino Fundamental ou EJA.']);

@@ -2,14 +2,18 @@
 
 namespace App\Academics;
 
+use App\Attendance\DailyAttendancePath;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\ReportCardPublication;
 use App\Models\Tenant\StudentEnrollment;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class TranscriptAcademicSources
 {
+    public const BOUNDARY_WARNING_PREFIX = 'Frequência diária pendente na data ';
+
     public function __construct(private readonly CurriculumMatrices $matrices, private readonly AssessmentProvenance $provenance) {}
 
     /** Reutiliza médias anuais do fechamento; não recalcula o boletim. */
@@ -117,6 +121,23 @@ final class TranscriptAcademicSources
     {
         $daily = [];
         $warnings = [];
+        $pendingDays = [];
+        // A consulta compartilhada também detecta a outra marca quando a
+        // projeção está restrita aos vínculos de uma única escola.
+        foreach ($entries->groupBy('school_year_id') as $yearEntries) {
+            $year = $yearEntries->first()->schoolYear;
+            $conflicts = app(DailyAttendancePath::class)->conflictedTransferMarks(
+                $year, $yearEntries->pluck('id'), $year->start_date, $year->end_date->copy()->min(today()),
+            );
+            foreach (array_keys($conflicts) as $key) {
+                [, $day] = explode('|', $key, 2);
+                $pendingDays[$day] = true;
+            }
+        }
+        ksort($pendingDays);
+        foreach (array_keys($pendingDays) as $day) {
+            $warnings[] = self::BOUNDARY_WARNING_PREFIX.Carbon::parse($day)->format('d/m/Y').': dupla chamada na transferência. A escola precisa corrigir a chamada.';
+        }
         foreach ($entries as $entry) {
             $from = max($entry->schoolYear->start_date->toDateString(), $entry->started_at?->toDateString() ?? $entry->schoolYear->start_date->toDateString());
             $to = min($entry->schoolYear->end_date->toDateString(), $entry->ended_at?->toDateString() ?? $entry->schoolYear->end_date->toDateString(), today()->toDateString());
@@ -130,9 +151,11 @@ final class TranscriptAcademicSources
                 $warnings[] = 'Frequência diária não informada no período do vínculo: '.$entry->school->name.'.';
             }
             foreach ($marks as $mark) {
-                // Na data comum de transferência, a marca do destino prevalece.
-                // Se só uma escola lançou, preserva-se a marca existente.
-                $daily[$mark->attendance_date] = $mark->status;
+                // A fronteira dupla comprovada não contribui para nenhum
+                // lado. A marca única continua na sua janela original.
+                if (! isset($pendingDays[$mark->attendance_date])) {
+                    $daily[$mark->attendance_date] = $mark->status;
+                }
             }
         }
         $total = count($daily);
