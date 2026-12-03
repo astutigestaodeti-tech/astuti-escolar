@@ -80,7 +80,7 @@ final class AnnualAttendanceAlerts
                         continue;
                     }
                     if (array_key_exists($mark->day, $recorded)) {
-                        // Duplicidade sem elo comprovado: não escolher nem somar duas marcas.
+                        // Fronteira de transferência ambígua: não escolher nem somar duas marcas.
                         $pending = true;
                         $recorded[$mark->day] = null;
 

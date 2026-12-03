@@ -45,13 +45,11 @@ class AttendanceSummary
             ->get(['id', 'attendance_date']);
 
         $sessionIds = $monthSessions->pluck('id')->merge($recentSessions->pluck('id'))->unique();
-        $from = $monthSessions->concat($recentSessions)->sortBy('attendance_date')->first()?->attendance_date ?? $day;
         $marks = $sessionIds->isEmpty()
             ? collect()
             : AttendanceMark::query()
                 ->whereIn('attendance_session_id', $sessionIds)
                 ->whereIn('student_id', $studentIds)
-                ->whereNotIn('attendance_marks.id', app(DailyAttendancePath::class)->supersededMarkIds($class->school_year_id, $studentIds, $from, $day))
                 ->get(['attendance_session_id', 'student_id', 'status'])
                 ->groupBy('student_id');
 
@@ -112,7 +110,6 @@ class AttendanceSummary
             ->where('turma.school_year_id', $year->id)
             ->whereIn('marca.student_id', $studentIds)
             ->whereBetween('sessao.attendance_date', [$start, $end])
-            ->whereNotIn('marca.id', app(DailyAttendancePath::class)->supersededMarkIds($year->id, $studentIds, Carbon::parse($start), Carbon::parse($end)))
             ->select('marca.student_id', 'marca.status', 'sessao.attendance_date')
             ->selectRaw("MAX(CASE WHEN marca.status <> 'absent' THEN sessao.attendance_date END) OVER (PARTITION BY marca.student_id) AS ultima_nao_falta");
 
