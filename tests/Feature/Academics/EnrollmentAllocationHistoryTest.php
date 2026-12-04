@@ -308,7 +308,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
 
     private function entry(SchoolClass $class): StudentEnrollment
     {
-        $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno fictício '.Str::random(8), 'birth_date' => '2020-02-01']);
+        $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno fictício '.Str::ucfirst(collect(range(1, 8))->map(fn (): string => chr(random_int(97, 122)))->implode('')), 'birth_date' => '2020-02-01']);
 
         return StudentEnrollment::query()->create(['id' => (string) Str::uuid(), 'student_id' => $student->id,
             'school_id' => $class->school_id, 'school_year_id' => $class->school_year_id, 'school_class_id' => $class->id,

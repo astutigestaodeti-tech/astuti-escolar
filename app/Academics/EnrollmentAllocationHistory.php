@@ -84,7 +84,7 @@ final class EnrollmentAllocationHistory
         if ($open !== null) {
             $same = true;
             foreach ($snapshot as $field => $value) {
-                if ($open->$field !== $value) {
+                if ($value !== $open->$field) {
                     $same = false;
                     break;
                 }
