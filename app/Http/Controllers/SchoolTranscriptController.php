@@ -37,8 +37,10 @@ class SchoolTranscriptController extends Controller
         $data = $builder->forStudent($student, $municipality, $lastSchool || $municipal ? null : $school->id, $request->user(), $school);
         if ($latest === null) {
             $year = $builder->latestYear($student);
-            $key = $municipal || in_array($year, array_column($data['previewYears'], 'year'), true) ? $year : 'Percurso';
-            $data['warnings'][$key][] = 'Não foi possível identificar o último vínculo escolar. Confira as transferências.';
+            $key = $year !== null && ($municipal || in_array($year, array_column($data['previewYears'], 'year'), true)) ? $year : 'Percurso';
+            $data['warnings'][$key][] = $year === null
+                ? 'Não há vínculo em ano letivo não planejado para identificar a escola emissora.'
+                : 'Não foi possível identificar o último vínculo escolar. Confira as transferências.';
         }
         $documents = IssuedDocument::query()->where('kind', 'school_transcript')
             ->where('student_id', $student->id)->where('school_id', $school->id)
@@ -301,6 +303,7 @@ class SchoolTranscriptController extends Controller
             if ($previous !== null && ($previous->revoked_at !== null || $previous->successor()->exists())) {
                 throw ValidationException::withMessages(['reason' => 'Via revogada ou já substituída. Consulte a versão vigente.']);
             }
+            $builder->lockSources($student);
             $enrollment = $builder->latestEnrollment($student);
             if ($enrollment === null) {
                 throw ValidationException::withMessages(['observations' => 'Não foi possível identificar o último vínculo escolar. Resolva as pendências do percurso.']);
@@ -308,7 +311,6 @@ class SchoolTranscriptController extends Controller
             abort_unless($enrollment->school_id === $school->id
                 && $this->canWrite($request, $municipality->id, $school->id, true), 403);
 
-            $builder->lockSources($student);
             $school = School::query()->whereKey($school->id)->sharedLock()->firstOrFail();
             $history = $builder->forStudent($student, $municipality, null, $request->user(), $school);
             if ($history['warnings'] !== []) {
