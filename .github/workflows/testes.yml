@@ -120,16 +120,7 @@ jobs:
           php artisan key:generate --force
 
       - name: Conferir estilo PHP
-        run: |
-          vendor/bin/pint app/Http/Controllers/SchoolYearLifecycleController.php tests/Feature/Academics/SchoolYearLifecycleTest.php
-          git diff --binary -- app/Http/Controllers/SchoolYearLifecycleController.php tests/Feature/Academics/SchoolYearLifecycleTest.php > /tmp/lifecycle-pint.patch
-
-      - name: Publicar ajustes temporarios do Pint
-        uses: actions/upload-artifact@v4
-        with:
-          name: lifecycle-pint-adjustments
-          path: /tmp/lifecycle-pint.patch
-          if-no-files-found: error
+        run: vendor/bin/pint --test
 
       - name: Executar testes
         run: |
@@ -261,7 +252,6 @@ jobs:
 
       - name: Testar recusas SQL, login e escrita auditada
         run: |
-          php artisan route:list --path=login
           php artisan test --filter=PostgresProductionRolesTest
           php artisan test --filter=PostgresProductionRolesTest
 
