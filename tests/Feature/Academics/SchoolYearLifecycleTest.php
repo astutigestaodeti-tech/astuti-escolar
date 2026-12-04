@@ -247,26 +247,52 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
 
     public function test_turma_fechada_apos_reabertura_continua_fechada_para_concluir_o_ano(): void
     {
-        $this->tenant(function (): void {
+        [$enrollment, $resultSource] = $this->tenant(function (): array {
+            $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno fictício fechamento cíclico']);
+            $enrollment = $this->enroll($student, $this->classId);
+            $class = SchoolClass::query()->findOrFail($this->classId);
+            $resultSource = app(YearEndResults::class)->forClass($class)['records']->firstWhere('enrollment.id', $enrollment->id);
             $this->closeClassAndPeriods();
+            StudentFinalResult::query()->create([
+                'id' => (string) Str::uuid(), 'school_class_id' => $class->id, 'student_enrollment_id' => $enrollment->id,
+                'suggested_result' => 'aprovado', 'result' => 'aprovado', 'confirmed_by' => (string) Str::uuid(),
+                'confirmed_at' => now(), 'assessment_needs_review' => false,
+                'assessment_policy_id' => $resultSource['policy_id'], 'assessment_input_hash' => $resultSource['input_hash'],
+            ]);
+
+            return [$enrollment, $resultSource];
         });
+        $classUrl = $this->base().'/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->classId.'/resultado-final';
+        $this->login('school_director');
+        $this->post($classUrl.'/fechar', [
+            'school_year_id' => $this->yearId, 'reason' => 'Fechamento inicial da turma fictícia.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        auth()->logout();
         $this->login('municipal_manager');
-        $this->post($this->base().'/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->classId.'/resultado-final/reabrir', [
+        $this->post($classUrl.'/reabrir', [
             'school_year_id' => $this->yearId, 'reason' => 'Reabertura fictícia para corrigir resultado.',
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->tenant(function (): void {
-            ClassYearClosure::query()->whereKey($this->classId)->update([
-                'closed_at' => now(), 'closed_by' => (string) Str::uuid(),
-                'close_reason' => 'Fechamento fictício após a correção.',
-            ]);
-        });
+        auth()->logout();
+        $this->login('school_director');
+        $this->post($classUrl.'/fechar', [
+            'school_year_id' => $this->yearId, 'reason' => 'Fechamento da turma após correção fictícia.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        auth()->logout();
         $preview = $this->tenant(fn () => app(SchoolYearLifecycle::class)->preview(SchoolYear::query()->findOrFail($this->yearId)));
         $this->assertTrue($preview['classes'][0]['is_closed']);
+        $this->tenant(function (): void {
+            $closure = ClassYearClosure::query()->findOrFail($this->classId);
+            $this->assertNotNull($closure->reopened_at);
+            $this->assertNotNull($closure->closed_at);
+        });
+        $this->login('municipal_manager');
         $this->post($this->base().'/anos-letivos/'.$this->yearId.'/concluir', [
             'operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão após fechamento da turma.',
-            'dispensations' => [$this->classId => 'Turma sem matrículas ativas neste ano.'],
+            'warnings_acknowledged' => '1', 'warning_reason' => 'Avisos fictícios conferidos pela Secretaria.',
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('completed', $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->status));
+        $this->assertSame($resultSource['input_hash'], $this->tenant(fn () => StudentFinalResult::query()
+            ->where('student_enrollment_id', $enrollment->id)->sole()->assessment_input_hash));
     }
 
     public function test_conclusao_aguarda_transacao_de_nota_que_segura_o_lock_compartilhado_do_ano(): void
