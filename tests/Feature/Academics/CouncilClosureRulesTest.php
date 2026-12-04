@@ -89,6 +89,11 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
 
+        $this->login('school_coordinator');
+        $this->get($this->url())->assertForbidden();
+        $this->post($this->url(), $this->meeting())->assertForbidden();
+        $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
+
         $this->login('school_director');
         $page = $this->get($this->url())->assertOk()->assertSee('Ano letivo 2027')->assertSee('1º bimestre')
             ->assertSee('Salvar conselho');
@@ -105,7 +110,7 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         $this->assertSame('completed', $this->tenant(fn () => ClassCouncil::query()->sole()->status));
     }
 
-    public function test_periodo_fechado_exige_direcao_ou_coordenacao_motivo_e_segundo_fator_real(): void
+    public function test_periodo_fechado_exige_direcao_motivo_e_segundo_fator_real(): void
     {
         $this->login('school_director');
         $this->post($this->url(), $this->meeting())->assertRedirect()->assertSessionHasNoErrors();
@@ -119,18 +124,18 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         ])->assertForbidden();
         $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
 
-        foreach (['school_secretary', 'municipal_manager'] as $role) {
+        $reason = 'Correção administrativa fictícia';
+        foreach (['school_coordinator', 'school_secretary', 'municipal_manager'] as $role) {
             $this->login($role);
             $this->get($this->url())->assertForbidden();
-            $this->post($this->url(), $this->meeting())->assertForbidden();
-            $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
+            $this->post($this->url(), $this->meeting() + ['motivo' => $reason])->assertForbidden();
+            $this->post($this->url().'/situacao', $this->transition('complete', $reason))->assertForbidden();
         }
 
-        $user = $this->login('school_coordinator');
+        $user = $this->login('school_director');
         $page = $this->get($this->url())->assertOk()->assertSee('Motivo da alteração após o fechamento')
-            ->assertSee('Motivo da conclusão após o fechamento');
-        $this->dumpPage('conselho_coordenacao_periodo_fechado', $page);
-        $reason = 'Correção administrativa fictícia';
+            ->assertSee('Motivo da conclusão após o fechamento')->assertSee('Somente a direção pode alterar o conselho.');
+        $this->dumpPage('conselho_direcao_periodo_fechado', $page);
         $this->post($this->url(), $this->meeting())->assertSessionHasErrors('motivo');
         $this->post($this->url(), $this->meeting() + ['motivo' => 'curto'])->assertSessionHasErrors('motivo');
         $this->post($this->url(), $this->meeting() + ['motivo' => str_repeat('a', 501)])->assertSessionHasErrors('motivo');
@@ -143,7 +148,7 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
 
         // Mesmo que a exceção de desenvolvimento permita entrar, a correção exige TOTP real.
         $admin = $this->criarUsuario(EmailNormalizer::fromLogin('admin'));
-        $this->vincular($admin, $this->municipioA, 'school_coordinator', [self::ESCOLA_A1]);
+        $this->vincular($admin, $this->municipioA, 'school_director', [self::ESCOLA_A1]);
         $admin->forceFill(['two_factor_secret' => app(Totp::class)->generateSecret(), 'two_factor_confirmed_at' => now()])->save();
         $this->app->instance('env', 'local');
         $expires = now()->getTimestamp() + 3600;

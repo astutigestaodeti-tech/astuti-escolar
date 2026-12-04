@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Academics\CouncilRoster;
 use App\Academics\GradeAccess;
-use App\Academics\PedagogicalAccess;
 use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
@@ -25,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 
 class ClassCouncilController extends Controller
 {
-    public function __construct(private readonly PedagogicalAccess $access, private readonly GradeAccess $grades, private readonly CouncilRoster $roster) {}
+    public function __construct(private readonly GradeAccess $grades, private readonly CouncilRoster $roster) {}
 
     public function index(Request $request, string $municipio, string $escola, string $turma): Response
     {
@@ -168,7 +167,7 @@ class ClassCouncilController extends Controller
             return null;
         }
 
-        abort_unless($director, 403, 'Período ou turma fechados. Somente direção e coordenação podem alterar o conselho.');
+        abort_unless($director, 403, 'Período ou turma fechados. Somente a direção pode alterar o conselho.');
         $user = $request->user()?->fresh();
         abort_unless($user !== null && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $user), 403,
             'Confirme novamente o segundo fator antes de alterar o conselho após o fechamento.');
@@ -192,7 +191,7 @@ class ClassCouncilController extends Controller
         $school = School::query()->where('status', 'active')->findOrFail($schoolId);
         $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->findOrFail($classId);
         abort_if($this->grades->isMunicipalManager($request->user(), $municipality), 403);
-        $director = $this->access->directs($request->user(), $municipality, $school);
+        $director = $this->grades->isSchoolDirector($request->user(), $municipality, $school);
         abort_unless($director || $this->grades->isAssignedTeacher($request->user(), $municipality, $school, $class), 403);
 
         return [$municipality, $school, $class, $director];

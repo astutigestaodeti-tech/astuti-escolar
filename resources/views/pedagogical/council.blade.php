@@ -43,7 +43,7 @@
                 <p><strong>{{ ClassCouncil::STATUSES[$status] }}</strong> | {{ $period->starts_on->format('d/m/Y') }} a {{ $period->ends_on->format('d/m/Y') }}</p>
                 @if (! $canWrite && $year->status !== 'active')<p class="texto-ajuda">Consulta somente leitura: ano letivo {{ $year->status === 'planned' ? 'planejado' : 'concluído' }}.</p>@endif
                 @if ($restricted)
-                    <p class="texto-ajuda">Período ou turma fechados. @if ($director && $canWrite) Alterações exigem motivo administrativo e segundo fator real confirmado nos últimos 15 minutos. <a href="{{ route('two-factor.challenge') }}">Confirmar novamente</a>. @else Consulta somente leitura. @endif O fechamento acadêmico permanece inalterado.</p>
+                    <p class="texto-ajuda">Período ou turma fechados. Somente a direção pode alterar o conselho. @if ($director && $canWrite) Alterações exigem motivo administrativo e segundo fator real confirmado nos últimos 15 minutos. <a href="{{ route('two-factor.challenge') }}">Confirmar novamente</a>. @else Consulta somente leitura. @endif O fechamento acadêmico permanece inalterado.</p>
                 @endif
                 @if ($council?->closed_at)<p>Conclusão: {{ $council->closed_at->format('d/m/Y H:i') }}</p>@endif
                 @if ($director && $council?->reopened_at)<p>Última reabertura: {{ $council->reopened_at->format('d/m/Y H:i') }}. Motivo: {{ $council->reopen_reason }}</p>@endif
