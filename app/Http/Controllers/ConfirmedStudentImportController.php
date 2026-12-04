@@ -348,6 +348,10 @@ class ConfirmedStudentImportController extends Controller
                 $yearId = (string) ($payload['year_id'] ?? '');
                 $year = SchoolYear::query()->whereIn('status', ['active', 'planned'])->find($yearId);
                 if ($year !== null) {
+                    // O Censo da turma passa a gravar alocações dos vínculos.
+                    // Antecipar as travas das turmas de ingresso antes de ano/escola/pessoa.
+                    SchoolClass::query()->where('school_id', $school->id)->where('school_year_id', $year->id)
+                        ->whereIn('id', array_filter(array_column($acceptedRows, 'class_id')))->orderBy('id')->lockForUpdate()->get(['id']);
                     $year = app(SchoolYearWriteGuard::class)->lock($year->id, allowPlanned: true, field: 'lote');
                 }
                 if ($year === null || School::query()->where('status', 'active')->whereKey($school->id)->lockForUpdate()->first() === null) {

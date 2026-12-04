@@ -87,6 +87,11 @@ final class CensusAgeGradeUniverse
                 ) AS integer) AS conflicting_window
                 SQL, [$date, $date])
             ->get();
+        $allocations = DB::connection('tenant')->table(EnrollmentAllocationHistory::TABLE)
+            ->whereIn('enrollment_id', $entries->pluck('id'))->where('school_year_id', $year->id)
+            ->where('valid_from', '<=', $date)->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $date))
+            ->get(['enrollment_id', 'school_id', 'school_class_id', 'inep_stage_code', 'class_inep_stage_code', 'class_type'])
+            ->keyBy('enrollment_id');
         $classes = SchoolClass::query()->where('school_year_id', $year->id)->whereIn('school_id', $schools->pluck('id'))
             ->whereIn('id', $entries->pluck('school_class_id')->filter())->get(['id', 'school_id', 'school_year_id'])->keyBy('id');
         $census = SchoolClassCensus::query()->whereIn('school_class_id', $classes->keys())
@@ -100,9 +105,11 @@ final class CensusAgeGradeUniverse
             foreach ($entries->where('school_id', $unit->id) as $entry) {
                 $class = $classes->get($entry->school_class_id);
                 $classCensus = $census->get($entry->school_class_id);
+                $allocation = $allocations->get($entry->id);
                 $reason = match (true) {
                     $entry->started_at === null => 'inicio_ausente',
                     (int) $entry->conflicting_window === 1 || ($entry->status !== 'active' && $entry->ended_at === null) => 'vinculo_ambiguo',
+                    $allocation !== null => $allocation->school_id === $entry->school_id && $allocation->school_class_id !== null ? null : 'serie_nao_comprovada',
                     isset($changedEntries[$entry->id]), isset($changedClasses[$entry->school_class_id]) => 'serie_nao_comprovada',
                     ($entry->created_at !== null && $entry->created_at->toDateString() > $date),
                     ($classCensus?->created_at !== null && $classCensus->created_at->toDateString() > $date) => 'serie_nao_comprovada',
@@ -113,7 +120,12 @@ final class CensusAgeGradeUniverse
                     $counts['reasons'][$reason]++;
                     $counts['unclassified']++;
                 } else {
-                    $stage = $this->distorcao->etapa($class, $classCensus, $entry->inep_stage_code);
+                    // Com alocação comprovada não consultar os códigos atuais.
+                    $stage = $allocation === null
+                        ? $this->distorcao->etapa($class, $classCensus, $entry->inep_stage_code)
+                        : $this->distorcao->etapa(new SchoolClass, new SchoolClassCensus([
+                            'inep_stage_code' => $allocation->class_inep_stage_code, 'class_type' => $allocation->class_type,
+                        ]), $allocation->inep_stage_code);
                     $classification = $this->distorcao->avaliar($entry, $year->start_date, $stage);
                     $counts['eligible'] += $classification['eligible'];
                     $counts['distorted'] += $classification['distorted'];

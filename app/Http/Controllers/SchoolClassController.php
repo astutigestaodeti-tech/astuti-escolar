@@ -350,7 +350,7 @@ class SchoolClassController extends Controller
             'class_councils', 'student_final_results', 'report_card_publications',
             'class_teacher_assignments', 'weekly_lesson_schedules', 'lesson_confirmations',
             'assessment_instruments', 'assessment_attempts', 'descriptive_assessments',
-            'external_assessments', 'literacy_assessments',
+            'external_assessments', 'literacy_assessments', 'enrollment_class_allocations',
         ] as $table) {
             if ($db->table($table)->where('school_class_id', $class->id)->exists()) {
                 throw ValidationException::withMessages([

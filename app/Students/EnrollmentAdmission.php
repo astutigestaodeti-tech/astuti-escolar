@@ -2,6 +2,7 @@
 
 namespace App\Students;
 
+use App\Academics\EnrollmentAllocationHistory;
 use App\Academics\SchoolYearWriteGuard;
 use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
@@ -92,6 +93,7 @@ final class EnrollmentAdmission
             'transfer_date' => $date,
         ]);
         $this->validateCandidate($attributes, $destination->id, $source->id);
+        app(EnrollmentAllocationHistory::class)->record($destination, 'transferencia', 'Ingresso por transferência interna', $date);
 
         return $destination;
     }
@@ -104,7 +106,10 @@ final class EnrollmentAdmission
         }
         $this->validateCandidate($attributes);
 
-        return StudentEnrollment::query()->create($attributes);
+        $entry = StudentEnrollment::query()->create($attributes);
+        app(EnrollmentAllocationHistory::class)->record($entry, 'ingresso', 'Registro de matrícula');
+
+        return $entry;
     }
 
     /** O arquivamento de um registro de óbito não é prova de correção. */
