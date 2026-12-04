@@ -27,11 +27,11 @@ class ResolveMunicipality
 
         $user = $request->user();
 
-        // A coordenação com escopo pode entrar nas rotas específicas de notas,
-        // sem ganhar acesso geral à ficha, aos demais módulos ou ao conselho.
+        // A coordenação com escopo pode entrar nas rotas pedagógicas específicas,
+        // inclusive conselho e ata, sem ganhar acesso geral à ficha ou a outros módulos.
         $schoolId = $request->route('escola');
         $gradeAccess = $user !== null && is_string($schoolId)
-            && $request->routeIs('school.active-search.index', 'school.active-search.class', 'school.students.justifications.*', 'school.classes.attendance-conference.*', 'school.attendance-conference.*', 'school.classes.lesson-reconciliation.*', 'school.lesson-reconciliation.*', 'school.classes.attendance.index', 'school.classes.lessons.store', 'school.classes.lessons.report', 'school.classes.weekly-schedule.index', 'school.classes.weekly-schedule.store', 'school.classes.grades.index', 'school.classes.grades.store', 'school.classes.grades.correct', 'school.classes.supplemental.index', 'school.classes.supplemental.store', 'school.students.report-card.show', 'school.students.assessment-records.index', 'school.students.assessment-records.store')
+            && $request->routeIs('school.active-search.index', 'school.active-search.class', 'school.students.justifications.*', 'school.classes.attendance-conference.*', 'school.attendance-conference.*', 'school.classes.lesson-reconciliation.*', 'school.lesson-reconciliation.*', 'school.classes.attendance.index', 'school.classes.lessons.store', 'school.classes.lessons.report', 'school.classes.weekly-schedule.index', 'school.classes.weekly-schedule.store', 'school.classes.grades.index', 'school.classes.grades.store', 'school.classes.grades.correct', 'school.classes.supplemental.index', 'school.classes.supplemental.store', 'school.students.report-card.show', 'school.students.assessment-records.index', 'school.students.assessment-records.store', 'pedagogical.council.index', 'pedagogical.council.save', 'pedagogical.council.transition', 'pedagogical.council.minutes')
             && app(PedagogicalAccess::class)->directsSchool($user, $municipality, $schoolId);
 
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas

@@ -781,7 +781,7 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
 
         // A coordenação isolada recebe acesso específico, não acesso geral à ficha ou ao conselho.
         $this->get($studentUrl.$otherStudent)->assertForbidden();
-        $this->get($otherClassUrl.'/conselho-de-classe')->assertForbidden();
+        $this->get($otherClassUrl.'/conselho-de-classe')->assertOk();
         foreach (['school_coordinator', 'school_secretary', 'school_director', 'teacher'] as $role) {
             $this->login($role, [self::ESCOLA_A2]);
             $this->get($this->gradeUrl())->assertForbidden();

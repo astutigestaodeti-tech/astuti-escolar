@@ -7,6 +7,7 @@ use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassCouncil;
+use App\Models\Tenant\ClassCouncilStudent;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
@@ -91,11 +92,6 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
 
         $this->login('school_coordinator');
-        $this->get($this->url())->assertForbidden();
-        $this->post($this->url(), $this->meeting())->assertForbidden();
-        $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
-
-        $this->login('school_director');
         $page = $this->get($this->url())->assertOk()->assertSee('Ano letivo 2027')->assertSee('1º bimestre')
             ->assertSee('Salvar conselho');
         $this->dumpPage('conselho_ano_aberto', $page);
@@ -126,7 +122,7 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
 
         $reason = 'Correção administrativa fictícia';
-        foreach (['school_coordinator', 'school_secretary', 'municipal_manager'] as $role) {
+        foreach (['school_secretary', 'municipal_manager'] as $role) {
             $this->login($role);
             $this->get($this->url())->assertForbidden();
             $this->post($this->url(), $this->meeting() + ['motivo' => $reason])->assertForbidden();
@@ -135,7 +131,7 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
 
         $user = $this->login('school_director');
         $page = $this->get($this->url())->assertOk()->assertSee('Motivo da alteração após o fechamento')
-            ->assertSee('Motivo da conclusão após o fechamento')->assertSee('Somente a direção pode alterar o conselho.');
+            ->assertSee('Motivo da conclusão após o fechamento')->assertSee('Somente a direção e a coordenação podem alterar o conselho.');
         $this->dumpPage('conselho_direcao_periodo_fechado', $page);
         $this->post($this->url(), $this->meeting())->assertSessionHasErrors('motivo');
         $this->post($this->url(), $this->meeting() + ['motivo' => 'curto'])->assertSessionHasErrors('motivo');
@@ -236,6 +232,80 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         $this->assertSame('in_progress', $this->tenant(fn () => ClassCouncil::query()->sole()->status));
     }
 
+    public function test_coordenacao_corrige_reabre_e_conclui_apos_fechamento_com_motivo_e_segundo_fator_recente(): void
+    {
+        $user = $this->login('school_coordinator');
+        $this->get($this->url())->assertOk()->assertSee('Salvar conselho')->assertSee('Observação opcional');
+        $this->post($this->url(), $this->meeting())->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($this->url().'/situacao', $this->transition('complete'))->assertRedirect()->assertSessionHasNoErrors();
+        $this->closePeriod();
+        $before = $this->tenant(function (): array {
+            ClassYearClosure::query()->findOrFail($this->ids['class'])->forceFill([
+                'closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id, 'close_reason' => 'Fechamento fictício da turma.',
+            ])->save();
+
+            return $this->academicSnapshot();
+        });
+        $reason = 'Correção administrativa da coordenação';
+        $this->get($this->url())->assertOk()->assertSee('Somente a direção e a coordenação podem alterar o conselho.')
+            ->assertSee('Reabrir conselho')->assertDontSee('Salvar conselho');
+        $this->post($this->url().'/situacao', $this->transition('reopen'))->assertSessionHasErrors('motivo');
+        $this->withSession(['astuti.two_factor' => [
+            'user_id' => $user->id, 'secret_fingerprint' => hash('sha256', $user->two_factor_secret), 'verified_at' => now()->getTimestamp() - 901,
+        ]])->post($this->url().'/situacao', $this->transition('reopen', $reason))->assertForbidden();
+        $this->assertSame('completed', $this->tenant(fn () => ClassCouncil::query()->sole()->status));
+
+        $this->travel(2)->minutes();
+        $this->verify($user);
+        $this->post($this->url().'/situacao', $this->transition('reopen', $reason))->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->url())->assertOk()->assertSee('Motivo da alteração após o fechamento')
+            ->assertSee('Motivo da conclusão após o fechamento')->assertSee('Salvar conselho');
+        $payload = $this->basePayload() + [
+            'students' => [$this->ids['enrollment'] => [
+                'opinion' => 'Parecer fictício da coordenação', 'referral' => 'recovery', 'observation' => 'Observação fictícia da coordenação',
+            ]],
+        ];
+        $this->post($this->url(), $payload)->assertSessionHasErrors('motivo');
+        $this->post($this->url(), $payload + ['motivo' => 'curto'])->assertSessionHasErrors('motivo');
+        $this->withSession(['astuti.two_factor' => [
+            'user_id' => $user->id, 'secret_fingerprint' => hash('sha256', $user->two_factor_secret), 'verified_at' => now()->getTimestamp() - 901,
+        ]])->post($this->url(), $payload + ['motivo' => $reason])->assertForbidden();
+        $this->post($this->url().'/situacao', $this->transition('complete', $reason))->assertForbidden();
+        $this->assertSame(0, $this->tenant(fn (): int => ClassCouncilStudent::query()->count()));
+
+        $this->travel(2)->minutes();
+        $this->verify($user);
+        $this->post($this->url(), $payload + ['motivo' => $reason])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($this->url().'/situacao', $this->transition('complete'))->assertSessionHasErrors('motivo');
+        $this->post($this->url().'/situacao', $this->transition('complete', $reason))->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($before, $reason, $user): void {
+            $this->assertSame($before, $this->academicSnapshot());
+            $this->assertSame('completed', ClassCouncil::query()->sole()->status);
+            $this->assertSame('Observação fictícia da coordenação', ClassCouncilStudent::query()->sole()->observation);
+            foreach (['pedagogical.council.reopened', 'pedagogical.council.student.updated'] as $action) {
+                $log = AuditLog::query()->where('action', $action)->sole();
+                $this->assertSame($user->id, $log->user_id);
+                $this->assertSame($reason, $log->after['change_reason']);
+                $this->assertStringNotContainsString('Observação fictícia da coordenação', json_encode($log->after));
+            }
+            $log = AuditLog::query()->where('action', 'pedagogical.council.completed')->get()
+                ->first(fn (AuditLog $entry): bool => ($entry->after['change_reason'] ?? null) === $reason);
+            $this->assertNotNull($log);
+            $this->assertSame($user->id, $log->user_id);
+        });
+    }
+
+    public function test_coordenacao_sem_escopo_ou_de_outra_escola_nao_consulta_nem_grava_conselho(): void
+    {
+        foreach ([[self::ESCOLA_A2], []] as $schools) {
+            $this->login('school_coordinator', schools: $schools);
+            $this->get($this->url())->assertForbidden()->assertDontSee('Estudante Fictício Conselho');
+            $this->post($this->url(), $this->meeting())->assertForbidden();
+            $this->post($this->url().'/situacao', $this->transition('complete'))->assertForbidden();
+        }
+        $this->assertSame(0, $this->tenant(fn (): int => ClassCouncil::query()->count()));
+    }
+
     private function academicSnapshot(): array
     {
         return [
@@ -257,10 +327,10 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         return app(TenantContext::class)->runFor($this->municipioA, $callback);
     }
 
-    private function login(string $role, ?string $email = null): User
+    private function login(string $role, ?string $email = null, ?array $schools = null): User
     {
         $user = $this->criarUsuario($email ?? Str::uuid()->toString().'@example.invalid');
-        $this->vincular($user, $this->municipioA, $role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+        $this->vincular($user, $this->municipioA, $role, $schools ?? ($role === 'municipal_manager' ? [] : [self::ESCOLA_A1]));
         $user->forceFill(['two_factor_secret' => app(Totp::class)->generateSecret(), 'two_factor_confirmed_at' => now()])->save();
         $this->verify($user);
 
