@@ -38,31 +38,31 @@ final class PedagogicalPanel
         $enrollments = StudentEnrollment::query()->whereIn('school_class_id', $classes->pluck('id'))->where('school_year_id', $year->id)
             ->where('status', 'active')->whereHas('student', fn ($q) => $q->whereNull('deleted_at'))
             ->with($nominal ? 'student:id,birth_date,full_name' : 'student:id,birth_date')->get()->groupBy('school_class_id');
+        // Referência etária provisória: início cadastrado do ano, conforme contrato metodológico.
+        $dataReferencia = $year->start_date;
         $result = [];
         foreach ($schools as $unit) {
             $rows = [];
             $schoolCalendar = $calendar->get('network', collect())->concat($calendar->get($unit->id, collect()));
             foreach ($classes->where('school_id', $unit->id) as $class) {
                 $c = $census->get($class->id);
-                $stage = $this->distorcao->etapa($class, $c);
                 $eligible = $distorted = $unclassified = 0;
+                $reasons = array_fill_keys(array_keys(DistorcaoIdadeSerie::MOTIVOS), 0);
                 $names = [];
                 foreach ($enrollments->get($class->id, collect()) as $e) {
                     if ($e->school_id !== $unit->id) {
                         continue;
                     }
-                    $age = $this->distorcao->avaliar($e, $year->year, $stage);
-                    if ($age === null) {
-                        $unclassified++;
-
-                        continue;
+                    $stage = $this->distorcao->etapa($class, $c, $e->inep_stage_code);
+                    $classification = $this->distorcao->avaliar($e, $dataReferencia, $stage);
+                    $eligible += $classification['eligible'];
+                    $distorted += $classification['distorted'];
+                    $unclassified += $classification['unclassified'];
+                    if ($classification['motivo'] !== null) {
+                        $reasons[$classification['motivo']]++;
                     }
-                    $eligible++;
-                    if ($age['distorcao']) {
-                        $distorted++;
-                        if ($nominal) {
-                            $names[] = ['id' => $e->student_id, 'nome' => $e->student->full_name, ...$age];
-                        }
+                    if ($nominal && $classification['distorted']) {
+                        $names[] = ['id' => $e->student_id, 'nome' => $e->student->full_name, ...$classification['age']];
                     }
                 }
                 $byPeriod = $councils->get($class->id, collect())->keyBy('academic_period_id');
@@ -72,7 +72,8 @@ final class PedagogicalPanel
                     ...$this->aulas->calcular($year, $p, $schoolCalendar, $sessions->get($class->id, collect()), $c, today()),
                 ])->all();
                 $rows[] = ['class' => $class, 'eligible' => $eligible, 'distorted' => $distorted, 'unclassified' => $unclassified,
-                    'suggested' => $stage['sugerida'], 'names' => $names, 'periods' => $periodRows];
+                    'suggested' => $reasons['etapa_ausente'] + $reasons['etapa_individual_ausente'] > 0,
+                    'reasons' => $reasons, 'names' => $names, 'periods' => $periodRows];
             }
             $summary = $periods->map(fn ($p) => [
                 'period' => $p,
@@ -80,10 +81,23 @@ final class PedagogicalPanel
                 'total' => count($rows),
             ])->all();
             $result[] = ['school' => $unit, 'classes' => $rows, 'eligible' => array_sum(array_column($rows, 'eligible')),
-                'distorted' => array_sum(array_column($rows, 'distorted')), 'unclassified' => array_sum(array_column($rows, 'unclassified')), 'summary' => $summary];
+                'distorted' => array_sum(array_column($rows, 'distorted')), 'unclassified' => array_sum(array_column($rows, 'unclassified')), 'reasons' => $this->sumReasons($rows), 'summary' => $summary];
         }
 
         return ['schools' => $result, 'eligible' => array_sum(array_column($result, 'eligible')), 'distorted' => array_sum(array_column($result, 'distorted')),
-            'unclassified' => array_sum(array_column($result, 'unclassified')), 'periods' => $periods];
+            'unclassified' => array_sum(array_column($result, 'unclassified')), 'reasons' => $this->sumReasons($result),
+            'age_reference' => $dataReferencia, 'periods' => $periods];
+    }
+
+    private function sumReasons(array $rows): array
+    {
+        $reasons = array_fill_keys(array_keys(DistorcaoIdadeSerie::MOTIVOS), 0);
+        foreach ($rows as $row) {
+            foreach ($row['reasons'] as $reason => $count) {
+                $reasons[$reason] += $count;
+            }
+        }
+
+        return $reasons;
     }
 }
