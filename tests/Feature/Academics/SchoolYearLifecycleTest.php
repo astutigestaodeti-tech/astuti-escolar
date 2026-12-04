@@ -293,7 +293,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         $response = $this->get($this->base().'/anos-letivos?ano='.$this->yearId)->assertOk()->assertSee('Gestão dos anos letivos');
         $dump = getenv('ASTUTI_DUMP_TELAS') ?: null;
         if ($dump !== null) {
-            if (! is_dir($dump)) {
+            if (!is_dir($dump)) {
                 mkdir($dump, 0700, true);
             }
             $html = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $response->getContent());
