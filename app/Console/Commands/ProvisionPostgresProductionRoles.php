@@ -215,6 +215,13 @@ class ProvisionPostgresProductionRoles extends Command
                 $db->exec("GRANT SELECT, INSERT ON TABLE public.{$audit} TO {$application}");
             }
 
+            $check->execute(['public.enrollment_class_allocations']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.enrollment_class_allocations FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (id, enrollment_id, school_id, school_year_id, school_class_id, inep_stage_code, class_inep_stage_code, class_type, valid_from, valid_until, recorded_by, recorded_at, source, reason) ON TABLE public.enrollment_class_allocations FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT, UPDATE (valid_until) ON TABLE public.enrollment_class_allocations TO {$application}");
+            }
+
             // Apenas a base central mantem as tabelas efemeras do Laravel.
             // Logout, limpeza de sessoes, cache e filas precisam de DELETE,
             // mas isso nunca se estende a usuarios, matriculas ou auditoria.
