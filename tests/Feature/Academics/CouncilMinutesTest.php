@@ -132,7 +132,7 @@ class CouncilMinutesTest extends TwoMunicipalityTestCase
         $this->dumpPage('ata_conselho_professor', $page);
         $this->get($this->minutesUrl($this->ids['other_class']))->assertForbidden();
         $this->get($this->minutesUrl($this->ids['other_school'], self::ESCOLA_A2))->assertForbidden();
-        foreach (['teacher', 'school_coordinator', 'school_secretary', 'municipal_manager'] as $role) {
+        foreach (['teacher', 'school_secretary', 'municipal_manager'] as $role) {
             $this->login($role);
             $this->get($this->minutesUrl())->assertForbidden()->assertDontSee('Parecer pedagógico fictício');
         }
@@ -143,6 +143,33 @@ class CouncilMinutesTest extends TwoMunicipalityTestCase
         $this->get($this->minutesUrl(period: $this->ids['other_period']))->assertNotFound();
         $this->get($this->minutesUrl(period: Str::uuid()->toString()))->assertNotFound();
         $this->assertSame(1, $this->tenant(fn (): int => AuditLog::query()->where('action', 'pedagogical.council.minutes.viewed')->count()));
+    }
+
+    public function test_coordenacao_com_escopo_acessa_ata_com_mesma_visibilidade_e_auditoria_da_direcao(): void
+    {
+        $user = $this->login('school_coordinator');
+        $before = $this->tenant(fn (): array => $this->snapshot());
+        $this->get($this->councilUrl().'?periodo='.$this->ids['period'])->assertOk()
+            ->assertSee('Imprimir ata')->assertSee($this->minutesUrl());
+        $page = $this->get($this->minutesUrl())->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('Ata do conselho de classe')->assertSee('Parecer pedagógico fictício')
+            ->assertSee('Recuperação paralela')->assertSee('Observação reservada fictícia');
+        $this->assertPrivateFieldsAbsent($page);
+        $this->get($this->minutesUrl($this->ids['other_school'], self::ESCOLA_A2))->assertForbidden();
+        $this->get($this->minutesUrl(period: $this->ids['other_period']))->assertNotFound();
+
+        foreach ([[self::ESCOLA_A2], []] as $schools) {
+            $this->login('school_coordinator', schools: $schools);
+            $this->get($this->minutesUrl())->assertForbidden()->assertDontSee('Parecer pedagógico fictício');
+        }
+
+        $this->tenant(function () use ($before, $user): void {
+            $this->assertSame($before, $this->snapshot());
+            $log = AuditLog::query()->where('action', 'pedagogical.council.minutes.viewed')->sole();
+            $this->assertSame($user->id, $log->user_id);
+            $this->assertSame($this->ids['council'], $log->auditable_id);
+            $this->assertSame(self::ESCOLA_A1, $log->after['school_id']);
+        });
     }
 
     public function test_ata_sem_conselho_e_periodo_diferente_nao_criam_registro(): void
@@ -219,10 +246,10 @@ class CouncilMinutesTest extends TwoMunicipalityTestCase
         return app(TenantContext::class)->runFor($this->municipioA, $callback);
     }
 
-    private function login(string $role, ?string $email = null): User
+    private function login(string $role, ?string $email = null, ?array $schools = null): User
     {
         $user = $this->criarUsuario($email ?? Str::uuid()->toString().'@example.invalid');
-        $this->vincular($user, $this->municipioA, $role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+        $this->vincular($user, $this->municipioA, $role, $schools ?? ($role === 'municipal_manager' ? [] : [self::ESCOLA_A1]));
         $secret = app(Totp::class)->generateSecret();
         $user->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
         $this->actingAs($user)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at($secret, now()->getTimestamp())])

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\CouncilRoster;
 use App\Academics\GradeAccess;
+use App\Academics\PedagogicalAccess;
 use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\AcademicPeriod;
@@ -97,7 +98,7 @@ class ClassCouncilController extends Controller
             $restricted = $period->closed_at !== null || ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
             $reason = $this->requireCorrection($request, $director, $restricted, $data['motivo'] ?? null);
             $council = ClassCouncil::query()->where('school_class_id', $class->id)->where('academic_period_id', $period->id)->lockForUpdate()->first();
-            abort_if($council?->status === 'completed', 409, 'Conselho concluído. Solicite reabertura à direção.');
+            abort_if($council?->status === 'completed', 409, 'Conselho concluído. Solicite reabertura à direção ou à coordenação.');
             $students = $data['students'] ?? [];
             $ids = array_keys($students);
             abort_if(collect($ids)->contains(fn ($id) => ! Str::isUuid((string) $id)), 422);
@@ -186,7 +187,7 @@ class ClassCouncilController extends Controller
             return null;
         }
 
-        abort_unless($director, 403, 'Período ou turma fechados. Somente a direção pode alterar o conselho.');
+        abort_unless($director, 403, 'Período ou turma fechados. Somente a direção e a coordenação podem alterar o conselho.');
         $user = $request->user()?->fresh();
         abort_unless($user !== null && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $user), 403,
             'Confirme novamente o segundo fator antes de alterar o conselho após o fechamento.');
@@ -210,7 +211,7 @@ class ClassCouncilController extends Controller
         $school = School::query()->where('status', 'active')->findOrFail($schoolId);
         $class = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')->findOrFail($classId);
         abort_if($this->grades->isMunicipalManager($request->user(), $municipality), 403);
-        $director = $this->grades->isSchoolDirector($request->user(), $municipality, $school);
+        $director = app(PedagogicalAccess::class)->directs($request->user(), $municipality, $school);
         abort_unless($director || $this->grades->isAssignedTeacher($request->user(), $municipality, $school, $class), 403);
 
         return [$municipality, $school, $class, $director];

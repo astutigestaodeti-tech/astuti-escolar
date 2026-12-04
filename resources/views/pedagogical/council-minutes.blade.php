@@ -37,7 +37,7 @@
                 <p>{{ $council?->class_actions ?: 'Não registrados' }}</p>
             </section>
             @unless ($director)
-                <p class="ata-aviso">Observações individuais são restritas à direção, conforme a permissão do conselho.</p>
+                <p class="ata-aviso">Observações individuais são restritas à direção e à coordenação, conforme a permissão do conselho.</p>
             @endunless
             <div class="ata-rolagem">
                 <table class="ata-deliberacoes {{ $director ? 'ata-direcao' : 'ata-professor' }}">
