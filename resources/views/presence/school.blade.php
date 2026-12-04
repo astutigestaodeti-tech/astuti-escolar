@@ -23,9 +23,9 @@
 @section('content')
     <div class="folha-titulo">
         <div>
-            <span class="contexto">Bolsa Família {{ $ano?->year ?? 'sem ano letivo' }}</span>
+            <span class="contexto">Bolsa Família {{ $ano?->year ?? 'sem ano letivo' }} · {{ $reference->label() }}</span>
             <h1>Sistema Presença</h1>
-            <p>{{ SistemaPresenca::rotulo($periodo) }}. Procure cada beneficiário da lista do Presença aqui, lance a frequência de cada mês e marque como lançado. Falta justificada conta como falta: a justificativa vira o motivo no Presença.</p>
+            <p>{{ SistemaPresenca::rotulo($periodo) }}. @if ($canMark) Procure cada beneficiário da lista do Presença aqui, lance a frequência de cada mês e marque como lançado. @else Consulta somente leitura. O registro local só está disponível no ano vigente. @endif Falta justificada conta como falta: a justificativa vira o motivo no Presença.</p>
         </div>
         <a class="botao secundario" href="{{ route('schools.show', $parametros) }}">Voltar à escola</a>
     </div>
@@ -34,6 +34,15 @@
         <div class="folha-cabecalho"><div><h2 id="titulo-filtro">Período e busca</h2>
             <p>{{ $total }} aluno(s) de 4 a 17 anos. Abaixo do mínimo: {{ $contagem[SistemaPresenca::ABAIXO] ?? 0 }}. Mês sem frequência: {{ $contagem[SistemaPresenca::SEM_CHAMADA] ?? 0 }}. Lançados: {{ $lancados }}. Revisar lançamento: {{ $revisar }}. Vínculo ou fronteira a conferir: {{ $contagem[SistemaPresenca::PENDENTE] ?? 0 }}.</p></div></div>
         <form class="busca busca-matriculas" method="GET" action="{{ route('school.presence.index', $parametros) }}" role="search">
+            <div class="filtro-ano">
+                <label class="sr-only" for="ano">Ano letivo</label>
+                <select id="ano" name="ano">
+                    <option value="">Ano de referência</option>
+                    @foreach ($years as $candidate)
+                        <option value="{{ $candidate->id }}" @selected($ano?->id === $candidate->id)>{{ $candidate->year }} · {{ \App\Academics\SchoolYearReference::forYear($candidate)->label() }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="filtro-ano">
                 <label class="sr-only" for="periodo">Período</label>
                 <select id="periodo" name="periodo">
@@ -62,7 +71,7 @@
 
     <section class="folha presenca-lista" aria-labelledby="titulo-lista">
         <div class="folha-cabecalho"><div><h2 id="titulo-lista">Frequência por aluno</h2><p>Percentual de presença em cada mês, sobre marcas efetivas desta escola dentro da vigência do vínculo. Mês sem registro ou com fronteira ambígua exige conferência.</p></div></div>
-        <div class="folha-corpo"><p class="texto-ajuda">Marcar lançado é controle manual local, não é recibo do MEC. Confira a frequência e eventuais pendências diretamente no Sistema Presença. Correção posterior da fonte sinaliza Revisar lançamento.</p></div>
+        <div class="folha-corpo"><p class="texto-ajuda">@if (! $canMark) Consulta somente leitura. @endif Marcar lançado é controle manual local, não é recibo do MEC. Confira a frequência e eventuais pendências diretamente no Sistema Presença. Correção posterior da fonte sinaliza Revisar lançamento.</p></div>
         @error('source_hash')
             <div class="folha-corpo"><p class="status-erro" role="alert">{{ $message }}</p></div>
         @enderror
@@ -92,12 +101,14 @@
                                 @endforeach
                                 <td>{{ SistemaPresenca::SITUACOES[$linha['situacao']] }}</td>
                                 <td>
+                                    @if ($canMark)
                                     <form method="POST" action="{{ route('school.presence.mark', $parametros) }}">
                                         @csrf
                                         <input type="hidden" name="aluno" value="{{ $linha['aluno'] }}">
                                         <input type="hidden" name="ano_letivo" value="{{ $ano->id }}">
                                         <input type="hidden" name="periodo" value="{{ $periodo }}">
                                         <input type="hidden" name="situacao" value="{{ $filtro }}">
+                                        <input type="hidden" name="busca" value="{{ $busca }}">
                                         <input type="hidden" name="source_hash" value="{{ $linha['source_hash'] }}">
                                         @if ($linha['revisar'])
                                             <input type="hidden" name="lancado" value="1">
@@ -112,6 +123,13 @@
                                             <button class="botao secundario" type="submit">Marcar lançado</button>
                                         @endif
                                     </form>
+                                    @elseif ($linha['revisar'])
+                                        <span class="presenca-lancado">Revisar lançamento</span>
+                                    @elseif ($linha['lancado'])
+                                        <span class="presenca-lancado">Lançado em {{ $linha['lancado']->format('d/m') }}</span>
+                                    @else
+                                        <span class="texto-suave">Não lançado</span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Attendance\SchoolAbsenceAlerts;
+use App\Academics\SchoolYearReference;
 use App\Attendance\SistemaPresenca;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\PresenceRegistration;
@@ -27,13 +27,16 @@ use Illuminate\Validation\ValidationException;
  */
 class SistemaPresencaController extends Controller
 {
-    public function __construct(private readonly SistemaPresenca $presenca, private readonly SchoolAbsenceAlerts $anos) {}
+    public function __construct(private readonly SistemaPresenca $presenca) {}
 
     public function network(Request $request, string $municipio): Response
     {
         $municipality = $request->attributes->get('astuti.municipality');
         Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
-        $ano = $this->anos->currentYear();
+        $years = SchoolYear::query()->orderByDesc('year')->get();
+        $selected = $request->validate(['ano' => ['nullable', 'uuid']])['ano'] ?? null;
+        $reference = SchoolYearReference::select($years, $selected);
+        $ano = $reference->year;
         $periodo = $this->periodo($request, $ano);
         $escolas = School::query()->where('status', 'active')->orderBy('name')->get();
         $linhas = $ano === null ? collect() : $this->presenca->para($escolas->pluck('id')->all(), $ano, $periodo);
@@ -60,15 +63,20 @@ class SistemaPresencaController extends Controller
                 'marcas' => $registros->sum(fn ($linha) => $linha['meses'][$mes]['aulas'])];
         }
 
-        return response()->view('presence.network', compact('municipality', 'ano', 'periodo', 'resumo', 'alunosUnicos', 'totaisMes'))
+        return response()->view('presence.network', compact('municipality', 'ano', 'years', 'reference', 'periodo', 'resumo', 'alunosUnicos', 'totaisMes'))
             ->header('Cache-Control', 'private, no-store');
     }
 
     public function school(Request $request, string $municipio, string $escola): Response
     {
         [$municipality, $school] = $this->authorizedSchool($request, $escola);
-        $ano = $this->anos->currentYear();
+        $years = SchoolYear::query()->orderByDesc('year')->get();
+        $selected = $request->validate(['ano' => ['nullable', 'uuid']])['ano'] ?? null;
+        $reference = SchoolYearReference::select($years, $selected);
+        $ano = $reference->year;
         $periodo = $this->periodo($request, $ano);
+        $canMark = $reference->type === SchoolYearReference::CURRENT
+            && $ano?->id === SchoolYearReference::current()->year?->id;
         $filtro = $request->validate(['situacao' => ['nullable', Rule::in(array_keys(SistemaPresenca::SITUACOES))]])['situacao'] ?? null;
         $busca = mb_substr(trim((string) $request->query('busca', '')), 0, 120);
         $todas = $ano === null ? [] : ($this->presenca->para([$school->id], $ano, $periodo)->get($school->id) ?? []);
@@ -80,6 +88,7 @@ class SistemaPresencaController extends Controller
         return response()->view('presence.school', [
             'municipality' => $municipality, 'school' => $school, 'ano' => $ano, 'periodo' => $periodo,
             'linhas' => $linhas, 'filtro' => $filtro, 'busca' => $busca,
+            'years' => $years, 'reference' => $reference, 'canMark' => $canMark,
             'contagem' => collect($todas)->countBy('situacao'), 'total' => count($todas),
             'lancados' => collect($todas)->whereNotNull('lancado')->where('revisar', false)->count(),
             'revisar' => collect($todas)->where('revisar', true)->count(),
@@ -109,7 +118,8 @@ class SistemaPresencaController extends Controller
                 ]);
             }
             if ($year->start_date === null || $year->end_date === null
-                || ! today()->betweenIncluded($year->start_date, $year->end_date)) {
+                || ! today()->betweenIncluded($year->start_date, $year->end_date)
+                || SchoolYearReference::current()->year?->id !== $year->id) {
                 throw ValidationException::withMessages(['ano_letivo' => $avisoAno]);
             }
             // Serializa marcações concorrentes mesmo quando ainda não há
@@ -147,6 +157,8 @@ class SistemaPresencaController extends Controller
         return redirect()->to(route('school.presence.index', [
             'municipio' => $municipality->slug, 'escola' => $school->id, 'periodo' => $data['periodo'],
             'situacao' => $request->input('situacao') ?: null,
+            'busca' => mb_substr(trim((string) $request->input('busca', '')), 0, 120) ?: null,
+            'ano' => $data['ano_letivo'],
         ]).'#aluno-'.$data['aluno']);
     }
 

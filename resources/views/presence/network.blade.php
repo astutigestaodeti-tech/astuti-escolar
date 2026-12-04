@@ -16,7 +16,7 @@
 @section('content')
     <div class="folha-titulo">
         <div>
-            <span class="contexto">Bolsa Família {{ $ano?->year ?? 'sem ano letivo' }}</span>
+            <span class="contexto">Bolsa Família {{ $ano?->year ?? 'sem ano letivo' }} · {{ $reference->label() }}</span>
             <h1>Sistema Presença</h1>
             <p>Frequência mensal de todos os alunos de 4 a 17 anos, para o lançamento no sistema do MEC. Mínimo de 60% de 4 a 5 anos e de 75% de 6 a 17 anos.</p>
         </div>
@@ -31,6 +31,15 @@
         <div class="folha-cabecalho"><div><h2 id="titulo-rede">{{ \App\Attendance\SistemaPresenca::rotulo($periodo) }}</h2><p>Por escola. Abra a escola para a lista nominal. Um transferido pode aparecer em duas escolas; o total da rede conta cada aluno uma vez.</p></div></div>
             <form class="busca busca-matriculas" method="GET" action="{{ route('presence.network', ['municipio' => $municipality->slug]) }}">
                 <div class="filtro-ano">
+                    <label class="sr-only" for="ano">Ano letivo</label>
+                    <select id="ano" name="ano">
+                        <option value="">Ano de referência</option>
+                        @foreach ($years as $candidate)
+                            <option value="{{ $candidate->id }}" @selected($ano?->id === $candidate->id)>{{ $candidate->year }} · {{ \App\Academics\SchoolYearReference::forYear($candidate)->label() }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="filtro-ano">
                     <label class="sr-only" for="periodo">Período</label>
                     <select id="periodo" name="periodo">
                         @foreach (\App\Attendance\SistemaPresenca::PERIODOS as $numero => $meses)
@@ -38,7 +47,7 @@
                         @endforeach
                     </select>
                 </div>
-                <button class="botao" type="submit">Ver período</button>
+                <button class="botao" type="submit">Consultar</button>
             </form>
         @if ($ano === null)
             <div class="vazio">Cadastre o ano letivo para apurar a frequência.</div>
@@ -50,7 +59,7 @@
                     <tbody>
                         @foreach ($resumo as $linha)
                             <tr>
-                                <td><a href="{{ route('school.presence.index', ['municipio' => $municipality->slug, 'escola' => $linha['escola']->id, 'periodo' => $periodo]) }}">{{ $linha['escola']->name }}</a></td>
+                                <td><a href="{{ route('school.presence.index', ['municipio' => $municipality->slug, 'escola' => $linha['escola']->id, 'periodo' => $periodo, 'ano' => $ano->id]) }}">{{ $linha['escola']->name }}</a></td>
                                 <td>{{ $linha['total'] }}</td>
                                 <td>{{ $linha['abaixo'] }}</td>
                                 <td>{{ $linha['sem'] }}</td>
