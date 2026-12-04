@@ -8,6 +8,7 @@ use App\Models\Tenant\AttendanceOperation;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\ReportCardPublication;
+use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
@@ -31,6 +32,14 @@ final class SchoolYearLifecycle
         $closures = ClassYearClosure::query()->whereIn('school_class_id', $classIds)->get()->keyBy('school_class_id');
         $periods = AcademicPeriod::query()->where('school_year_id', $year->id)->orderBy('number')->get();
         $periodBlockers = $this->periodBlockers($periods);
+        $unallocated = StudentEnrollment::query()->where('school_year_id', $year->id)
+            ->where('status', 'active')->whereNull('school_class_id')
+            ->selectRaw('school_id, count(*) as total')->groupBy('school_id')->orderBy('school_id')->get();
+        $schoolNames = School::withTrashed()->whereIn('id', $unallocated->pluck('school_id'))->pluck('name', 'id');
+        foreach ($unallocated as $row) {
+            $schoolName = $schoolNames->get($row->school_id, 'Escola não identificada');
+            $periodBlockers[] = $schoolName.': '.$row->total.' vínculo(s) ativo(s) sem turma vinculada.';
+        }
 
         $transferLinks = DB::connection('tenant')->table('enrollment_transfer_links as link')
             ->join('student_enrollments as source', 'source.id', '=', 'link.source_enrollment_id')

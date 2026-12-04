@@ -79,14 +79,7 @@ class SchoolYearLifecycleController extends Controller
             if ($year->status !== 'planned') {
                 throw ValidationException::withMessages(['ano' => 'Somente um ano planejado pode ser aberto.']);
             }
-            $this->assertDates($year->start_date->toDateString(), $year->end_date->toDateString());
-            DB::connection('tenant')->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['school-year-open-overlap']);
-            SchoolYear::query()->where('status', 'active')->orderBy('id')->lockForUpdate()->get(['id']);
-            $overlap = SchoolYear::query()->where('id', '<>', $year->id)->where('status', 'active')
-                ->whereDate('start_date', '<=', $year->end_date)->whereDate('end_date', '>=', $year->start_date)->exists();
-            if ($overlap) {
-                throw ValidationException::withMessages(['ano' => 'As datas se sobrepõem às de outro ano em andamento.']);
-            }
+            $this->assertNoActiveOverlap($year);
 
             return ['status' => 'active'];
         });
@@ -103,7 +96,7 @@ class SchoolYearLifecycleController extends Controller
         $data = $request->validate([
             'operation_id' => ['required', 'uuid'],
             'reason' => ['required', 'string', 'min:10', 'max:500'],
-            'warnings_acknowledged' => ['nullable', 'accepted'],
+            'warnings_acknowledged' => ['sometimes', 'accepted'],
             'warning_reason' => ['nullable', 'string', 'min:10', 'max:500'],
             'dispensations' => ['nullable', 'array'],
             'dispensations.*' => ['nullable', 'string', 'min:10', 'max:500'],
@@ -149,6 +142,8 @@ class SchoolYearLifecycleController extends Controller
                 throw ValidationException::withMessages(['ano' => 'Somente um ano concluído pode ser reaberto.']);
             }
 
+            $this->assertNoActiveOverlap($year);
+
             return ['status' => 'active', 'reason' => trim($data['reason'])];
         });
 
@@ -159,9 +154,22 @@ class SchoolYearLifecycleController extends Controller
     private function change(string $id, string $action, string $operationId, callable $transition): SchoolYear
     {
         return DB::connection('tenant')->transaction(function () use ($id, $action, $operationId, $transition): SchoolYear {
+            $activating = in_array($action, ['school_year.opened', 'school_year.reopened'], true);
+            if ($activating) {
+                // Serialize abertura e reabertura antes dos locks de linha.
+                DB::connection('tenant')->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['school-year-open-overlap']);
+            }
             $classIds = SchoolClass::query()->withTrashed()->where('school_year_id', $id)->orderBy('id')
                 ->lockForUpdate()->pluck('id');
-            $year = SchoolYear::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($activating) {
+                // A ordem turma -> anos (por ID) é comum às escritas anuais.
+                $years = SchoolYear::query()->where(fn ($query) => $query->whereKey($id)->orWhere('status', 'active'))
+                    ->orderBy('id')->lockForUpdate()->get();
+                $year = $years->firstWhere('id', $id);
+                abort_if($year === null, 404);
+            } else {
+                $year = SchoolYear::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            }
             if ($receipt = $this->receipt($action, $operationId)) {
                 if ($receipt->auditable_id !== $id) {
                     throw ValidationException::withMessages(['operation_id' => 'Esta confirmação pertence a outro ano letivo.']);
@@ -196,6 +204,16 @@ class SchoolYearLifecycleController extends Controller
         return DB::connection('tenant')->table('audit_logs')->where('action', $action)
             ->where('auditable_type', SchoolYear::class)
             ->whereRaw("after->>'operation_id' = ?", [$operationId])->first();
+    }
+
+    private function assertNoActiveOverlap(SchoolYear $year): void
+    {
+        $this->assertDates($year->start_date->toDateString(), $year->end_date->toDateString());
+        $overlap = SchoolYear::query()->where('id', '<>', $year->id)->where('status', 'active')
+            ->whereDate('start_date', '<=', $year->end_date)->whereDate('end_date', '>=', $year->start_date)->exists();
+        if ($overlap) {
+            throw ValidationException::withMessages(['ano' => 'As datas se sobrepõem às de outro ano em andamento.']);
+        }
     }
 
     private function assertDates(string $start, string $end): void

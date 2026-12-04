@@ -232,12 +232,10 @@ class SchoolClassController extends Controller
                     ]);
                 }
 
-                $this->assertAllowedYear($data['school_year_id']);
-                if ($data['school_year_id'] !== $class->school_year_id
-                    && StudentEnrollment::withTrashed()->where('school_class_id', $class->id)->exists()) {
-                    throw ValidationException::withMessages([
-                        'school_year_id' => 'Esta turma já tem matrículas vinculadas. O ano letivo não pode ser alterado.',
-                    ]);
+                if ($data['school_year_id'] !== $class->school_year_id) {
+                    $this->assertYearChangeAllowed($class, $data['school_year_id']);
+                } else {
+                    $this->assertAllowedYear($data['school_year_id']);
                 }
 
                 $this->assertUniqueName($school, $data, $class->id);
@@ -319,6 +317,56 @@ class SchoolClassController extends Controller
             ...self::RULES,
             ...($editing ? ['versao' => ['required', 'string', 'max:40']] : []),
         ], self::MESSAGES, self::ATTRIBUTES);
+    }
+
+    private function assertYearChangeAllowed(SchoolClass $class, string $destinationId): void
+    {
+        // A turma já está travada. Travar os dois anos em ordem estável antes
+        // de conferir as fontes, inclusive as históricas e imutáveis.
+        $yearIds = [$class->school_year_id, $destinationId];
+        sort($yearIds, SORT_STRING);
+        foreach ($yearIds as $yearId) {
+            if ($yearId === $class->school_year_id) {
+                $origin = SchoolYear::query()->whereKey($yearId)->sharedLock()->firstOrFail();
+                if ($origin->status === 'completed') {
+                    throw ValidationException::withMessages([
+                        'school_year_id' => 'O ano letivo de origem está concluído. O ano da turma não pode ser alterado.',
+                    ]);
+                }
+            } else {
+                $this->assertAllowedYear($yearId);
+            }
+        }
+
+        if (StudentEnrollment::withTrashed()->where('school_class_id', $class->id)->exists()) {
+            throw ValidationException::withMessages([
+                'school_year_id' => 'Esta turma já tem matrículas vinculadas. O ano letivo não pode ser alterado.',
+            ]);
+        }
+
+        $db = DB::connection('tenant');
+        foreach ([
+            'attendance_sessions', 'attendance_operations', 'grade_entries', 'lesson_records',
+            'class_councils', 'student_final_results', 'report_card_publications',
+            'class_teacher_assignments', 'weekly_lesson_schedules', 'lesson_confirmations',
+            'assessment_instruments', 'assessment_attempts', 'descriptive_assessments',
+            'external_assessments', 'literacy_assessments',
+        ] as $table) {
+            if ($db->table($table)->where('school_class_id', $class->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'school_year_id' => 'Esta turma já tem registros acadêmicos vinculados. O ano letivo não pode ser alterado.',
+                ]);
+            }
+        }
+
+        // A linha vazia de fechamento é criada para toda turma por trigger.
+        // Somente um fechamento ou uma reabertura efetiva constitui fonte.
+        if (ClassYearClosure::query()->whereKey($class->id)
+            ->where(fn ($query) => $query->whereNotNull('closed_at')->orWhereNotNull('reopened_at'))->exists()) {
+            throw ValidationException::withMessages([
+                'school_year_id' => 'Esta turma já tem histórico de fechamento ou reabertura. O ano letivo não pode ser alterado.',
+            ]);
+        }
     }
 
     private function assertAllowedYear(string $yearId): void

@@ -104,9 +104,15 @@ class SchoolTranscriptBuilder
         return $ordered->count() === $entries->count() ? $ordered : null;
     }
 
+    private function issuerEnrollments(Student $student): Collection
+    {
+        return $this->enrollments($student)
+            ->filter(fn (StudentEnrollment $entry): bool => $entry->schoolYear->status !== 'planned');
+    }
+
     public function latestEnrollment(Student $student): ?StudentEnrollment
     {
-        $entries = $this->enrollments($student);
+        $entries = $this->issuerEnrollments($student);
         $latest = $entries->max(fn (StudentEnrollment $entry): int => (int) $entry->schoolYear->year);
         $ordered = $this->ordered($entries->filter(fn (StudentEnrollment $entry): bool => (int) $entry->schoolYear->year === $latest));
 
@@ -115,7 +121,7 @@ class SchoolTranscriptBuilder
 
     public function latestYear(Student $student): ?int
     {
-        return $this->enrollments($student)->max(fn (StudentEnrollment $entry): int => (int) $entry->schoolYear->year);
+        return $this->issuerEnrollments($student)->max(fn (StudentEnrollment $entry): int => (int) $entry->schoolYear->year);
     }
 
     /** Serializa fechamento e reabertura com a leitura das fontes da emissão. */
