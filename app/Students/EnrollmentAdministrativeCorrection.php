@@ -2,6 +2,7 @@
 
 namespace App\Students;
 
+use App\Academics\EnrollmentAllocationHistory;
 use App\Academics\SchoolYearWriteGuard;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\School;
@@ -29,6 +30,7 @@ final class EnrollmentAdministrativeCorrection
             if (! $locked->restoreWithReason($reason, $actorId)) {
                 throw ValidationException::withMessages(['matricula' => 'A restauração não foi concluída.']);
             }
+            app(EnrollmentAllocationHistory::class)->record($locked, 'restauracao', 'Restauração administrativa do vínculo', actor: $actorId);
         });
     }
 
@@ -44,6 +46,7 @@ final class EnrollmentAdministrativeCorrection
             // Não reabrir a matrícula, apagar a data de saída ou alterar fontes acadêmicas.
             $date = $locked->ended_at->toDateString();
             $locked->update(['status' => StudentEnrollment::CORRECTED_DEATH]);
+            app(EnrollmentAllocationHistory::class)->close($locked, $date);
             app(AuditTrail::class)->record(
                 connection: 'tenant',
                 action: 'enrollment.death_corrected',

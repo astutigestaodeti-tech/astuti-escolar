@@ -2,12 +2,13 @@
 
 namespace App\Models\Tenant;
 
+use App\Academics\EnrollmentAllocationHistory;
 use App\Models\Tenant\Concerns\HasSchoolHistory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StudentEnrollment extends TenantModel
 {
-    use HasSchoolHistory;
+    use HasSchoolHistory { save as private saveWithSchoolHistory; }
 
     /** Encerramento administrativo de óbito lançado indevidamente, nunca uma reativação. */
     public const CORRECTED_DEATH = 'corrected_death';
@@ -36,6 +37,29 @@ class StudentEnrollment extends TenantModel
     protected function casts(): array
     {
         return ['inep_stage_code' => 'integer', 'other_schooling_space' => 'integer', 'started_at' => 'date', 'ended_at' => 'date', 'transport_adapted_vehicle' => 'boolean'];
+    }
+
+    /** Troca de turma/etapa, inclusive pelo StudentRecordController, é atômica com a alocação. */
+    public function save(array $options = []): bool
+    {
+        if (! $this->exists || ! $this->isDirty(['school_class_id', 'inep_stage_code'])) {
+            return $this->saveWithSchoolHistory($options);
+        }
+
+        return $this->getConnection()->transaction(function () use ($options): bool {
+            // Mesma ordem do formulário: turmas em UUID antes dos locks de
+            // escola/ano/pessoa/vínculo do save auditado.
+            SchoolClass::query()->withTrashed()->whereIn('id', array_filter([
+                $this->getOriginal('school_class_id'), $this->school_class_id,
+            ]))->orderBy('id')->lockForUpdate()->get(['id']);
+            $source = $this->isDirty('school_class_id') ? 'troca_turma' : 'troca_etapa';
+            $saved = $this->saveWithSchoolHistory($options);
+            if ($saved) {
+                app(EnrollmentAllocationHistory::class)->record($this, $source, 'Alteração da alocação escolar');
+            }
+
+            return $saved;
+        });
     }
 
     public function student(): BelongsTo

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Academics\EnrollmentAllocationHistory;
 use App\Academics\SchoolYearWriteGuard;
 use App\Attendance\DailyAttendancePath;
 use App\Audit\AuditTrail;
@@ -40,6 +41,7 @@ class EnrollmentMovementService
 
             $locked->fill(['status' => 'transferred', 'ended_at' => $date]);
             $locked->save();
+            app(EnrollmentAllocationHistory::class)->close($locked, $date);
 
             $newEnrollment = app(EnrollmentAdmission::class)->transferLocked($locked, $destination->id, $date);
             app(AuditTrail::class)->record('tenant', 'enrollment.internal_transfer_linked', StudentEnrollment::class,
@@ -61,6 +63,7 @@ class EnrollmentMovementService
                 'ended_at' => $date,
             ]);
             $locked->save();
+            app(EnrollmentAllocationHistory::class)->close($locked, $date);
 
             // O texto livre pertence ao registro auxiliar, não à matrícula:
             // somente status e ended_at mudam no vínculo acadêmico.
@@ -87,6 +90,7 @@ class EnrollmentMovementService
     {
         $this->withLockedEnrollment($enrollment, $version, function (StudentEnrollment $locked, Student $student) use ($reason, $actorId): void {
             $locked->deleteWithReason($reason, $actorId);
+            app(EnrollmentAllocationHistory::class)->close($locked, today()->toDateString());
 
             // Não arquivar a pessoa quando ainda existir qualquer outro vínculo,
             // inclusive concluído, abandonado ou transferido.

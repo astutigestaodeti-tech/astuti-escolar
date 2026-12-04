@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\EnrollmentAllocationHistory;
 use App\Academics\SchoolYearReference;
 use App\Audit\AuditTrail;
 use App\Educacenso\ConferenciaDeTurmas;
@@ -103,6 +104,8 @@ class ClassCensusController extends Controller
         $values = $this->validated($request, $tabelas);
 
         DB::connection('tenant')->transaction(function () use ($class, $values, $request): void {
+            SchoolClass::query()->where('school_id', $class->school_id)->where('school_year_id', $class->school_year_id)
+                ->where('status', 'active')->lockForUpdate()->findOrFail($class->id);
             $census = SchoolClassCensus::query()->lockForUpdate()->find($class->id)
                 ?? new SchoolClassCensus(['school_class_id' => $class->id]);
             $this->save($census, $values, $request);
@@ -153,7 +156,14 @@ class ClassCensusController extends Controller
 
         $updated = DB::connection('tenant')->transaction(function () use ($classes, $data, $week, $request): int {
             $count = 0;
-            foreach ($classes as $class) {
+            // Travar todas as turmas do lote antes de qualquer linha de Censo/vínculo.
+            $locked = SchoolClass::query()->whereIn('id', $classes->pluck('id'))
+                ->where('school_id', $classes->first()->school_id)->where('school_year_id', $classes->first()->school_year_id)
+                ->where('status', 'active')->orderBy('id')->lockForUpdate()->get();
+            if ($locked->count() !== $classes->count()) {
+                throw ValidationException::withMessages(['turmas' => 'As turmas mudaram. Refaça a consulta.']);
+            }
+            foreach ($locked as $class) {
                 $census = SchoolClassCensus::query()->lockForUpdate()->find($class->id)
                     ?? new SchoolClassCensus(['school_class_id' => $class->id, 'curricular_areas' => [], 'complementary_activities' => []]);
                 $values = [];
@@ -342,6 +352,9 @@ class ClassCensusController extends Controller
         }
         $before = $created ? null : array_intersect_key($census->getOriginal(), array_flip($changed));
         $census->save();
+        if (array_intersect($changed, ['inep_stage_code', 'class_type']) !== []) {
+            app(EnrollmentAllocationHistory::class)->censusChanged($census->school_class_id);
+        }
         app(AuditTrail::class)->record('tenant', $created ? 'class_census.created' : 'class_census.updated', SchoolClassCensus::class,
             $census->school_class_id, $before, $census->only($created ? self::FIELDS : $changed));
 
