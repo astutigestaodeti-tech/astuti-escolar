@@ -14,6 +14,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentPriorSchoolYear;
+use App\Models\Tenant\WaitlistRequest;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -93,6 +94,82 @@ class SchoolYearBoundaryIntegrityTest extends TwoMunicipalityTestCase
             $this->assertSame('active', $year->fresh()->status);
             $this->assertSame(3, StudentEnrollment::query()->where('school_year_id', $year->id)->whereNull('school_class_id')->count());
             $this->assertFalse(DB::connection('tenant')->table('audit_logs')->where('action', 'school_year.completed')->exists());
+        });
+    }
+
+    public function test_ano_sem_avisos_e_bloqueios_conclui_sem_enviar_ciencia(): void
+    {
+        $year = $this->tenant(fn (): SchoolYear => $this->yearReadyForCompletion());
+        $this->login('municipal_manager');
+        $url = '/m/municipio-a/anos-letivos';
+        $preview = $this->get($url.'?ano='.$year->id)->assertOk()->viewData('preview');
+        $this->assertSame([], $preview['blockers']);
+        $this->assertSame([], $preview['warnings']);
+        $this->assertTrue($preview['can_complete']);
+
+        $this->post($url.'/'.$year->id.'/concluir', [
+            'operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão fictícia sem avisos.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->tenant(function () use ($year): void {
+            $this->assertSame('completed', $year->fresh()->status);
+            $event = DB::connection('tenant')->table('audit_logs')
+                ->where('auditable_id', $year->id)->where('action', 'school_year.completed')->sole();
+            $after = json_decode($event->after, true);
+            $this->assertFalse($after['warnings_acknowledged']);
+            $this->assertNull($after['warning_reason']);
+        });
+    }
+
+    public function test_ano_com_avisos_exige_ciencia_e_motivo_para_concluir(): void
+    {
+        $year = $this->tenant(function (): SchoolYear {
+            $year = $this->yearReadyForCompletion();
+            WaitlistRequest::query()->create([
+                'id' => (string) Str::uuid(), 'protocol' => 'FIC2027B', 'child_name' => 'Criança Fictícia na Espera',
+                'birth_date' => '2023-02-01', 'guardian_name' => 'Responsável Fictício', 'guardian_phone' => '11999990000',
+                'postal_code' => '00000000', 'address_street' => 'Rua Fictícia', 'address_number' => '10',
+                'address_district' => 'Centro', 'address_city' => 'Monte Sereno', 'address_state' => 'SP',
+                'intake_year' => 2027, 'cutoff_date' => '2027-03-31', 'stage' => 'maternal_1', 'desired_shift' => 'manha',
+                'priority_criteria' => [], 'priority_count' => 0, 'status' => 'aguardando', 'created_by' => $this->auditFixtureUser->id,
+            ]);
+
+            return $year;
+        });
+        $this->login('municipal_manager');
+        $url = '/m/municipio-a/anos-letivos';
+        $preview = $this->get($url.'?ano='.$year->id)->assertOk()->viewData('preview');
+        $this->assertSame([], $preview['blockers']);
+        $this->assertSame(['waitlist'], array_column($preview['warnings'], 'key'));
+        $this->assertTrue($preview['can_complete']);
+
+        $payload = ['operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão fictícia com avisos.'];
+        $message = 'Leia os avisos, confirme a ciência e informe o motivo para prosseguir.';
+        $this->post($url.'/'.$year->id.'/concluir', [
+            ...$payload, 'warning_reason' => 'Ciência fictícia da lista de espera.',
+        ])->assertSessionHasErrors(['warnings_acknowledged' => $message]);
+        $this->post($url.'/'.$year->id.'/concluir', [
+            ...$payload, 'warnings_acknowledged' => '1',
+        ])->assertSessionHasErrors(['warnings_acknowledged' => $message]);
+
+        $this->tenant(function () use ($year): void {
+            $this->assertSame('active', $year->fresh()->status);
+            $this->assertFalse(DB::connection('tenant')->table('audit_logs')
+                ->where('auditable_id', $year->id)->where('action', 'school_year.completed')->exists());
+        });
+
+        $this->post($url.'/'.$year->id.'/concluir', [
+            ...$payload, 'warnings_acknowledged' => '1', 'warning_reason' => 'Ciência fictícia da lista de espera.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->tenant(function () use ($year): void {
+            $this->assertSame('completed', $year->fresh()->status);
+            $event = DB::connection('tenant')->table('audit_logs')
+                ->where('auditable_id', $year->id)->where('action', 'school_year.completed')->sole();
+            $after = json_decode($event->after, true);
+            $this->assertTrue($after['warnings_acknowledged']);
+            $this->assertSame('Ciência fictícia da lista de espera.', $after['warning_reason']);
+            $this->assertSame('aguardando', WaitlistRequest::query()->sole()->status);
         });
     }
 
@@ -213,6 +290,17 @@ class SchoolYearBoundaryIntegrityTest extends TwoMunicipalityTestCase
         return SchoolYear::query()->create([
             'id' => (string) Str::uuid(), 'year' => $year, 'start_date' => $start, 'end_date' => $end, 'status' => $status,
         ]);
+    }
+
+    private function yearReadyForCompletion(): SchoolYear
+    {
+        $year = $this->year(2027, 'active', '2027-02-01', '2027-12-18');
+        foreach (AcademicPeriod::query()->where('school_year_id', $year->id)->get() as $period) {
+            $period->forceFill(['closed_at' => now(), 'closed_by' => $this->auditFixtureUser->id,
+                'close_reason' => 'Fechamento fictício do período.'])->save();
+        }
+
+        return $year;
     }
 
     private function schoolClass(SchoolYear $year, string $school, string $name): SchoolClass

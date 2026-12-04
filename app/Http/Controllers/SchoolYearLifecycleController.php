@@ -96,7 +96,7 @@ class SchoolYearLifecycleController extends Controller
         $data = $request->validate([
             'operation_id' => ['required', 'uuid'],
             'reason' => ['required', 'string', 'min:10', 'max:500'],
-            'warnings_acknowledged' => ['nullable', 'accepted'],
+            'warnings_acknowledged' => ['sometimes', 'accepted'],
             'warning_reason' => ['nullable', 'string', 'min:10', 'max:500'],
             'dispensations' => ['nullable', 'array'],
             'dispensations.*' => ['nullable', 'string', 'min:10', 'max:500'],
