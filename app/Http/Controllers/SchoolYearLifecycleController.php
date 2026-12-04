@@ -48,6 +48,7 @@ class SchoolYearLifecycleController extends Controller
                     || ($saved['end_date'] ?? null) !== $data['end_date']) {
                     throw ValidationException::withMessages(['operation_id' => 'Esta confirmação já foi usada com outros dados.']);
                 }
+
                 return SchoolYear::query()->findOrFail($receipt->auditable_id);
             }
             if (SchoolYear::query()->where('year', $data['year'])->exists()) {
@@ -160,6 +161,7 @@ class SchoolYearLifecycleController extends Controller
                 if ($receipt->auditable_id !== $id) {
                     throw ValidationException::withMessages(['operation_id' => 'Esta confirmação pertence a outro ano letivo.']);
                 }
+
                 return SchoolYear::query()->findOrFail($receipt->auditable_id);
             }
             $before = ['status' => $year->status];
