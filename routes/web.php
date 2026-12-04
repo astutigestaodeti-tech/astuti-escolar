@@ -65,6 +65,7 @@ use App\Http\Controllers\SchoolStaffController;
 use App\Http\Controllers\SchoolStudentController;
 use App\Http\Controllers\SchoolTranscriptController;
 use App\Http\Controllers\SchoolTransportRoutesController;
+use App\Http\Controllers\SchoolYearLifecycleController;
 use App\Http\Controllers\SistemaPresencaController;
 use App\Http\Controllers\StaffCensusController;
 use App\Http\Controllers\StaffLinkCensusController;
@@ -122,6 +123,17 @@ Route::prefix('/seguranca/segundo-fator')->middleware('auth')->group(function ()
 });
 
 Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::class, ResolveMunicipality::class])->group(function (): void {
+    Route::get('/anos-letivos', [SchoolYearLifecycleController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class)->name('academic.school-years.index');
+    Route::post('/anos-letivos', [SchoolYearLifecycleController::class, 'store'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.store');
+    Route::post('/anos-letivos/{ano}/abrir', [SchoolYearLifecycleController::class, 'open'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.open');
+    Route::post('/anos-letivos/{ano}/concluir', [SchoolYearLifecycleController::class, 'complete'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.complete');
+    Route::post('/anos-letivos/{ano}/reabrir', [SchoolYearLifecycleController::class, 'reopen'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.reopen');
+
     // Console técnico: opt-in local por UUID, 2FA real e auditoria no controlador.
     Route::get('/agente', [DeveloperAgentController::class, 'index'])->middleware('throttle:20,1')->name('developer.agent.index');
     Route::get('/agente/snapshot', [DeveloperAgentController::class, 'snapshot'])->middleware('throttle:20,1')->name('developer.agent.snapshot');

@@ -90,8 +90,9 @@ class RepairDemoEnrollmentStartsTest extends TwoMunicipalityTestCase
             $this->assertSame($beforeAudit, AuditLog::query()->count());
 
             $this->assertSame(0, Artisan::call(self::COMMAND, ['--aplicar' => true]));
-            $this->assertStringContainsString('Previstos: 1 | Aplicados: 1 | Pulados: 2', Artisan::output());
-            $this->assertStringContainsString($eligible->id.' | 2027-02-08', Artisan::output());
+            $output = Artisan::output();
+            $this->assertStringContainsString('Previstos: 1 | Aplicados: 1 | Pulados: 2', $output);
+            $this->assertStringContainsString($eligible->id.' | 2027-02-08', $output);
             $this->assertSame('2027-02-08', $eligible->fresh()->started_at->toDateString());
             $this->assertSame('2027-03-01', $dated->fresh()->started_at->toDateString());
             $this->assertNull($early->fresh()->started_at);
@@ -151,8 +152,9 @@ class RepairDemoEnrollmentStartsTest extends TwoMunicipalityTestCase
             $before = AttendanceMark::query()->orderBy('id')->get()->toArray();
 
             $this->assertSame(0, Artisan::call(self::COMMAND, ['--aplicar' => true]));
-            $this->assertStringContainsString('Previstos: 1 | Aplicados: 1 | Pulados: 1', Artisan::output());
-            $this->assertStringContainsString($origins[1]->id.' | Fronteira', Artisan::output());
+            $output = Artisan::output();
+            $this->assertStringContainsString('Previstos: 1 | Aplicados: 1 | Pulados: 1', $output);
+            $this->assertStringContainsString($origins[1]->id.' | Fronteira', $output);
             $this->assertSame('2027-02-08', $origins[0]->fresh()->started_at->toDateString());
             $this->assertNull($origins[1]->fresh()->started_at);
             $this->assertSame($before, AttendanceMark::query()->orderBy('id')->get()->toArray());
@@ -166,7 +168,9 @@ class RepairDemoEnrollmentStartsTest extends TwoMunicipalityTestCase
             $entry = $this->entry($this->schoolClass($this->year(), self::ESCOLA_A1));
             $before = AuditLog::query()->count();
             $this->assertSame(1, Artisan::call(self::COMMAND));
+            $this->assertStringContainsString('Contexto não autorizado.', Artisan::output());
             $this->assertSame(1, Artisan::call(self::COMMAND, ['--aplicar' => true]));
+            $this->assertStringContainsString('Contexto não autorizado.', Artisan::output());
             $this->assertSame($this->municipioA->id, app(TenantContext::class)->current()->id);
             $this->assertNull($entry->fresh()->started_at);
             $this->assertSame($before, AuditLog::query()->count());

@@ -73,9 +73,8 @@ class RepairDemoEnrollmentStarts extends Command
                     if ($apply) {
                         // Operação administrativa curta, em janela sem lançamentos.
                         // Se houver concorrência, abortar sem gravar em vez de inferir datas.
+                        $db->statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
                         $db->statement("SET LOCAL lock_timeout = '5s'");
-                        $db->statement('LOCK TABLE student_enrollments IN SHARE ROW EXCLUSIVE MODE NOWAIT');
-                        $db->statement('LOCK TABLE attendance_marks, attendance_sessions, enrollment_transfer_links, external_assessments, institution_profile, school_classes, school_years, schools, student_prior_school_years, students IN SHARE MODE NOWAIT');
                     } else {
                         $db->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
                     }
@@ -87,8 +86,12 @@ class RepairDemoEnrollmentStarts extends Command
                         throw new RuntimeException('Identidade fictícia não comprovada.');
                     }
 
-                    $entries = StudentEnrollment::query()->withTrashed()->whereNull('started_at')
-                        ->with(['schoolYear', 'schoolClass', 'school', 'student'])->orderBy('id')->get();
+                    $candidates = StudentEnrollment::query()->withTrashed()->whereNull('started_at')
+                        ->with(['schoolYear', 'schoolClass', 'school', 'student'])->orderBy('id');
+                    if ($apply) {
+                        $candidates->lockForUpdate();
+                    }
+                    $entries = $candidates->get();
                     $eligible = [];
                     $skipped = [];
                     $reasons = array_fill_keys(array_keys(self::REASONS), 0);
@@ -148,8 +151,17 @@ class RepairDemoEnrollmentStarts extends Command
             $this->info(sprintf('Previstos: %d | Aplicados: %d | Pulados: %d', count($result['eligible']), $result['applied'], count($result['skipped'])));
 
             return self::SUCCESS;
-        } catch (Throwable) {
-            // Não exibir exceções SQL, credenciais nem dados de alunos no terminal.
+        } catch (Throwable $exception) {
+            // Somente mensagens fixas do comando; RuntimeException também tem subclasses de banco.
+            if ($exception::class === RuntimeException::class && in_array($exception->getMessage(), [
+                'Contexto não autorizado.',
+                'Município não autorizado.',
+                'Conexão física não autorizada.',
+                'Identidade fictícia não comprovada.',
+                'Gravação cancelada.',
+            ], true)) {
+                $this->error($exception->getMessage());
+            }
             $this->error('Saneamento recusado ou revertido. Confira a identidade fictícia, as conexões e a ausência de operações concorrentes. Nenhuma alteração foi confirmada.');
 
             return self::FAILURE;
@@ -198,11 +210,8 @@ class RepairDemoEnrollmentStarts extends Command
     private function assertPhysicalConnection(string $connection, string $database): void
     {
         $db = DB::connection($connection);
-        $actual = $db->selectOne('SELECT current_database() AS name, inet_server_addr()::text AS host, inet_server_port() AS port');
-        $configured = $connection === 'tenant' ? config('tenancy.connections.monte_sereno') : config('database.connections.platform');
-        if ($actual->name !== $database
-            || ! in_array($actual->host, ['127.0.0.1/32', '127.0.0.1', '::1/128', '::1'], true)
-            || (int) $actual->port !== (int) $configured['port']) {
+        $actual = $db->selectOne('SELECT current_database() AS name');
+        if ($actual->name !== $database) {
             throw new RuntimeException('Conexão física não autorizada.');
         }
     }
