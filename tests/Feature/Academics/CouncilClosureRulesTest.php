@@ -28,8 +28,6 @@ use Tests\Support\TwoMunicipalityTestCase;
 
 class CouncilClosureRulesTest extends TwoMunicipalityTestCase
 {
-    private const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
-
     private const TEACHER = 'docente-fechamento@example.invalid';
 
     private array $ids;
@@ -139,14 +137,14 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         $this->post($this->url().'/situacao', $this->transition('complete'))->assertSessionHasErrors('motivo');
 
         $this->withSession(['astuti.two_factor' => [
-            'user_id' => $user->id, 'secret_fingerprint' => hash('sha256', self::SECRET), 'verified_at' => now()->getTimestamp() - 901,
+            'user_id' => $user->id, 'secret_fingerprint' => hash('sha256', $user->two_factor_secret), 'verified_at' => now()->getTimestamp() - 901,
         ]])->post($this->url(), $this->meeting() + ['motivo' => $reason])->assertForbidden();
         $this->post($this->url().'/situacao', $this->transition('complete', $reason))->assertForbidden();
 
         // Mesmo que a exceção de desenvolvimento permita entrar, a correção exige TOTP real.
         $admin = $this->criarUsuario(EmailNormalizer::fromLogin('admin'));
         $this->vincular($admin, $this->municipioA, 'school_coordinator', [self::ESCOLA_A1]);
-        $admin->forceFill(['two_factor_secret' => self::SECRET, 'two_factor_confirmed_at' => now()])->save();
+        $admin->forceFill(['two_factor_secret' => app(Totp::class)->generateSecret(), 'two_factor_confirmed_at' => now()])->save();
         $this->app->instance('env', 'local');
         $expires = now()->getTimestamp() + 3600;
         config([
@@ -166,6 +164,7 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
         $this->withServerVariables(['HTTPS' => 'off', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_CF_CONNECTING_IP' => '127.0.0.1']);
 
         $this->assertSame('in_progress', $this->tenant(fn () => ClassCouncil::query()->sole()->status));
+        $this->travel(2)->minutes();
         $this->verify($user);
         $this->post($this->url(), $this->basePayload() + [
             'motivo' => $reason, 'students' => [$this->ids['enrollment'] => ['opinion' => 'Parecer reservado fictício']],
@@ -254,7 +253,7 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
     {
         $user = $this->criarUsuario($email ?? Str::uuid()->toString().'@example.invalid');
         $this->vincular($user, $this->municipioA, $role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
-        $user->forceFill(['two_factor_secret' => self::SECRET, 'two_factor_confirmed_at' => now()])->save();
+        $user->forceFill(['two_factor_secret' => app(Totp::class)->generateSecret(), 'two_factor_confirmed_at' => now()])->save();
         $this->verify($user);
 
         return $user;
@@ -263,8 +262,13 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
     private function verify(User $user): void
     {
         $this->actingAs($user)->post('/seguranca/segundo-fator/desafio', [
-            'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),
-        ])->assertRedirect();
+            'code' => app(Totp::class)->at($user->two_factor_secret, now()->getTimestamp()),
+        ])->assertRedirect()->assertSessionHasNoErrors()
+            ->assertSessionHas('astuti.two_factor', [
+                'user_id' => $user->id,
+                'secret_fingerprint' => hash('sha256', $user->two_factor_secret),
+                'verified_at' => now()->getTimestamp(),
+            ]);
     }
 
     private function url(): string
