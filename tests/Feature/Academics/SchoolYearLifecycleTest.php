@@ -296,6 +296,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             if (is_dir($dump) === false) {
                 mkdir($dump, 0700, true);
             }
+
             $html = str_replace(rtrim((string) config('app.url'), '/').'/', 'file://'.public_path().'/', $response->getContent());
             file_put_contents(rtrim($dump, '/').'/anos_letivos.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
         }
