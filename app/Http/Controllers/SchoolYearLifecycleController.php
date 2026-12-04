@@ -117,6 +117,7 @@ class SchoolYearLifecycleController extends Controller
                 }
             }
             $notAcknowledged = ($data['warnings_acknowledged'] ?? false) === false;
+
             if ($preview['warnings'] !== [] && ($notAcknowledged || blank($data['warning_reason'] ?? null))) {
                 throw ValidationException::withMessages(['warnings_acknowledged' => 'Leia os avisos, confirme a ciência e informe o motivo para prosseguir.']);
             }
