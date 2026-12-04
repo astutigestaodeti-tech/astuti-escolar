@@ -1,5 +1,13 @@
 # Fechamento do ano letivo - Ensino Fundamental (issue #102)
 
+## Distinção entre o ano da rede e o fechamento da turma
+
+Este documento descreve a decisão pedagógica e o fechamento **da turma** no Ensino Fundamental (issue #102). Desde o PR #395, a gestão municipal dispõe também do menu **Anos letivos**, para criar planejamento, abrir, concluir e reabrir o ano da rede. São controles independentes: a conclusão do ano não encerra matrículas nem altera resultados ou documentos; reabrir o ano não reabre turmas nem períodos avaliativos.
+
+A conclusão do ano exige prévia sem bloqueios, justificativas de dispensa das turmas vazias ou somente planejadas e ciência motivada dos avisos quando presentes. Concluir e reabrir exigem gestão municipal, segundo fator recente e motivo. Não há ativação ou conclusão automática pela data. Para as decisões e a homologação de separação anual, consultar [#258](https://github.com/astutigestaodeti-tech/astuti-escolar/pull/258). Não concluir o ano de demonstração de 2027 de Monte Sereno sem intenção expressa.
+
+O saneamento excepcional de datas de início nulas dos vínculos fictícios é uma operação distinta, documentada em [saneamento-inicio-vinculos-monte-sereno.md](../operacao/saneamento-inicio-vinculos-monte-sereno.md) (#396); não é pré-condição automática nem parte da conclusão do ano.
+
 ## Funcionalidade
 
 O sistema sugere, mas **nunca confirma**, aprovação ou retenção. Somente direção ou secretaria escolar vinculadas à unidade confirma decisões individualmente ou em lote. A confirmação em lote respeita decisões previamente registradas.
@@ -30,7 +38,7 @@ O endpoint público existente de documentos não foi reutilizado. Ele exige docu
 ## Permissões e LGPD
 
 - Direção e secretaria com vínculo e escopo da escola: confirmar em lote ou individualmente, fechar turma e consultar/emitir ata.
-- Gestão municipal: consultar, emitir ata e reabrir ano fechado; não confirma decisão pedagógica pela escola.
+- Gestão municipal: consultar, emitir ata e reabrir turma fechada; não confirma decisão pedagógica pela escola.
 - Professor: somente consulta da ata da sua própria turma, mediante membership teacher da escola, vínculo vigente no cadastro de servidor e e-mail institucional correspondente.
 - Educação Infantil recebe 404. Professor de outra turma ou escola não pode consultar a ata.
 - Cache-Control: private, no-store em todas as páginas. Auditoria utiliza whitelists específicas das novas entidades; não altera o mascaramento global.
