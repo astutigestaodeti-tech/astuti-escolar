@@ -245,6 +245,3 @@ jobs:
         run: |
           php artisan test --filter=PostgresProductionRolesTest
           php artisan test --filter=PostgresProductionRolesTest
-
-      - name: Ensaiar concorrencia anual com papel web
-        run: php artisan test --filter=AnnualWriteGuardsPostgresProductionRolesTest
