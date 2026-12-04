@@ -5,7 +5,9 @@ namespace Tests\Feature\Academics;
 use App\Academics\SchoolYearLifecycle;
 use App\Academics\YearEndResults;
 use App\Models\Tenant\AcademicPeriod;
+use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceOperation;
+use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\IssuedDocument;
@@ -70,6 +72,33 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         $this->assertSame(1, $this->tenant(fn () => DB::table('audit_logs')->where('action', 'school_year.opened')->count()));
     }
 
+    public function test_abertura_aguarda_lock_de_concorrencia_antes_de_validar_sobreposicao(): void
+    {
+        $this->login('municipal_manager');
+        $planned = $this->tenant(fn () => $this->createYear(2028, 'planned', '2028-01-01', '2028-12-31'));
+        $connectionConfig = config('tenancy.connections.municipio_a');
+        config()->set('database.connections.lifecycle_year_opener', $connectionConfig);
+        $writer = DB::connection('lifecycle_year_opener')->getPdo();
+        $writer->beginTransaction();
+        $writer->query("SELECT pg_advisory_xact_lock(hashtextextended('school-year-open-overlap', 0))");
+        $writer->prepare('INSERT INTO school_years (id, year, start_date, end_date, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, now(), now())')
+            ->execute([(string) Str::uuid(), 2028, '2028-03-01', '2028-11-30', 'active']);
+        $db = DB::connection('tenant');
+        $db->statement("SET lock_timeout = '150ms'");
+        try {
+            $this->post($this->base().'/anos-letivos/'.$planned->id.'/abrir', ['operation_id' => (string) Str::uuid()])
+                ->assertServerError();
+        } finally {
+            $writer->commit();
+            $db->statement('SET lock_timeout = 0');
+            DB::purge('lifecycle_year_opener');
+        }
+
+        $this->post($this->base().'/anos-letivos/'.$planned->id.'/abrir', ['operation_id' => (string) Str::uuid()])
+            ->assertSessionHasErrors('ano');
+        $this->assertSame('planned', $this->tenant(fn () => SchoolYear::query()->findOrFail($planned->id)->status));
+    }
+
     public function test_apenas_gestao_municipal_acessa_e_concluir_exige_segundo_fator_recente(): void
     {
         foreach (['school_secretary', 'school_director', 'teacher'] as $role) {
@@ -88,6 +117,11 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             'operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão administrativa de teste.',
         ])->assertRedirect(route('two-factor.challenge'));
         $this->assertSame('active', $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->status));
+        $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->update(['status' => 'completed']));
+        $this->withSession(['astuti.two_factor' => $state])->post($this->base().'/anos-letivos/'.$this->yearId.'/reabrir', [
+            'operation_id' => (string) Str::uuid(), 'reason' => 'Reabertura administrativa de teste.',
+        ])->assertRedirect(route('two-factor.challenge'));
+        $this->assertSame('completed', $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->status));
         $this->assertNotNull($user);
     }
 
@@ -131,7 +165,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         $this->assertSame(1, $preview['classes'][0]['offline_pending']);
     }
 
-    public function test_fronteira_de_transferencia_pendente_bloqueia_o_ano(): void
+    public function test_transferencia_limpa_sem_marcas_duplicadas_nao_bloqueia_a_fronteira(): void
     {
         $this->tenant(function (): void {
             $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno Fictício Transferido']);
@@ -146,8 +180,93 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             ]);
         });
         $preview = $this->tenant(fn () => app(SchoolYearLifecycle::class)->preview(SchoolYear::query()->findOrFail($this->yearId)));
-        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'fronteira(s) de transferência')));
+        $this->assertFalse(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'fronteira(s) de transferência')));
+        $this->assertSame(0, $preview['classes'][0]['transfer_pending']);
+    }
+
+    public function test_resultado_do_vinculo_de_destino_em_revisao_bloqueia_a_fronteira(): void
+    {
+        $this->tenant(function (): void {
+            $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno de revisão fictício']);
+            $source = $this->enroll($student, $this->classId, ['status' => 'transferred', 'ended_at' => '2027-01-04']);
+            $destination = StudentEnrollment::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A2,
+                'school_year_id' => $this->yearId, 'school_class_id' => null, 'status' => 'active',
+                'started_at' => '2027-01-04',
+            ]);
+            DB::table('enrollment_transfer_links')->insert([
+                'source_enrollment_id' => $source->id, 'destination_enrollment_id' => $destination->id, 'transfer_date' => '2027-01-04',
+            ]);
+            StudentFinalResult::query()->create([
+                'id' => (string) Str::uuid(), 'school_class_id' => $this->classId, 'student_enrollment_id' => $destination->id,
+                'suggested_result' => 'aprovado', 'result' => 'aprovado', 'confirmed_by' => (string) Str::uuid(),
+                'confirmed_at' => now(), 'assessment_needs_review' => true,
+            ]);
+        });
+        $preview = $this->tenant(fn () => app(SchoolYearLifecycle::class)->preview(SchoolYear::query()->findOrFail($this->yearId)));
         $this->assertSame(1, $preview['classes'][0]['transfer_pending']);
+        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'resultado de destino em revisão')));
+    }
+
+    public function test_chamadas_nas_duas_escolas_bloqueiam_somente_as_turmas_da_fronteira(): void
+    {
+        [$affected, $destinationClass, $unaffected] = $this->tenant(function (): array {
+            $year = SchoolYear::query()->findOrFail($this->yearId);
+            $destinationClass = $this->createClass($year, self::ESCOLA_A2, 'Turma destino fictícia');
+            $unaffected = $this->createClass($year, self::ESCOLA_A1, 'Turma sem fronteira');
+            $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno de fronteira fictício']);
+            $source = $this->enroll($student, $this->classId, ['status' => 'transferred', 'ended_at' => '2027-01-04']);
+            $destination = StudentEnrollment::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A2,
+                'school_year_id' => $this->yearId, 'school_class_id' => $destinationClass->id, 'status' => 'active',
+                'started_at' => '2027-01-04',
+            ]);
+            DB::table('enrollment_transfer_links')->insert([
+                'source_enrollment_id' => $source->id, 'destination_enrollment_id' => $destination->id, 'transfer_date' => '2027-01-04',
+            ]);
+            foreach ([$this->classId, $destinationClass->id] as $classId) {
+                $session = AttendanceSession::query()->create([
+                    'id' => (string) Str::uuid(), 'school_class_id' => $classId, 'attendance_date' => '2027-01-04',
+                    'recorded_at' => now(), 'recorded_by' => (string) Str::uuid(),
+                ]);
+                AttendanceMark::query()->create([
+                    'id' => (string) Str::uuid(), 'attendance_session_id' => $session->id,
+                    'student_id' => $student->id, 'status' => 'present',
+                ]);
+            }
+
+            return [$this->classId, $destinationClass->id, $unaffected->id];
+        });
+        $preview = $this->tenant(fn () => app(SchoolYearLifecycle::class)->preview(SchoolYear::query()->findOrFail($this->yearId)));
+        $rows = collect($preview['classes'])->keyBy(fn (array $row): string => $row['class']->id);
+        $this->assertSame(1, $rows[$affected]['transfer_pending']);
+        $this->assertSame(1, $rows[$destinationClass]['transfer_pending']);
+        $this->assertSame(0, $rows[$unaffected]['transfer_pending']);
+        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'chamada duplicada')));
+    }
+
+    public function test_turma_fechada_apos_reabertura_continua_fechada_para_concluir_o_ano(): void
+    {
+        $this->tenant(function (): void {
+            $this->closeClassAndPeriods();
+        });
+        $this->login('municipal_manager');
+        $this->post($this->base().'/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->classId.'/resultado-final/reabrir', [
+            'school_year_id' => $this->yearId, 'reason' => 'Reabertura fictícia para corrigir resultado.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function (): void {
+            ClassYearClosure::query()->whereKey($this->classId)->update([
+                'closed_at' => now(), 'closed_by' => (string) Str::uuid(),
+                'close_reason' => 'Fechamento fictício após a correção.',
+            ]);
+        });
+        $preview = $this->tenant(fn () => app(SchoolYearLifecycle::class)->preview(SchoolYear::query()->findOrFail($this->yearId)));
+        $this->assertTrue($preview['classes'][0]['is_closed']);
+        $this->post($this->base().'/anos-letivos/'.$this->yearId.'/concluir', [
+            'operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão após fechamento da turma.',
+            'dispensations' => [$this->classId => 'Turma sem matrículas ativas neste ano.'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('completed', $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->status));
     }
 
     public function test_conclusao_aguarda_transacao_de_nota_que_segura_o_lock_compartilhado_do_ano(): void
