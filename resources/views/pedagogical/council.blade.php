@@ -6,7 +6,7 @@
     use App\Models\Tenant\LiteracyAssessment;
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id];
     $status = $council?->status ?? 'not_started';
-    $editable = $period !== null && $status !== 'completed';
+    $editable = $period !== null && $status !== 'completed' && $canWrite;
 @endphp
 
 @section('title', 'Conselho de classe')
@@ -24,7 +24,7 @@
 
 @section('content')
     <div class="folha-titulo">
-        <div><span class="contexto">Gestão pedagógica</span><h1>Conselho de classe</h1><p>{{ $school->name }} | {{ $class->name }}</p></div>
+        <div><span class="contexto">Gestão pedagógica</span><h1>Conselho de classe</h1><p>{{ $school->name }} | {{ $class->name }} | Ano letivo {{ $year->year }} | {{ $period ? $period->number.'º '.$period->kind : 'Sem período cadastrado' }}</p></div>
         <a class="botao secundario" href="{{ route('school.classes.show', $params) }}">Voltar à turma</a>
     </div>
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
@@ -41,6 +41,10 @@
             </form>
             @if ($period === null)<p>Cadastre os períodos acadêmicos do ano para iniciar o conselho.</p>@else
                 <p><strong>{{ ClassCouncil::STATUSES[$status] }}</strong> | {{ $period->starts_on->format('d/m/Y') }} a {{ $period->ends_on->format('d/m/Y') }}</p>
+                @if (! $canWrite && $year->status !== 'active')<p class="texto-ajuda">Consulta somente leitura: ano letivo {{ $year->status === 'planned' ? 'planejado' : 'concluído' }}.</p>@endif
+                @if ($restricted)
+                    <p class="texto-ajuda">Período ou turma fechados. Somente a direção pode alterar o conselho. @if ($director && $canWrite) Alterações exigem motivo administrativo e segundo fator real confirmado nos últimos 15 minutos. <a href="{{ route('two-factor.challenge') }}">Confirmar novamente</a>. @else Consulta somente leitura. @endif O fechamento acadêmico permanece inalterado.</p>
+                @endif
                 @if ($council?->closed_at)<p>Conclusão: {{ $council->closed_at->format('d/m/Y H:i') }}</p>@endif
                 @if ($director && $council?->reopened_at)<p>Última reabertura: {{ $council->reopened_at->format('d/m/Y H:i') }}. Motivo: {{ $council->reopen_reason }}</p>@endif
             @endif
@@ -103,11 +107,21 @@
                     @empty
                         <p>Nenhum aluno vinculado à turma neste período.</p>
                     @endforelse
-                    @if ($editable)<button class="botao" type="submit">Salvar conselho</button>@endif
+                    @if ($editable)
+                        @if ($restricted)
+                            <div class="pedagogico-campos">
+                                <label>Motivo da alteração após o fechamento <textarea name="motivo" class="entrada" rows="2" minlength="10" maxlength="500" required></textarea></label>
+                                <p class="texto-ajuda">Informe somente a justificativa administrativa, sem nomes de alunos, dados de saúde ou conteúdo de pareceres.</p>
+                                <button class="botao" type="submit">Salvar conselho</button>
+                            </div>
+                        @else
+                            <button class="botao" type="submit">Salvar conselho</button>
+                        @endif
+                    @endif
                 </div>
             </section>
         </form>
-        @if ($director && $council)
+        @if ($director && $canWrite && $council)
             <section class="folha pedagogico-secao">
                 <div class="folha-corpo">
                     <p class="texto-ajuda">Concluir ou reabrir exige segundo fator confirmado nos últimos 15 minutos. <a href="{{ route('two-factor.challenge') }}">Confirmar novamente</a>, se necessário.</p>
@@ -118,10 +132,15 @@
                         @if ($status === 'completed')
                             <input type="hidden" name="acao" value="reopen">
                             <label>Motivo da reabertura <textarea name="motivo" class="entrada" minlength="10" maxlength="500" required></textarea></label>
+                            @if ($restricted)<p class="texto-ajuda">Justificativa administrativa, sem dados pessoais de alunos ou conteúdo dos pareceres.</p>@endif
                             <button class="botao secundario">Reabrir conselho</button>
                         @else
                             <input type="hidden" name="acao" value="complete">
                             <p>Salve as alterações antes de concluir. Após concluir, a edição fica bloqueada até reabertura motivada.</p>
+                            @if ($restricted)
+                                <label>Motivo da conclusão após o fechamento <textarea name="motivo" class="entrada" minlength="10" maxlength="500" required></textarea></label>
+                                <p class="texto-ajuda">Justificativa administrativa, sem dados pessoais de alunos ou conteúdo dos pareceres.</p>
+                            @endif
                             <button class="botao">Concluir conselho</button>
                         @endif
                     </form>
