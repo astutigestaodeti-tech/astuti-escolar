@@ -116,7 +116,8 @@ class SchoolYearLifecycleController extends Controller
                     throw ValidationException::withMessages(['dispensations.'.$row['class']->id => 'Informe o motivo desta dispensa (mínimo de 10 caracteres).']);
                 }
             }
-            if ($preview['warnings'] !== [] && (! ($data['warnings_acknowledged'] ?? false) || blank($data['warning_reason'] ?? null))) {
+            $notAcknowledged = ($data['warnings_acknowledged'] ?? false) === false;
+            if ($preview['warnings'] !== [] && ($notAcknowledged || blank($data['warning_reason'] ?? null))) {
                 throw ValidationException::withMessages(['warnings_acknowledged' => 'Leia os avisos, confirme a ciência e informe o motivo para prosseguir.']);
             }
 
