@@ -286,6 +286,11 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             return [$student, $entry, $period, $component];
         });
         $connectionConfig = $this->tenant(fn () => config('database.connections.tenant'));
+        $databaseName = (string) getenv('TENANCY_TEST_DB_A');
+        $this->assertMatchesRegularExpression('/\A[a-z0-9_]+_test\z/D', $databaseName);
+        config()->set('database.connections.lifecycle_lock_settings', $connectionConfig);
+        $lockSettings = DB::connection('lifecycle_lock_settings');
+        $lockSettings->statement('ALTER DATABASE "'.$databaseName.'" SET lock_timeout = \'150ms\'');
         config()->set('database.connections.lifecycle_grade_writer', $connectionConfig);
         $writer = DB::connection('lifecycle_grade_writer')->getPdo();
         $writer->beginTransaction();
@@ -293,18 +298,15 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         $writer->prepare('SELECT id FROM school_years WHERE id = ? FOR SHARE')->execute([$this->yearId]);
         $writer->prepare('INSERT INTO grade_entries (id, student_enrollment_id, school_class_id, academic_period_id, curricular_component_id, grade, absences, recorded_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())')
             ->execute([(string) Str::uuid(), $entry->id, $this->classId, $period->id, $component->id, 8.5, 0, (string) Str::uuid(), (string) Str::uuid()]);
-        config()->set('database.connections.tenant', $connectionConfig);
-        DB::purge('tenant');
-        $db = DB::connection('tenant');
-        $db->statement("SET lock_timeout = '150ms'");
         try {
             $this->post($this->base().'/anos-letivos/'.$this->yearId.'/concluir', [
                 'operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão após escrita em curso.',
             ])->assertServerError();
         } finally {
             $writer->rollBack();
-            $db->statement('SET lock_timeout = 0');
+            $lockSettings->statement('ALTER DATABASE "'.$databaseName.'" RESET lock_timeout');
             DB::purge('lifecycle_grade_writer');
+            DB::purge('lifecycle_lock_settings');
         }
         $this->assertSame('active', $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->status));
         $this->assertSame(1, $this->tenant(fn () => DB::connection('tenant')->table('grade_entries')->where('school_class_id', $this->classId)->count()));
