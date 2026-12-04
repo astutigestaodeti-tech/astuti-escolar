@@ -6,6 +6,7 @@ use App\Academics\SchoolYearLifecycle;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
+use App\Security\TwoFactorSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -79,6 +80,8 @@ class SchoolYearLifecycleController extends Controller
                 throw ValidationException::withMessages(['ano' => 'Somente um ano planejado pode ser aberto.']);
             }
             $this->assertDates($year->start_date->toDateString(), $year->end_date->toDateString());
+            DB::connection('tenant')->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['school-year-open-overlap']);
+            SchoolYear::query()->where('status', 'active')->orderBy('id')->lockForUpdate()->get(['id']);
             $overlap = SchoolYear::query()->where('id', '<>', $year->id)->where('status', 'active')
                 ->whereDate('start_date', '<=', $year->end_date)->whereDate('end_date', '>=', $year->start_date)->exists();
             if ($overlap) {
@@ -96,6 +99,7 @@ class SchoolYearLifecycleController extends Controller
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $this->authorizeManager($request, $municipality->id);
+        $this->requireRecentRealTwoFactor($request);
         $data = $request->validate([
             'operation_id' => ['required', 'uuid'],
             'reason' => ['required', 'string', 'min:10', 'max:500'],
@@ -136,6 +140,7 @@ class SchoolYearLifecycleController extends Controller
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $this->authorizeManager($request, $municipality->id);
+        $this->requireRecentRealTwoFactor($request);
         $data = $request->validate([
             'operation_id' => ['required', 'uuid'], 'reason' => ['required', 'string', 'min:10', 'max:500'],
         ]);
@@ -205,5 +210,12 @@ class SchoolYearLifecycleController extends Controller
         abort_unless($request->user()?->status === 'active' && DB::connection('platform')->table('memberships')
             ->where('user_id', $request->user()->id)->where('municipality_id', $municipalityId)
             ->where('role', 'municipal_manager')->where('status', 'active')->exists(), 403);
+    }
+
+    private function requireRecentRealTwoFactor(Request $request): void
+    {
+        $user = $request->user()?->fresh();
+        abort_unless($user !== null && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $user), 403,
+            'Esta ação exige uma confirmação recente do segundo fator.');
     }
 }
