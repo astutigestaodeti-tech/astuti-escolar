@@ -38,9 +38,15 @@
     </section>
     @if ($data !== null)
         <section class="folha pedagogico-secao">
-            <div class="folha-cabecalho"><div><h2>Distorção idade-série</h2><p>Idade em 31/03; dois anos ou mais acima da esperada. Somente anos regulares do ensino fundamental, incluindo sugestões a confirmar.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Distorção idade-série - estimativa interna</h2><p>Não é a taxa oficial do Inep. Idade acima da recomendada no início cadastrado do ano letivo. Ensino Fundamental e Ensino Médio regulares seriados; sem inferência por texto.</p></div></div>
             <div class="folha-corpo">
-                <p><strong>{{ $data['distorted'] }} de {{ $data['eligible'] }}</strong> matrículas classificadas ({{ $data['eligible'] > 0 ? number_format(100 * $data['distorted'] / $data['eligible'], 1, ',', '.') . '%' : 'Sem base' }}). {{ $data['unclassified'] }} fora do cálculo ou sem dados.</p>
+                <p>Referência etária provisória: {{ $data['age_reference']?->format('d/m/Y') ?? 'Não informada' }}. Universo: matrículas ativas atuais, não o retrato do Censo.</p>
+                <p><strong>{{ $data['distorted'] }} de {{ $data['eligible'] }}</strong> matrículas classificadas com distorção ({{ $data['eligible'] > 0 ? number_format(100 * $data['distorted'] / $data['eligible'], 1, ',', '.') . '%' : 'Sem base' }}). {{ $data['unclassified'] }} fora do cálculo ou sem dados.</p>
+                <ul class="pedagogico-notas">
+                    @foreach (\App\Academics\DistorcaoIdadeSerie::MOTIVOS as $key => $label)
+                        @if ($data['reasons'][$key] > 0)<li>{{ $label }}: {{ $data['reasons'][$key] }}</li>@endif
+                    @endforeach
+                </ul>
             </div>
         </section>
         @foreach ($data['schools'] as $unit)
@@ -50,6 +56,14 @@
                     @if (! $school)<a class="botao secundario" href="{{ route('pedagogical.school', ['municipio' => $municipality->slug, 'escola' => $unit['school']->id, 'ano' => $year->id]) }}">Detalhar escola</a>@endif
                 </div>
                 <div class="folha-corpo">
+                    @if ($unit['unclassified'] > 0)
+                        <h3>Fora do cálculo por motivo</h3>
+                        <ul class="pedagogico-notas">
+                            @foreach (\App\Academics\DistorcaoIdadeSerie::MOTIVOS as $key => $label)
+                                @if ($unit['reasons'][$key] > 0)<li>{{ $label }}: {{ $unit['reasons'][$key] }}</li>@endif
+                            @endforeach
+                        </ul>
+                    @endif
                     <h3>Conselhos concluídos</h3>
                     <ul class="pedagogico-notas">
                         @forelse ($unit['summary'] as $summary)
@@ -74,10 +88,10 @@
                                         <td>{{ $p['previstas'] }}</td><td>{{ $p['dadas'] }} @if ($p['fora_calendario']) ({{ $p['fora_calendario'] }} fora do calendário) @endif</td>
                                         <td>{{ $p['com_conteudo'] }}</td>
                                         <td>{{ ucfirst($p['situacao']) }} @if ($p['faltantes']) ({{ $p['faltantes'] }} dias sem chamada) @endif</td>
-                                        <td>{{ $row['distorted'] }} de {{ $row['eligible'] }} @if ($row['suggested']) (etapa a confirmar) @endif</td>
+                                        <td>{{ $row['distorted'] }} de {{ $row['eligible'] }}; {{ $row['unclassified'] }} fora do cálculo @if ($row['suggested']) (etapa a confirmar) @endif</td>
                                     </tr>
                                 @empty
-                                    <tr><th scope="row">{{ $row['class']->name }}</th><td colspan="6">Sem períodos cadastrados</td><td>{{ $row['distorted'] }} de {{ $row['eligible'] }} @if ($row['suggested']) (etapa a confirmar) @endif</td></tr>
+                                    <tr><th scope="row">{{ $row['class']->name }}</th><td colspan="6">Sem períodos cadastrados</td><td>{{ $row['distorted'] }} de {{ $row['eligible'] }}; {{ $row['unclassified'] }} fora do cálculo @if ($row['suggested']) (etapa a confirmar) @endif</td></tr>
                                 @endforelse
                             @endforeach
                         </tbody>
@@ -88,7 +102,7 @@
                         <h3>Lista nominal de distorção</h3>
                         @foreach ($unit['classes'] as $row)
                             @if ($row['names'] !== [])
-                                <h4>{{ $row['class']->name }} @if ($row['suggested']) (a confirmar) @endif</h4>
+                                <h4>{{ $row['class']->name }}</h4>
                                 <ul>@foreach ($row['names'] as $n)<li>{{ $n['nome'] }}: {{ $n['idade'] }} anos (esperada: {{ $n['esperada'] }})</li>@endforeach</ul>
                             @endif
                         @endforeach

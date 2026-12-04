@@ -1,0 +1,32 @@
+# Contrato metodológico - Distorção idade-série (Fase 2/10, PR1)
+
+Versão do contrato interno: 1.0, 04/12/2026. Decisão do proprietário #265, comentário 7397175013 (itens 1 a 7), diagnóstico 7380134094 e instrução 7409771724. Este indicador é **estimativa interna, não taxa oficial do Inep**. Não declarar equivalência nem disponibilizar taxa oficial antes de reconciliar universo, metodologia e valores com as planilhas publicadas.
+
+## Fontes e versões
+
+- Inep, [Censo Escolar da Educação Básica 2024 - Resumo Técnico](https://download.inep.gov.br/publicacoes/institucionais/estatisticas_e_indicadores/resumo_tecnico_censo_escolar_2024.pdf#page=29), nota 4 da seção de distorção idade-série: idade superior à recomendada desde o início do ano avaliado; no 1º ano do EF, começar já com 7 anos configura distorção, enquanto completar 7 durante o ano não configura. Esta é a definição adotada, não uma reprodução comprovada do algoritmo oficial.
+- Inep, [Taxas de Distorção Idade-série 2025](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/taxas-de-distorcao-idade-serie/2025), publicação de 26/02/2026, arquivos Brasil/UF, municípios e escolas. [Resumo Técnico 2025](https://www.gov.br/inep/pt-br/centrais-de-conteudo/acervo-linha-editorial/publicacoes-institucionais/estatisticas-e-indicadores-educacionais/censo-escolar-da-educacao-basica-2025-resumo-tecnico), edição de 2026, página atualizada em 03/11/2026. Referências de comparação futura; não se confirmou uma data de corte operacional exata para a taxa nos arquivos.
+- Inep, [Cadernos de Conceitos do Censo Escolar 2025](https://download.inep.gov.br/publicacoes/institucionais/estatisticas_e_indicadores/cadernos_de_conceitos_2025.pdf) e [comunicado de coleta 2025](https://www.gov.br/inep/pt-br/centrais-de-conteudo/noticias/censo-escolar/comeca-a-coleta-do-censo-escolar-2025): última quarta-feira de maio (28/05/2025) refere-se ao universo declarado, não à idade da taxa.
+- Tabela estruturada versionada do Educacenso 2026 no repositório: resources/educacenso/2026/tabelas.json, seção etapas. Não usar tabelas do EF de oito anos do [Dicionário de Indicadores Educacionais antigo](https://download.inep.gov.br/publicacoes/institucionais/estatisticas_e_indicadores/dicionario_de_indicadores_educacionais_formulas_de_calculo.pdf#page=18) como fórmula atual; o corte de 31/03 para ingresso [CNE/MEC](https://portal.mec.gov.br/rede-nacional-de-formacao-continuada-de-professores/apresentacao/30000-uncategorised/14906-resolucoes-ceb-2010) não prova uma regra etária do indicador.
+
+## Regra implementada
+
+A referência etária provisória é o início cadastrado do ano letivo (SchoolYear.start_date), passada uma vez como parâmetro nomeado dataReferencia em PedagogicalPanel e DistorcaoIdadeSerie. Não é data fixa de 31/03, data do Censo, hoje nem data de matrícula. A nota 4 descreve o início do ano mas não confirma a data operacional oficial; a opção local por start_date é provisória e deve ser validada antes de qualquer rótulo oficial. Idade em anos completos na referência; aniversário no dia conta, posterior não. Distorção quando idade > idade recomendada (um ou mais anos completos acima no início). Dois ou mais anos acima também contam. Ex.: referência 02/02/2026, EF 1º ano, nascimento 02/02/2019 conta; 03/02/2019 não.
+
+| Etapa regular | Código INEP | Idade recomendada |
+| --- | --- | --- |
+| EF 1º a 5º | 14, 15, 16, 17, 18 | 6, 7, 8, 9, 10 |
+| EF 6º a 9º | 19, 20, 21, 41 | 11, 12, 13, 14 |
+| EM 1ª a 4ª série | 25, 26, 27, 28 | 15, 16, 17, 18 |
+
+A restrição de banco da matrícula individual (migração 000049) admite atualmente códigos 1, 2 e séries do EF, não EM. EM regular é classificado pelo código estruturado da turma; não se altera o schema no PR1. O EM 4ª série é explicitamente seriado no leiaute 2026; sua inclusão no universo oficial precisa ser confirmada na validação. EM não seriado, normal/magistério, cursos técnicos sem série regular, Infantil e EJA ficam fora. EJA aguarda confirmação. Tipos estruturados 4/5 (atividade complementar/AEE) permanecem excluídos. Classes especiais e demais filtros oficiais de universo serão tratados na etapa de universo, não inferidos por modalidade.
+
+Série da turma regular prevalece conforme contrato de AssessmentStage; para multi, correção de fluxo e multietapa (22/23/56), ou código da turma ausente, usa-se exclusivamente o código individual da matrícula. Código individual ausente em multi não vira série presumida. Código inválido ou ausente fica sem classificação, inclusive turma cujo nome sugere série. Não se consulta stage, name ou modality para classificar, nem SugestaoDeTurma. O texto "etapa a confirmar" é aviso de ausência de código elegível, não sugestão numérica. Nenhum valor é imputado.
+
+## Denominadores e transparência
+
+No PR1 mantém-se o universo operacional existente: vínculos atualmente ativos em turmas e escolas ativas do ano selecionado, aluno não excluído, com escopo da escola. Ainda não é retrato histórico. Cada vínculo é contado exatamente uma vez: classificado adequado/adiantado, classificado com distorção ou fora do cálculo. Percentual = 100 x matrículas com distorção / matrículas classificadas; se zero classificadas, "Sem base". Contagens por turma, escola e rede reconciliam; motivos exclusivos de exclusão seguem precedência: tipo não elegível, série ausente/individual ausente/etapa não elegível (Infantil, EJA ou outra), depois nascimento ausente, referência ausente, nascimento posterior à referência. Quando faltam vários dados, conta-se somente o primeiro motivo, evitando dupla contagem. Nenhuma ausência entra no numerador ou denominador. A taxa da escola/rede usa somas, não média das taxas de turmas.
+
+## Privacidade e próximas entregas
+
+O painel mantém as permissões atuais e o ano selecionado. Nomes apenas na consulta escolar autorizada; rede agrega. Nenhum novo relatório, exportação, tabela, gravação ou mudança no Educacenso. A consulta nominal não inclui excluídos. LGPD: dados minimizados, sem saúde, deficiência ou cor/raça na classificação. PR2: universo na data de referência do Censo, transferências, dois anos e reconciliação; se não for possível reconstruir com dados existentes, propor esquema separado. PR3: supressão primária de células menores que 5 e complementar contra dedução, sem ampliar acesso. Até esse PR, as contagens operacionais continuam com as permissões e granularidade existentes, sem uso público. Comparação com arquivos oficiais do Inep é condição para disponibilizar taxa oficial, não parte deste PR.
