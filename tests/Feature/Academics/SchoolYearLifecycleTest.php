@@ -255,7 +255,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         $this->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('completed', $this->tenant(fn () => SchoolYear::query()->findOrFail($this->yearId)->status));
         $this->assertSame('active', $this->tenant(fn () => StudentEnrollment::query()->findOrFail($enrollment->id)->status));
-        $this->assertSame($hashBefore, $this->tenant(fn (): string => hash('sha256', json_encode(ReportCardSnapshot::query()->where('student_enrollment_id', $enrollment->id)->sole()->content)));
+        $this->assertSame($hashBefore, $this->tenant(fn (): string => hash('sha256', json_encode(ReportCardSnapshot::query()->where('student_enrollment_id', $enrollment->id)->sole()->content))));
         $this->assertSame($transcriptHash, $this->tenant(fn (): string => IssuedDocument::query()->where('student_id', $student->id)->sole()->transcript_sha256));
         $this->assertDatabaseHas('audit_logs', ['auditable_id' => $this->yearId, 'action' => 'school_year.completed'], 'tenant');
         $this->assertDatabaseHas('audit_logs', ['auditable_id' => $emptyClass->id, 'action' => 'school_year.class_exemption'], 'tenant');
