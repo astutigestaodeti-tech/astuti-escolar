@@ -15,7 +15,7 @@ use App\Models\Tenant\StudentEnrollment;
 
 final class PedagogicalPanel
 {
-    public function __construct(private readonly AulasDoPeriodo $aulas, private readonly DistorcaoIdadeSerie $distorcao) {}
+    public function __construct(private readonly AulasDoPeriodo $aulas, private readonly DistorcaoIdadeSerie $distorcao, private readonly CensusAgeGradeUniverse $censusUniverse) {}
 
     /** Somente a consulta nominal explicitamente autorizada recebe nomes. */
     public function forYear(SchoolYear $year, ?School $school = null, bool $nominal = false): array
@@ -86,7 +86,8 @@ final class PedagogicalPanel
 
         return ['schools' => $result, 'eligible' => array_sum(array_column($result, 'eligible')), 'distorted' => array_sum(array_column($result, 'distorted')),
             'unclassified' => array_sum(array_column($result, 'unclassified')), 'reasons' => $this->sumReasons($result),
-            'age_reference' => $dataReferencia, 'periods' => $periods];
+            'age_reference' => $dataReferencia, 'periods' => $periods,
+            'census_universe' => $this->censusUniverse->forYear($year, $school)];
     }
 
     private function sumReasons(array $rows): array

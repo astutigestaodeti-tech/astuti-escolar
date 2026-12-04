@@ -43,6 +43,7 @@ use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolCensus;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolInfrastructureCensus;
 use App\Models\Tenant\SchoolMealMenu;
 use App\Models\Tenant\SchoolMealServing;
@@ -135,7 +136,8 @@ class AuditTrail
         'school_year_exemption' => ['school_year_id', 'school_class_id', 'reason'],
         SchoolClass::class => ['id', 'school_id', 'school_year_id', 'name', 'stage', 'modality', 'shift', 'daily_hours', 'capacity', 'status', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         Student::class => ['id', 'full_name', 'birth_date', 'ra', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state', 'postal_code', 'residence_zone', 'social_name', 'sex', 'race_color', 'nationality', 'birthplace_city', 'birthplace_state', 'cpf', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at', 'photo_updated_at', 'rg_number', 'rg_issuer', 'rg_state', 'rg_issued_at', 'birth_certificate', 'latitude', 'longitude', 'geo_source', 'geo_updated_at', 'printed_groups', 'print_purpose'],
-        StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'administrative_correction_reason', 'destination_note', 'source_enrollment_id', 'destination_enrollment_id', 'transfer_date', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
+        SchoolClassCensus::class => ['inep_stage_code', 'class_type'],
+        StudentEnrollment::class => ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'inep_stage_code', 'status', 'started_at', 'ended_at', 'administrative_correction_reason', 'destination_note', 'source_enrollment_id', 'destination_enrollment_id', 'transfer_date', 'transport_status', 'transport_route', 'transport_stop', 'transport_adapted_vehicle', 'deleted_at', 'deleted_by', 'deletion_reason', 'restored_by', 'restoration_reason', 'created_at', 'updated_at'],
         WaitlistRequest::class => ['id', 'status', 'stage', 'intake_year', 'requested_at', 'cpf', 'guardian_phone', 'priority_criteria', 'status_reason', 'deleted_at', 'student_id', 'enrollment_id', 'school_id', 'school_class_id', 'selection_hash', 'occupied', 'capacity'],
         'student_pickup_restriction' => ['student_id', 'blocked_type', 'blocked_id', 'verified_type', 'verified_id', 'recorded_at', 'closed_at', 'verified_count'],
         'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count', 'operation_id', 'selection_hash'],

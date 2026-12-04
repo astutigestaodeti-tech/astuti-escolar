@@ -40,7 +40,8 @@
         <section class="folha pedagogico-secao">
             <div class="folha-cabecalho"><div><h2>Distorção idade-série - estimativa interna</h2><p>Não é a taxa oficial do Inep. Idade acima da recomendada no início cadastrado do ano letivo. Ensino Fundamental e Ensino Médio regulares seriados; sem inferência por texto.</p></div></div>
             <div class="folha-corpo">
-                <p>Referência etária provisória: {{ $data['age_reference']?->format('d/m/Y') ?? 'Não informada' }}. Universo: matrículas ativas atuais, não o retrato do Censo.</p>
+                <p>Referência etária provisória: {{ $data['age_reference']?->format('d/m/Y') ?? 'Não informada' }}. Visão operacional: matrículas com situação ativa atualmente, não o retrato do Censo.</p>
+                <p>Total operacional: {{ $data['eligible'] + $data['unclassified'] }} = {{ $data['eligible'] }} classificados + {{ $data['unclassified'] }} fora do cálculo.</p>
                 <p><strong>{{ $data['distorted'] }} de {{ $data['eligible'] }}</strong> matrículas classificadas com distorção ({{ $data['eligible'] > 0 ? number_format(100 * $data['distorted'] / $data['eligible'], 1, ',', '.') . '%' : 'Sem base' }}). {{ $data['unclassified'] }} fora do cálculo ou sem dados.</p>
                 <ul class="pedagogico-notas">
                     @foreach (\App\Academics\DistorcaoIdadeSerie::MOTIVOS as $key => $label)
@@ -49,10 +50,39 @@
                 </ul>
             </div>
         </section>
+        @php($historical = $data['census_universe'])
+        <section class="folha pedagogico-secao">
+            <div class="folha-cabecalho"><div><h2>Distorção idade-série - estimativa na referência do Censo</h2><p>Reconstrução conservadora, não é a taxa oficial do Inep. Referência do universo: {{ $historical['reference']->format('d/m/Y') }}.</p></div></div>
+            <div class="folha-corpo">
+                @if (! $historical['available'])
+                    <p>A data de referência do Censo deste ano ainda não chegou. Não há retrato histórico disponível.</p>
+                @else
+                    <p>Universo de vínculos candidatos: {{ $historical['total'] }} = {{ $historical['eligible'] }} classificados + {{ $historical['unclassified'] }} fora do cálculo.</p>
+                    <p><strong>{{ $historical['distorted'] }} de {{ $historical['eligible'] }}</strong> classificados com distorção ({{ $historical['eligible'] > 0 ? number_format(100 * $historical['distorted'] / $historical['eligible'], 1, ',', '.') . '%' : 'Sem base' }}).</p>
+                    <p class="texto-ajuda">Vínculos sem início ou com série não comprovada não entram na taxa. Conflitos são contados como vínculos fora do cálculo, não como alunos classificados.</p>
+                    <ul class="pedagogico-notas">
+                        @foreach (\App\Academics\CensusAgeGradeUniverse::MOTIVOS as $key => $label)
+                            @if ($historical['reasons'][$key] > 0)<li>{{ $label }}: {{ $historical['reasons'][$key] }}</li>@endif
+                        @endforeach
+                    </ul>
+                    @foreach ($historical['schools'] as $row)
+                        @if ($row['total'] > 0)
+                            <h3>{{ $row['school']->name }}</h3>
+                            <p>{{ $row['total'] }} vínculos candidatos = {{ $row['eligible'] }} classificados + {{ $row['unclassified'] }} fora do cálculo; {{ $row['distorted'] }} com distorção.</p>
+                            <ul class="pedagogico-notas">
+                                @foreach (\App\Academics\CensusAgeGradeUniverse::MOTIVOS as $key => $label)
+                                    @if ($row['reasons'][$key] > 0)<li>{{ $label }}: {{ $row['reasons'][$key] }}</li>@endif
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endforeach
+                @endif
+            </div>
+        </section>
         @foreach ($data['schools'] as $unit)
             <section class="folha pedagogico-secao">
                 <div class="folha-cabecalho">
-                    <div><h2>{{ $unit['school']->name }}</h2><p>{{ $unit['distorted'] }} de {{ $unit['eligible'] }} matrículas classificadas com distorção; {{ $unit['unclassified'] }} fora do cálculo ou sem dados.</p></div>
+                    <div><h2>{{ $unit['school']->name }}</h2><p>Visão operacional atual: {{ $unit['distorted'] }} de {{ $unit['eligible'] }} matrículas classificadas com distorção; {{ $unit['unclassified'] }} fora do cálculo ou sem dados.</p></div>
                     @if (! $school)<a class="botao secundario" href="{{ route('pedagogical.school', ['municipio' => $municipality->slug, 'escola' => $unit['school']->id, 'ano' => $year->id]) }}">Detalhar escola</a>@endif
                 </div>
                 <div class="folha-corpo">

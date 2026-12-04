@@ -342,7 +342,7 @@ class ClassCensusController extends Controller
         }
         $before = $created ? null : array_intersect_key($census->getOriginal(), array_flip($changed));
         $census->save();
-        app(AuditTrail::class)->record('tenant', $created ? 'class_census.created' : 'class_census.updated', SchoolClass::class,
+        app(AuditTrail::class)->record('tenant', $created ? 'class_census.created' : 'class_census.updated', SchoolClassCensus::class,
             $census->school_class_id, $before, $census->only($created ? self::FIELDS : $changed));
 
         return true;
