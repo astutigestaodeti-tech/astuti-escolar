@@ -118,7 +118,7 @@
                                     <td>{{ $row['class']->school?->name ?? 'Escola indisponível' }}</td>
                                     <th scope="row">{{ $row['class']->name }}</th>
                                     <td>{{ $row['active_enrollments'] }}</td>
-                                    <td>{{ $row['active_enrollments'] === 0 || $row['is_closed'] ? 'Encerrada ou dispensável' : 'Aberta' }}</td>
+                                    <td>{{ $row['is_closed'] ? 'Encerrada' : ($row['active_enrollments'] === 0 ? 'Sem alunos ativos' : 'Aberta') }}</td>
                                     <td>{{ $row['pending_results'] }}</td><td>{{ $row['review_results'] }}</td>
                                     <td>{{ $row['transfer_pending'] }}</td><td>{{ $row['offline_pending'] }}</td>
                                     <td>{{ $row['dispensation'] ?? 'Não se aplica' }}</td>

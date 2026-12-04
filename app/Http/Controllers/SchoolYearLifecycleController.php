@@ -152,6 +152,9 @@ class SchoolYearLifecycleController extends Controller
                 ->lockForUpdate()->pluck('id');
             $year = SchoolYear::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             if ($receipt = $this->receipt($action, $operationId)) {
+                if ($receipt->auditable_id !== $id) {
+                    throw ValidationException::withMessages(['operation_id' => 'Esta confirmação pertence a outro ano letivo.']);
+                }
                 return SchoolYear::query()->findOrFail($receipt->auditable_id);
             }
             $before = ['status' => $year->status];
