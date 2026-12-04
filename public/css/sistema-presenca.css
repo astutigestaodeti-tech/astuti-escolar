@@ -1,4 +1,5 @@
-.pagina-presenca .busca-matriculas .filtro-ano{flex:0 1 300px}
+.pagina-presenca .busca-matriculas .filtro-ano{flex:0 1 300px;min-width:0}
+.pagina-presenca .busca-matriculas .filtro-ano select{width:100%;min-width:0;max-width:100%}
 .pagina-presenca .nota{margin-bottom:16px}
 .pagina-presenca .presenca-lista td{vertical-align:top}
 .pagina-presenca .presenca-abaixo td:first-child{box-shadow:inset 3px 0 0 var(--alerta,#b42318)}

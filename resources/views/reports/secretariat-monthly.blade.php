@@ -24,10 +24,20 @@
         @if ($data)<button type="button" class="botao" data-action="print-report-card">Imprimir / salvar PDF A4</button>@endif
     </div>
     <section class="folha relatorio-secretaria-filtros">
-        <div class="folha-cabecalho"><div><h2>Competência</h2><p>Selecione o mês de referência.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Competência</h2><p>Selecione o mês de referência e, quando necessário, o ano letivo.</p></div></div>
         <div class="folha-corpo">
             <form method="GET" action="{{ route('secretariat.monthly.index', $params) }}" class="secretaria-form">
                 <label>Mês e ano <input class="entrada" type="month" name="mes" value="{{ $month->format('Y-m') }}" max="{{ today()->format('Y-m') }}" required></label>
+                @if ($years->isNotEmpty())
+                    <label>Ano letivo
+                        <select class="entrada" name="ano">
+                            <option value="">Automático quando inequívoco</option>
+                            @foreach ($years as $candidate)
+                                <option value="{{ $candidate->id }}" @selected($selected === $candidate->id)>{{ $candidate->year }} · {{ \App\Academics\SchoolYearReference::forYear($candidate)->label() }} ({{ $candidate->start_date->format('d/m/Y') }} a {{ $candidate->end_date->format('d/m/Y') }})</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
                 <button class="botao secundario" type="submit">Consultar</button>
             </form>
             @if ($errors->any())<p class="erro" role="alert">{{ $errors->first() }}</p>@endif
@@ -35,14 +45,15 @@
         </div>
     </section>
     @if (! $data)
-        <section class="folha"><div class="folha-cabecalho"><h2>Ano letivo não cadastrado</h2></div><div class="folha-corpo"><p>Não há ano letivo cadastrado para {{ $month->year }}. Selecione outro mês.</p></div></section>
+        <section class="folha"><div class="folha-cabecalho"><h2>{{ $years->isEmpty() ? 'Ano letivo não cadastrado' : 'Escolha o ano letivo' }}</h2></div><div class="folha-corpo"><p role="alert">{{ $selectionWarning }}</p></div></section>
     @else
         <article class="secretaria-papel" aria-label="Relatório institucional">
             <header class="folha secretaria-capa">
                 <div class="folha-corpo">
                     <x-documento.timbre :municipality="$municipality" :perfil="$perfil" />
                     <h2>Relatório mensal de gestão educacional</h2>
-                    <p><strong>Competência:</strong> {{ ucfirst($monthLabel) }} | Ano letivo {{ $year->year }}</p>
+                    <p><strong>Competência:</strong> {{ ucfirst($monthLabel) }} | Ano letivo {{ $year->year }} · {{ $reference->label() }}</p>
+                    <p>Calendário letivo: {{ $year->start_date->format('d/m/Y') }} a {{ $year->end_date->format('d/m/Y') }}.</p>
                     <p>Emitido em {{ now()->format('d/m/Y H:i') }}. Documento institucional para acompanhamento da rede municipal.</p>
                     <p class="texto-ajuda">Os indicadores datados consideram a competência selecionada, limitada à data de emissão. Os indicadores anuais e cadastrais representam o cadastro disponível na emissão, não uma fotografia histórica do último dia do mês. Não substituem as prestações de contas nem os indicadores oficiais.</p>
                 </div>
