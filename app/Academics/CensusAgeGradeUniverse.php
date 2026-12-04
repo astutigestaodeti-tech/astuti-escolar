@@ -147,6 +147,7 @@ final class CensusAgeGradeUniverse
         if ($ids->isEmpty()) {
             return [];
         }
+
         // Somente IDs: não carregar os demais valores dos registros de auditoria.
         // Dia da referência incluído; mudanças nos dias seguintes até o instante da consulta.
         return AuditLog::query()->whereIn('auditable_type', $types)->whereIn('auditable_id', $ids)
