@@ -227,7 +227,9 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             $enrollment = $this->enroll($student, $this->classId);
             $class = SchoolClass::query()->findOrFail($this->classId);
             $resultSource = app(YearEndResults::class)->forClass($class)['records']->firstWhere('enrollment.id', $enrollment->id);
-            $this->closeClassAndPeriods();
+            AcademicPeriod::query()->where('school_year_id', $this->yearId)->update([
+                'closed_at' => now(), 'closed_by' => (string) Str::uuid(), 'close_reason' => 'Períodos fechados para o teste.',
+            ]);
             StudentFinalResult::query()->create([
                 'id' => (string) Str::uuid(), 'school_class_id' => $class->id, 'student_enrollment_id' => $enrollment->id,
                 'suggested_result' => 'aprovado', 'result' => 'aprovado', 'confirmed_by' => (string) Str::uuid(),
@@ -301,6 +303,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         try {
             $this->post($this->base().'/anos-letivos/'.$this->yearId.'/concluir', [
                 'operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão após escrita em curso.',
+                'warnings_acknowledged' => '1', 'warning_reason' => 'Avisos fictícios conferidos para o teste.',
             ])->assertServerError();
         } finally {
             $writer->rollBack();
