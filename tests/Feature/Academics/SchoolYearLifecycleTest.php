@@ -96,6 +96,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         [$student, $enrollment] = $this->tenant(function (): array {
             $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício Lifecycle']);
             $entry = $this->enroll($student, $this->classId);
+
             return [$student, $entry];
         });
         $lifecycle = app(SchoolYearLifecycle::class);
@@ -160,6 +161,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
                 'id' => (string) Str::uuid(), 'code' => 'lifecycle_concurrency', 'name' => 'Componente fictício',
                 'is_optional' => false, 'active' => true, 'display_order' => 999,
             ]);
+
             return [$student, $entry, $period, $component];
         });
         $connectionConfig = config('tenancy.connections.municipio_a');
@@ -329,6 +331,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
     private function enroll(Student $student, string $classId, array $overrides = []): StudentEnrollment
     {
         $class = SchoolClass::query()->findOrFail($classId);
+
         return StudentEnrollment::query()->create(array_replace([
             'id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => $class->school_id,
             'school_year_id' => $class->school_year_id, 'school_class_id' => $class->id, 'status' => 'active',
