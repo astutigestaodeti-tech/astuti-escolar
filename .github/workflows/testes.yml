@@ -252,6 +252,7 @@ jobs:
 
       - name: Testar recusas SQL, login e escrita auditada
         run: |
+          php artisan route:list --path=login
           php artisan test --filter=PostgresProductionRolesTest
           php artisan test --filter=PostgresProductionRolesTest
 
