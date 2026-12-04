@@ -236,7 +236,6 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
                 'confirmed_at' => now(), 'assessment_needs_review' => false,
                 'assessment_policy_id' => $resultSource['policy_id'], 'assessment_input_hash' => $resultSource['input_hash'],
             ]);
-            $this->closeClassAndPeriods();
 
             return [$enrollment, $resultSource];
         });
@@ -281,7 +280,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             $entry = $this->enroll($student, $this->classId);
             $period = AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->firstOrFail();
             $component = CurricularComponent::query()->create([
-                'id' => (string) Str::uuid(), 'code' => 'lifecycle_concurrency', 'name' => 'Componente fictício',
+                'id' => (string) Str::uuid(), 'code' => 'lifecycle_concurrency_'.Str::lower(Str::random(8)), 'name' => 'Componente fictício',
                 'is_optional' => false, 'active' => true, 'display_order' => 999,
             ]);
 
@@ -305,8 +304,11 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
                 'operation_id' => (string) Str::uuid(), 'reason' => 'Conclusão após escrita em curso.',
                 'warnings_acknowledged' => '1', 'warning_reason' => 'Avisos fictícios conferidos para o teste.',
             ])->assertServerError();
+            $writer->commit();
         } finally {
-            $writer->rollBack();
+            if ($writer->inTransaction()) {
+                $writer->rollBack();
+            }
             $lockSettings->statement('ALTER DATABASE "'.$databaseName.'" RESET lock_timeout');
             DB::purge('lifecycle_grade_writer');
             DB::purge('lifecycle_lock_settings');
