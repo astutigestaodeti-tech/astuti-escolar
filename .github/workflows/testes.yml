@@ -140,6 +140,15 @@ jobs:
       - name: Instalar dependencias da interface
         run: npm ci
 
+      - name: Conferir margens da gestão de anos letivos
+        run: |
+          python3 -m venv /tmp/astuti-playwright
+          /tmp/astuti-playwright/bin/pip install playwright
+          /tmp/astuti-playwright/bin/python -m playwright install --with-deps chromium
+          mkdir -p /tmp/telas-anos-letivos
+          ASTUTI_DUMP_TELAS=/tmp/telas-anos-letivos php artisan test --filter=SchoolYearLifecycleTest::test_tela_de_anos_letivos_tem_layout_responsivo
+          /tmp/astuti-playwright/bin/python scripts/qualidade/checar-margens.py /tmp/telas-anos-letivos 1440 390
+
       - name: Compilar interface
         run: npm run build
 

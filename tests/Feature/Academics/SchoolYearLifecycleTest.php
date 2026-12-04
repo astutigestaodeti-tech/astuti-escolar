@@ -290,7 +290,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
     public function test_tela_de_anos_letivos_tem_layout_responsivo(): void
     {
         $this->login('municipal_manager');
-        $response = $this->get($this->base().'/anos-letivos')->assertOk()->assertSee('Gestão dos anos letivos');
+        $response = $this->get($this->base().'/anos-letivos?ano='.$this->yearId)->assertOk()->assertSee('Gestão dos anos letivos');
         $dump = getenv('ASTUTI_DUMP_TELAS') ?: null;
         if ($dump !== null) {
             if (! is_dir($dump)) {
