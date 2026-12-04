@@ -41,13 +41,24 @@
             <div class="folha-cabecalho"><div><h2>Distorção idade-série - estimativa interna</h2><p>Não é a taxa oficial do Inep. Idade acima da recomendada no início cadastrado do ano letivo. Ensino Fundamental e Ensino Médio regulares seriados; sem inferência por texto.</p></div></div>
             <div class="folha-corpo">
                 <p>Referência etária provisória: {{ $data['age_reference']?->format('d/m/Y') ?? 'Não informada' }}. Visão operacional: matrículas com situação ativa atualmente, não o retrato do Censo.</p>
-                <p>Total operacional: {{ $data['eligible'] + $data['unclassified'] }} = {{ $data['eligible'] }} classificados + {{ $data['unclassified'] }} fora do cálculo.</p>
-                <p><strong>{{ $data['distorted'] }} de {{ $data['eligible'] }}</strong> matrículas classificadas com distorção ({{ $data['eligible'] > 0 ? number_format(100 * $data['distorted'] / $data['eligible'], 1, ',', '.') . '%' : 'Sem base' }}). {{ $data['unclassified'] }} fora do cálculo ou sem dados.</p>
-                <ul class="pedagogico-notas">
-                    @foreach (\App\Academics\DistorcaoIdadeSerie::MOTIVOS as $key => $label)
-                        @if ($data['reasons'][$key] > 0)<li>{{ $label }}: {{ $data['reasons'][$key] }}</li>@endif
-                    @endforeach
-                </ul>
+                @if (! $school)
+                    <p class="texto-ajuda">Proteção de pequenas contagens: menos de {{ \App\Academics\SmallCellSuppression::LIMITE_PUBLICACAO }}; Suprimido indica proteção complementar. Percentuais com parcelas ocultas não são divulgados. O detalhamento pode ser reduzido para impedir deduções.</p>
+                @endif
+                @if ($data['show_counts'])
+                    <p>Total operacional: {{ $data['total'] }} = {{ $data['eligible'] }} classificados + {{ $data['unclassified'] }} fora do cálculo.</p>
+                    <p><strong>{{ $data['distorted'] }} de {{ $data['eligible'] }}</strong> matrículas classificadas com distorção ({{ $data['rate_label'] }}). {{ $data['unclassified'] }} fora do cálculo ou sem dados.</p>
+                    @if ($data['show_reasons'])
+                        <ul class="pedagogico-notas">
+                            @foreach (\App\Academics\DistorcaoIdadeSerie::MOTIVOS as $key => $label)
+                                @if (! $school || $data['reasons'][$key] !== 0)<li>{{ $label }}: {{ $data['reasons'][$key] }}</li>@endif
+                            @endforeach
+                        </ul>
+                    @else
+                        <p>Motivos não divulgados para evitar dedução de pequenas contagens.</p>
+                    @endif
+                @else
+                    <p>Total operacional: {{ $data['total'] }}. Detalhamento não divulgado para evitar dedução de pequenas contagens.</p>
+                @endif
             </div>
         </section>
         @php($historical = $data['census_universe'])
@@ -57,40 +68,53 @@
                 @if (! $historical['available'])
                     <p>A data de referência do Censo deste ano ainda não chegou. Não há retrato histórico disponível.</p>
                 @else
-                    <p>Universo de vínculos candidatos: {{ $historical['total'] }} = {{ $historical['eligible'] }} classificados + {{ $historical['unclassified'] }} fora do cálculo.</p>
-                    <p><strong>{{ $historical['distorted'] }} de {{ $historical['eligible'] }}</strong> classificados com distorção ({{ $historical['eligible'] > 0 ? number_format(100 * $historical['distorted'] / $historical['eligible'], 1, ',', '.') . '%' : 'Sem base' }}).</p>
-                    <p class="texto-ajuda">Vínculos sem início ou com série não comprovada não entram na taxa. Conflitos são contados como vínculos fora do cálculo, não como alunos classificados.</p>
-                    <ul class="pedagogico-notas">
-                        @foreach (\App\Academics\CensusAgeGradeUniverse::MOTIVOS as $key => $label)
-                            @if ($historical['reasons'][$key] > 0)<li>{{ $label }}: {{ $historical['reasons'][$key] }}</li>@endif
-                        @endforeach
-                    </ul>
-                    @foreach ($historical['schools'] as $row)
-                        @if ($row['total'] > 0)
-                            <h3>{{ $row['school']->name }}</h3>
-                            <p>{{ $row['total'] }} vínculos candidatos = {{ $row['eligible'] }} classificados + {{ $row['unclassified'] }} fora do cálculo; {{ $row['distorted'] }} com distorção.</p>
+                    @if ($historical['show_counts'])
+                        <p>Universo de vínculos candidatos: {{ $historical['total'] }} = {{ $historical['eligible'] }} classificados + {{ $historical['unclassified'] }} fora do cálculo.</p>
+                        <p><strong>{{ $historical['distorted'] }} de {{ $historical['eligible'] }}</strong> classificados com distorção ({{ $historical['rate_label'] }}).</p>
+                        <p class="texto-ajuda">Vínculos sem início ou com série não comprovada não entram na taxa. Conflitos são contados como vínculos fora do cálculo, não como alunos classificados.</p>
+                        @if ($historical['show_reasons'])
                             <ul class="pedagogico-notas">
                                 @foreach (\App\Academics\CensusAgeGradeUniverse::MOTIVOS as $key => $label)
-                                    @if ($row['reasons'][$key] > 0)<li>{{ $label }}: {{ $row['reasons'][$key] }}</li>@endif
+                                    @if (! $school || $historical['reasons'][$key] !== 0)<li>{{ $label }}: {{ $historical['reasons'][$key] }}</li>@endif
                                 @endforeach
                             </ul>
+                        @else
+                            <p>Motivos não divulgados para evitar dedução de pequenas contagens.</p>
                         @endif
-                    @endforeach
+                        @if (collect($historical['schools'])->contains(fn ($row) => ! $row['show_counts']))
+                            <p>Detalhamento por escola não divulgado para evitar dedução de pequenas contagens.</p>
+                        @endif
+                        @foreach ($historical['schools'] as $row)
+                            @if ($row['show_counts'] && (! $school || $row['total'] !== 0))
+                                <h3>{{ $row['school']->name }}</h3>
+                                <p>{{ $row['total'] }} vínculos candidatos = {{ $row['eligible'] }} classificados + {{ $row['unclassified'] }} fora do cálculo; {{ $row['distorted'] }} com distorção.</p>
+                                @if ($row['show_reasons'])
+                                    <ul class="pedagogico-notas">
+                                        @foreach (\App\Academics\CensusAgeGradeUniverse::MOTIVOS as $key => $label)
+                                            @if (! $school || $row['reasons'][$key] !== 0)<li>{{ $label }}: {{ $row['reasons'][$key] }}</li>@endif
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            @endif
+                        @endforeach
+                    @else
+                        <p>Universo de vínculos candidatos: {{ $historical['total'] }}. Detalhamento não divulgado para evitar dedução de pequenas contagens.</p>
+                    @endif
                 @endif
             </div>
         </section>
         @foreach ($data['schools'] as $unit)
             <section class="folha pedagogico-secao">
                 <div class="folha-cabecalho">
-                    <div><h2>{{ $unit['school']->name }}</h2><p>Visão operacional atual: {{ $unit['distorted'] }} de {{ $unit['eligible'] }} matrículas classificadas com distorção; {{ $unit['unclassified'] }} fora do cálculo ou sem dados.</p></div>
+                    <div><h2>{{ $unit['school']->name }}</h2><p>Visão operacional atual: @if ($unit['show_counts']){{ $unit['distorted'] }} de {{ $unit['eligible'] }} matrículas classificadas com distorção; {{ $unit['unclassified'] }} fora do cálculo ou sem dados.@else Detalhamento não divulgado para evitar dedução de pequenas contagens.@endif</p></div>
                     @if (! $school)<a class="botao secundario" href="{{ route('pedagogical.school', ['municipio' => $municipality->slug, 'escola' => $unit['school']->id, 'ano' => $year->id]) }}">Detalhar escola</a>@endif
                 </div>
                 <div class="folha-corpo">
-                    @if ($unit['unclassified'] > 0)
+                    @if ($unit['show_reasons'] && $unit['unclassified'] !== 0)
                         <h3>Fora do cálculo por motivo</h3>
                         <ul class="pedagogico-notas">
                             @foreach (\App\Academics\DistorcaoIdadeSerie::MOTIVOS as $key => $label)
-                                @if ($unit['reasons'][$key] > 0)<li>{{ $label }}: {{ $unit['reasons'][$key] }}</li>@endif
+                                @if (! $school || $unit['reasons'][$key] !== 0)<li>{{ $label }}: {{ $unit['reasons'][$key] }}</li>@endif
                             @endforeach
                         </ul>
                     @endif
@@ -118,10 +142,10 @@
                                         <td>{{ $p['previstas'] }}</td><td>{{ $p['dadas'] }} @if ($p['fora_calendario']) ({{ $p['fora_calendario'] }} fora do calendário) @endif</td>
                                         <td>{{ $p['com_conteudo'] }}</td>
                                         <td>{{ ucfirst($p['situacao']) }} @if ($p['faltantes']) ({{ $p['faltantes'] }} dias sem chamada) @endif</td>
-                                        <td>{{ $row['distorted'] }} de {{ $row['eligible'] }}; {{ $row['unclassified'] }} fora do cálculo @if ($row['suggested']) (etapa a confirmar) @endif</td>
+                                        <td>@if ($row['show_counts']){{ $row['distorted'] }} de {{ $row['eligible'] }}; {{ $row['unclassified'] }} fora do cálculo @if ($row['suggested']) (etapa a confirmar) @endif @else Não divulgado @endif</td>
                                     </tr>
                                 @empty
-                                    <tr><th scope="row">{{ $row['class']->name }}</th><td colspan="6">Sem períodos cadastrados</td><td>{{ $row['distorted'] }} de {{ $row['eligible'] }}; {{ $row['unclassified'] }} fora do cálculo @if ($row['suggested']) (etapa a confirmar) @endif</td></tr>
+                                    <tr><th scope="row">{{ $row['class']->name }}</th><td colspan="6">Sem períodos cadastrados</td><td>@if ($row['show_counts']){{ $row['distorted'] }} de {{ $row['eligible'] }}; {{ $row['unclassified'] }} fora do cálculo @if ($row['suggested']) (etapa a confirmar) @endif @else Não divulgado @endif</td></tr>
                                 @endforelse
                             @endforeach
                         </tbody>

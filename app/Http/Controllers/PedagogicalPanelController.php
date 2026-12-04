@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\AgeGradePanelDisclosure;
 use App\Academics\PedagogicalAccess;
 use App\Academics\PedagogicalPanel;
 use App\Academics\SchoolYearReference;
@@ -40,7 +41,7 @@ class PedagogicalPanelController extends Controller
         $input = $request->validate(['ano' => ['nullable', 'uuid']]);
         $reference = SchoolYearReference::select($years, $input['ano'] ?? null);
         $year = $reference->year;
-        $data = $year === null ? null : $panel->forYear($year, $school, $nominal);
+        $data = $year === null ? null : app(AgeGradePanelDisclosure::class)->forView($panel->forYear($year, $school, $nominal), $school === null);
         $municipal = Gate::allows('viewNetworkPanel', [School::class, $municipality]);
 
         return response()->view('pedagogical.panel', compact('municipality', 'school', 'years', 'year', 'reference', 'data', 'nominal', 'municipal'))

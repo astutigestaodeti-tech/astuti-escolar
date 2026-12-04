@@ -76,8 +76,9 @@ class CensusAgeGradeUniverseTest extends TwoMunicipalityTestCase
         $this->login('municipal_manager');
         $this->get('/m/municipio-a/gestao-pedagogica?ano='.$yearId.'&nominal=1')->assertOk()
             ->assertSee('Visão operacional')->assertSee('estimativa na referência do Censo')
-            ->assertSee('26/05/2027')->assertSee('4 = 3 classificados + 1 fora do cálculo')
-            ->assertSee('Sem data de início: 1')->assertDontSee('Transferido antes')->assertDontSee('Transferido depois');
+            ->assertSee('26/05/2027')->assertDontSee('4 = 3 classificados + 1 fora do cálculo')
+            ->assertSee('menos de 5 = menos de 5 classificados + menos de 5 fora do cálculo')
+            ->assertSee('Sem data de início: menos de 5')->assertDontSee('Transferido antes')->assertDontSee('Transferido depois');
     }
 
     public function test_trocas_e_auditoria_legada_e_nova_impedem_classificacao_somente_apos_referencia(): void

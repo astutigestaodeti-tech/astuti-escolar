@@ -65,8 +65,9 @@ class DistorcaoPanelTest extends TwoMunicipalityTestCase
             $this->login('municipal_manager');
             $this->get('/m/municipio-a/gestao-pedagogica?ano='.$yearId.'&nominal=1')->assertOk()
                 ->assertSee('Distorção idade-série - estimativa interna')->assertSee('08/02/2027')
-                ->assertSee('75,0%')->assertSee('Nascimento ausente: 1')->assertSee('Etapa sem código válido: 1')
-                ->assertSee('Série individual a confirmar: 1')->assertSee('Educação Infantil: 1')->assertSee('EJA: 1')
+                ->assertDontSee('75,0%')->assertSee('Percentual suprimido')
+                ->assertSee('Nascimento ausente: menos de 5')->assertSee('Etapa sem código válido: menos de 5')
+                ->assertSee('Série individual a confirmar: menos de 5')->assertSee('Educação Infantil: menos de 5')->assertSee('EJA: menos de 5')
                 ->assertDontSee('Aluno Limite Fictício')->assertDontSee('Aluno Sem Etapa Fictício');
 
             $this->login('school_director', [self::ESCOLA_A1]);
