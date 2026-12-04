@@ -59,7 +59,7 @@ class SchoolYearLifecyclePostgresProductionRolesTest extends TestCase
         $manager = User::query()->create([
             'id' => (string) Str::uuid(), 'name' => 'Gestora municipal fictícia',
             'email' => 'gestora-lifecycle-'.strtolower(Str::random(10)).'@astuti.invalid',
-            'password' => 'SenhaFicticiaDaIntegracao2026!', 'status' => 'active',
+            'password' => bcrypt((string) Str::uuid()), 'status' => 'active',
         ]);
         Membership::query()->create([
             'id' => (string) Str::uuid(), 'user_id' => $manager->id, 'municipality_id' => $municipality->id,
