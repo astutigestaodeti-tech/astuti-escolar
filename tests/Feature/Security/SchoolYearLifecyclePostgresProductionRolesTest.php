@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
-class SchoolYearLifecyclePostgresProductionRolesTest extends TestCase
+class SchoolYearLifecycleRoleLockTest extends TestCase
 {
     public function test_conclusao_aguarda_nota_com_lock_compartilhado_usando_papel_web(): void
     {
@@ -131,7 +131,6 @@ class SchoolYearLifecyclePostgresProductionRolesTest extends TestCase
             }
         } finally {
             $writer->rollBack();
-            DB::connection('tenant')->statement('SET lock_timeout = 0');
             DB::purge($webConnection);
             DB::purge('tenant');
             Auth::logout();
