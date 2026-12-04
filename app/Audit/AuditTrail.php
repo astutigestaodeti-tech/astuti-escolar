@@ -74,6 +74,7 @@ class AuditTrail
 {
     /** Nada fora desta lista chega ao JSON de auditoria. */
     private const ALLOWED_FIELDS = [
+        'demo_enrollment_start_repair' => ['regra', 'previstos', 'aplicados', 'pulados', 'inconsistencia', 'frequencia_fora_do_ano', 'fronteira_pendente', 'frequencia_sem_vinculo'],
         LiteracyAssessment::class => ['school_class_id', 'student_enrollment_id', 'term', 'writing', 'reading', 'updated_by', 'change_reason'],
         LiteracyCycleSetting::class => ['school_year_id', 'retain_first', 'retain_second', 'updated_by'],
         ActiveSearchParameter::class => ['school_year_id', 'consecutive_days', 'monthly_percentage', 'updated_by'],
