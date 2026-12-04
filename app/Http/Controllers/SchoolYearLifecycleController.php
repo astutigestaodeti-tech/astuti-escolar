@@ -136,10 +136,13 @@ class SchoolYearLifecycleController extends Controller
         $data = $request->validate([
             'operation_id' => ['required', 'uuid'], 'reason' => ['required', 'string', 'min:10', 'max:500'],
         ]);
-        $year = $this->change($ano, 'school_year.reopened', $data['operation_id'], fn (SchoolYear $year): array =>
-            $year->status === 'completed'
-                ? ['status' => 'active', 'reason' => trim($data['reason'])]
-                : throw ValidationException::withMessages(['ano' => 'Somente um ano concluído pode ser reaberto.']));
+        $year = $this->change($ano, 'school_year.reopened', $data['operation_id'], function (SchoolYear $year) use ($data): array {
+            if ($year->status !== 'completed') {
+                throw ValidationException::withMessages(['ano' => 'Somente um ano concluído pode ser reaberto.']);
+            }
+
+            return ['status' => 'active', 'reason' => trim($data['reason'])];
+        });
 
         return redirect()->route('academic.school-years.index', ['municipio' => $municipality->slug, 'ano' => $year->id])
             ->with('status', 'Ano letivo reaberto. Turmas e períodos mantêm seus próprios fechamentos.');
