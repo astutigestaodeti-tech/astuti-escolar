@@ -131,6 +131,11 @@
                 <a class="menu-item {{ request()->routeIs('pedagogical.*') ? 'ativo' : '' }}" href="{{ route('pedagogical.network', $parametrosMunicipio) }}" @if (request()->routeIs('pedagogical.*')) aria-current="page" @endif>
                     <x-icon name="indicadores" /><span>Gestão pedagógica</span>
                 </a>
+                @if ($papeisUsuario->contains('municipal_manager'))
+                    <a class="menu-item {{ request()->routeIs('academic.school-years.*') ? 'ativo' : '' }}" href="{{ route('academic.school-years.index', $parametrosMunicipio) }}" @if (request()->routeIs('academic.school-years.*')) aria-current="page" @endif>
+                        <x-icon name="calendario" /><span>Anos letivos</span>
+                    </a>
+                @endif
                 <a class="menu-item {{ $equidadeAtiva ? 'ativo' : '' }}" href="{{ route('equity.vaar.index', $parametrosMunicipio) }}" @if ($equidadeAtiva) aria-current="page" @endif>
                     <x-icon name="indicadores" /><span>Equidade e VAAR</span>
                 </a>
