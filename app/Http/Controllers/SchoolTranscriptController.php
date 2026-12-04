@@ -409,6 +409,11 @@ class SchoolTranscriptController extends Controller
             && $document->revoked_at === null && $document->successor === null;
         $canRectify = $canRevoke && app(SchoolTranscriptBuilder::class)->latestEnrollment($student)?->school_id === $school->id;
 
+        app(AuditTrail::class)->record('tenant', 'school_transcript.viewed', IssuedDocument::class, $document->id, null, [
+            ...$document->only(['id', 'school_id', 'snapshot_school_year']),
+            'transcript_version' => $document->versionNumber(),
+        ]);
+
         return response()->view($view, compact(
             'municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg', 'canRevoke', 'canRectify',
         ))->header('Cache-Control', 'private, no-store');

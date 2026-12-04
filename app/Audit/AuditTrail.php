@@ -73,6 +73,9 @@ use LogicException;
 
 class AuditTrail
 {
+    /** A consulta de uma via tem allowlist própria, mais restrita que a emissão. */
+    private const TRANSCRIPT_VIEW_FIELDS = ['id', 'school_id', 'transcript_version', 'snapshot_school_year'];
+
     /** Nada fora desta lista chega ao JSON de auditoria. */
     private const ALLOWED_FIELDS = [
         'demo_enrollment_start_repair' => ['regra', 'previstos', 'aplicados', 'pulados', 'inconsistencia', 'frequencia_fora_do_ano', 'fronteira_pendente', 'frequencia_sem_vinculo'],
@@ -203,21 +206,23 @@ class AuditTrail
             'action' => $action,
             'auditable_type' => $auditableType,
             'auditable_id' => $auditableId,
-            'before' => self::safeSnapshot($auditableType, $before),
-            'after' => self::safeSnapshot($auditableType, $after),
+            'before' => self::safeSnapshot($auditableType, $before, $action),
+            'after' => self::safeSnapshot($auditableType, $after, $action),
             'ip' => $request?->ip(),
             'user_agent' => $request?->userAgent(),
             'request_id' => $requestId,
         ]);
     }
 
-    private static function safeSnapshot(?string $entity, ?array $values): ?array
+    private static function safeSnapshot(?string $entity, ?array $values, string $action): ?array
     {
         if ($values === null) {
             return null;
         }
 
-        $allow = self::ALLOWED_FIELDS[$entity] ?? [];
+        $allow = $action === 'school_transcript.viewed' && $entity === IssuedDocument::class
+            ? self::TRANSCRIPT_VIEW_FIELDS
+            : (self::ALLOWED_FIELDS[$entity] ?? []);
         $values = array_intersect_key($values, array_flip($allow));
 
         foreach ($values as $key => $value) {
