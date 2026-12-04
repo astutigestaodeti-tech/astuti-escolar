@@ -21,6 +21,7 @@ use App\Security\DevelopmentAdminAccess;
 use App\Security\Totp;
 use App\Support\EmailNormalizer;
 use App\Tenancy\TenantContext;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -161,6 +162,8 @@ class CouncilClosureRulesTest extends TwoMunicipalityTestCase
                 'user_id' => $admin->id, 'expires_at' => $expires, 'ip' => '8.8.8.8', 'started_at' => now()->getTimestamp(),
             ]]);
         $secureUrl = 'https://'.parse_url((string) config('app.url'), PHP_URL_HOST).$this->url();
+        // Fora de "testing" o Laravel volta a exigir o token CSRF; aqui o alvo é só a guarda do 2FA real.
+        $this->withoutMiddleware(PreventRequestForgery::class);
         $this->get($secureUrl)->assertOk();
         $this->post($secureUrl, $this->meeting() + ['motivo' => $reason])->assertForbidden();
         $this->post($secureUrl.'/situacao', $this->transition('complete', $reason))->assertForbidden();
