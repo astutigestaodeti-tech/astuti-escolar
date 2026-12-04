@@ -61,10 +61,11 @@ final class SchoolYearLifecycle
                 }
             }
         }
-        $yearLinks = $transferLinks->filter(fn ($link): bool =>
-            ($link->source_year_id === $year->id || $link->destination_year_id === $year->id)
-            && $link->transfer_date >= $year->start_date->toDateString()
-            && $link->transfer_date <= $year->end_date->toDateString());
+        $yearLinks = $transferLinks->filter(function ($link) use ($year): bool {
+            return ($link->source_year_id === $year->id || $link->destination_year_id === $year->id)
+                && $link->transfer_date >= $year->start_date->toDateString()
+                && $link->transfer_date <= $year->end_date->toDateString();
+        });
         $transferConflicts = [];
         if ($yearLinks->isNotEmpty()) {
             $transferConflicts = app(DailyAttendancePath::class)->conflictedTransferMarks(
