@@ -279,10 +279,8 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Aluno Fictício Concorrência']);
             $entry = $this->enroll($student, $this->classId);
             $period = AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->firstOrFail();
-            $component = CurricularComponent::query()->create([
-                'id' => (string) Str::uuid(), 'code' => 'lifecycle_concurrency_'.Str::lower(Str::random(8)), 'name' => 'Componente fictício',
-                'is_optional' => false, 'active' => true, 'display_order' => 999,
-            ]);
+            // Usa um componente inicial: curricular_components não é limpo entre cenários.
+            $component = CurricularComponent::query()->where('active', true)->orderBy('display_order')->firstOrFail();
 
             return [$student, $entry, $period, $component];
         });
