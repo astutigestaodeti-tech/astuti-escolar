@@ -41,6 +41,7 @@
             </form>
             @if ($period === null)<p>Cadastre os períodos acadêmicos do ano para iniciar o conselho.</p>@else
                 <p><strong>{{ ClassCouncil::STATUSES[$status] }}</strong> | {{ $period->starts_on->format('d/m/Y') }} a {{ $period->ends_on->format('d/m/Y') }}</p>
+                <p><a class="botao secundario" href="{{ route('pedagogical.council.minutes', $params + ['periodo' => $period->id]) }}">Imprimir ata</a></p>
                 @if (! $canWrite && $year->status !== 'active')<p class="texto-ajuda">Consulta somente leitura: ano letivo {{ $year->status === 'planned' ? 'planejado' : 'concluído' }}.</p>@endif
                 @if ($restricted)
                     <p class="texto-ajuda">Período ou turma fechados. Somente a direção pode alterar o conselho. @if ($director && $canWrite) Alterações exigem motivo administrativo e segundo fator real confirmado nos últimos 15 minutos. <a href="{{ route('two-factor.challenge') }}">Confirmar novamente</a>. @else Consulta somente leitura. @endif O fechamento acadêmico permanece inalterado.</p>

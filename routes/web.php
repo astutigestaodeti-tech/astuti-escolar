@@ -297,6 +297,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/gestao-pedagogica', [PedagogicalPanelController::class, 'network'])->name('pedagogical.network');
     Route::get('/escolas/{escola}/gestao-pedagogica', [PedagogicalPanelController::class, 'school'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.school');
     Route::get('/escolas/{escola}/turmas/{turma}/conselho-de-classe', [ClassCouncilController::class, 'index'])->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.council.index');
+    Route::get('/escolas/{escola}/turmas/{turma}/conselho-de-classe/ata/{periodo}', [ClassCouncilController::class, 'minutes'])->whereUuid('escola')->whereUuid('turma')->whereUuid('periodo')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.council.minutes');
     Route::post('/escolas/{escola}/turmas/{turma}/conselho-de-classe', [ClassCouncilController::class, 'save'])->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.council.save');
     Route::post('/escolas/{escola}/turmas/{turma}/conselho-de-classe/situacao', [ClassCouncilController::class, 'transition'])->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.council.transition');
     Route::get('/equidade-vaar', [EquityVaarController::class, 'index'])->name('equity.vaar.index');

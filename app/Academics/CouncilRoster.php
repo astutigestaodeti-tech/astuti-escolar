@@ -25,6 +25,30 @@ final class CouncilRoster
             ->where(fn ($q) => $q->where('status', 'active')->orWhere('ended_at', '>=', $period->starts_on->toDateString()));
     }
 
+    /** A ata não precisa de notas, frequência nem dados cadastrais sensíveis. */
+    public function minutesRows(SchoolClass $class, AcademicPeriod $period, ?ClassCouncil $council, bool $director): array
+    {
+        $enrollments = $this->enrollments($class, $period)->with('student:id,full_name')
+            ->get(['id', 'student_id'])->sortBy('student.full_name')->values();
+        $columns = ['student_enrollment_id', 'opinion', 'referral'];
+        if ($director) {
+            $columns[] = 'observation';
+        }
+        $records = $council === null ? collect() : ClassCouncilStudent::query()->where('class_council_id', $council->id)
+            ->whereIn('student_enrollment_id', $enrollments->pluck('id'))->get($columns)->keyBy('student_enrollment_id');
+
+        return $enrollments->map(function (StudentEnrollment $enrollment) use ($records, $director): array {
+            $record = $records->get($enrollment->id);
+
+            return [
+                'name' => $enrollment->student?->full_name,
+                'opinion' => $record?->opinion,
+                'referral' => ClassCouncilStudent::REFERRALS[$record?->referral] ?? null,
+                ...($director ? ['observation' => $record?->observation] : []),
+            ];
+        })->all();
+    }
+
     public function forPeriod(SchoolClass $class, AcademicPeriod $period, ?ClassCouncil $council): array
     {
         $enrollments = $this->enrollments($class, $period)->with('student:id,full_name')->get()->sortBy('student.full_name')->values();

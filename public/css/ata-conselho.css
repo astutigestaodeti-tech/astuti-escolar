@@ -1,0 +1,34 @@
+.ata-conselho{min-width:0}
+.ata-conselho h2{margin:16px 0 8px}
+.ata-conselho h3{margin:14px 0 6px}
+.ata-conselho .ata-aviso{margin:8px 0 16px;overflow-wrap:anywhere}
+.ata-identificacao{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:8px 16px;margin:16px 0}
+.ata-identificacao dt{font-weight:700}
+.ata-identificacao dd{margin:2px 0 0;overflow-wrap:anywhere}
+.ata-reuniao p{margin:0 0 12px;overflow-wrap:anywhere;white-space:pre-line}
+.ata-rolagem{max-width:100%;overflow-x:auto}
+.ata-deliberacoes{width:100%;min-width:600px;border-collapse:collapse;table-layout:fixed}
+.ata-deliberacoes th,.ata-deliberacoes td{border:1px solid var(--linha);padding:8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.ata-deliberacoes thead tr:last-child th:first-child{width:21%}
+.ata-deliberacoes thead tr:last-child th:nth-child(3){width:19%}
+.ata-deliberacoes .ata-contexto th{font-weight:700}
+@media screen and (max-width:650px){
+    .impressao-ata-conselho .acoes-titulo{margin-top:12px}
+    .ata-deliberacoes{font-size:13px}
+}
+@page ata-conselho{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@media print{
+    body.impressao-ata-conselho .lateral,body.impressao-ata-conselho .topo,body.impressao-ata-conselho .conteudo>:not(.ata-conselho){display:none!important}
+    body.impressao-ata-conselho,body.impressao-ata-conselho .app,body.impressao-ata-conselho .area,body.impressao-ata-conselho .conteudo{display:block;width:auto;max-width:none;min-height:0;margin:0;padding:0;background:white}
+    .impressao-ata-conselho .ata-conselho{page:ata-conselho;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;color:#111;font-size:10pt;overflow:visible}
+    .impressao-ata-conselho .ata-conselho .folha-corpo{padding:0;margin:0}
+    .impressao-ata-conselho .ata-conselho h2{margin:3mm 0 2mm;break-after:avoid}
+    .impressao-ata-conselho .ata-identificacao{grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm 4mm;margin:3mm 0;break-inside:avoid}
+    .impressao-ata-conselho .ata-reuniao h3{break-after:avoid}
+    .impressao-ata-conselho .ata-reuniao p{white-space:normal}
+    .impressao-ata-conselho .ata-rolagem{overflow:visible;max-width:none}
+    .impressao-ata-conselho .ata-deliberacoes{width:100%;min-width:0;table-layout:fixed;font-size:9pt;line-height:1.25}
+    .impressao-ata-conselho .ata-deliberacoes th,.impressao-ata-conselho .ata-deliberacoes td{border:1px solid #555;padding:1.5mm 1mm}
+    .impressao-ata-conselho .ata-deliberacoes thead{display:table-header-group}
+    .impressao-ata-conselho .ata-deliberacoes tr{break-inside:avoid;page-break-inside:avoid}
+}

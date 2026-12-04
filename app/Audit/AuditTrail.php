@@ -89,7 +89,7 @@ class AuditTrail
         CensusParameter::class => ['id', 'reference_year', 'vaaf_base', 'source_note', 'updated_by'],
         LessonConfirmation::class => ['version', 'review_state', 'school_class_id', 'curricular_component_id', 'lesson_date', 'replacement_count'],
         LessonRecord::class => ['version', 'changed_fields'],
-        ClassCouncil::class => ['status', 'changed_fields', 'change_reason'],
+        ClassCouncil::class => ['status', 'changed_fields', 'change_reason', 'school_id', 'school_class_id', 'school_year_id', 'academic_period_id'],
         ClassCouncilStudent::class => ['changed_fields', 'change_reason'],
         ClassYearClosure::class => ['school_class_id', 'closed_at', 'closed_by', 'close_reason', 'reopened_at', 'reopened_by', 'reopen_reason'],
         StudentFinalResult::class => ['id', 'school_class_id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash', 'assessment_needs_review'],

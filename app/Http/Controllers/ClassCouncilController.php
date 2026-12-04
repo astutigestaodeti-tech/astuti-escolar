@@ -43,6 +43,25 @@ class ClassCouncilController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function minutes(Request $request, string $municipio, string $escola, string $turma, string $periodo): Response
+    {
+        [$municipality, $school, $class, $director] = $this->context($request, $escola, $turma);
+        $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->findOrFail($periodo);
+        $council = ClassCouncil::query()->where('school_class_id', $class->id)->where('academic_period_id', $period->id)
+            ->first(['id', 'status', 'meeting_date', 'participants', 'class_actions']);
+        $year = $class->schoolYear;
+        $status = $council?->status ?? 'not_started';
+        $rows = $this->roster->minutesRows($class, $period, $council, $director);
+
+        app(AuditTrail::class)->record('tenant', 'pedagogical.council.minutes.viewed', ClassCouncil::class, $council?->id, null, [
+            'school_id' => $school->id, 'school_class_id' => $class->id, 'school_year_id' => $year->id,
+            'academic_period_id' => $period->id, 'status' => $status,
+        ]);
+
+        return response()->view('pedagogical.council-minutes', compact('municipality', 'school', 'class', 'director', 'period', 'year', 'council', 'status', 'rows'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function save(Request $request, string $municipio, string $escola, string $turma): RedirectResponse
     {
         [$municipality, $school, $class, $director] = $this->context($request, $escola, $turma);
