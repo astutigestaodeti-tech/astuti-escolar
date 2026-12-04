@@ -2,6 +2,7 @@
 
 namespace App\Academics;
 
+use App\Attendance\DailyAttendancePath;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\AttendanceOperation;
 use App\Models\Tenant\AttendanceSession;
@@ -38,7 +39,7 @@ final class SchoolYearLifecycle
                 $query->where('source.school_year_id', $year->id)->orWhere('destination.school_year_id', $year->id);
             })->get(['link.source_enrollment_id', 'link.destination_enrollment_id', 'source.school_year_id as source_year_id',
                 'destination.school_year_id as destination_year_id', 'source.school_class_id as source_class_id',
-                'destination.school_class_id as destination_class_id']);
+                'destination.school_class_id as destination_class_id', 'link.transfer_date']);
         $resultIds = $enrollments->pluck('id')->concat($transferLinks->pluck('source_enrollment_id'))
             ->concat($transferLinks->pluck('destination_enrollment_id'))->unique()->values();
         $results = StudentFinalResult::query()->whereIn('student_enrollment_id', $resultIds)->get()->keyBy('student_enrollment_id');
@@ -60,18 +61,27 @@ final class SchoolYearLifecycle
                 }
             }
         }
-        $transferPendingLinks = $transferLinks->filter(function ($link) use ($results, $reviewByEnrollment, $year): bool {
-            if ($link->source_year_id !== $year->id && $link->destination_year_id !== $year->id) {
-                return false;
-            }
-            foreach ([$link->source_enrollment_id, $link->destination_enrollment_id] as $id) {
-                $result = $results->get($id);
-                if ($result === null || ($reviewByEnrollment[$id] ?? false)) {
-                    return true;
-                }
-            }
+        $yearLinks = $transferLinks->filter(fn ($link): bool =>
+            ($link->source_year_id === $year->id || $link->destination_year_id === $year->id)
+            && $link->transfer_date >= $year->start_date->toDateString()
+            && $link->transfer_date <= $year->end_date->toDateString());
+        $transferConflicts = [];
+        if ($yearLinks->isNotEmpty()) {
+            $transferConflicts = app(DailyAttendancePath::class)->conflictedTransferMarks(
+                $year,
+                $yearLinks->pluck('source_enrollment_id')->concat($yearLinks->pluck('destination_enrollment_id'))->unique()->values(),
+                Carbon::parse($yearLinks->min('transfer_date')),
+                Carbon::parse($yearLinks->max('transfer_date')),
+            );
+        }
+        $transferPendingLinks = $yearLinks->filter(function ($link) use ($transferConflicts, $reviewByEnrollment, $year): bool {
+            $date = Carbon::parse($link->transfer_date)->toDateString();
+            $conflictedMarks = isset($transferConflicts[$link->source_enrollment_id.'|'.$date])
+                || isset($transferConflicts[$link->destination_enrollment_id.'|'.$date]);
+            $destinationNeedsReview = $link->destination_year_id === $year->id
+                && ($reviewByEnrollment[$link->destination_enrollment_id] ?? false);
 
-            return false;
+            return $conflictedMarks || $destinationNeedsReview;
         });
         $transferPendingByClass = [];
         foreach ($transferPendingLinks as $link) {
@@ -94,7 +104,7 @@ final class SchoolYearLifecycle
             $pendingResults = $active->filter(fn ($entry): bool => ! $results->has($entry->id))->count();
             $reviewResults = $active->filter(fn ($entry): bool => $reviewByEnrollment[$entry->id] ?? false)->count();
             $closure = $closures->get($class->id);
-            $isClosed = $closure !== null && $closure->closed_at !== null && $closure->reopened_at === null;
+            $isClosed = $closure !== null && $closure->closed_at !== null;
             $empty = $active->isEmpty();
             $dispensation = $empty ? ($class->status === 'planned' ? 'turma somente planejada' : 'turma vazia') : null;
             $classBlockers = [];
@@ -110,7 +120,7 @@ final class SchoolYearLifecycle
             }
             $classTransferPending = $transferPendingByClass[$class->id] ?? 0;
             if ($classTransferPending > 0) {
-                $classBlockers[] = "{$classTransferPending} fronteira(s) de transferência com resultado ausente ou em revisão.";
+                $classBlockers[] = "{$classTransferPending} fronteira(s) de transferência com chamada duplicada ou resultado de destino em revisão.";
             }
             $classOfflinePending = (int) ($offlineByClass[$class->id] ?? 0);
             if ($classOfflinePending > 0) {
@@ -135,7 +145,7 @@ final class SchoolYearLifecycle
         }
 
         if ($transferPending > 0) {
-            $blockers[] = "{$transferPending} fronteira(s) de transferência com resultado ausente ou em revisão.";
+            $blockers[] = "{$transferPending} fronteira(s) de transferência com chamada duplicada ou resultado de destino em revisão.";
         }
         if ($offlinePending > 0) {
             $blockers[] = "{$offlinePending} operação(ões) offline recebida(s) aguardando conferência.";
