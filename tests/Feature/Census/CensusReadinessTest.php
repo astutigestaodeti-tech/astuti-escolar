@@ -3,6 +3,7 @@
 namespace Tests\Feature\Census;
 
 use App\Models\Tenant\AuditLog;
+use App\Models\Tenant\CensusParameter;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
@@ -102,7 +103,10 @@ class CensusReadinessTest extends TwoMunicipalityTestCase
         });
 
         $this->travelTo(Carbon::parse('2027-04-15 15:00:00'));
-        config(['censo.vaaf_base' => 6000.0]);
+        app(TenantContext::class)->runFor($this->municipioA, fn () => CensusParameter::query()->create([
+            'id' => (string) Str::uuid(), 'reference_year' => (int) config('censo.year_reference'),
+            'vaaf_base' => 6000.00, 'source_note' => 'Portaria fictícia', 'updated_by' => $this->auditFixtureUser->id,
+        ]));
         $this->entrar('municipal_manager');
         $this->get(self::URL)->assertOk()->assertViewHas('data', function (array $data): bool {
             $this->assertSame(1, $data['totals']['enrollments']);
@@ -216,7 +220,10 @@ class CensusReadinessTest extends TwoMunicipalityTestCase
 
     public function test_com_o_vaaf_informado_o_fundeb_aparece_em_reais_e_o_filtro_funciona(): void
     {
-        config(['censo.vaaf_base' => 6000.0]);
+        app(TenantContext::class)->runFor($this->municipioA, fn () => CensusParameter::query()->create([
+            'id' => (string) Str::uuid(), 'reference_year' => (int) config('censo.year_reference'),
+            'vaaf_base' => 6000.00, 'source_note' => 'Portaria fictícia', 'updated_by' => $this->auditFixtureUser->id,
+        ]));
         $this->aluno('Ana Completa Fictícia', self::ESCOLA_A1, $this->classes['fund_manha']);
         $this->aluno('Caio Sem Turma Fictício', self::ESCOLA_A1, null);
         $this->aluno('Duda Sem Cor Fictícia', self::ESCOLA_A2, $this->classes['sem_turno'], ['race_color' => null]);
