@@ -239,6 +239,7 @@ class EquityVaarController extends Controller
         }
         if ($imprimirIndicadores) {
             abort_if($anoIndicadores === null, 422);
+
             // A impressão não executa nem recebe a consulta nominal legada.
             return response()->view('equity.indicators-print', compact(
                 'municipality', 'indicadores', 'anoIndicadores', 'referenciaIndicadores', 'mesIndicadores', 'municipalManager',
