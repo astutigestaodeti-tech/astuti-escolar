@@ -13,6 +13,13 @@ class SchoolPolicy
 {
     public function __construct(private readonly SchoolAccess $access) {}
 
+    public function exportEducacenso(User $user, School $school, Municipality $municipality): bool
+    {
+        $ids = $this->access->educacensoExportSchoolIds($user, $municipality);
+
+        return $ids === null || in_array($school->id, $ids, true);
+    }
+
     public function viewNetworkPanel(User $user, Municipality $municipality): bool
     {
         return $this->access->managesMunicipality($user, $municipality);

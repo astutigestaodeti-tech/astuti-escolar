@@ -9,7 +9,7 @@
 @endpush
 
 @section('trilha')
-    <a href="{{ route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Conferência do Censo</a>
+    <a href="{{ $fromExport ? route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) : route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Conferência do Censo</a>
     <x-icon name="seta" :size="16" />
     <span aria-current="page">Educacenso</span>
 @endsection
@@ -21,7 +21,10 @@
             <h1>Educacenso</h1>
             <p>{{ $school->name }}. Conferência da montagem lógica da escola.</p>
         </div>
-        <a class="botao secundario" href="{{ route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Voltar à Conferência</a>
+        <div class="botoes-titulo">
+            <a class="botao secundario" href="{{ $fromExport ? route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) : route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Voltar à Conferência</a>
+            <a class="botao secundario" href="{{ route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Gerar arquivo de migração</a>
+        </div>
     </div>
     <section class="folha" aria-labelledby="titulo-situacao">
         <div class="folha-cabecalho">

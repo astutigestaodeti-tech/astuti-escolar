@@ -47,6 +47,22 @@ class SchoolAccess
                 ->where('status', 'active')->where('role', 'municipal_manager')->exists();
     }
 
+    /** @return list<string>|null Null significa gestão da rede; só direção herda escopo escolar. */
+    public function educacensoExportSchoolIds(User $user, Municipality $municipality): ?array
+    {
+        if ($user->status !== 'active' || $municipality->status !== 'active') {
+            return [];
+        }
+        $memberships = Membership::query()->where('user_id', $user->id)->where('municipality_id', $municipality->id)
+            ->where('status', 'active')->whereIn('role', ['municipal_manager', 'school_director'])->get();
+        if ($memberships->contains('role', 'municipal_manager')) {
+            return null;
+        }
+
+        return DB::connection('platform')->table('school_scopes')
+            ->whereIn('membership_id', $memberships->pluck('id'))->distinct()->pluck('school_id')->all();
+    }
+
     public function hasMunicipalAccess(User $user, Municipality $municipality): bool
     {
         return $this->visibleSchoolIds($user, $municipality) !== [];
