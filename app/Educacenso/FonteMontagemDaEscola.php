@@ -10,5 +10,5 @@ use Illuminate\Container\Attributes\Bind;
 #[Bind(MontagemDaEscola::class)]
 interface FonteMontagemDaEscola
 {
-    public function para(School $escola, ?SchoolYear $ano, string $dataReferencia): array;
+    public function para(School $escola, ?SchoolYear $ano, string $dataReferencia, bool $ensaio = false): array;
 }

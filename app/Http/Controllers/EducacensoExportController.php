@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\CensusAgeGradeUniverse;
 use App\Audit\AuditTrail;
 use App\Auth\SchoolAccess;
+use App\Educacenso\ModoGeracao;
 use App\Educacenso\SerializadorDeArquivo;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
@@ -17,9 +18,6 @@ use Illuminate\Support\Str;
 
 final class EducacensoExportController extends Controller
 {
-    // O serializador atual usa exclusivamente a V6 de 2026.
-    private const EDICAO = 2026;
-
     private const SESSAO = 'educacenso_export_manifest';
 
     public function create(Request $request, string $municipio): Response
@@ -30,7 +28,11 @@ final class EducacensoExportController extends Controller
             abort_unless(is_string($escolhida) && $escolas->has($escolhida), 403);
         }
 
-        return $this->tela($municipality, $rede, $escolas, $escolhida ?? ($rede ? 'rede' : $escolas->keys()->first()));
+        $ano = $request->query('ano');
+        abort_unless($ano === null || (is_string($ano) && preg_match('/\A20[0-9]{2}\z/D', $ano) === 1), 422);
+
+        return $this->tela($municipality, $rede, $escolas, $escolhida ?? ($rede ? 'rede' : $escolas->keys()->first()),
+            anoEscolhido: $ano === null ? null : (int) $ano);
     }
 
     public function generate(Request $request, string $municipio, SerializadorDeArquivo $serializador): Response
@@ -38,14 +40,22 @@ final class EducacensoExportController extends Controller
         [$municipality, $rede, $escolas] = $this->contexto($request);
         $abrangencia = $request->input('abrangencia');
         $selecionadas = $this->selecionar($escolas, $rede, $abrangencia);
-        $data = $this->referencia();
-        abort_unless(in_array($request->input('ano'), [self::EDICAO, (string) self::EDICAO], true)
-            && $request->input('data_referencia') === $data, 422, 'Confirme o ano letivo e a data de referência do leiaute disponível.');
-        $ano = SchoolYear::query()->where('year', self::EDICAO)->first();
-        abort_unless($ano !== null, 422, 'Cadastre o ano letivo da edição disponível antes de gerar o arquivo.');
+        $anoEscolhido = $request->input('ano');
+        abort_unless((is_string($anoEscolhido) || is_int($anoEscolhido))
+            && preg_match('/\A20[0-9]{2}\z/D', (string) $anoEscolhido) === 1, 422);
+        $anoEscolhido = (int) $anoEscolhido;
+        $modo = ModoGeracao::para($anoEscolhido);
+        $opcao = $request->input('ensaio');
+        $ensaio = in_array($opcao, ['1', 1], true);
+        abort_unless(($modo === 'ensaio' && $ensaio) || ($modo === 'normal' && $opcao === null), 422,
+            'Selecione explicitamente o ensaio quando o ano não tiver leiaute próprio.');
+        $data = $this->referencia($anoEscolhido);
+        abort_unless($request->input('data_referencia') === $data, 422, 'Confirme a data de referência do ano letivo escolhido.');
+        $ano = SchoolYear::query()->where('year', $anoEscolhido)->first();
+        abort_unless($ano !== null, 422, 'Cadastre o ano letivo escolhido antes de gerar o arquivo.');
 
         $request->session()->forget(self::SESSAO);
-        $resultado = $serializador->para($selecionadas, $ano, $data);
+        $resultado = $serializador->para($selecionadas, $ano, $data, $ensaio);
         $resumo = $resultado['resumo'];
         $manifesto = [];
         foreach ($resumo['lotes'] as $lote) {
@@ -57,7 +67,7 @@ final class EducacensoExportController extends Controller
         // Nunca guardar nem entregar o conteúdo junto com o HTML.
         unset($resultado);
         $token = Str::random(64);
-        $this->auditar('generated', $abrangencia, $ano, $data, $resumo);
+        $this->auditar('generated', $abrangencia, $ano, $data, $resumo, ensaio: $ensaio);
         $request->session()->put(self::SESSAO, [
             'token' => $token,
             'usuario' => (string) $request->user()->id,
@@ -65,11 +75,13 @@ final class EducacensoExportController extends Controller
             'abrangencia' => $abrangencia,
             'ano_id' => $ano->id,
             'ano' => $ano->year,
+            'ano_leiaute' => ModoGeracao::EDICAO,
+            'ensaio' => $ensaio,
             'data_referencia' => $data,
             'lotes' => $manifesto,
         ]);
 
-        return $this->tela($municipality, $rede, $escolas, $abrangencia, $resumo, $token);
+        return $this->tela($municipality, $rede, $escolas, $abrangencia, $resumo, $token, anoEscolhido: $anoEscolhido);
     }
 
     public function download(Request $request, string $municipio, SerializadorDeArquivo $serializador): Response
@@ -88,28 +100,32 @@ final class EducacensoExportController extends Controller
         // formulário de download. Revalidar também eventual revogação.
         $abrangencia = $manifesto['abrangencia'];
         $selecionadas = $this->selecionar($escolas, $rede, $abrangencia);
-        $ano = SchoolYear::query()->where('year', self::EDICAO)->first();
-        $data = $this->referencia();
+        $anoEscolhido = $manifesto['ano'];
+        $ensaio = $manifesto['ensaio'] ?? false;
+        $ano = SchoolYear::query()->where('year', $anoEscolhido)->first();
+        $data = $this->referencia($anoEscolhido);
         if ($ano === null || $ano->id !== $manifesto['ano_id']
-            || $ano->year !== $manifesto['ano'] || $data !== $manifesto['data_referencia']) {
+            || $ano->year !== $anoEscolhido || $data !== $manifesto['data_referencia']
+            || ($manifesto['ano_leiaute'] ?? null) !== ModoGeracao::EDICAO
+            || ModoGeracao::para($anoEscolhido) !== ($ensaio ? 'ensaio' : 'normal')) {
             $request->session()->forget(self::SESSAO);
 
             return $this->tela($municipality, $rede, $escolas, $abrangencia,
-                erro: 'A referência mudou. Gere o resumo novamente antes de baixar.')->setStatusCode(409);
+                erro: 'A referência mudou. Gere o resumo novamente antes de baixar.', anoEscolhido: $anoEscolhido)->setStatusCode(409);
         }
 
-        $resultado = $serializador->para($selecionadas, $ano, $data);
+        $resultado = $serializador->para($selecionadas, $ano, $data, $ensaio);
         $lote = collect($resultado['lotes'])->firstWhere('nome', $nome);
         if ($lote === null || ! hash_equals($manifesto['lotes'][$nome], hash('sha256', $lote['conteudo']))) {
             $request->session()->forget(self::SESSAO);
 
             // A página de erro 409 é genérica; a própria tela orienta a gerar de novo.
             return $this->tela($municipality, $rede, $escolas, $abrangencia,
-                erro: 'Os dados mudaram desde a geração. Gere o resumo novamente antes de baixar.')->setStatusCode(409);
+                erro: 'Os dados mudaram desde a geração. Gere o resumo novamente antes de baixar.', anoEscolhido: $anoEscolhido)->setStatusCode(409);
         }
 
         $resumo = $resultado['resumo'];
-        $this->auditar('downloaded', $abrangencia, $ano, $data, $resumo, $nome);
+        $this->auditar('downloaded', $abrangencia, $ano, $data, $resumo, $nome, $ensaio);
 
         return response($lote['conteudo'], 200, [
             'Content-Type' => 'text/plain; charset=ISO-8859-1',
@@ -151,22 +167,29 @@ final class EducacensoExportController extends Controller
         return collect([$escolas->get($abrangencia)]);
     }
 
-    private function referencia(): string
+    private function referencia(int $ano): string
     {
-        return CensusAgeGradeUniverse::dataReferenciaCenso(self::EDICAO)->toDateString();
+        return CensusAgeGradeUniverse::dataReferenciaCenso($ano)->toDateString();
     }
 
     private function tela(Municipality $municipality, bool $rede, Collection $escolas, string $abrangencia,
-        ?array $resumo = null, ?string $token = null, ?string $erro = null): Response
+        ?array $resumo = null, ?string $token = null, ?string $erro = null, ?int $anoEscolhido = null): Response
     {
+        $anos = SchoolYear::query()->orderByDesc('year')->pluck('year');
+        $anoEscolhido ??= $anos->contains(ModoGeracao::EDICAO) ? ModoGeracao::EDICAO : ($anos->first() ?? ModoGeracao::EDICAO);
+        $modo = ModoGeracao::para($anoEscolhido);
+
         return response()->view('census.export', [
             'municipality' => $municipality,
             'rede' => $rede,
             'escolas' => $escolas,
             'abrangencia' => $abrangencia,
-            'ano' => self::EDICAO,
-            'anoDisponivel' => SchoolYear::query()->where('year', self::EDICAO)->exists(),
-            'dataReferencia' => $this->referencia(),
+            'ano' => $anoEscolhido,
+            'anos' => $anos,
+            'edicao' => ModoGeracao::EDICAO,
+            'modo' => $modo,
+            'anoDisponivel' => $anos->contains($anoEscolhido) && $modo !== null,
+            'dataReferencia' => $this->referencia($anoEscolhido),
             'resumo' => $resumo,
             'token' => $token,
             'erro' => $erro,
@@ -174,7 +197,7 @@ final class EducacensoExportController extends Controller
     }
 
     /** Metadados explícitos, sem repassar arrays de registros ou a resposta completa à auditoria. */
-    private function auditar(string $acao, string $abrangencia, SchoolYear $ano, string $data, array $resumo, ?string $nome = null): void
+    private function auditar(string $acao, string $abrangencia, SchoolYear $ano, string $data, array $resumo, ?string $nome = null, bool $ensaio = false): void
     {
         $lotes = [];
         foreach ($resumo['lotes'] as $lote) {
@@ -187,7 +210,7 @@ final class EducacensoExportController extends Controller
                 'situacao' => $lote['situacao'],
             ];
         }
-        app(AuditTrail::class)->record('tenant', 'educacenso_export.'.$acao, 'educacenso_export',
+        app(AuditTrail::class)->record('tenant', 'educacenso_export.'.($ensaio ? 'rehearsal_' : '').$acao, 'educacenso_export',
             $abrangencia === 'rede' ? null : $abrangencia, null, [
                 'scope' => $abrangencia === 'rede' ? 'rede' : 'escola',
                 'school_id' => $abrangencia === 'rede' ? null : $abrangencia,
@@ -196,6 +219,7 @@ final class EducacensoExportController extends Controller
                 'excluded' => $resumo['total_excluidas'], 'lot_count' => count($lotes),
                 // AuditTrail mascara arrays; JSON contém apenas estes campos fixos.
                 'lots_manifest' => json_encode($lotes, JSON_THROW_ON_ERROR),
+                ...($ensaio ? ['rehearsal' => json_encode(['ano_leiaute' => ModoGeracao::EDICAO, 'ano_letivo' => $ano->year], JSON_THROW_ON_ERROR)] : []),
             ]);
     }
 }

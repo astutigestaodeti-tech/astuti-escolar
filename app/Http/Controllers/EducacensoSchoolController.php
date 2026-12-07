@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\CensusAgeGradeUniverse;
 use App\Auth\SchoolAccess;
+use App\Educacenso\ModoGeracao;
 use App\Educacenso\MontagemDaEscola;
 use App\Educacenso\Tabelas;
 use App\Models\Platform\Municipality;
@@ -36,15 +37,22 @@ class EducacensoSchoolController extends Controller
         abort_unless($user !== null && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $user), 403,
             'Confirme novamente o segundo fator para conferir o arquivo.');
 
-        return $this->conference($municipality, $school, $montagem, true);
+        $anoEscolhido = $request->query('ano');
+        abort_unless($anoEscolhido === null || (is_string($anoEscolhido) && preg_match('/\A20[0-9]{2}\z/D', $anoEscolhido) === 1), 422);
+        $anoEscolhido = $anoEscolhido === null ? ModoGeracao::EDICAO : (int) $anoEscolhido;
+        $ensaio = $request->query('ensaio') === '1';
+        abort_unless(ModoGeracao::para($anoEscolhido) === ($ensaio ? 'ensaio' : 'normal'), 422);
+        abort_if($ensaio && ! SchoolYear::query()->where('year', $anoEscolhido)->exists(), 422);
+
+        return $this->conference($municipality, $school, $montagem, true, $anoEscolhido, $ensaio);
     }
 
-    private function conference(Municipality $municipality, School $school, MontagemDaEscola $montagem, bool $fromExport): Response
+    private function conference(Municipality $municipality, School $school, MontagemDaEscola $montagem, bool $fromExport, ?int $anoEscolhido = null, bool $ensaio = false): Response
     {
         $edicao = Tabelas::anoMaisRecente();
-        $ano = SchoolYear::query()->where('year', $edicao)->first();
+        $ano = SchoolYear::query()->where('year', $anoEscolhido ?? $edicao)->first();
         $dataReferencia = CensusAgeGradeUniverse::dataReferenciaCenso($ano?->year ?? $edicao)->toDateString();
-        $resultado = $montagem->para($school, $ano, $dataReferencia);
+        $resultado = $montagem->para($school, $ano, $dataReferencia, $ensaio);
         $parametros = ['municipio' => $municipality->slug, 'escola' => $school->id];
         $grupos = collect($resultado['pendencias'])->map(function (array $item) use ($parametros): array {
             $p = $item['pendencia'];
@@ -76,13 +84,13 @@ class EducacensoSchoolController extends Controller
             }
 
             return ['registro' => $p->registro, 'campo' => $p->campo, 'recusa' => $p->recusa(), 'mensagem' => $mensagem,
-                'regra' => $item['regra'], 'nome' => $origem['nome'] ?? 'Escola', 'url' => $url];
+                'regra' => $p->regra ?? $item['regra'], 'nome' => $origem['nome'] ?? 'Escola', 'url' => $url];
         })->groupBy('registro')->sortKeys();
 
         return response()->view('census.educacenso-school', [
             'municipality' => $municipality, 'school' => $school, 'edicao' => $edicao,
             'contagens' => $resultado['contagens'], 'recusas' => $resultado['recusas'],
-            'pronta' => $resultado['pronta'], 'grupos' => $grupos, 'fromExport' => $fromExport,
+            'pronta' => $resultado['pronta'], 'grupos' => $grupos, 'fromExport' => $fromExport, 'ensaio' => $ensaio, 'anoLetivo' => $ano?->year ?? $edicao,
         ])->header('Cache-Control', 'private, no-store');
     }
 }
