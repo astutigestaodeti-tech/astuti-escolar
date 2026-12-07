@@ -4,6 +4,7 @@ namespace App\Educacenso;
 
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassTeacherAssignmentCensus;
+use App\Models\Tenant\InepIdentifier;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffCensus;
 use App\Models\Tenant\StaffManagerCensus;
@@ -25,8 +26,9 @@ final class ConferenciaDeServidores
         $vinculos = ClassTeacherAssignmentCensus::query()->whereIn('assignment_id', $atribuicoes->flatten(1)->pluck('id'))->get()->keyBy('assignment_id');
         $escolasPorId = $escolas->keyBy('id');
         $leiaute = Tabelas::anoMaisRecente();
+        $modeloLeiaute = Leiaute::do($leiaute);
 
-        return $servidores->groupBy('school_id')->map(function (Collection $lista, string $escolaId) use ($escolasPorId, $escolasCenso, $turmasPorId, $turmasCenso, $atribuicoes, $pessoas, $gestores, $vinculos, $leiaute): array {
+        return $servidores->groupBy('school_id')->map(function (Collection $lista, string $escolaId) use ($escolasPorId, $escolasCenso, $turmasPorId, $turmasCenso, $atribuicoes, $pessoas, $gestores, $vinculos, $leiaute, $universo, $modeloLeiaute): array {
             $escola = $escolasPorId[$escolaId];
             $censo = $escolasCenso->get($escolaId);
             $ativa = ! in_array($censo?->operating_status, [2, 3], true);
@@ -44,6 +46,8 @@ final class ConferenciaDeServidores
                     'atribuicao' => $a,
                     'registro' => Registro50::para($escola, $a, $vinculos->get($a->id), $turmasCenso->get($a->school_class_id), $censo, $leiaute),
                 ])->values()->all();
+                $registrosPessoa = [$r30, ...($r40 === null ? [] : [$r40]), ...array_column($r50, 'registro')];
+                $universo->identificadores->pessoa(InepIdentifier::STAFF_MEMBER, $servidor->id, $escola, $modeloLeiaute, ...$registrosPessoa);
                 $pronto = $r30->pronto() && ($r40 === null || $r40->pronto())
                     && ! collect($r50)->contains(fn (array $item): bool => ! $item['registro']->pronto());
                 $linhas[] = ['servidor' => $servidor, 'r30' => $r30, 'r40' => $r40, 'r50' => $r50, 'pronto' => $pronto];

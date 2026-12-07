@@ -2,6 +2,7 @@
 
 namespace App\Educacenso;
 
+use App\Models\Tenant\InepIdentifier;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentCensus;
@@ -34,12 +35,13 @@ final class ConferenciaDeAlunos
 
         $porEscola = $escolas->keyBy('id');
         $leiaute = Tabelas::anoMaisRecente();
+        $modeloLeiaute = Leiaute::do($leiaute);
 
-        return $matriculas->groupBy('school_id')->map(function (Collection $lista, string $escolaId) use ($porEscola, $turmas, $censos, $especiais, $rotas, $leiaute, $alocacoes, $universo): array {
+        return $matriculas->groupBy('school_id')->map(function (Collection $lista, string $escolaId) use ($porEscola, $turmas, $censos, $especiais, $rotas, $leiaute, $alocacoes, $universo, $modeloLeiaute): array {
             $escola = $porEscola[$escolaId];
 
             return $lista->sortBy(fn (StudentEnrollment $m): string => mb_strtolower((string) $m->student?->full_name))
-                ->map(function (StudentEnrollment $m) use ($escola, $turmas, $censos, $especiais, $rotas, $leiaute, $alocacoes, $universo): array {
+                ->map(function (StudentEnrollment $m) use ($escola, $turmas, $censos, $especiais, $rotas, $leiaute, $alocacoes, $universo, $modeloLeiaute): array {
                     $alocacao = $alocacoes->get($m->id);
                     // Nunca ler a turma ou etapa atual da matrícula. Este
                     // objeto é uma projeção exclusivamente em memória.
@@ -58,9 +60,12 @@ final class ConferenciaDeAlunos
                         $r60->pendencias[] = new Pendencia('60', 8, 'Etapa ou tipo da turma na data de referência do Censo não comprovado.', regra: 'etapa_censo');
                     }
 
+                    $r30 = Registro30Aluno::para($escola, $m->student, $censo, $especial, $turma, $leiaute);
+                    $universo->identificadores->pessoa(InepIdentifier::STUDENT, $m->student_id, $escola, $modeloLeiaute, $r30, $r60);
+
                     return [
                         'matricula' => $m,
-                        'r30' => Registro30Aluno::para($escola, $m->student, $censo, $especial, $turma, $leiaute),
+                        'r30' => $r30,
                         'r60' => $r60,
                     ];
                 })->values()->all();
