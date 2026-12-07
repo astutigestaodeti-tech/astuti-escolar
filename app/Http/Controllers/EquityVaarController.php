@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\CensusAgeGradeUniverse;
 use App\Audit\AuditTrail;
 use App\Equity\EquityReadiness;
+use App\Equity\LeituraProtegidaEquidade;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
@@ -179,6 +181,11 @@ class EquityVaarController extends Controller
             'ano' => ['nullable', 'integer', 'between:2024,2100'],
             'escola' => ['nullable', 'uuid'],
             'turma' => ['nullable', 'uuid'],
+            'indicadores' => ['nullable', 'boolean'],
+            'ano_indicadores' => ['nullable', 'integer', 'between:2024,2100'],
+            'referencia_indicadores' => ['nullable', 'date_format:Y-m-d'],
+            'mes_indicadores' => ['nullable', 'integer', 'between:1,12'],
+            'imprimir_indicadores' => ['nullable', 'boolean'],
         ]);
 
         $municipalManager = Gate::allows('viewNetworkPanel', [School::class, $municipality]);
@@ -207,6 +214,38 @@ class EquityVaarController extends Controller
                 ->where('school_id', $schoolId)->findOrFail($classId);
         }
 
+        // Filtros independentes do painel legado: a gestão sempre consulta
+        // a rede e a direção somente a própria escola, sem recorte de turma.
+        $anoIndicadores = isset($filters['ano_indicadores'])
+            ? $years->firstWhere('year', (int) $filters['ano_indicadores']) : $year;
+        if (isset($filters['ano_indicadores']) && $anoIndicadores === null) {
+            throw ValidationException::withMessages(['ano_indicadores' => 'Ano letivo não cadastrado.']);
+        }
+        $referenciaInformada = $filters['referencia_indicadores'] ?? null;
+        $referenciaIndicadores = $referenciaInformada ?? ($anoIndicadores === null
+            ? null : CensusAgeGradeUniverse::dataReferenciaCenso($anoIndicadores->year)->toDateString());
+        $mesIndicadores = (int) ($filters['mes_indicadores'] ?? 5);
+        $imprimirIndicadores = $request->boolean('imprimir_indicadores');
+        $indicadores = [];
+        if ($anoIndicadores !== null && ($request->boolean('indicadores') || $imprimirIndicadores)) {
+            $leitura = app(LeituraProtegidaEquidade::class);
+            foreach (['universo', 'frequencia', 'desempenho', 'cobertura'] as $indicador) {
+                $indicadores[$indicador] = $leitura->para(
+                    $request, $indicador, $anoIndicadores->year,
+                    $indicador === 'frequencia' ? $mesIndicadores : $referenciaIndicadores,
+                    $municipalManager ? null : $schoolId, nomesDasEscolas: true,
+                );
+            }
+        }
+        if ($imprimirIndicadores) {
+            abort_if($anoIndicadores === null, 422);
+
+            // A impressão não executa nem recebe a consulta nominal legada.
+            return response()->view('equity.indicators-print', compact(
+                'municipality', 'indicadores', 'anoIndicadores', 'referenciaIndicadores', 'mesIndicadores', 'municipalManager',
+            ))->header('Cache-Control', 'private, no-store');
+        }
+
         $data = $year === null ? null : $readiness->forYear($year, $schoolId, $classId);
 
         $conditions = $municipalManager && $year !== null
@@ -230,6 +269,11 @@ class EquityVaarController extends Controller
             'classId' => $classId,
             'manager' => $municipalManager,
             'conditions' => $conditions,
+            'indicadores' => $indicadores,
+            'anoIndicadores' => $anoIndicadores,
+            'referenciaIndicadores' => $referenciaIndicadores,
+            'referenciaInformada' => $referenciaInformada,
+            'mesIndicadores' => $mesIndicadores,
         ])->header('Cache-Control', 'private, no-store');
     }
 }
