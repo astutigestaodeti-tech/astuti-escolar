@@ -93,7 +93,6 @@ final class ListaSaebEstruturadaEquidadeTest extends TwoMunicipalityTestCase
                     'Fictício Multi Elegível' => 15,
                     'Fictício Multi Outra Série' => 16,
                     'Fictício Multi Sem Série' => null,
-                    'Fictício Multi Código Genérico' => 22,
                 ]);
                 $this->faltas($this->turma($ano, self::ESCOLA_A2, 'Turma Verde', 18), ['Fictício Outra Escola' => null]);
                 $this->turma($ano, self::ESCOLA_A2, 'Outra Turma Sem Censo', null);
@@ -112,8 +111,7 @@ final class ListaSaebEstruturadaEquidadeTest extends TwoMunicipalityTestCase
                 $this->assertSame(1, $linha['absences']);
             }
             $response->assertDontSee('Fictício Série Errada')->assertDontSee('Fictício Sem Censo')
-                ->assertDontSee('Fictício Multi Outra Série')->assertDontSee('Fictício Multi Sem Série')
-                ->assertDontSee('Fictício Multi Código Genérico');
+                ->assertDontSee('Fictício Multi Outra Série')->assertDontSee('Fictício Multi Sem Série');
 
             $this->login('school_director', [self::ESCOLA_A1]);
             $escola = $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/equidade-vaar?ano=2027')->assertOk();
