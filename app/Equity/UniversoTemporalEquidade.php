@@ -154,7 +154,6 @@ final class UniversoTemporalEquidade
                 'inep_stage_code', 'class_inep_stage_code', 'class_type');
         $candidatos = $db->table('student_enrollments as e')
             ->join('students as p', 'p.id', '=', 'e.student_id')
-            ->leftJoin('student_special_education as se', 'se.student_id', '=', 'p.id')
             ->leftJoinSub($alocacoes, 'a', function (JoinClause $join): void {
                 $join->on('a.enrollment_id', '=', 'e.id')->on('a.school_id', '=', 'e.school_id')
                     ->on('a.school_year_id', '=', 'e.school_year_id');
@@ -170,9 +169,8 @@ final class UniversoTemporalEquidade
                 });
             })
             ->select('e.school_id', 'e.started_at', 'e.ended_at', 'e.status',
-                'a.school_class_id', 'a.inep_stage_code', 'a.class_inep_stage_code', 'a.class_type',
-                'p.race_color', 'p.sex', 'p.residence_zone')
-            ->selectRaw('1 AS candidato, CAST(COALESCE(jsonb_array_length(se.conditions), 0) > 0 AS integer) AS especial')
+                'a.school_class_id', 'a.inep_stage_code', 'a.class_inep_stage_code', 'a.class_type')
+            ->selectRaw('1 AS candidato')
             // Mesmo teste conservador de concorrência do CensusAgeGradeUniverse.
             // Outra escola só fornece o booleano de conflito, nunca suas linhas.
             ->selectRaw(<<<'SQL'
@@ -188,7 +186,12 @@ final class UniversoTemporalEquidade
                 SQL, [$data, $data]);
 
         if ($identificarVinculo) {
+            // A seleção temporal interna não precisa de nenhum atributo.
             $candidatos->addSelect('e.id as vinculo');
+        } else {
+            $candidatos->leftJoin('student_special_education as se', 'se.student_id', '=', 'p.id')
+                ->addSelect('p.race_color', 'p.sex', 'p.residence_zone')
+                ->selectRaw('CAST(COALESCE(jsonb_array_length(se.conditions), 0) > 0 AS integer) AS especial');
         }
 
         // Uma única instrução SELECT fornece inclusive escolas sem vínculos.
@@ -199,10 +202,11 @@ final class UniversoTemporalEquidade
             ->leftJoinSub($candidatos, 'c', 'c.school_id', '=', 'school.id')
             ->whereIn('school.id', $escolas)->whereNull('school.deleted_at')
             ->select('school.id as escola', 'c.candidato', 'c.started_at', 'c.ended_at', 'c.status',
-                'c.school_class_id', 'c.inep_stage_code', 'c.class_inep_stage_code', 'c.class_type',
-                'c.race_color', 'c.sex', 'c.residence_zone', 'c.especial', 'c.conflito');
+                'c.school_class_id', 'c.inep_stage_code', 'c.class_inep_stage_code', 'c.class_type', 'c.conflito');
         if ($identificarVinculo) {
             $linhas->addSelect('c.vinculo');
+        } else {
+            $linhas->addSelect('c.race_color', 'c.sex', 'c.residence_zone', 'c.especial');
         }
 
         return $linhas->get();
@@ -223,12 +227,15 @@ final class UniversoTemporalEquidade
      * Associação interna para agregar evidência temporal já selecionada.
      * Os vínculos devem vir de um serviço de vigência no período (não da
      * fotografia de um único dia). Nunca entregar este mapa a uma saída.
+     * Para cobertura cadastral, somente a presença da linha de educação
+     * especial importa. O padrão anterior continua distinguindo condições
+     * registradas para os demais consumidores.
      *
      * @param  list<string>  $escolas
      * @param  list<string>  $vinculos
      * @return Collection<string, array{escola: string, recortes: array<string, string>}>
      */
-    public function recortesParaVinculos(array $escolas, SchoolYear $ano, array $vinculos): Collection
+    public function recortesParaVinculos(array $escolas, SchoolYear $ano, array $vinculos, bool $somenteRegistroEducacaoEspecial = false): Collection
     {
         // Uma ligação por lista, inclusive em redes grandes, sem limite de
         // parâmetros por matrícula. Nenhum identificador de pessoa é lido.
@@ -241,7 +248,9 @@ final class UniversoTemporalEquidade
                 json_encode(array_values($vinculos), JSON_THROW_ON_ERROR),
             ])
             ->select('e.id', 'e.school_id', 'p.race_color', 'p.sex', 'p.residence_zone')
-            ->selectRaw('CAST(COALESCE(jsonb_array_length(se.conditions), 0) > 0 AS integer) AS especial')
+            ->selectRaw($somenteRegistroEducacaoEspecial
+                ? 'CAST(se.student_id IS NOT NULL AS integer) AS especial'
+                : 'CAST(COALESCE(jsonb_array_length(se.conditions), 0) > 0 AS integer) AS especial')
             ->get()->mapWithKeys(fn (object $linha): array => [
                 $linha->id => ['escola' => $linha->school_id, 'recortes' => $this->recortesDaLinha($linha)],
             ]);
