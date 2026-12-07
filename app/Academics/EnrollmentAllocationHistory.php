@@ -39,6 +39,14 @@ final class EnrollmentAllocationHistory
         });
     }
 
+    /** Leitura da vigência de dia [início, fim), incluindo somente intervalos não vazios. */
+    public static function atDate(string $date): Builder
+    {
+        return DB::connection('tenant')->table(self::TABLE)
+            ->where('valid_from', '<=', $date)
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $date));
+    }
+
     private function rows(string $id): Builder
     {
         $db = DB::connection('tenant');

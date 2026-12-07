@@ -19,7 +19,7 @@ final class MontagemDaEscola
         private readonly RegrasDaEscola $regras,
     ) {}
 
-    public function para(School $escola, ?SchoolYear $ano): array
+    public function para(School $escola, ?SchoolYear $ano, string $dataReferencia): array
     {
         $edicao = Tabelas::anoMaisRecente();
         $censo = SchoolCensus::query()->find($escola->id);
@@ -32,14 +32,15 @@ final class MontagemDaEscola
             $registros[] = $this->linha('10', Registro10::para($escola, $infra, $censo, $edicao), [...$origemEscola, 'tipo' => 'infraestrutura']);
         }
         $rede = collect([$escola]);
+        $universo = UniversoDoCenso::para($rede, $ano, $dataReferencia);
         $pessoas = [];
         $vinculos = [];
         if ($ativa && $ano !== null) {
-            foreach ($this->turmas->para($rede, $ano)->get($escola->id, []) as $item) {
+            foreach ($this->turmas->para($rede, $ano, $dataReferencia, $universo)->get($escola->id, []) as $item) {
                 $turma = $item['turma'];
                 $registros[] = $this->linha('20', $item['registro'], ['tipo' => 'turma', 'id' => $turma->id, 'turma' => $turma->id, 'nome' => $turma->name]);
             }
-            foreach ($this->alunos->para($rede, $ano)->get($escola->id, []) as $item) {
+            foreach ($this->alunos->para($rede, $ano, $dataReferencia, $universo)->get($escola->id, []) as $item) {
                 $m = $item['matricula'];
                 $origem = ['tipo' => 'aluno', 'id' => $m->student_id, 'pessoa' => 'aluno:'.$m->student_id, 'nome' => $m->student?->full_name ?? 'Aluno'];
                 $linha = $this->linha('30', $item['r30'], $origem);
@@ -53,7 +54,7 @@ final class MontagemDaEscola
                 $vinculos[] = $this->linha('60', $item['r60'], [...$origem, 'turma' => $m->school_class_id ?? '', 'matricula' => $m->id]);
             }
         }
-        foreach ($this->servidores->para($rede, $ano)->get($escola->id, []) as $item) {
+        foreach ($this->servidores->para($rede, $ano, $dataReferencia, $universo)->get($escola->id, []) as $item) {
             $s = $item['servidor'];
             $origem = ['tipo' => 'servidor', 'id' => $s->id, 'pessoa' => 'servidor:'.$s->id, 'nome' => $s->full_name];
             $pessoas[$origem['pessoa']] = $this->linha('30', $item['r30'], $origem);

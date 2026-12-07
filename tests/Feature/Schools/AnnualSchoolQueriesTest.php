@@ -3,6 +3,7 @@
 namespace Tests\Feature\Schools;
 
 use App\Academics\AnnualSchoolCounts;
+use App\Academics\CensusAgeGradeUniverse;
 use App\Academics\SchoolYearReference;
 use App\Educacenso\ConferenciaDeAlunos;
 use App\Educacenso\ConferenciaDeTurmas;
@@ -228,16 +229,17 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
             }
             $this->tenant(function () use (&$counts, &$queries, $size): void {
                 $year = SchoolYearReference::current()->year;
+                $dataCenso = CensusAgeGradeUniverse::dataReferenciaCenso((int) $year->year)->toDateString();
                 $schools = School::query()->whereKey(self::ESCOLA_A1)->get();
                 $queries = 0;
                 $annual = app(AnnualSchoolCounts::class)->forSchools($schools->pluck('id'), $year);
                 $this->assertSame($size, $annual[self::ESCOLA_A1]['enrollments']);
                 $counts[$size]['annual'] = $queries;
                 $queries = 0;
-                $this->assertCount($size, app(ConferenciaDeAlunos::class)->para($schools, $year)->get(self::ESCOLA_A1));
+                $this->assertCount($size, app(ConferenciaDeAlunos::class)->para($schools, $year, $dataCenso)->get(self::ESCOLA_A1));
                 $counts[$size]['students_census'] = $queries;
                 $queries = 0;
-                $this->assertCount(1, app(ConferenciaDeTurmas::class)->para($schools, $year)->get(self::ESCOLA_A1));
+                $this->assertCount(1, app(ConferenciaDeTurmas::class)->para($schools, $year, $dataCenso)->get(self::ESCOLA_A1));
                 $counts[$size]['classes_census'] = $queries;
             });
             foreach (['turmas', 'matriculas'] as $page) {

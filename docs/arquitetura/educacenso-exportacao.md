@@ -278,7 +278,7 @@ Legenda: **tem**, já existe e só precisa de conversão; **novo**, precisa de c
   - **função na turma** (1 a 9, conforme a turma);
   - situação funcional;
   - **componentes que leciona** em código (9 a 33). A disciplina em texto vira sugestão, sem seleção automática. Só aparecem os componentes marcados como 1 no registro 20. Os campos 34 a 38 permanecem nulos no escopo municipal.
-  - A Conferência de Servidores reúne 30, 40 e todos os 50 vigentes, em consultas por lote. Diretores e coordenadores ativos sem o 40 confirmado aparecem como pendentes, assim como atribuições vigentes ainda sem dados do 50. A referência de vigência é a data atual, como na Conferência de Turmas. Escola paralisada ou extinta não envia 50 (regra geral 18).
+  - A Conferência de Servidores reúne 30, 40 e todos os 50 vigentes, em consultas por lote. Diretores e coordenadores ativos sem o 40 confirmado aparecem como pendentes, assim como atribuições vigentes ainda sem dados do 50. A referência das atribuições 50 é a última quarta-feira de maio do ano letivo, como na Conferência de Turmas (início inclusivo, fim inclusivo). O registro 30 do servidor entra por vínculo 40 atual ou atribuição 50 vigente na referência. **Pendência conhecida:** `staff_members` e `staff_manager_census` não possuem início/fim de vigência da gestão; o registro 40 permanece pelo cadastro atual, sem presumir datas. A vigência da gestão depende de PR próprio com migration e aprovação prévia do proprietário. Escola paralisada ou extinta não envia 50 (regra geral 18).
   - Auditoria dos vínculos registra identificadores e nomes dos campos, sem conteúdo; segundo fator para acessar e gravar os dados do Censo.
 
   **Avisos e verificações da montagem integral ainda pendentes:**
@@ -287,6 +287,10 @@ Legenda: **tem**, já existe e só precisa de conversão; **novo**, precisa de c
   - 50, campos 2 a 5: identificação única do Inep, quando disponível; a montagem lógica já confere ausência de vínculo simultâneo como aluno na mesma turma.
   - 50, campos 7 a 33: quando faltam dados do 20 ou a dependência do 00, a conferência de combinações fica pendente. Com os dados disponíveis, função, mediação, tipo de turma, regime e componentes são conferidos diretamente.
   - Os itinerários fora do escopo municipal e a conferência de vínculos entre escolas permanecem fora desta montagem por escola. O gerador segue bloqueado.
+
+### Recorte temporal da Matrícula Inicial
+
+A Conferência de Alunos, de Turmas, de Servidores e a montagem recebem explicitamente a mesma data calculada por `CensusAgeGradeUniverse::dataReferenciaCenso` (última quarta-feira de maio do ano letivo). A estimativa financeira preliminar de março não é o universo de registros do Educacenso. Matrículas com início posterior ou fim na referência ou antes dela ficam fora; a transferência posterior preserva o vínculo da origem. Vínculo com início desconhecido ou sem alocação comprovada gera pendência, sem recorrer à turma ou etapa atual. A tabela `enrollment_class_allocations` é consultada por vigência [início, fim), incluindo somente intervalos não vazios. A etapa individual, etapa e tipo da turma vêm do histórico. Divergência ou ausência de prova para etapa/tipo gera pendência; turmas vazias não são consideradas prontas. Alocações e atribuições comprovadas permitem manter turmas encerradas depois da referência. Sem vigência própria da turma, as demais turmas ativas existentes na data continuam como candidatas à conferência. Os outros atributos de turma e pessoa, a situação da escola e os vínculos de gestão ainda são cadastrais, não snapshots históricos completos. Antes da data, trata-se de ensaio com os fatos registrados, não de fotografia oficial futura. A montagem e a conferência de rede reutilizam um universo por chamada, com consultas em lote. Não há geração nem envio de arquivo neste PR.
 
 ### Montagem lógica por escola (#177)
 

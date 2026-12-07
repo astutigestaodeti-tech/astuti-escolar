@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\CensusAgeGradeUniverse;
 use App\Audit\AuditTrail;
 use App\Census\CensusReadiness;
 use App\Educacenso\ConferenciaDeAlunos;
@@ -10,6 +11,7 @@ use App\Educacenso\ConferenciaDeTurmas;
 use App\Educacenso\Registro00;
 use App\Educacenso\Registro10;
 use App\Educacenso\Tabelas;
+use App\Educacenso\UniversoDoCenso;
 use App\Models\Tenant\CensusParameter;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCensus;
@@ -49,7 +51,7 @@ class CensusReadinessController extends Controller
         $data = $readiness->forNetwork(CarbonImmutable::create($reference, 3, 31), $year?->id, requireYear: true);
         $layoutYear = $reference === $ano ? $year : null;
         // Portaria MEC 264/2007: última quarta-feira de maio (27/05/2026).
-        $dataReferencia = CarbonImmutable::create($reference, 5, 1)->lastOfMonth(CarbonImmutable::WEDNESDAY)->toDateString();
+        $dataReferencia = CensusAgeGradeUniverse::dataReferenciaCenso($reference)->toDateString();
         $list = $data['rows']->filter(fn (array $item): bool => $item['warnings'] !== [])
             ->when($validated['escola'] ?? null, fn ($rows, string $school) => $rows->where('school_id', $school))
             ->when($validated['aviso'] ?? null, fn ($rows, string $type) => $rows->filter(fn (array $item): bool => in_array($type, $item['warnings'], true)))
@@ -57,19 +59,20 @@ class CensusReadinessController extends Controller
 
         // Turmas no formato do Educacenso (registro 20), por escola.
         $schools = School::query()->where('status', 'active')->get();
-        $classes = $layoutYear === null ? collect() : $turmas->para($schools, $layoutYear, $dataReferencia)
+        $universo = $layoutYear === null ? null : UniversoDoCenso::para($schools, $layoutYear, $dataReferencia);
+        $classes = $layoutYear === null ? collect() : $turmas->para($schools, $layoutYear, $dataReferencia, $universo)
             ->map(fn (array $linhas): array => [
                 'total' => count($linhas),
                 'ready' => count(array_filter($linhas, fn (array $linha): bool => $linha['registro']->pronto())),
             ]);
         // Alunos no formato do Educacenso (registros 30 e 60), por escola.
-        $students = $layoutYear === null ? collect() : $alunos->para($schools, $layoutYear)
+        $students = $layoutYear === null ? collect() : $alunos->para($schools, $layoutYear, $dataReferencia, $universo)
             ->map(fn (array $linhas): array => [
                 'total' => count($linhas),
                 'ready' => count(array_filter($linhas, fn (array $linha): bool => $linha['r30']->pronto() && $linha['r60']->pronto())),
             ]);
 
-        $staff = $layoutYear === null ? collect() : $servidores->para($schools, $layoutYear, $dataReferencia)->map(fn (array $linhas): array => [
+        $staff = $layoutYear === null ? collect() : $servidores->para($schools, $layoutYear, $dataReferencia, $universo)->map(fn (array $linhas): array => [
             'total' => count($linhas),
             'ready' => count(array_filter($linhas, fn (array $linha): bool => $linha['pronto'])),
         ]);
