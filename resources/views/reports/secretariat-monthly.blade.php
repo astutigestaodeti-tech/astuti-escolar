@@ -100,17 +100,38 @@
                 </table></div>
             </section>
 
-            <section class="folha">
-                <div class="folha-cabecalho"><div><h2>3. Conferência do Censo e estimativas</h2><p>Cadastro disponível na emissão; estimativas anuais, não valores recebidos.</p></div></div>
+            <section class="folha" aria-labelledby="secretaria-censo-simulacao">
+                <div class="folha-cabecalho"><div><h2 id="secretaria-censo-simulacao">3. Conferência do Censo e estimativas</h2><p>Cadastro disponível na emissão; estimativas anuais, não valores recebidos.</p></div></div>
                 <div class="folha-corpo">
                     <dl class="secretaria-indicadores">
                         <div><dt>Matrículas com pendências</dt><dd>{{ $data['census']['warnings'] }}</dd></div>
                         <div><dt>Matrículas em risco de não classificação</dt><dd>{{ $data['census']['at_risk'] }}</dd></div>
                         <div><dt>Escolas sem código Inep</dt><dd>{{ $data['census']['without_inep'] }}</dd></div>
-                        <div><dt>Fundeb estimado (VAAF)</dt><dd>{{ $money($data['census']['fundeb']) }}</dd></div>
+                        <div><dt>Simulação local do Fundeb (VAAF) - exercício {{ $data['census']['reference_year'] }}</dt><dd>{{ $data['census']['fundeb'] === null ? 'Não disponível' : $money($data['census']['fundeb']) }}</dd></div>
                         <div><dt>PNAE estimado</dt><dd>{{ $money($data['census']['pnae']) }}</dd></div>
                     </dl>
-                    <p class="texto-ajuda">Parâmetros do Censo de referência: {{ $data['census']['reference_year'] }}. Fundeb depende do valor-base registrado e da classificação. PNAE estimado das matrículas comuns, sem adicional individual de AEE. Valores oficiais dependem do Censo, Inep e FNDE.</p>
+                    <p><strong>Simulação local do Fundeb:</strong> Não é valor oficial, previsão de repasse nem receita.
+                        Matrículas do ano letivo {{ $year->year }}, com parâmetros do exercício {{ $data['census']['reference_year'] }}.
+                        @if ($year->year !== $data['census']['reference_year'])
+                            O exercício dos parâmetros difere do ano letivo selecionado; não é uma estimativa oficial desse ano letivo.
+                        @endif
+                    </p>
+                    @if ($data['census']['vaaf_base'] !== null)
+                        <p><strong>Origem da base VAAF:</strong> Informada pela gestão para o exercício {{ $data['census']['reference_year'] }} ({{ $money($data['census']['vaaf_base']) }} por aluno/ano).
+                            Fonte declarada: {{ $data['census']['vaaf_source'] }}.
+                            Atualização: {{ $data['census']['vaaf_updated_at'] ?? 'Data não disponível' }}.
+                            Autoria: {{ $data['census']['vaaf_author'] ?? 'Não localizada' }}.</p>
+                    @else
+                        <p><strong>Origem da base VAAF:</strong> ausente para o exercício {{ $data['census']['reference_year'] }}.
+                            Valores de outro exercício ou da configuração geral, sem exercício e origem comprovados, não são utilizados nesta simulação.</p>
+                    @endif
+                    <p><strong>Cobertura da simulação:</strong> {{ $data['census']['outside_simulation'] }} matrícula(s) fora da simulação por falta de turma ou etapa reconhecida.
+                        @if ($data['census']['uncertain_shift'] > 0)
+                            {{ $data['census']['uncertain_shift'] }} matrícula(s) com jornada desconhecida e categoria provisória no cálculo atual, sem classificação confirmada.
+                            O total mantém a hipótese anterior de turno parcial (ou categoria EJA).
+                        @endif
+                    </p>
+                    <p class="texto-ajuda">Parâmetros do Censo de referência: {{ $data['census']['reference_year'] }}. PNAE estimado das matrículas comuns, sem adicional individual de AEE. Valores oficiais dependem do Censo, Inep e FNDE.</p>
                 </div>
             </section>
 

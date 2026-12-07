@@ -19,6 +19,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\VaarCondition;
 use App\Models\Tenant\WaitlistRequest;
+use App\Models\User;
 use App\Multiprofessional\TeamIndicators;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -48,7 +49,9 @@ class MonthlySecretariatReport
         $schools = School::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']);
         $classes = SchoolClass::query()->where('school_year_id', $year->id)
             ->whereIn('school_id', $schools->pluck('id'))->get(['id', 'school_id']);
-        $census = $this->census->forNetwork(CarbonImmutable::create($year->year, 3, 31), $year->id);
+        $census = $this->census->forNetwork(CarbonImmutable::create($year->year, 3, 31), $year->id, registeredVaafOnly: true);
+        $parameter = $census['vaaf_parameter'];
+        $parameterAuthor = $parameter === null ? null : User::query()->whereKey($parameter->updated_by)->value('name');
         $censusTotals = $census['totals'];
         $categories = collect($census['categories'])->map(fn (array $row): array => [
             'label' => $row['label'], 'count' => $row['count'],
@@ -80,6 +83,13 @@ class MonthlySecretariatReport
                 'fundeb' => $censusTotals['fundeb'],
                 'pnae' => $censusTotals['pnae'],
                 'reference_year' => (int) config('censo.year_reference'),
+                'vaaf_base' => $parameter === null ? null : (float) $parameter->vaaf_base,
+                'vaaf_source' => $parameter?->source_note,
+                'vaaf_updated_at' => $parameter?->updated_at?->format('d/m/Y H:i'),
+                'vaaf_author' => $parameterAuthor,
+                'outside_simulation' => $census['rows']->whereNull('category')->count(),
+                'uncertain_shift' => $census['rows']->whereNotNull('category')
+                    ->filter(fn (array $item): bool => in_array('turno', $item['warnings'], true))->count(),
             ],
             'integral' => $this->fullTime($year),
             'equity' => ['summary' => $equity['summary'], 'groups' => $equity['groups'], 'conditions' => $vaar],
