@@ -240,7 +240,7 @@ final class ProtecaoDeDivulgacao
                 return $valores[$j] < self::LIMITE - 1;
             }
             foreach ($valores as $k => $valor) {
-                if ($motivos[$k] === null && ($valores[$j] + 1 > $valor || ($valores[$j] + 1 === $valor && $j > $k))) {
+                if ($motivos[$k] === null && ($valor < $valores[$j] + 1 || ($valor === $valores[$j] + 1 && $j > $k))) {
                     return false;
                 }
             }
