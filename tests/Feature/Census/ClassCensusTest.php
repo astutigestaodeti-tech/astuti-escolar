@@ -15,6 +15,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\CensusAllocationFixture;
 use Tests\Support\TwoMunicipalityTestCase;
 
 class ClassCensusTest extends TwoMunicipalityTestCase
@@ -52,10 +53,11 @@ class ClassCensusTest extends TwoMunicipalityTestCase
         ]);
         if ($withPeople) {
             $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício '.$name, 'birth_date' => '2019-03-01']);
-            StudentEnrollment::query()->create([
+            $matricula = StudentEnrollment::query()->create([
                 'id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A1,
                 'school_class_id' => $class->id, 'school_year_id' => $yearId, 'status' => 'active', 'started_at' => '2026-02-01',
             ]);
+            CensusAllocationFixture::add($matricula, $class, $stage === 'Educação Infantil' ? 2 : 16);
             $staff = StaffMember::query()->create([
                 'id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1, 'full_name' => 'Docente Fictício '.$name,
                 'role' => 'teacher', 'status' => 'active',

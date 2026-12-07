@@ -16,6 +16,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\CensusAllocationFixture;
 use Tests\Support\TwoMunicipalityTestCase;
 
 class EducacensoSchoolTest extends TwoMunicipalityTestCase
@@ -65,10 +66,11 @@ class EducacensoSchoolTest extends TwoMunicipalityTestCase
                 'id' => (string) Str::uuid(), 'full_name' => "Aluno Fictício {$numero} {$i}", 'birth_date' => '2018-03-01',
                 'sex' => 'male', 'race_color' => 'parda', 'nationality' => 'brasileira', 'residence_zone' => 'urban',
             ]);
-            StudentEnrollment::query()->create([
+            $matricula = StudentEnrollment::query()->create([
                 'id' => (string) Str::uuid(), 'student_id' => $aluno->id, 'school_id' => self::ESCOLA_A1,
                 'school_class_id' => $turma->id, 'school_year_id' => $this->yearId, 'status' => 'active', 'started_at' => '2026-02-01',
             ]);
+            CensusAllocationFixture::add($matricula, $turma, 16);
         }
     }
 
@@ -115,13 +117,13 @@ class EducacensoSchoolTest extends TwoMunicipalityTestCase
             $conexao->enableQueryLog();
             try {
                 $conexao->flushQueryLog();
-                $primeira = $montagem->para($escola, $ano);
+                $primeira = $montagem->para($escola, $ano, '2026-05-27');
                 $consultas = count($conexao->getQueryLog());
                 foreach (range(2, 4) as $numero) {
                     $this->criarTurma($numero);
                 }
                 $conexao->flushQueryLog();
-                $segunda = $montagem->para($escola, $ano);
+                $segunda = $montagem->para($escola, $ano, '2026-05-27');
                 $this->assertSame($consultas, count($conexao->getQueryLog()));
             } finally {
                 $conexao->disableQueryLog();
@@ -146,7 +148,7 @@ class EducacensoSchoolTest extends TwoMunicipalityTestCase
             $censo = SchoolCensus::query()->findOrFail($escola->id);
             $censo->operating_status = 2;
             $censo->save();
-            $resultado = app(MontagemDaEscola::class)->para($escola, $ano);
+            $resultado = app(MontagemDaEscola::class)->para($escola, $ano, '2026-05-27');
             $this->assertSame(['00', '30', '40'], array_column($resultado['registros'], 'registro'));
         });
     }

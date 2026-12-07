@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\CensusAgeGradeUniverse;
 use App\Attendance\SchoolAbsenceAlerts;
 use App\Audit\AuditTrail;
 use App\Educacenso\ConferenciaDeServidores;
@@ -31,10 +32,11 @@ class StaffLinkCensusController extends Controller
     {
         [$municipality, $school] = $this->school($request, $escola);
         $year = app(SchoolAbsenceAlerts::class)->currentYear();
+        $dataReferencia = CensusAgeGradeUniverse::dataReferenciaCenso($year?->year ?? Tabelas::anoMaisRecente())->toDateString();
 
         return response()->view('census.staff-list', [
             'municipality' => $municipality, 'school' => $school, 'year' => $year,
-            'rows' => $conferencia->para(collect([$school]), $year)->get($school->id, []),
+            'rows' => $conferencia->para(collect([$school]), $year, $dataReferencia)->get($school->id, []),
         ])->header('Cache-Control', 'private, no-store');
     }
 

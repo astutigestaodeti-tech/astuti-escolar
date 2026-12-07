@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\CensusAgeGradeUniverse;
 use App\Academics\SchoolYearReference;
 use App\Educacenso\ConferenciaDeAlunos;
 use App\Models\Tenant\School;
@@ -27,7 +28,7 @@ class StudentsCensusController extends Controller
         $years = SchoolYear::query()->orderByDesc('year')->get();
         $reference = SchoolYearReference::select($years, $input['ano'] ?? null);
         $year = $reference->year;
-        $rows = $year === null ? [] : ($conferencia->para(collect([$school]), $year)->get($school->id) ?? []);
+        $rows = $year === null ? [] : ($conferencia->para(collect([$school]), $year, CensusAgeGradeUniverse::dataReferenciaCenso($year->year)->toDateString())->get($school->id) ?? []);
         $filtro = $request->query('situacao') === 'pendentes' ? 'pendentes' : 'todos';
 
         return response()->view('census.students', [

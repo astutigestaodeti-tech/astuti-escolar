@@ -13,6 +13,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\CensusAllocationFixture;
 use Tests\Support\TwoMunicipalityTestCase;
 
 class StudentsCensusTest extends TwoMunicipalityTestCase
@@ -41,10 +42,11 @@ class StudentsCensusTest extends TwoMunicipalityTestCase
                     'id' => (string) Str::uuid(), 'full_name' => $nome, 'birth_date' => '2018-03-01', 'sex' => 'female',
                     'race_color' => 'parda', 'nationality' => 'brasileira', 'residence_zone' => 'urban',
                 ]);
-                StudentEnrollment::query()->create([
+                $matricula = StudentEnrollment::query()->create([
                     'id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A1, 'school_class_id' => $class->id,
                     'school_year_id' => $year->id, 'status' => 'active', 'started_at' => '2026-02-01', 'other_schooling_space' => 1,
                 ]);
+                CensusAllocationFixture::add($matricula, $class, 16);
                 if ($i === 0) {
                     StudentCensus::query()->create([
                         'student_id' => $student->id, 'filiation' => 0, 'nationality_country_code' => 76,

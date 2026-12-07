@@ -87,9 +87,8 @@ final class CensusAgeGradeUniverse
                 ) AS integer) AS conflicting_window
                 SQL, [$date, $date])
             ->get();
-        $allocations = DB::connection('tenant')->table(EnrollmentAllocationHistory::TABLE)
+        $allocations = EnrollmentAllocationHistory::atDate($date)
             ->whereIn('enrollment_id', $entries->pluck('id'))->where('school_year_id', $year->id)
-            ->where('valid_from', '<=', $date)->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $date))
             ->get(['enrollment_id', 'school_id', 'school_class_id', 'inep_stage_code', 'class_inep_stage_code', 'class_type'])
             ->keyBy('enrollment_id');
         $classes = SchoolClass::query()->where('school_year_id', $year->id)->whereIn('school_id', $schools->pluck('id'))

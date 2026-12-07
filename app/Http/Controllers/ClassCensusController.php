@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\EnrollmentAllocationHistory;
+use App\Academics\CensusAgeGradeUniverse;
 use App\Academics\SchoolYearReference;
 use App\Audit\AuditTrail;
 use App\Educacenso\ConferenciaDeTurmas;
@@ -42,7 +43,7 @@ class ClassCensusController extends Controller
         $defaultReference = SchoolYearReference::current();
         $reference = isset($input['ano']) ? SchoolYearReference::select($years, $input['ano']) : $defaultReference;
         $year = $reference->year;
-        $rows = $year === null ? [] : ($conferencia->para(collect([$school]), $year)->get($school->id) ?? []);
+        $rows = $year === null ? [] : ($conferencia->para(collect([$school]), $year, CensusAgeGradeUniverse::dataReferenciaCenso($year->year)->toDateString())->get($school->id) ?? []);
         $suggestions = [];
         foreach ($rows as $row) {
             $suggestions[$row['turma']->id] = SugestaoDeTurma::etapa($row['turma']);

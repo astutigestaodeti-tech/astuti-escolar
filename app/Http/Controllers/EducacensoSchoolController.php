@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\CensusAgeGradeUniverse;
 use App\Educacenso\MontagemDaEscola;
 use App\Educacenso\Tabelas;
 use App\Models\Tenant\School;
@@ -19,7 +20,8 @@ class EducacensoSchoolController extends Controller
         $school = School::query()->where('status', 'active')->findOrFail($escola);
         $edicao = Tabelas::anoMaisRecente();
         $ano = SchoolYear::query()->where('year', $edicao)->first();
-        $resultado = $montagem->para($school, $ano);
+        $dataReferencia = CensusAgeGradeUniverse::dataReferenciaCenso($ano?->year ?? $edicao)->toDateString();
+        $resultado = $montagem->para($school, $ano, $dataReferencia);
         $parametros = ['municipio' => $municipality->slug, 'escola' => $school->id];
         $grupos = collect($resultado['pendencias'])->map(function (array $item) use ($parametros): array {
             $p = $item['pendencia'];
