@@ -28,8 +28,9 @@ final class ConferenciaDeTurmas
 
         $porEscola = $escolas->keyBy('id');
         $leiaute = Tabelas::anoMaisRecente();
+        $modeloLeiaute = Leiaute::do($leiaute);
 
-        return $turmas->groupBy('school_id')->map(function (Collection $lista, string $escolaId) use ($porEscola, $censos, $alunos, $professores, $leiaute, $universo): array {
+        return $turmas->groupBy('school_id')->map(function (Collection $lista, string $escolaId) use ($porEscola, $censos, $alunos, $professores, $leiaute, $universo, $modeloLeiaute): array {
             $linhas = $lista->map(fn (SchoolClass $turma): array => [
                 'turma' => $turma,
                 'censo' => $censos->get($turma->id),
@@ -38,6 +39,7 @@ final class ConferenciaDeTurmas
             ])->values()->all();
 
             foreach ($linhas as $linha) {
+                $universo->identificadores->turma($porEscola[$escolaId], $linha['turma'], $linha['censo'], $linha['registro'], $modeloLeiaute);
                 if ($universo->turmasSemEtapaComprovada->has($linha['turma']->id)) {
                     $linha['registro']->pendencias[] = new Pendencia('20', 24, 'Etapa ou tipo da turma na data de referência do Censo não comprovado.', regra: 'etapa_censo');
                 }
