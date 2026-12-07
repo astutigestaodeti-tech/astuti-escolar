@@ -7,7 +7,6 @@ use App\Models\Tenant\ClassTeacherAssignmentCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffCensus;
 use App\Models\Tenant\StaffManagerCensus;
-use App\Models\Tenant\StaffMember;
 use Illuminate\Support\Collection;
 
 /** Conferência dos servidores elegíveis, com consultas em lote. */

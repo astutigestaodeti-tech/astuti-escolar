@@ -75,8 +75,7 @@ final readonly class UniversoDoCenso
             $atribuicoes = ClassTeacherAssignment::query()->whereIn('school_class_id', $candidatas->pluck('id'))
                 ->where('starts_on', '<=', $dataReferencia)
                 ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>=', $dataReferencia))
-                ->get()->filter(fn (ClassTeacherAssignment $a): bool =>
-                    $porServidor->get($a->staff_member_id)?->school_id === $porTurma->get($a->school_class_id)?->school_id);
+                ->get()->filter(fn (ClassTeacherAssignment $a): bool => $porServidor->get($a->staff_member_id)?->school_id === $porTurma->get($a->school_class_id)?->school_id);
             $turmasComVinculo = $alocacoes->pluck('school_class_id')->merge($atribuicoes->pluck('school_class_id'))->unique()->flip();
             // Sem vigência própria da turma, manter as existentes na referência
             // que estão ativas ou têm vínculo histórico, inclusive encerradas depois.
@@ -111,8 +110,7 @@ final readonly class UniversoDoCenso
 
         // Gestão permanece pelo cadastro atual; não há intervalo de gestão.
         $docentes = $atribuicoes->pluck('staff_member_id')->flip();
-        $servidores = $servidoresEscola->filter(fn (StaffMember $s): bool =>
-            ($s->status === 'active' && StaffManagerCensus::eligible($s)) || $docentes->has($s->id))->values();
+        $servidores = $servidoresEscola->filter(fn (StaffMember $s): bool => ($s->status === 'active' && StaffManagerCensus::eligible($s)) || $docentes->has($s->id))->values();
 
         return new self($matriculas, $alocacoes, $turmas, $censos, $atribuicoes, $servidores, $escolasCenso, $semEtapa);
     }
