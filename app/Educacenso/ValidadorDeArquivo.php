@@ -120,7 +120,13 @@ final class ValidadorDeArquivo
                 continue;
             }
             [$regraOrdem, $precedentes] = self::ORDEM[$tipo];
-            if (! in_array($anterior, $precedentes, true)) {
+            // Regra 18: uma escola paralisada ou extinta pode ter apenas o
+            // registro 00. A situação já foi validada no bloco anterior.
+            // Os blocos com 30 e 40 seguem a ordem original; as regras de
+            // quantidade e vínculos continuam sendo conferidas no fechamento.
+            $fimDeEscolaNaoAtiva = $tipo === '00' && $anterior === '00'
+                && in_array($escola['situacao'] ?? null, ['2', '3'], true);
+            if (! $fimDeEscolaNaoAtiva && ! in_array($anterior, $precedentes, true)) {
                 $this->pendencia($resultado, $numero, $tipo, 1, $regraOrdem, 'Registro fora da ordem definida pelo leiaute.');
             }
             $anterior = $tipo;
