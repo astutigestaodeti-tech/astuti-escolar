@@ -22,38 +22,14 @@ final class RegrasDaEscola
         };
         $escola = $tipos['00'][0] ?? ['registro' => '00', 'valores' => [], 'origem' => ['tipo' => 'escola']];
         $situacao = $escola['valores'][3] ?? null;
-        $ativa = $situacao === '1';
-
-        // Regras gerais 18 a 21 e 24.
-        if (in_array($situacao, ['2', '3'], true)) {
-            foreach (['10', '20', '50', '60'] as $tipo) {
-                foreach ($tipos[$tipo] ?? [] as $linha) {
-                    $adicionar('18', $linha, null, 'Registro não permitido para escola paralisada ou extinta.');
-                }
+        foreach (self::registrosProibidos($situacao) as $tipo) {
+            foreach ($tipos[$tipo] ?? [] as $linha) {
+                $adicionar('18', $linha, null, 'Registro não permitido para escola paralisada ou extinta.');
             }
         }
-        if ($ativa) {
-            foreach (['00', '10', '20', '30', '40', '50', '60'] as $tipo) {
-                if (empty($tipos[$tipo])) {
-                    $origem = match ($tipo) {
-                        '10' => 'infraestrutura',
-                        '20' => 'lista_turmas',
-                        '30', '40', '50' => 'lista_servidores',
-                        '60' => 'lista_alunos',
-                        default => 'escola',
-                    };
-                    $adicionar('19', [...$escola, 'origem' => [...$escola['origem'], 'tipo' => $origem]], null, "Escola em atividade precisa de pelo menos um registro {$tipo}.");
-                }
-            }
-        }
-        if (count($tipos['00'] ?? []) !== 1 || count($tipos['10'] ?? []) > 1 || ($ativa && count($tipos['10'] ?? []) !== 1)) {
-            $adicionar('20', $escola, null, 'Deve haver um único registro 00 e um registro 10 por escola em atividade.');
-        }
-        if (count($tipos['40'] ?? []) > 3) {
-            $adicionar('21', [...$escola, 'origem' => [...$escola['origem'], 'tipo' => 'lista_servidores']], null, 'A escola tem mais de três vínculos de gestor.');
-        }
-        if (count($tipos['20'] ?? []) > 1500) {
-            $adicionar('24', [...$escola, 'origem' => [...$escola['origem'], 'tipo' => 'lista_turmas']], null, 'A escola ultrapassa o limite de 1.500 turmas.');
+        foreach (self::regrasDeQuantidade($situacao, array_map('count', $tipos)) as $problema) {
+            $linha = $problema['regra'] === '20' ? $escola : [...$escola, 'origem' => [...$escola['origem'], 'tipo' => $problema['origem']]];
+            $adicionar($problema['regra'], $linha, null, $problema['mensagem']);
         }
 
         // Código próprio e CPF únicos no 30. A identidade local é o cadastro,
@@ -116,7 +92,7 @@ final class RegrasDaEscola
                 $identidade = $cpf ? 'cpf:'.$cpf : $p;
                 $porPessoa[$identidade][] = $linha;
                 if (! isset($turmas[$t])) {
-                    $adicionar($tipo.'.5', $linha, 5, 'Vínculo sem turma correspondente na montagem desta escola.');
+                    $adicionar($tipo.'.5', $linha, 5, self::TURMA_AUSENTE);
 
                     continue;
                 }
@@ -140,11 +116,8 @@ final class RegrasDaEscola
                 }
             }
             $profissionais = $porTurma[$id]['50'] ?? [];
-            if ($alunos === []) {
-                $adicionar('26', $linha, null, 'A turma não tem vínculo de aluno no registro 60.');
-            }
-            if ($profissionais === []) {
-                $adicionar('27', $linha, null, 'A turma não tem vínculo de profissional no registro 50.');
+            foreach (self::regrasDeVinculosDaTurma($alunos !== [], $profissionais !== []) as $regra => $mensagem) {
+                $adicionar((string) $regra, $linha, null, $mensagem);
             }
             // Campo 7 do 50, regras 7 e 8.
             if ($profissionais !== [] && count(array_filter($profissionais, fn ($p) => in_array($p['valores'][7] ?? null, ['4', '6'], true))) === count($profissionais)) {
@@ -235,6 +208,64 @@ final class RegrasDaEscola
                     }
                 }
             }
+        }
+
+        return $saida;
+    }
+
+    public const TURMA_AUSENTE = 'Vínculo sem turma correspondente na montagem desta escola.';
+
+    /** @return list<string> Regra geral 18. */
+    public static function registrosProibidos(?string $situacao): array
+    {
+        return in_array($situacao, ['2', '3'], true) ? ['10', '20', '50', '60'] : [];
+    }
+
+    /**
+     * Regras gerais 19 a 21 e 24, sem precisar reter todas as linhas.
+     *
+     * @return list<array{regra: string, origem: string, mensagem: string}>
+     */
+    public static function regrasDeQuantidade(?string $situacao, array $quantidades): array
+    {
+        $saida = [];
+        $ativa = $situacao === '1';
+        if ($ativa) {
+            foreach (['00', '10', '20', '30', '40', '50', '60'] as $tipo) {
+                if (($quantidades[$tipo] ?? 0) === 0) {
+                    $origem = match ($tipo) {
+                        '10' => 'infraestrutura',
+                        '20' => 'lista_turmas',
+                        '30', '40', '50' => 'lista_servidores',
+                        '60' => 'lista_alunos',
+                        default => 'escola',
+                    };
+                    $saida[] = ['regra' => '19', 'origem' => $origem, 'mensagem' => "Escola em atividade precisa de pelo menos um registro {$tipo}."];
+                }
+            }
+        }
+        if (($quantidades['00'] ?? 0) !== 1 || ($quantidades['10'] ?? 0) > 1 || ($ativa && ($quantidades['10'] ?? 0) !== 1)) {
+            $saida[] = ['regra' => '20', 'origem' => 'escola', 'mensagem' => 'Deve haver um único registro 00 e um registro 10 por escola em atividade.'];
+        }
+        if (($quantidades['40'] ?? 0) > 3) {
+            $saida[] = ['regra' => '21', 'origem' => 'lista_servidores', 'mensagem' => 'A escola tem mais de três vínculos de gestor.'];
+        }
+        if (($quantidades['20'] ?? 0) > 1500) {
+            $saida[] = ['regra' => '24', 'origem' => 'lista_turmas', 'mensagem' => 'A escola ultrapassa o limite de 1.500 turmas.'];
+        }
+
+        return $saida;
+    }
+
+    /** @return array<int, string> Regras gerais 26 e 27. */
+    public static function regrasDeVinculosDaTurma(bool $temAluno, bool $temProfissional): array
+    {
+        $saida = [];
+        if (! $temAluno) {
+            $saida[26] = 'A turma não tem vínculo de aluno no registro 60.';
+        }
+        if (! $temProfissional) {
+            $saida[27] = 'A turma não tem vínculo de profissional no registro 50.';
         }
 
         return $saida;
