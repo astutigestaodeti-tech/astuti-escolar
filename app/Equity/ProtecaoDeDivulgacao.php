@@ -1,0 +1,437 @@
+<?php
+
+namespace App\Equity;
+
+use App\Academics\SmallCellSuppression;
+use InvalidArgumentException;
+
+/** Projeção de divulgação, sem consultas, sem chaves de escola ou de pessoa. */
+final class ProtecaoDeDivulgacao
+{
+    private const LIMITE = SmallCellSuppression::LIMITE_PUBLICACAO;
+
+    private const COBERTURA = ['informado', 'nao_declarado', 'sem_informacao'];
+
+    private const PPI = ['preta', 'parda', 'indigena'];
+
+    /**
+     * Recebe uma única saída interna, já autorizada, dos serviços de equidade.
+     * Os totais de fotografia usam vigentes (conflitos excluídos); no mês,
+     * apenas a prova de pessoas distintas produzida na agregação é aceita.
+     * Não somar pessoas de escolas diferentes se houve transferência.
+     */
+    public function para(array $dados): array
+    {
+        if (($dados['exige_projecao_de_divulgacao'] ?? false) !== true || ! is_array($dados['escolas'] ?? null)) {
+            throw new InvalidArgumentException('Fonte interna de equidade inválida.');
+        }
+
+        $resultado = [
+            'projetada_para_divulgacao' => true,
+            'disponivel' => ($dados['disponivel'] ?? false) === true,
+            'rotulo' => 'Agregados protegidos; atributos na emissão; não é indicador oficial.',
+            'rede' => $this->celula(null, 'indisponivel'),
+            'escolas' => [],
+        ];
+        foreach (['ano_letivo', 'mes'] as $campo) {
+            if (is_int($dados[$campo] ?? null) && $dados[$campo] >= 1 && $dados[$campo] <= ($campo === 'mes' ? 12 : 9999)) {
+                $resultado[$campo] = $dados[$campo];
+            }
+        }
+        foreach (['referencia', 'inicio', 'fim', 'atributos_na_emissao'] as $campo) {
+            if (is_string($dados[$campo] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $dados[$campo])) {
+                $resultado[$campo] = $dados[$campo];
+            }
+        }
+        if (! $resultado['disponivel'] || $dados['escolas'] === []) {
+            return $resultado;
+        }
+
+        $unidades = [];
+        $tipo = null;
+        foreach ($dados['escolas'] as $escola) {
+            $atual = $this->tipo($escola);
+            if ($tipo !== null && $tipo !== $atual) {
+                throw new InvalidArgumentException('Fontes de equidade diferentes na mesma projeção.');
+            }
+            $tipo = $atual;
+            $unidades[] = $this->unidade($escola, $tipo);
+        }
+
+        $totais = array_column($unidades, 'quantidade');
+        $soma = in_array(null, $totais, true) ? null : array_sum($totais);
+        $rede = $tipo === 'frequencia' ? $this->contagem($dados['pessoas_distintas_rede'] ?? null) : $soma;
+        // Na fotografia, vigentes não têm concorrência entre escolas.
+        // No mês, a união pode não ser aditiva (transferências). O total
+        // exato junto às escolas revelaria também o tamanho da sobreposição.
+        $aditiva = $rede !== null && $rede === $soma;
+        $motivos = array_column($unidades, 'motivo');
+        $ocultarRede = ! $aditiva;
+        $this->completar($totais, $motivos, $aditiva ? $rede : null, $ocultarRede);
+        $resultado['rede'] = $this->celula($rede, $this->motivo($rede) ?? ($ocultarRede ? 'supressao_complementar' : null));
+
+        foreach ($unidades as $i => $unidade) {
+            // Se o total escolar é protegido, nenhuma parcela ou média da
+            // escola pode reconstruí-lo. A lista mantém a ordem de entrada.
+            $resultado['escolas'][] = $this->projetarUnidade($unidade, $motivos[$i]);
+        }
+
+        return $resultado;
+    }
+
+    private function tipo(array $escola): string
+    {
+        return match (true) {
+            isset($escola['total']['vinculos'], $escola['recortes']) => 'frequencia',
+            isset($escola['total']['vigentes'], $escola['recortes']) => 'desempenho',
+            isset($escola['vigentes'], $escola['recortes']) => 'universo',
+            isset($escola['vigentes'], $escola['cobertura']) => 'cobertura',
+            default => throw new InvalidArgumentException('Formato interno de equidade não reconhecido.'),
+        };
+    }
+
+    private function contagem(mixed $valor): ?int
+    {
+        return is_int($valor) && $valor >= 0 ? $valor : null;
+    }
+
+    private function motivo(?int $quantidade): ?string
+    {
+        return match (true) {
+            $quantidade === null => 'base_nao_comprovada',
+            $quantidade < self::LIMITE => 'grupo_pequeno',
+            default => null,
+        };
+    }
+
+    private function celula(?int $quantidade, ?string $motivo): array
+    {
+        return ['valor' => $motivo === null ? $quantidade : null, 'motivo' => $motivo];
+    }
+
+    private function pessoas(mixed $grupo, string $tipo): ?int
+    {
+        if ($tipo === 'frequencia') {
+            if (! is_array($grupo)) {
+                return null;
+            }
+            $distintas = $this->contagem($grupo['pessoas_distintas'] ?? null);
+            $vinculos = $this->contagem($grupo['vinculos'] ?? null);
+
+            return $distintas !== null && $vinculos !== null && $distintas <= $vinculos ? $distintas : null;
+        }
+
+        return $this->contagem(is_array($grupo) ? ($grupo['vigentes'] ?? null) : $grupo);
+    }
+
+    private function unidade(array $escola, string $tipo): array
+    {
+        $total = $escola['total'] ?? $escola;
+        $quantidade = $this->pessoas($total, $tipo);
+        $motivo = $this->motivo($quantidade);
+        $dimensoes = [];
+        $origem = $tipo === 'cobertura' ? 'cobertura' : 'recortes';
+        foreach (UniversoTemporalEquidade::RECORTES as $dimensao => $categorias) {
+            $grupos = $escola[$origem][$dimensao] ?? null;
+            if (! is_array($grupos)) {
+                // Uma dimensão ausente não é uma partição vazia comprovada.
+                continue;
+            }
+            $celulas = [];
+            foreach ($tipo === 'cobertura' ? self::COBERTURA : $categorias as $categoria) {
+                if (! array_key_exists($categoria, $grupos)) {
+                    continue;
+                }
+                $grupo = $grupos[$categoria];
+                $n = $this->pessoas($grupo, $tipo);
+                $celulas[$categoria] = ['quantidade' => $n, 'motivo' => $this->motivo($n), 'metricas' => $this->metricas($grupo, $tipo)];
+            }
+            if ($celulas === []) {
+                continue;
+            }
+            $valores = array_column($celulas, 'quantidade');
+            $motivos = array_column($celulas, 'motivo');
+            $ocultarTotal = in_array(null, $valores, true) || $quantidade !== array_sum($valores);
+            $this->completar($valores, $motivos, $ocultarTotal ? null : $quantidade, $ocultarTotal);
+            if ($ocultarTotal) {
+                $motivo ??= 'supressao_complementar';
+            }
+            $i = 0;
+            foreach ($celulas as &$celula) {
+                $celula['motivo'] = $motivos[$i++];
+            }
+            unset($celula);
+            $dimensoes[$dimensao] = $celulas;
+        }
+
+        $ppi = $escola['raca_agregada_ppi'] ?? $escola['recortes']['raca_agregada_ppi']['ppi'] ?? null;
+        $agregado = null;
+        if ($tipo !== 'cobertura' && $ppi !== null) {
+            $n = $this->pessoas($ppi, $tipo);
+            $agregado = ['quantidade' => $n, 'motivo' => $this->motivo($n), 'metricas' => $this->metricas($ppi, $tipo)];
+            // PPI é sobreposto à dimensão raça, não é uma parcela adicional.
+            foreach (self::PPI as $categoria) {
+                if (! isset($dimensoes['raca'][$categoria]) || $dimensoes['raca'][$categoria]['motivo'] !== null) {
+                    $agregado['motivo'] = 'supressao_complementar';
+                }
+            }
+            if ($agregado['motivo'] === null && $n !== array_sum(array_map(fn (string $categoria) => $dimensoes['raca'][$categoria]['quantidade'], self::PPI))) {
+                $agregado['motivo'] = 'base_nao_comprovada';
+            }
+        }
+
+        return ['quantidade' => $quantidade, 'motivo' => $motivo, 'metricas' => $this->metricas($total, $tipo),
+            'dimensoes' => $dimensoes, 'ppi' => $agregado, 'origem' => $origem];
+    }
+
+    /**
+     * Completar uma partição sem ordenar as células. Se a soma exata e as
+     * próprias faixas de supressão fixarem uma parcela, retirar outra parcela
+     * ou o total. Zero também é pequeno nesta política (não na legada).
+     */
+    private function completar(array $valores, array &$motivos, ?int $total, bool &$ocultarTotal): void
+    {
+        while (true) {
+            $ocultos = array_keys(array_filter($motivos, fn ($m) => $m !== null));
+            if ($ocultos === []) {
+                return;
+            }
+            $fixos = count($ocultos) === 1;
+            if (! $ocultarTotal && $total !== null && ! $fixos) {
+                foreach ($ocultos as $i) {
+                    if (! $this->temAlternativa($i, $ocultos, $valores, $motivos)) {
+                        $fixos = true;
+                        break;
+                    }
+                }
+            }
+            if (! $fixos) {
+                return;
+            }
+            $menor = null;
+            foreach ($valores as $i => $n) {
+                if ($motivos[$i] === null && ($menor === null || $n < $valores[$menor])) {
+                    $menor = $i;
+                }
+            }
+            if ($menor === null) {
+                $ocultarTotal = true;
+
+                return;
+            }
+            $motivos[$menor] = 'supressao_complementar';
+        }
+    }
+
+    /** Duas parcelas ocultas podem trocar uma unidade sem mudar as faixas. */
+    private function temAlternativa(int $i, array $ocultos, array $valores, array $motivos): bool
+    {
+        if ($valores[$i] === null) {
+            return false;
+        }
+        // Complementar também pode ter sido ocultado em uma dimensão de
+        // origem; não atribuir a ele uma faixa menor que a conhecida.
+        $minimo = fn (int $j): int => $motivos[$j] === 'grupo_pequeno' ? 0 : self::LIMITE;
+        // A escolha da menor parcela complementar também limita seu
+        // valor. Não usar uma alternativa que a tornaria maior que uma
+        // parcela visível, pois a própria escolha poderia revelar o dado.
+        $aumenta = function (int $j) use ($motivos, $valores): bool {
+            if ($motivos[$j] === 'grupo_pequeno') {
+                return $valores[$j] < self::LIMITE - 1;
+            }
+            foreach ($valores as $k => $valor) {
+                if ($motivos[$k] === null && ($valor < $valores[$j] + 1 || ($valor === $valores[$j] + 1 && $j > $k))) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+        foreach ($ocultos as $j) {
+            if ($j === $i || $valores[$j] === null) {
+                continue;
+            }
+            if (($aumenta($i) && $valores[$j] > $minimo($j)) || ($aumenta($j) && $valores[$i] > $minimo($i))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function metrica(mixed $valor, mixed $numerador, mixed $denominador, ?int $pessoas, bool $pendencia, ?int $apoio = null): array
+    {
+        $motivo = $this->motivo($pessoas);
+        if ($apoio !== null) {
+            $motivo ??= $this->motivo($apoio);
+        }
+        if ($pendencia) {
+            $motivo ??= 'pendencia';
+        }
+        if ((! is_int($valor) && ! is_float($valor)) || ! is_finite((float) $valor)
+            || (! is_int($numerador) && ! is_float($numerador)) || ! is_finite((float) $numerador)
+            || ! is_int($denominador) || $denominador <= 0 || $numerador < 0) {
+            $motivo ??= 'base_nao_comprovada';
+        }
+
+        return ['valor' => $valor, 'numerador' => $numerador, 'denominador' => $denominador, 'motivo' => $motivo];
+    }
+
+    private function metricas(mixed $grupo, string $tipo): array
+    {
+        if (! is_array($grupo)) {
+            return [];
+        }
+        if ($tipo === 'frequencia') {
+            $presenca = $this->contagem($grupo['pessoas_com_presenca'] ?? null);
+            $ausencia = $this->contagem($grupo['pessoas_com_ausencia'] ?? null);
+            $pendente = ($grupo['vinculos_com_pendencia'] ?? null) !== 0 || ($grupo['vinculos_pendentes_ou_cobertura_incompleta'] ?? null) !== 0;
+            $percentual = $this->metrica($grupo['percentual'] ?? null, $grupo['presencas'] ?? null, $grupo['dias_com_chamada'] ?? null,
+                $this->contagem($grupo['pessoas_com_chamada'] ?? null), $pendente, $presenca);
+            if ($presenca === null || $ausencia === null || ! $this->frequenciaComprovada($grupo)) {
+                $percentual['motivo'] ??= 'base_nao_comprovada';
+            } elseif ($ausencia > 0 && $ausencia < self::LIMITE) {
+                $percentual['motivo'] ??= 'grupo_pequeno';
+            }
+
+            return ['percentual' => $percentual];
+        }
+        if ($tipo !== 'desempenho') {
+            return [];
+        }
+        $pendente = ($grupo['vinculos_com_pendencia'] ?? null) !== 0 || ($grupo['pendencias_universo'] ?? null) !== 0;
+        $notas = $this->contagem($grupo['vinculos_com_nota'] ?? null);
+        $vigentes = $this->contagem($grupo['vigentes'] ?? null);
+        $notas = $notas !== null && $vigentes !== null && $notas <= $vigentes ? $notas : null;
+        $media = $this->metrica($grupo['media_notas'] ?? null, $grupo['soma_medias'] ?? null, $notas, $notas,
+            $pendente || ($grupo['pendencias_notas'] ?? null) !== 0);
+        $resultadosPendentes = $pendente || ($grupo['resultados_em_revisao'] ?? null) !== 0 || ($grupo['sem_resultado_confirmado'] ?? null) !== 0;
+        $aprovados = $this->contagem($grupo['aprovados'] ?? null);
+        $retidos = $this->contagem($grupo['retidos'] ?? null);
+        $outros = $this->contagem($grupo['outros'] ?? null);
+        $aprovacao = $this->metrica($grupo['taxa_aprovacao'] ?? null, $aprovados, $vigentes, $vigentes, $resultadosPendentes, $aprovados);
+        $retencao = $this->metrica($grupo['taxa_retencao'] ?? null, $retidos, $vigentes, $vigentes, $resultadosPendentes, $retidos);
+        // As duas taxas e a terceira categoria compartilham o denominador.
+        // Se um resultado positivo pequeno puder ser recuperado pela outra
+        // taxa, proteger ambas; não publicar o terceiro resultado isolado.
+        if ($outros === null || $aprovados === null || $retidos === null || $aprovados + $retidos + $outros !== $vigentes) {
+            $aprovacao['motivo'] ??= 'base_nao_comprovada';
+            $retencao['motivo'] ??= 'base_nao_comprovada';
+        } elseif (array_filter([$aprovados, $retidos, $outros], fn (int $n) => $n > 0 && $n < self::LIMITE) !== []) {
+            $aprovacao['motivo'] ??= 'grupo_pequeno';
+            $retencao['motivo'] ??= 'grupo_pequeno';
+        }
+
+        return ['media_notas' => $media, 'taxa_aprovacao' => $aprovacao, 'taxa_retencao' => $retencao];
+    }
+
+    private function frequenciaComprovada(array $grupo): bool
+    {
+        $campos = ['pessoas_distintas', 'vinculos', 'pessoas_com_chamada', 'pessoas_com_presenca', 'pessoas_com_ausencia', 'dias_com_chamada', 'presencas'];
+        foreach ($campos as $campo) {
+            if ($this->contagem($grupo[$campo] ?? null) === null) {
+                return false;
+            }
+        }
+
+        return $grupo['pessoas_distintas'] <= $grupo['vinculos']
+            && $grupo['pessoas_com_chamada'] <= $grupo['pessoas_distintas']
+            && $grupo['pessoas_com_presenca'] <= $grupo['pessoas_com_chamada']
+            && $grupo['pessoas_com_ausencia'] <= $grupo['pessoas_com_chamada']
+            && $grupo['pessoas_com_chamada'] <= $grupo['dias_com_chamada']
+            && $grupo['pessoas_com_presenca'] <= $grupo['presencas']
+            && $grupo['presencas'] <= $grupo['dias_com_chamada'];
+    }
+
+    private function protegerMetrica(array $metrica, ?string $motivo): array
+    {
+        $motivo ??= $metrica['motivo'];
+        if ($motivo === null) {
+            return $metrica;
+        }
+
+        return ['valor' => null, 'numerador' => null, 'denominador' => null, 'motivo' => $motivo];
+    }
+
+    private function projetarUnidade(array $unidade, ?string $motivo): array
+    {
+        $total = $this->celula($unidade['quantidade'], $motivo);
+        $dimensoes = $unidade['dimensoes'];
+        $metricas = $unidade['metricas'];
+        // Não publicar uma soma/média total quando houver parcela positiva
+        // oculta em qualquer dimensão. Se o total estiver oculto, nenhuma
+        // dimensão completa pode reconstruí-lo por soma dos denominadores
+        // e numeradores. Motivos de grupo pequeno não são substituídos.
+        foreach ($metricas as $campo => &$metrica) {
+            foreach ($dimensoes as $celulas) {
+                foreach ($celulas as $celula) {
+                    $parcela = $celula['metricas'][$campo] ?? null;
+                    if (($parcela === null || $parcela['denominador'] !== 0)
+                        && ($celula['motivo'] !== null || $parcela === null || $parcela['motivo'] !== null)) {
+                        $metrica['motivo'] ??= 'supressao_complementar';
+                    }
+                }
+            }
+            $metrica = $this->protegerMetrica($metrica, $motivo);
+            if ($metrica['motivo'] === null) {
+                continue;
+            }
+            foreach ($dimensoes as &$celulas) {
+                $oculta = false;
+                $menor = null;
+                foreach ($celulas as $categoria => $celula) {
+                    $parcela = $celula['metricas'][$campo] ?? null;
+                    if ($parcela === null || $parcela['denominador'] === 0) {
+                        continue;
+                    }
+                    if ($celula['motivo'] !== null || $parcela['motivo'] !== null) {
+                        $oculta = true;
+                    } elseif ($menor === null || $parcela['denominador'] < $celulas[$menor]['metricas'][$campo]['denominador']) {
+                        $menor = $categoria;
+                    }
+                }
+                if (! $oculta && $menor !== null) {
+                    $celulas[$menor]['metricas'][$campo]['motivo'] = 'supressao_complementar';
+                }
+            }
+            unset($celulas);
+        }
+        unset($metrica);
+        if ($metricas !== []) {
+            $total['metricas'] = $metricas;
+        }
+        $saida = ['total' => $total, $unidade['origem'] => []];
+        foreach ($dimensoes as $dimensao => $celulas) {
+            foreach ($celulas as $categoria => $celula) {
+                $saida[$unidade['origem']][$dimensao][$categoria] = $this->projetarCelula($celula, $motivo);
+            }
+        }
+        if ($unidade['ppi'] !== null) {
+            $ppi = $unidade['ppi'];
+            foreach (array_keys($ppi['metricas']) as $campo) {
+                foreach (self::PPI as $categoria) {
+                    $celula = $saida[$unidade['origem']]['raca'][$categoria] ?? null;
+                    if (! isset($celula['metricas'][$campo]) || $celula['metricas'][$campo]['motivo'] !== null) {
+                        $ppi['metricas'][$campo]['motivo'] ??= 'supressao_complementar';
+                    }
+                }
+            }
+            $saida['recortes']['raca_agregada_ppi']['ppi'] = $this->projetarCelula($ppi, $motivo);
+        }
+
+        return $saida;
+    }
+
+    private function projetarCelula(array $celula, ?string $motivoPai): array
+    {
+        // Não revelar faixas primárias de parcelas de uma escola inteira
+        // protegida: elas também poderiam limitar o total escolar.
+        $motivo = $motivoPai === null ? $celula['motivo'] : 'supressao_complementar';
+        $saida = $this->celula($celula['quantidade'], $motivo);
+        foreach ($celula['metricas'] as $campo => $metrica) {
+            $saida['metricas'][$campo] = $this->protegerMetrica($metrica, $motivo);
+        }
+
+        return $saida;
+    }
+}
