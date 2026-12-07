@@ -73,6 +73,9 @@ def opcoes(permitidos):
     linhas = [l.strip() for l in permitidos.split('\n') if l.strip()]
     saida = []
     for linha in linhas:
+        if re.fullmatch(r'[.;,]+', linha):
+            # A V6 traz um ponto solto no fim da lista do registro 10, campo 160.
+            continue
         m = re.match(r'^(\d+)\s*[-–]\s*(.+)$', linha)
         if not m:
             return None
