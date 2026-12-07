@@ -4,11 +4,11 @@ namespace App\Equity;
 
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Consulta em lote, uma só passagem pelas matrículas da rede. Nenhuma
@@ -70,7 +70,7 @@ class EquityReadiness
     ];
 
     /**
-     * @return array{summary: array, groups: array, schools: Collection, classes: Collection, schoolSummaries: Collection, classSummaries: Collection, saeb: Collection, year: SchoolYear}
+     * @return array{summary: array, groups: array, schools: Collection, classes: Collection, schoolSummaries: Collection, classSummaries: Collection, saeb: Collection, saebSemEtapa: int, saebCorte: string, year: SchoolYear}
      */
     public function forYear(SchoolYear $year, ?string $schoolId = null, ?string $classId = null): array
     {
@@ -86,6 +86,10 @@ class EquityReadiness
             ->select('id', 'school_id', 'name', 'stage')
             ->orderBy('name')->get();
 
+        $censoTurmas = SchoolClassCensus::query()->whereIn('school_class_id', $classes->pluck('id'))
+            ->get(['school_class_id', 'inep_stage_code', 'class_type'])->keyBy('school_class_id');
+        $saebSemEtapa = $classes->filter(fn (SchoolClass $class): bool => $censoTurmas->get($class->id)?->inep_stage_code === null)->count();
+
         $rows = StudentEnrollment::query()->withoutGlobalScopes()->from('student_enrollments as e')
             ->join('students as s', 's.id', '=', 'e.student_id')
             ->join('school_classes as c', 'c.id', '=', 'e.school_class_id')
@@ -97,7 +101,7 @@ class EquityReadiness
             ->whereNull('s.deleted_at')->whereNull('c.deleted_at')
             ->select([
                 'e.id as enrollment_id', 'e.student_id', 'e.school_id', 'e.school_class_id', 'e.status',
-                's.full_name', 's.race_color', 's.sex', 's.residence_zone',
+                's.full_name', 's.race_color', 's.sex', 's.residence_zone', 'e.inep_stage_code',
             ])
             ->selectRaw('COALESCE(jsonb_array_length(se.conditions), 0) > 0 AS special')
             ->get();
@@ -114,6 +118,7 @@ class EquityReadiness
             ->groupBy('student_enrollment_id')
             ->map(fn (Collection $entries): float => round($entries->avg('component_mean'), 1));
 
+        $saebCorte = min(today()->toDateString(), $year->end_date?->toDateString() ?? today()->toDateString());
         $attendance = $studentIds->isEmpty() ? collect() : DB::connection('tenant')
             ->table('attendance_marks as mark')
             ->join('attendance_sessions as session', 'session.id', '=', 'mark.attendance_session_id')
@@ -122,7 +127,7 @@ class EquityReadiness
             ->whereIn('room.id', $classes->pluck('id'))
             ->whereIn('mark.student_id', $studentIds)
             ->when($year->start_date !== null, fn ($query) => $query->where('session.attendance_date', '>=', $year->start_date->toDateString()))
-            ->where('session.attendance_date', '<=', min(today()->toDateString(), $year->end_date?->toDateString() ?? today()->toDateString()))
+            ->where('session.attendance_date', '<=', $saebCorte)
             ->groupBy('room.id', 'mark.student_id')
             ->select('room.id as class_id', 'mark.student_id')
             ->selectRaw('count(*) as total')
@@ -145,6 +150,7 @@ class EquityReadiness
                 'student_id' => $row->student_id,
                 'name' => $row->full_name,
                 'status' => $row->status,
+                'etapa_individual' => $row->inep_stage_code,
                 'race' => self::raceKey($row->race_color),
                 'sex' => array_key_exists((string) $row->sex, self::SEX_LABELS) && $row->sex !== null
                     ? $row->sex : 'sem_informacao',
@@ -182,13 +188,25 @@ class EquityReadiness
         // nenhum campo sensível e não tem vínculo visual com linhas por raça.
         $classNames = $classes->keyBy('id');
         $schoolNames = $schools->keyBy('id');
-        $saeb = $selected->filter(function (array $row) use ($classNames): bool {
-            $class = $classNames->get($row['class_id']);
-            $label = Str::lower(Str::ascii((string) ($class?->name ?? '')));
+        $saeb = $selected->filter(function (array $row) use ($censoTurmas): bool {
+            if ($row['status'] !== 'active' || $row['absences'] <= 0) {
+                return false;
+            }
 
-            return $row['status'] === 'active'
-                && preg_match('/\b(2|5|9)\s*o?\s*ano\b/', $label) === 1
-                && $row['absences'] > 0;
+            $censo = $censoTurmas->get($row['class_id']);
+            $etapa = $censo?->inep_stage_code;
+            if ($etapa === null || in_array($censo->class_type, [4, 5], true)) {
+                return false;
+            }
+
+            // Tabela de etapas do Educacenso 2026: 15, 18 e 41.
+            // Multi, correção de fluxo e multietapa requerem série individual
+            // cadastrada no vínculo; não inferir série de nome ou idade.
+            if (in_array($etapa, [22, 23, 56], true)) {
+                $etapa = $row['etapa_individual'];
+            }
+
+            return in_array($etapa, [15, 18, 41], true);
         })->sortByDesc('absences')->take(50)->values()->map(function (array $row) use ($classNames, $schoolNames): array {
             return [
                 'name' => $row['name'],
@@ -199,7 +217,7 @@ class EquityReadiness
             ];
         });
 
-        return compact('summary', 'groups', 'schools', 'classes', 'schoolSummaries', 'classSummaries', 'saeb', 'year');
+        return compact('summary', 'groups', 'schools', 'classes', 'schoolSummaries', 'classSummaries', 'saeb', 'saebSemEtapa', 'saebCorte', 'year');
     }
 
     /** @return array<string, array{label: string, rows: list<array>}> */
