@@ -102,7 +102,17 @@ final class ValidadorDeCampo
             return [];
         }
         $fora = [];
+        // Resposta do Inep de 24/11/2026: hífen no domínio dos dois campos de e-mail.
+        $emailComExcecao = $campo->tipo === 'email'
+            && (($campo->registro === '00' && $campo->numero === 17) || ($campo->registro === '30' && $campo->numero === 110));
+        $dominio = false;
         foreach (mb_str_split($valor) as $caractere) {
+            if ($caractere === '@') {
+                $dominio = true;
+            }
+            if ($emailComExcecao && $dominio && $caractere === '-') {
+                continue;
+            }
             if (! in_array($caractere, $conjunto, true)) {
                 $fora[] = $caractere === ' ' ? 'espaço' : $caractere;
             }

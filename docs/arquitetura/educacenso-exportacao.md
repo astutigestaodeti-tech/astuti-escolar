@@ -1,6 +1,6 @@
 # Exportação para o Educacenso (Matrícula Inicial)
 
-Planejamento aprovado para implementação em fases. Base: **leiaute oficial de importação e exportação da Matrícula Inicial 2026 (versão V5)**, **tabelas auxiliares 2026** e **"Etapas e Instruções Gerais para a Migração no Sistema Educacenso, 1ª Etapa da Coleta do Censo Escolar 2026"** (PDF de 21 páginas), todos do Inep. Nenhum campo, código ou regra deste documento vem de leiaute de outro ano.
+Planejamento aprovado para implementação em fases. Base: **leiaute oficial de importação e exportação da Matrícula Inicial 2026 (versão V6, enviada pelo Inep em 25/11/2026; o site do Censo ainda publica a V5)**, **tabelas auxiliares 2026** e **"Etapas e Instruções Gerais para a Migração no Sistema Educacenso, 1ª Etapa da Coleta do Censo Escolar 2026"** (PDF de 21 páginas), todos do Inep. Nenhum campo, código ou regra deste documento vem de leiaute de outro ano.
 
 ## 1. Calendário e para que serve agora
 
@@ -110,19 +110,21 @@ São 745 regras de campo (677 conferidas na validação do arquivo e 63 no proce
 | Retorno | O Educacenso devolve um `.zip` com um `.txt` no mesmo leiaute, com os códigos do sistema próprio e os IDs Inep. | PDF, 1º e 2º passos |
 | Resultado | "Importado parcialmente" é o resultado mais comum. Arquivos de avisos e erros indicam linha e registro. | PDF, 7º passo |
 
-### 4.2 Divergências e omissões: precisam de confirmação antes de gerar o arquivo
+### 4.2 Divergências e omissões: respondidas pelo Inep em 25/11/2026
+
+O proprietário consultou o contato oficial da migração em 24/11/2026. As respostas estão no comentário 7468679706 da issue #268 e resolvem os itens 1, 2 e 3 abaixo.
 
 1. **Pipe no fim de cada linha (omissão e divergência).**
    - O texto do PDF não diz se cada registro termina com pipe.
    - O exemplo oficial do arquivo de identificação (Figura 1) termina cada linha com `|`, e a Figura 5 mostra `00|dados...|`.
    - O i-Educar gera as linhas **sem** pipe final (`60|...|último campo`) e só o `99|` com pipe.
    
-   As duas formas podem ser aceitas pelo Educacenso, mas isso não está escrito em lugar nenhum.
-2. **Quebra de linha (omissão).** Nenhum documento diz se é CRLF (Windows) ou LF. A Figura 1 é um Bloco de Notas do Windows, o que sugere CRLF, sem afirmar. O i-Educar usa LF.
-3. **E-mail (divergência interna).** A regra de e-mail do Inep aceita hífen no domínio (`@monte-sereno.gov.br`), mas a coluna de caracteres permitidos (`A-Z 0-9 _ . @`) não. Por enquanto vale a mais restritiva, e um e-mail com hífen vira pendência.
+   **Resposta do Inep:** o pipe separa campos consecutivos, então a linha não termina com pipe. O Astuti gera as linhas **sem** pipe final; o `99|` segue a regra geral 22.
+2. **Quebra de linha (omissão).** Nenhum documento diz se é CRLF (Windows) ou LF. **Resposta do Inep:** a quebra de linha deve ser **CRLF**.
+3. **E-mail (divergência interna).** A regra de e-mail do Inep aceita hífen no domínio (`@monte-sereno.gov.br`), mas a coluna de caracteres permitidos (`A-Z 0-9 _ . @`) não. **Resposta do Inep:** o sistema aceita e-mail com hífen, e a coluna de valores permitidos será corrigida nas próximas edições. O Astuti passa a aceitar hífen no domínio do e-mail.
 4. **Código da turma (divergência interna, resolvida).** O registro 20, campo 3, diz tamanho 20 **fixo**, mas a regra diz "até 20 caracteres". O Astuti vai gerar códigos com exatamente 20 caracteres, o que atende às duas leituras.
 5. **Espaço em campos de texto (omissão, resolvida por evidência oficial).** A coluna de caracteres permitidos não lista o espaço, mas as regras exigem "mais de uma palavra" no nome, e o exemplo oficial usa "JOAO DA SILVA". O espaço é aceito em nomes, endereços e nomes de turma, nunca em códigos.
-6. **Forma de organização em turma sem etapa (ambiguidade).** A regra 1 do campo 28 do registro 20 diz "deve ser 1 a 5 quando [Etapa] não for 1, 2 e 3, senão deve ser nulo". Lida ao pé da letra, uma turma de AEE ou de atividade complementar, que não tem etapa, também precisaria informar a forma de organização. O Anexo 6, que define as formas por etapa, não tem linha para turma sem etapa, e a regra de grupo dos campos 39 a 65 trata a etapa nula como "não informa". O Astuti envia nulo nesse caso. Vale incluir na consulta ao Inep.
+6. **Forma de organização em turma sem etapa (ambiguidade).** A regra 1 do campo 28 do registro 20 diz "deve ser 1 a 5 quando [Etapa] não for 1, 2 e 3, senão deve ser nulo". Lida ao pé da letra, uma turma de AEE ou de atividade complementar, que não tem etapa, também precisaria informar a forma de organização. O Anexo 6, que define as formas por etapa, não tem linha para turma sem etapa, e a regra de grupo dos campos 39 a 65 trata a etapa nula como "não informa". O Astuti envia nulo nesse caso. Não foi incluído na consulta de 24/11/2026; a decisão local continua valendo.
 7. **Outras inconsistências já registradas (resolvidas pela regra mais restritiva):**
    - registro 00, campo 11 (até 10 caracteres);
    - nome do campo 21 do registro 60;
@@ -131,7 +133,7 @@ São 745 regras de campo (677 conferidas na validação do arquivo e 63 no proce
    - etapas antigas 30 a 34;
    - tabela de deficiência com "2025" no nome.
 
-**Decisão:** o gerador do arquivo (fase 5) só será escrito depois da resposta do Inep aos itens 1 e 2. Contato oficial da migração para SP, conforme o PDF: Henrique Almeida, `henrique.almeida@inep.gov.br`, (61) 2022-3194. O resto do motor (leitura do leiaute, normalização, validação, cadastros e Conferência) não depende disso e segue em frente.
+**Decisão:** com as respostas aos itens 1 e 2, o gerador do arquivo (fase 5) está liberado: ISO-8859-1, linhas sem pipe final e CRLF. Contato oficial da migração para SP, conforme o PDF: Henrique Almeida, `henrique.almeida@inep.gov.br`, (61) 2022-3194. O resto do motor (leitura do leiaute, normalização, validação, cadastros e Conferência) não depende disso e segue em frente.
 
 ## 5. Arquitetura
 
@@ -152,7 +154,7 @@ O leiaute de cada ano é um **arquivo de dados**, não código.
   
   Testes em `tests/Unit/Educacenso`.
 - **Normalização de texto.** Maiúsculas, sem acento e só os caracteres permitidos em cada campo (nomes: só A-Z e espaço). A Conferência mostra o valor exato que vai no arquivo quando ele difere do cadastro, por exemplo "D'ÁVILA" vira "DAVILA". Nada é cortado sem aviso: texto maior que o permitido vira pendência.
-- **Gravação.** Codificação ISO-8859-1, lotes de até 100 escolas, cada escola completa. Pipe final e quebra de linha só depois da confirmação do Inep (seção 4.2).
+- **Gravação.** Codificação ISO-8859-1, lotes de até 100 escolas, cada escola completa. Linhas sem pipe final e quebra CRLF, conforme resposta do Inep (seção 4.2).
 - **Escola completa ou nada.** Como cada envio substitui todos os dados da escola, o Astuti nunca omite uma turma, um aluno ou um profissional com pendência. A escola inteira fica fora do arquivo até a pendência ser resolvida, e a Conferência explica o motivo.
 - **Códigos estáveis do sistema próprio.** O Inep devolve, no ano seguinte, o "código da pessoa física no sistema próprio" e o "código da turma na escola". Por isso esses códigos não podem mudar de um ano para outro. Cada pessoa e turma recebe um código próprio do Censo, de 20 caracteres (A-Z e 0-9), gerado uma vez e nunca reaproveitado. Não pode ser o identificador interno do Astuti, que tem 36 caracteres e hífens.
 - **Conferência do Censo (já existe).** Passa a ter uma aba "Educacenso" com as pendências por escola, turma, servidor e aluno, cada uma com o link para corrigir. A contagem diz quantas escolas, turmas e matrículas estão prontas. O botão de gerar só libera escolas sem pendência que recuse a escola.
@@ -297,7 +299,7 @@ Legenda: **tem**, já existe e só precisa de conversão; **novo**, precisa de c
 - Registro 50, campo 7, regras 7 e 8: conjunto de funções da turma e existência de vínculo compatível com função 4. Dados de outros vínculos incompletos geram aviso em vez de supor ausência.
 - As verificações preliminares 25, 26, 27, 30.17.2 e 50.7.8 são substituídas pelo resultado da montagem, para não contar duas vezes a mesma regra.
 
-A montagem desta issue só alcança a escola consultada. A tabela de horários e os limites de vínculos também abrangem escolas diferentes; o cruzamento da rede/lote inteiro fica pendente, assim como a base externa do Inep (regras 29, 37 a 40). A confirmação oficial do formato de arquivo continua pendente. Nenhum byte de arquivo é produzido.
+A montagem desta issue só alcança a escola consultada. A tabela de horários e os limites de vínculos também abrangem escolas diferentes; o cruzamento da rede/lote inteiro fica pendente, assim como a base externa do Inep (regras 29, 37 a 40). O formato de linha foi confirmado pelo Inep em 25/11/2026 (seção 4.2); esta issue não produz bytes de arquivo.
 
 ### Alunos (registros 30 e 60)
 
@@ -352,7 +354,7 @@ Cada fase é um PR com testes. Nada vai para produção sem as regras da fase co
 | 2 | Turma para o Censo: etapa Inep confirmada, horários por dia, tipo, componentes, turmas de AEE e atividade complementar (**entregue**: tela "Turmas no Censo", preenchimento em lote, registro 20 com as regras condicionais e coluna na Conferência do Censo) | Claude |
 | 3 | Servidores para o Censo: dados pessoais, formação (tabelas de cursos e IES), gestor, função e componentes por turma | ChatGPT, revisão Claude |
 | 4 | Alunos para o Censo: filiação, municípios em código, transtornos, recursos, transporte, hospital/domicílio (**entregue**: telas "Dados do Censo", educação especial ampliada e "Transporte no Censo"; montadores `Registro30Aluno` e `Registro60`, tela "Alunos no Censo" e coluna na Conferência do Censo) | Claude (dados sensíveis) |
-| 5 | Regras condicionais, aba Educacenso na Conferência e gerador do arquivo ISO-8859-1 (o validador genérico já está pronto) | Claude; o gerador só após a resposta do Inep (seção 4.2) |
+| 5 | Regras condicionais, aba Educacenso na Conferência e gerador do arquivo ISO-8859-1 (o validador genérico já está pronto) | Claude; formato de linha confirmado pelo Inep (seção 4.2) |
 | 6 | Retorno: importação dos códigos Inep do arquivo de exportação (**entregue**: tela "Retorno do Educacenso", tabela `inep_identifiers`) | Claude |
 | 7 | Situação do Aluno 2026, assim que o Inep publicar o leiaute da 2ª etapa | Claude |
 

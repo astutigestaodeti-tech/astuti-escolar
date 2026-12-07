@@ -165,6 +165,12 @@ final class Registro30Aluno
             $this->recusa(2, 'A escola não tem código Inep cadastrado.');
         }
 
+        // Campo 5, regra 6 da V6: o processamento avisa sobre CPF ausente
+        // em vínculo de aluno nas etapas indicadas, sem expor dados pessoais.
+        if ($v[5] === null && in_array($this->turma?->inep_stage_code, [67, 69, 70, 71, 72, 73, 74], true)) {
+            $this->pendencias[] = new Pendencia('30', 5, 'Vínculo em etapa que exige atenção ao CPF: informe o documento se disponível.', Pendencia::AVISO, '30.5.6');
+        }
+
         // Campos 6, 9 e 10, regra 1: nome de pessoa sem CPF.
         if ($v[5] === null) {
             foreach ([6 => $v[6], 9 => $v[10] === null ? $v[9] : null, 10 => $v[9] === null ? $v[10] : null] as $campo => $nome) {

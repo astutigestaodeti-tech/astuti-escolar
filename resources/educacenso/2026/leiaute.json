@@ -1,6 +1,6 @@
 {
  "ano": 2026,
- "fonte": "layout_de_importacao_e_exportacao_2026.xlsx",
+ "fonte": "Layout de Importação e Exportação 2026 (Matrícula Inicial) v6.xlsx",
  "regras_gerais": [
   {
    "n": 1,
@@ -4463,6 +4463,12 @@
        "texto": "Não pode ser maior que a soma de [Quantidade de salas de aula utilizadas pela escola dentro do prédio escolar] e [Quantidade de salas de aula utilizadas pela escola fora do prédio escolar]",
        "momento": "Validação",
        "status": "Recusada"
+      },
+      {
+       "n": "3",
+       "texto": "Só pode ser preenchido quando houver matrícula na Educação Infantil ou nos Anos Iniciais do Ensino Fundamental",
+       "momento": "Validação",
+       "status": "Recusada"
       }
      ]
     },
@@ -5994,12 +6000,12 @@
     },
     {
      "campo": 160,
-     "nome": "Língua em que o ensino é ministrado",
+     "nome": "Língua em que a educação indígena é ministrada",
      "obrigatorio": "s",
      "tamanho": 1,
      "tamanho_fixo": true,
      "tipo": "selec",
-     "permitidos": "0-Não oferece educação índigena\n1-Língua indígena\n2-Língua portuguesa\n3-Língua indígena e língua portuguesa",
+     "permitidos": "0-Não oferece educação índigena\n1-Língua indígena\n2-Língua portuguesa\n3-Língua indígena e língua portuguesa\n.",
      "opcoes": [
       {
        "codigo": "0",
@@ -6021,7 +6027,7 @@
      "regras": [
       {
        "n": "1",
-       "texto": "Deve ser 0, 1, 2 ou 3",
+       "texto": "Deve ser 0, 1, 2 ou 3 Obs: Ao informar 0, também é informado que a escola não é indígena",
        "momento": "Validação",
        "status": "Recusada"
       }
@@ -7626,7 +7632,7 @@
      "campo": 25,
      "nome": "Código do eixo do curso de qualificação profissional [novo em 2026]",
      "obrigatorio": "c",
-     "tamanho": 2,
+     "tamanho": 5,
      "tamanho_fixo": true,
      "tipo": "num",
      "permitidos": "Código da Tabela de Cursos da Educação Profissional",
@@ -7670,7 +7676,7 @@
      "regras": [
       {
        "n": "1",
-       "texto": "Esse campo é opcional, e só pode ser preenchido quando [Itinerário de formação técnica e profissional (IFTP) {20}] for 1, ou quando [Etapa {20}] for 39, 40, 67, 68, 73 ou 75. Quando preenchido, deve estar em conformidade com o Anexo 8",
+       "texto": "Esse campo é opcional, e só pode ser preenchido quando [Itinerário de formação técnica e profissional (IFTP) {20}] for 1, ou quando [Etapa {20}] for 39, 40, 64, 67, 68, 73, 74 ou 75. Quando preenchido, deve estar em conformidade com o Anexo 8",
        "momento": "Validação",
        "status": "Recusada"
       }
@@ -9263,6 +9269,18 @@
        "texto": "Quando preenchido, não deve ter status (na base da RF) de: 1-Cancelada por encerramento de espólio) 3-Cancelada por óbito sem espólio 5-Cancelado por multiplicidade 8-Nulo 9-Cancelado de ofício",
        "momento": "Processamento",
        "status": "Importada Parcialmente"
+      },
+      {
+       "n": "5",
+       "texto": "Quando [Número do CPF] e [Identificação única (Inep)] forem preenchidos, deve haver a correspondência no banco de dados Obs: quando CPF e ID estiverem no txt, tendo correspondência no Censo, o nome, a data de nascimento e a filiação 1, estiverem iguais aos dados da Receita Federal, eles serão atualizados no Censo independentemente da regra de descaracterização.",
+       "momento": "Processamento",
+       "status": "Recusada"
+      },
+      {
+       "n": "6",
+       "texto": "Quando for nulo, mas houver vínculo no registro 60 nas etapas 67, 69, 70, 71, 72, 73 ou 74, deve ir para os avisos: \"<ID> - <NOME> importado sem CPF em turma de <ETAPA>\"",
+       "momento": "Processamento",
+       "status": "Aviso"
       }
      ]
     },
@@ -10669,7 +10687,7 @@
       },
       {
        "n": "2",
-       "texto": "Este dado só pode ser alterado quando a pessoa tiver vínculo 60 exclusivamente com a escola atual",
+       "texto": "Se a pessoa física não tiver vínculo como aluno nesta escola, mas tiver vínculo como aluno em outra escola, não atualizar esse campo",
        "momento": "Processamento",
        "status": "Importada Parcialmente"
       }
@@ -12342,7 +12360,7 @@
      "regras": [
       {
        "n": null,
-       "texto": "Deve ser 1, 2, 3 ou 4 quando [Cargo] for 1, [Situação de funcionamento {00}] for 1 e [Dependência administrativa) for 1, 2 ou 3, senão deve ser nulo",
+       "texto": "Deve ser 1, 2, 3 ou 4 quando [Situação de funcionamento {00}] for 1 e [Dependência administrativa) for 1, 2 ou 3, senão deve ser nulo",
        "momento": "Validação",
        "status": "Recusada"
       }
@@ -13071,7 +13089,7 @@
      "regras": [
       {
        "n": "1",
-       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Formação geral básica (FGB) {20}] e [Itinerário formativo de aprofundamento (IFA) {20} forem 1, senão deve ser nulo",
+       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Itinerário formativo de aprofundamento (IFA) {20} for 1, senão deve ser nulo",
        "momento": "Validação",
        "status": "Recusada"
       }
@@ -13098,7 +13116,7 @@
      "regras": [
       {
        "n": "1",
-       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Formação geral básica (FGB) {20}] e [Itinerário formativo de aprofundamento (IFA) {20} forem 1, senão deve ser nulo",
+       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Itinerário formativo de aprofundamento (IFA) {20} for 1, senão deve ser nulo",
        "momento": "Validação",
        "status": "Recusada"
       }
@@ -13125,7 +13143,7 @@
      "regras": [
       {
        "n": "1",
-       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Formação geral básica (FGB) {20}] e [Itinerário formativo de aprofundamento (IFA) {20} forem 1, senão deve ser nulo",
+       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Itinerário formativo de aprofundamento (IFA) {20} for 1, senão deve ser nulo",
        "momento": "Validação",
        "status": "Recusada"
       }
@@ -13152,7 +13170,7 @@
      "regras": [
       {
        "n": "1",
-       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Formação geral básica (FGB) {20}] e [Itinerário formativo de aprofundamento (IFA) {20} forem 1, senão deve ser nulo",
+       "texto": "Deve ser 0 ou 1 quando [Função que exerce na turma] for 1 ou 5, e [Itinerário formativo de aprofundamento (IFA) {20} for 1, senão deve ser nulo",
        "momento": "Validação",
        "status": "Recusada"
       }
@@ -13226,8 +13244,14 @@
       {
        "n": "3",
        "texto": "Só podem ser 1 as Áreas do itinerário formativo informadas com 1 no respectivo registro 20",
-       "momento": null,
-       "status": null
+       "momento": "Validação",
+       "status": "Recusada"
+      },
+      {
+       "n": "4",
+       "texto": "Se [Organização curricular da turma {20}] for exclusiva de IFA o preenchimento dos campos 34 a 37 é obrigatório",
+       "momento": "Validação",
+       "status": "Recusada"
       }
      ]
     }
@@ -13422,7 +13446,7 @@
      "regras": [
       {
        "n": "1",
-       "texto": "Esse campo é opcional, e só pode ser preenchido quando [Itinerário de formação técnica e profissional (IFTP) {20}] for 1, ou quando [Etapa {20}] for 39, 40, 67, 68, 73 ou 75",
+       "texto": "Esse campo é opcional, e só pode ser preenchido quando [Itinerário de formação técnica e profissional (IFTP) {20}] for 1, ou quando [Etapa {20}] for 39, 40, 67, 68, 73, 74 ou 75",
        "momento": "Validação",
        "status": "Recusada"
       },
