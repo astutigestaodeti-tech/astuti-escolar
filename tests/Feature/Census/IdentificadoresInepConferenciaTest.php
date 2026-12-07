@@ -182,7 +182,7 @@ class IdentificadoresInepConferenciaTest extends TwoMunicipalityTestCase
         });
     }
 
-    public function test_conflito_de_pessoa_entre_tipos_e_escolas_recusa_sem_mostrar_codigo(): void
+    public function test_mesmo_codigo_em_aluno_e_servidor_aplica_com_aviso_sem_mostrar_codigo(): void
     {
         $this->tenant(function (): void {
             $c = $this->cenario();
@@ -192,17 +192,12 @@ class IdentificadoresInepConferenciaTest extends TwoMunicipalityTestCase
             $this->gravar(InepIdentifier::STAFF_MEMBER, $fora->id, $codigo);
             [$alunos] = $this->conferencias($c);
             $a = $alunos[$c['a']->student_id];
-            foreach ([$a['r30'], $a['r60']] as $registro) {
-                $this->assertNull($registro->valores[4]);
-                $p = collect($registro->pendencias)->firstWhere('regra', 'identificacao_inep_duplicado');
-                $this->assertNotNull($p);
-                $this->assertTrue($p->recusa());
-                $this->assertStringNotContainsString($codigo, $p->mensagem);
-                $this->assertFalse($registro->pronto());
-            }
-            $montagem = app(MontagemDaEscola::class)->para($c['escola'], $c['ano'], self::DATA);
-            $this->assertFalse($montagem['pronta']);
-            $this->assertTrue(collect($montagem['pendencias'])->contains(fn ($p) => $p['pendencia']->regra === 'identificacao_inep_duplicado'));
+            $this->assertSame($codigo, $a['r30']->valores[4]);
+            $this->assertNull(collect($a['r30']->pendencias)->firstWhere('regra', 'identificacao_inep_duplicado'));
+            $aviso = collect($a['r30']->pendencias)->firstWhere('regra', 'identificacao_inep_aluno_e_servidor');
+            $this->assertNotNull($aviso);
+            $this->assertFalse($aviso->recusa());
+            $this->assertStringNotContainsString($codigo, $aviso->mensagem);
         });
     }
 
@@ -264,5 +259,4 @@ class IdentificadoresInepConferenciaTest extends TwoMunicipalityTestCase
             $this->registro('60', $codigo, [3 => 'ALUNO1', 5 => self::TURMA, 21 => '1', 22 => '0']),
         ];
     }
-
 }

@@ -27,9 +27,12 @@ final class IdentificadoresInep
             }
             $entidade = $tipo.'|'.$registro->entity_id;
             $codigo = $registro->inep_code;
-            $dominio = in_array($tipo, self::PESSOAS, true) ? 'pessoa' : 'turma';
+            // Duplicidade é conferida dentro do mesmo tipo de cadastro (o banco
+            // já impede por inep_identifiers_code_unique; aqui é defesa). O ID
+            // Inep é da pessoa física: o mesmo código num aluno e num servidor
+            // pode ser legítimo (professor que estuda na EJA) e vira aviso.
             $this->porEntidade[$entidade]['id:'.$codigo] = $codigo;
-            $this->porCodigo[$dominio.'|'.$codigo][$entidade] = true;
+            $this->porCodigo[$tipo.'|'.$codigo][$entidade] = true;
         }
     }
 
@@ -89,6 +92,11 @@ final class IdentificadoresInep
                 continue;
             }
             $registro->valores[4] = $codigo;
+            if ($r === '30' && $this->compartilhadoEntreTipos($tipo, $codigo)) {
+                $registro->pendencias[] = new Pendencia('30', 4,
+                    'A mesma identificação Inep está num cadastro de aluno e num de servidor. Confirme se é a mesma pessoa.',
+                    Pendencia::AVISO, 'identificacao_inep_aluno_e_servidor');
+            }
             if ($r === '30' && ($registro->valores[5] ?? null) !== null && $registro->valores[5] !== '') {
                 $registro->pendencias[] = new Pendencia('30', 5,
                     'A correspondência entre CPF e identificação Inep só pode ser verificada na base do Inep.',
@@ -145,12 +153,19 @@ final class IdentificadoresInep
             : preg_match('/\A[0-9]{1,20}\z/D', $codigo) !== 1) {
             return [null, 'formato'];
         }
-        $dominio = $pessoa ? 'pessoa' : 'turma';
-        if (count($this->porCodigo[$dominio.'|'.$codigo]) !== 1) {
+        if (count($this->porCodigo[$tipo.'|'.$codigo]) !== 1) {
             return [null, 'duplicado'];
         }
 
         return [$codigo, null];
+    }
+
+    /** O mesmo código também está num cadastro do outro tipo de pessoa. */
+    private function compartilhadoEntreTipos(string $tipo, string $codigo): bool
+    {
+        $outro = $tipo === InepIdentifier::STUDENT ? InepIdentifier::STAFF_MEMBER : InepIdentifier::STUDENT;
+
+        return isset($this->porCodigo[$outro.'|'.$codigo]);
     }
 
     private function pendencia(string $registro, string $motivo): Pendencia
