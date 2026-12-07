@@ -24,7 +24,7 @@ class Registro40Test extends TestCase
         $r = $this->registro(['position' => 1, 'access_criterion' => 2, 'employment_status' => 1]);
         $this->assertTrue($r->pronto());
         $this->assertSame(['40', '35000001', 'AAAAAAAAAAAA4AAA8AAA', null, '1', '2', '1'], array_values($r->valores));
-        $this->assertTrue($this->registro(['position' => 2])->pronto());
+        $this->assertTrue($this->registro(['position' => 2, 'employment_status' => 1])->pronto());
         $this->assertTrue($this->registro(['position' => 1], 2)->pronto());
         $this->assertTrue($this->registro(['position' => 1, 'access_criterion' => 1], 1, 4)->pronto());
     }
@@ -38,7 +38,7 @@ class Registro40Test extends TestCase
             [6, ['position' => 1, 'access_criterion' => 4], 1, 4],
             [7, ['position' => 1, 'access_criterion' => 1, 'employment_status' => 1], 1, 4],
             [6, ['position' => 2, 'access_criterion' => 2], 1, 3],
-            [7, ['position' => 2, 'employment_status' => 1], 1, 3],
+            [7, ['position' => 2], 1, 3],
             [6, ['position' => 1, 'access_criterion' => 2], 3, 3],
             [7, ['position' => 1, 'employment_status' => 1], 2, 3],
             [5, ['position' => 9], 1, 3],

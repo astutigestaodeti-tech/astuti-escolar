@@ -45,20 +45,18 @@ final class Registro40
             if ($vinculo?->access_criterion !== null) {
                 $registro->recusa(6, 'Critério de acesso só se aplica ao diretor de escola em atividade.');
             }
-            if ($vinculo?->employment_status !== null) {
-                $registro->recusa(7, 'Situação funcional só se aplica ao diretor de escola pública em atividade.');
-            }
         } elseif ($atividade === 1 && $vinculo?->access_criterion === null) {
             $registro->recusa(6, 'Informe o critério de acesso do diretor.');
         }
         if (($publica && $vinculo?->access_criterion === 1) || ($dependencia === 4 && in_array($vinculo?->access_criterion, [4, 5, 6], true))) {
             $registro->recusa(6, 'Critério incompatível com a dependência administrativa.');
         }
-        if ($diretor && $atividade === 1 && $publica && $vinculo?->employment_status === null) {
-            $registro->recusa(7, 'Informe a situação funcional do diretor de escola pública.');
-        }
-        if ($dependencia === 4 && $vinculo?->employment_status !== null) {
-            $registro->recusa(7, 'Situação funcional deve ficar vazia na escola privada.');
+        // V6, campo 7, regra 1: independe do cargo, ao contrário do campo 6.
+        $regimeAplicavel = $atividade === 1 && $publica;
+        if ($regimeAplicavel && $vinculo?->employment_status === null) {
+            $registro->recusa(7, 'Informe a situação funcional do gestor de escola pública em atividade.');
+        } elseif (! $regimeAplicavel && $vinculo?->employment_status !== null) {
+            $registro->recusa(7, 'Situação funcional deve ficar vazia quando a escola não for pública em atividade.');
         }
         // Campos 3 e 4 e regra geral 21 (correspondência com o 30, gestor único e limite por escola)
         // valem para o arquivo inteiro: conferidos na geração, não por servidor.

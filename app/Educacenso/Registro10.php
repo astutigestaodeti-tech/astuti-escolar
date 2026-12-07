@@ -180,7 +180,11 @@ final class Registro10
         }
         $salas = (int) $v[91] + (int) $v[92];
         foreach (range(93, 95) as $numero) {
-            $this->condicional($numero, $v[91] !== null || $v[92] !== null);
+            // A obrigatoriedade do campo 95 depende também dos vínculos 60 (V6).
+            // Sem salas, continua proibido preencher; a montagem confere a etapa.
+            if ($numero !== 95 || ($v[91] === null && $v[92] === null)) {
+                $this->condicional($numero, $v[91] !== null || $v[92] !== null);
+            }
             if ($v[$numero] !== null && (int) $v[$numero] > $salas) {
                 $this->recusa($numero, 'Não pode superar a soma das salas dentro e fora do prédio escolar.');
             }
