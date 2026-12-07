@@ -10,7 +10,7 @@ use App\Models\Tenant\SchoolYear;
 /**
  * Montagem lógica de uma escola, sem arquivo, serialização ou escrita.
  */
-final class MontagemDaEscola
+final class MontagemDaEscola implements FonteMontagemDaEscola
 {
     public function __construct(
         private readonly ConferenciaDeTurmas $turmas,
