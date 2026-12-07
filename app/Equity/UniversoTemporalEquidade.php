@@ -8,6 +8,7 @@ use App\Models\Tenant\SchoolYear;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -19,7 +20,7 @@ use InvalidArgumentException;
  */
 final class UniversoTemporalEquidade
 {
-    private const RECORTES = [
+    public const RECORTES = [
         'raca' => ['branca', 'preta', 'parda', 'amarela', 'indigena', 'nao_declarada', 'sem_informacao'],
         'sexo' => ['female', 'male', 'sem_informacao'],
         'zona' => ['urban', 'rural', 'sem_informacao'],
@@ -145,13 +146,7 @@ final class UniversoTemporalEquidade
             $escola['alocacoes'][$chave] ??= [...$snapshot, 'quantidade' => 0];
             $escola['alocacoes'][$chave]['quantidade']++;
 
-            foreach ([
-                'raca' => $linha->race_color,
-                'sexo' => $linha->sex,
-                'zona' => $linha->residence_zone,
-                'deficiencia' => (int) $linha->especial === 1 ? 'sim' : 'nao',
-            ] as $dimensao => $valor) {
-                $grupo = in_array($valor, self::RECORTES[$dimensao], true) ? $valor : 'sem_informacao';
+            foreach ($this->recortesDaLinha($linha) as $dimensao => $grupo) {
                 $escola['recortes'][$dimensao][$grupo]++;
                 // "nao" na educação especial significa SEM REGISTRO de
                 // condição, não declaração de inexistência de deficiência.
@@ -176,6 +171,49 @@ final class UniversoTemporalEquidade
         ksort($resultado['escolas']);
 
         return $resultado;
+    }
+
+    /**
+     * Associação interna para agregar evidência temporal já selecionada.
+     * Os vínculos devem vir de um serviço de vigência no período (não da
+     * fotografia de um único dia). Nunca entregar este mapa a uma saída.
+     *
+     * @param  list<string>  $escolas
+     * @param  list<string>  $vinculos
+     * @return Collection<string, array{escola: string, recortes: array<string, string>}>
+     */
+    public function recortesParaVinculos(array $escolas, SchoolYear $ano, array $vinculos): Collection
+    {
+        // Uma ligação por lista, inclusive em redes grandes, sem limite de
+        // parâmetros por matrícula. Nenhum identificador de pessoa é lido.
+        return DB::connection('tenant')->table('student_enrollments as e')
+            ->join('students as p', 'p.id', '=', 'e.student_id')
+            ->leftJoin('student_special_education as se', 'se.student_id', '=', 'p.id')
+            ->where('e.school_year_id', $ano->id)->whereIn('e.school_id', $escolas)
+            ->whereNull('e.deleted_at')->whereNull('p.deleted_at')
+            ->whereRaw('e.id IN (SELECT value::uuid FROM jsonb_array_elements_text(CAST(? AS jsonb)))', [
+                json_encode(array_values($vinculos), JSON_THROW_ON_ERROR),
+            ])
+            ->select('e.id', 'e.school_id', 'p.race_color', 'p.sex', 'p.residence_zone')
+            ->selectRaw('CAST(COALESCE(jsonb_array_length(se.conditions), 0) > 0 AS integer) AS especial')
+            ->get()->mapWithKeys(fn (object $linha): array => [
+                $linha->id => ['escola' => $linha->school_id, 'recortes' => $this->recortesDaLinha($linha)],
+            ]);
+    }
+
+    private function recortesDaLinha(object $linha): array
+    {
+        $recortes = [];
+        foreach ([
+            'raca' => $linha->race_color,
+            'sexo' => $linha->sex,
+            'zona' => $linha->residence_zone,
+            'deficiencia' => (int) $linha->especial === 1 ? 'sim' : 'nao',
+        ] as $dimensao => $valor) {
+            $recortes[$dimensao] = in_array($valor, self::RECORTES[$dimensao], true) ? $valor : 'sem_informacao';
+        }
+
+        return $recortes;
     }
 
     private function contagensVazias(): array
