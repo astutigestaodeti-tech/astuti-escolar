@@ -49,7 +49,6 @@ class SerializadorDeArquivoTest extends TestCase
         ];
     }
 
-
     private function escola(int $i): School
     {
         return new School(['id' => sprintf('00000000-0000-4000-8000-%012d', $i),
