@@ -19,22 +19,32 @@ class RequireConfirmedTwoFactor
 {
     public const RECENT = 'recente';
 
-    public function handle(Request $request, Closure $next, ?string $level = null): Response
+    public const WITHOUT_BYPASS = 'sem-bypass';
+
+    public function handle(Request $request, Closure $next, ?string $level = null, ?string $mode = null): Response
     {
         $user = $request->user()?->fresh();
         $twoFactor = app(TwoFactorSession::class);
 
-        if ($user !== null && $request->isMethod('GET') && ! $twoFactor->isVerified($request, $user)) {
+        // A confirmação real é uma opção explícita da rota, sem alterar
+        // a política de desenvolvimento das demais operações existentes.
+        $strict = $mode === self::WITHOUT_BYPASS;
+        $verified = $user !== null && ($strict
+            ? $twoFactor->isVerifiedWithoutBypass($request, $user)
+            : $twoFactor->isVerified($request, $user));
+        if ($user !== null && $request->isMethod('GET') && ! $verified) {
             $twoFactor->rememberDestination($request);
 
             return redirect()->route('two-factor.challenge');
         }
 
-        if ($user === null || ! $twoFactor->isVerified($request, $user)) {
+        if (! $verified) {
             abort(403, 'Confirme o segundo fator de autenticação antes de alterar registros escolares.');
         }
 
-        if ($level === self::RECENT && ! $twoFactor->isRecentlyVerified($request, $user)) {
+        if ($level === self::RECENT && ! ($strict
+            ? $twoFactor->isRecentlyVerifiedWithoutBypass($request, $user)
+            : $twoFactor->isRecentlyVerified($request, $user))) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Esta ação exige confirmar o segundo fator novamente.'], 403);
             }

@@ -305,15 +305,18 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/turmas/{turma}/conselho-de-classe/ata/{periodo}', [ClassCouncilController::class, 'minutes'])->whereUuid('escola')->whereUuid('turma')->whereUuid('periodo')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.council.minutes');
     Route::post('/escolas/{escola}/turmas/{turma}/conselho-de-classe', [ClassCouncilController::class, 'save'])->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.council.save');
     Route::post('/escolas/{escola}/turmas/{turma}/conselho-de-classe/situacao', [ClassCouncilController::class, 'transition'])->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('pedagogical.council.transition');
-    Route::get('/equidade-vaar', [EquityVaarController::class, 'index'])->name('equity.vaar.index');
+    Route::get('/equidade-vaar', [EquityVaarController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('equity.vaar.index');
     Route::get('/escolas/{escola}/equidade-vaar', [EquityVaarController::class, 'school'])
-        ->whereUuid('escola')->name('equity.vaar.school');
+        ->whereUuid('escola')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('equity.vaar.school');
     Route::post('/equidade-vaar/condicionalidades/{condicao}', [EquityVaarController::class, 'updateCondition'])
         ->where('condicao', '[1-5]')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('equity.vaar.condition');
     Route::get('/equidade-vaar/condicionalidades/{condicao}/documento', [EquityVaarController::class, 'evidence'])
-        ->where('condicao', '[1-5]')->name('equity.vaar.evidence');
+        ->where('condicao', '[1-5]')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('equity.vaar.evidence');
     Route::get('/escolas', [SchoolController::class, 'index'])->name('schools.index');
     Route::get('/escolas/{escola}', [SchoolController::class, 'show'])->whereUuid('escola')->name('schools.show');
     Route::get('/escolas/{escola}/pendencias', [SchoolPendenciesController::class, 'index'])->whereUuid('escola')->name('school.pendencies.index');
