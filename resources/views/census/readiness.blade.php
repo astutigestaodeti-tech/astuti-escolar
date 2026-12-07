@@ -24,7 +24,7 @@
         <div>
             <span class="contexto">Secretaria Municipal de Educação</span>
             <h1>Conferência do Censo</h1>
-            <p>O que corrigir antes de enviar o Censo Escolar, para a rede não receber menos do Fundeb, da merenda e do transporte.</p>
+            <p>O que conferir antes de enviar o Censo Escolar e conhecer a simulação local de valores.</p>
         </div>
         <div class="botoes-titulo">
             <a class="botao secundario" href="{{ route('census.export.create', ['municipio' => $municipality->slug]) }}">Gerar arquivo de migração</a>
@@ -50,13 +50,16 @@
                     <x-icon name="alerta" :size="18" />
                     <span>
                         {{ $totais['at_risk_enrollments'] }} {{ $totais['at_risk_enrollments'] === 1 ? 'matrícula' : 'matrículas' }} sem turma ou sem etapa reconhecida
-                        @php $verbo = $totais['at_risk_enrollments'] === 1 ? 'pode' : 'podem'; @endphp
+                        estão fora do total por categoria.
+                        Simulação local de risco do Fundeb, exercício {{ $referenceYear }}:
                         @if ($vaafBase !== null)
-                            {{ $verbo }} deixar de render cerca de <strong>{{ $reais($totais['at_risk_fundeb']) }}</strong> do Fundeb e
+                            <strong>{{ $reais($totais['at_risk_fundeb']) }}</strong>
+                            (base informada pela gestão, hipótese de Ensino Fundamental parcial).
                         @else
-                            {{ $verbo }} deixar de contar no Fundeb e deixar de render
+                            Não disponível (base do exercício ausente).
                         @endif
-                        cerca de <strong>{{ $reais($totais['at_risk_pnae']) }}</strong> da merenda por ano.
+                        Não é valor oficial, previsão de repasse nem receita.
+                        Cenário de merenda por ano: <strong>{{ $reais($totais['at_risk_pnae']) }}</strong>.
                     </span>
                 </p>
             @endif
@@ -69,9 +72,26 @@
     <section class="folha censo-secao" aria-labelledby="titulo-censo-estimativa">
         <div class="folha-cabecalho">
             <div>
-                <h2 id="titulo-censo-estimativa">Estimativa de receita por ano</h2>
-                <p>Calculada com as matrículas de hoje. É uma estimativa: o valor final depende do Censo, do Inep e do FNDE.</p>
+                <h2 id="titulo-censo-estimativa">Simulação local do Fundeb - exercício {{ $referenceYear }}</h2>
+                <p>Calculada com as matrículas ativas do ano de referência. Não é valor oficial, previsão de repasse nem receita.</p>
             </div>
+        </div>
+        <div class="folha-corpo">
+            @if ($parameter !== null)
+                <p><strong>Origem da base VAAF:</strong> Informada pela gestão para o exercício {{ $referenceYear }} ({{ $reais($vaafBase) }} por aluno/ano).
+                    Fonte declarada: {{ $parameter->source_note }}.
+                    Atualização: {{ $parameter->updated_at?->format('d/m/Y H:i') ?? 'Data não disponível' }}.
+                    Autoria: {{ $parameterAuthor ?? 'Não localizada' }}.</p>
+            @else
+                <p><strong>Fundeb em reais: Não disponível.</strong> Origem da base VAAF: ausente para o exercício {{ $referenceYear }}.
+                    Valores de outro exercício ou da configuração geral, sem exercício e origem comprovados, não são utilizados nesta simulação.</p>
+            @endif
+            <p><strong>Cobertura da simulação:</strong> {{ $outsideSimulation }} matrícula(s) fora da simulação por falta de turma ou etapa reconhecida.
+                @if ($uncertainShift > 0)
+                    {{ $uncertainShift }} matrícula(s) com jornada desconhecida e categoria provisória no cálculo atual, sem classificação confirmada.
+                    O total mantém a hipótese anterior de turno parcial (ou categoria EJA), não representa cobertura integralmente comprovada.
+                @endif
+            </p>
         </div>
         <div class="rolagem censo-rolagem">
             <table class="tabela censo-tabela">
@@ -81,7 +101,7 @@
                         <th scope="col" class="numero">Matrículas</th>
                         <th scope="col" class="numero">Peso no Fundeb</th>
                         <th scope="col" class="numero">Matrículas ponderadas</th>
-                        @if ($vaafBase !== null)<th scope="col" class="numero">Fundeb estimado</th>@endif
+                        @if ($vaafBase !== null)<th scope="col" class="numero">Fundeb estimado (simulação local)</th>@endif
                         <th scope="col" class="numero">Merenda (PNAE)</th>
                     </tr>
                 </thead>
@@ -109,7 +129,7 @@
                 </tbody>
                 <tfoot>
                     <tr>
-                        <th scope="row">Total contado no Censo</th>
+                        <th scope="row">Total incluído na simulação</th>
                         <td class="numero">{{ $data['categories'] ? array_sum(array_column($data['categories'], 'count')) : 0 }}</td>
                         <td></td>
                         <td class="numero">{{ $numero($totais['weighted']) }}</td>
@@ -125,7 +145,7 @@
             @endif
             <form method="POST" action="{{ route('census.readiness.parameters', ['municipio' => $municipality->slug]) }}" class="censo-parametros">
                 @csrf
-                <label for="vaaf_base">Valor anual por aluno do Fundeb no estado ({{ config('censo.year_reference') }})
+                <label for="vaaf_base">Base VAAF informada para simulação ({{ $referenceYear }})
                     <input class="entrada" id="vaaf_base" name="vaaf_base" inputmode="decimal" required placeholder="Ex.: 6.123,45"
                         value="{{ old('vaaf_base', $parameter ? number_format((float) $parameter->vaaf_base, 2, ',', '.') : '') }}">
                 </label>

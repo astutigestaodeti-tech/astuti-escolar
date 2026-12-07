@@ -17,6 +17,7 @@ use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCensus;
 use App\Models\Tenant\SchoolInfrastructureCensus;
 use App\Models\Tenant\SchoolYear;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,12 @@ class CensusReadinessController extends Controller
         $ano = Tabelas::anoMaisRecente();
         $year = SchoolYear::query()->where('year', $reference)->first();
         // Sem ano correspondente, a consulta deve retornar zero matrículas.
-        $data = $readiness->forNetwork(CarbonImmutable::create($reference, 3, 31), $year?->id, requireYear: true);
+        $data = $readiness->forNetwork(CarbonImmutable::create($reference, 3, 31), $year?->id, requireYear: true, registeredVaafOnly: true);
+        $parameter = $data['vaaf_parameter'];
+        $parameterAuthor = $parameter === null ? null : User::query()->whereKey($parameter->updated_by)->value('name');
+        $outside = $data['rows']->whereNull('category')->count();
+        $uncertainShift = $data['rows']->whereNotNull('category')
+            ->filter(fn (array $item): bool => in_array('turno', $item['warnings'], true))->count();
         $layoutYear = $reference === $ano ? $year : null;
         // Portaria MEC 264/2007: última quarta-feira de maio (27/05/2026).
         $dataReferencia = CensusAgeGradeUniverse::dataReferenciaCenso($reference)->toDateString();
@@ -100,8 +106,12 @@ class CensusReadinessController extends Controller
             'listTotal' => $list->count(),
             'limit' => self::LIMIT,
             'filters' => ['escola' => $validated['escola'] ?? null, 'aviso' => $validated['aviso'] ?? null],
-            'vaafBase' => CensusParameter::vaafFor((int) config('censo.year_reference')),
-            'parameter' => CensusParameter::query()->where('reference_year', (int) config('censo.year_reference'))->first(),
+            'vaafBase' => $parameter === null ? null : (float) $parameter->vaaf_base,
+            'parameter' => $parameter,
+            'parameterAuthor' => $parameterAuthor,
+            'referenceYear' => $reference,
+            'outsideSimulation' => $outside,
+            'uncertainShift' => $uncertainShift,
         ])->header('Cache-Control', 'private, no-store');
     }
 

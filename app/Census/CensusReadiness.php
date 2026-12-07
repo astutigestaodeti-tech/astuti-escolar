@@ -44,7 +44,7 @@ class CensusReadiness
      *     totals: array{enrollments: int, with_warnings: int, weighted: float, fundeb: ?float, pnae: float, at_risk_enrollments: int, at_risk_fundeb: ?float, at_risk_pnae: float}
      * }
      */
-    public function forNetwork(?CarbonImmutable $today = null, ?string $schoolYearId = null, bool $requireYear = false): array
+    public function forNetwork(?CarbonImmutable $today = null, ?string $schoolYearId = null, bool $requireYear = false, bool $registeredVaafOnly = false): array
     {
         $today ??= CarbonImmutable::today();
 
@@ -142,7 +142,16 @@ class CensusReadiness
             'with_warnings' => $result->where('school_id', $school->id)->filter(fn (array $item): bool => $item['warnings'] !== [])->count(),
         ]);
 
-        [$categories, $totals] = $this->estimate($result);
+        // Na Conferência, a mesma linha fornece a base e sua procedência.
+        // Os demais consumidores mantêm o contrato legado até revisão própria.
+        $referenceYear = (int) config('censo.year_reference');
+        $parameter = $registeredVaafOnly
+            ? CensusParameter::query()->where('reference_year', $referenceYear)->first()
+            : null;
+        $base = $registeredVaafOnly
+            ? ($parameter === null ? null : (float) $parameter->vaaf_base)
+            : CensusParameter::vaafFor($referenceYear);
+        [$categories, $totals] = $this->estimate($result, $base);
 
         return [
             'rows' => $result,
@@ -151,6 +160,7 @@ class CensusReadiness
             'byType' => $byType,
             'categories' => $categories,
             'totals' => $totals,
+            ...($registeredVaafOnly ? ['vaaf_parameter' => $parameter] : []),
         ];
     }
 
@@ -161,10 +171,9 @@ class CensusReadiness
      *
      * @param  Collection<int, array{category: ?string, warnings: list<string>}>  $rows
      */
-    private function estimate(Collection $rows): array
+    private function estimate(Collection $rows, ?float $base): array
     {
         $config = config('censo.categories');
-        $base = CensusParameter::vaafFor((int) config('censo.year_reference'));
         $days = (int) config('censo.pnae_days', 200);
         $counts = $rows->whereNotNull('category')->countBy('category');
 
