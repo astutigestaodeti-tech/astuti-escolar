@@ -178,8 +178,8 @@ final class UniversoTemporalEquidade
      * Os vínculos devem vir de um serviço de vigência no período (não da
      * fotografia de um único dia). Nunca entregar este mapa a uma saída.
      *
-     * @param list<string> $escolas
-     * @param list<string> $vinculos
+     * @param  list<string>  $escolas
+     * @param  list<string>  $vinculos
      * @return Collection<string, array{escola: string, recortes: array<string, string>}>
      */
     public function recortesParaVinculos(array $escolas, SchoolYear $ano, array $vinculos): Collection
