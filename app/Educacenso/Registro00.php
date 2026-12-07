@@ -31,13 +31,14 @@ final class Registro00
         private readonly ?SchoolCensus $censo,
         private readonly ?SchoolYear $anoLetivo,
         private readonly int $ano,
+        private readonly bool $ensaio,
     ) {
         $this->montar();
     }
 
-    public static function para(School $escola, ?SchoolCensus $censo, ?SchoolYear $anoLetivo, int $ano): self
+    public static function para(School $escola, ?SchoolCensus $censo, ?SchoolYear $anoLetivo, int $ano, bool $ensaio = false): self
     {
-        return new self(Leiaute::do($ano), Tabelas::do($ano), $escola, $censo, $anoLetivo, $ano);
+        return new self(Leiaute::do($ano), Tabelas::do($ano), $escola, $censo, $anoLetivo, $ano, $ensaio);
     }
 
     public function pronto(): bool
@@ -58,7 +59,7 @@ final class Registro00
         $valores = array_fill(1, 53, null);
         $valores[1] = '00';
         $valores[2] = $this->escola->inep_code;
-        if ($c?->operating_status === 1 && $this->anoLetivo?->year === $this->ano) {
+        if ($c?->operating_status === 1 && ($this->ensaio || $this->anoLetivo?->year === $this->ano)) {
             $valores[4] = $this->anoLetivo->start_date?->format('d/m/Y');
             $valores[5] = $this->anoLetivo->end_date?->format('d/m/Y');
         }
@@ -121,11 +122,11 @@ final class Registro00
         if ($c->operating_status === 1) {
             $inicio = $this->anoLetivo?->start_date?->toDateString();
             $fim = $this->anoLetivo?->end_date?->toDateString();
-            if ($this->anoLetivo?->year !== $this->ano || $inicio === null || $inicio < '2025-05-29' || $inicio > '2026-05-27') {
-                $this->recusa(4, 'Informe no cadastro do ano letivo de 2026 a data inicial entre 29/05/2025 e 27/05/2026.');
+            if ((! $this->ensaio && $this->anoLetivo?->year !== $this->ano) || $inicio === null || $inicio < '2025-05-29' || $inicio > '2026-05-27') {
+                $this->recusa(4, 'Informe no cadastro do ano letivo de 2026 a data inicial entre 29/05/2025 e 27/05/2026.', '00.4.1');
             }
             if ($fim === null || $inicio === null || $fim <= $inicio || $fim < '2026-05-28' || $fim >= '2027-05-26') {
-                $this->recusa(5, 'A data final deve ser posterior à inicial, a partir de 28/05/2026 e anterior a 26/05/2027.');
+                $this->recusa(5, 'A data final deve ser posterior à inicial, a partir de 28/05/2026 e anterior a 26/05/2027.', '00.5.1');
             }
         }
         // Campo 9, regra 2; campo 18, regra 2: tabelas oficiais disponíveis localmente.
@@ -209,9 +210,9 @@ final class Registro00
         }
     }
 
-    private function recusa(int $campo, string $mensagem): void
+    private function recusa(int $campo, string $mensagem, ?string $regra = null): void
     {
-        $this->pendencias[] = new Pendencia('00', $campo, $mensagem);
+        $this->pendencias[] = new Pendencia('00', $campo, $mensagem, regra: $regra);
     }
 
     private function aviso(int $campo, string $mensagem): void

@@ -34,14 +34,15 @@ final class Registro10
         private readonly School $escola,
         private readonly ?SchoolInfrastructureCensus $questionario,
         private readonly ?SchoolCensus $censo,
+        private readonly int $anoQuestionario,
     ) {
         $this->aplicavel = ! in_array($censo?->operating_status, [2, 3], true);
         $this->montar();
     }
 
-    public static function para(School $escola, ?SchoolInfrastructureCensus $questionario, ?SchoolCensus $censo, int $ano): self
+    public static function para(School $escola, ?SchoolInfrastructureCensus $questionario, ?SchoolCensus $censo, int $ano, ?int $anoQuestionario = null): self
     {
-        return new self(Leiaute::do($ano), Tabelas::do($ano), $escola, $questionario, $censo);
+        return new self(Leiaute::do($ano), Tabelas::do($ano), $escola, $questionario, $censo, $anoQuestionario ?? $ano);
     }
 
     public function pronto(): bool
@@ -69,7 +70,7 @@ final class Registro10
             $this->recusa(null, 'Confirme a situação de funcionamento da escola no registro 00.');
         }
         $q = $this->questionario;
-        if ($q === null || $q->census_year !== $this->leiaute->ano) {
+        if ($q === null || $q->census_year !== $this->anoQuestionario) {
             $this->recusa(null, 'O questionário de infraestrutura deste ano ainda não foi preenchido.');
 
             return;

@@ -19,17 +19,21 @@ final class MontagemDaEscola implements FonteMontagemDaEscola
         private readonly RegrasDaEscola $regras,
     ) {}
 
-    public function para(School $escola, ?SchoolYear $ano, string $dataReferencia): array
+    public function para(School $escola, ?SchoolYear $ano, string $dataReferencia, bool $ensaio = false): array
     {
         $edicao = Tabelas::anoMaisRecente();
+        if ($ensaio) {
+            ModoGeracao::exigir($ano?->year ?? 0, true);
+        }
+        $anoQuestionario = $ensaio ? $ano->year : $edicao;
         $censo = SchoolCensus::query()->find($escola->id);
-        $infra = SchoolInfrastructureCensus::query()->where('school_id', $escola->id)->where('census_year', $edicao)->first();
+        $infra = SchoolInfrastructureCensus::query()->where('school_id', $escola->id)->where('census_year', $anoQuestionario)->first();
         $origemEscola = ['tipo' => 'escola', 'id' => $escola->id, 'nome' => $escola->name];
         $registros = [];
-        $registros[] = $this->linha('00', Registro00::para($escola, $censo, $ano, $edicao), $origemEscola);
+        $registros[] = $this->linha('00', Registro00::para($escola, $censo, $ano, $edicao, $ensaio), $origemEscola);
         $ativa = ! in_array($censo?->operating_status, [2, 3], true);
         if ($ativa) {
-            $registros[] = $this->linha('10', Registro10::para($escola, $infra, $censo, $edicao), [...$origemEscola, 'tipo' => 'infraestrutura']);
+            $registros[] = $this->linha('10', Registro10::para($escola, $infra, $censo, $edicao, $anoQuestionario), [...$origemEscola, 'tipo' => 'infraestrutura']);
         }
         $rede = collect([$escola]);
         $universo = UniversoDoCenso::para($rede, $ano, $dataReferencia);
@@ -77,7 +81,7 @@ final class MontagemDaEscola implements FonteMontagemDaEscola
             }
         }
         $pendencias = [...$pendencias, ...$this->regras->conferir($registros)];
-        if ($ativa && ($ano === null || $ano->year !== $edicao)) {
+        if ($ativa && ($ano === null || (! $ensaio && $ano->year !== $edicao))) {
             $pendencias[] = ['pendencia' => new Pendencia('00', null, "Cadastre o ano letivo de {$edicao} para conferir a escola."), 'origem' => $origemEscola, 'regra' => null];
         }
         $contagens = array_fill_keys(['00', '10', '20', '30', '40', '50', '60'], 0);

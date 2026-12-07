@@ -9,7 +9,7 @@
 @endpush
 
 @section('trilha')
-    <a href="{{ $fromExport ? route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) : route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Conferência do Censo</a>
+    <a href="{{ $fromExport ? route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $anoLetivo]) : route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Conferência do Censo</a>
     <x-icon name="seta" :size="16" />
     <span aria-current="page">Educacenso</span>
 @endsection
@@ -22,8 +22,8 @@
             <p>{{ $school->name }}. Conferência da montagem lógica da escola.</p>
         </div>
         <div class="botoes-titulo">
-            <a class="botao secundario" href="{{ $fromExport ? route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) : route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Voltar à Conferência</a>
-            <a class="botao secundario" href="{{ route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Gerar arquivo de migração</a>
+            <a class="botao secundario" href="{{ $fromExport ? route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $anoLetivo]) : route('census.readiness.index', ['municipio' => $municipality->slug]) }}">Voltar à Conferência</a>
+            <a class="botao secundario" href="{{ route('census.export.create', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $anoLetivo]) }}">Gerar arquivo de migração</a>
         </div>
     </div>
     <section class="folha" aria-labelledby="titulo-situacao">
@@ -32,6 +32,9 @@
                 <p>Conferência local por escola, sem gerar ou enviar arquivo. O Inep ainda confere regras da sua base e vínculos externos.</p></div>
         </div>
         <div class="folha-corpo">
+            @if ($ensaio)
+                <p role="alert"><strong>Ensaio {{ $anoLetivo }} com leiaute {{ $edicao }}: não serve para envio ao Inep.</strong></p>
+            @endif
             <dl class="educacenso-contagens">
                 @foreach ($contagens as $tipo => $total)
                     <div><dt>Registro {{ $tipo }}</dt><dd>{{ $total }}</dd></div>
