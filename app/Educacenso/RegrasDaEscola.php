@@ -3,7 +3,7 @@
 namespace App\Educacenso;
 
 /**
- * Regras da V5 que dependem do conjunto de registros de uma escola.
+ * Regras do leiaute que dependem do conjunto de registros de uma escola.
  * Não consulta o banco, não serializa e não consulta a base do Inep.
  */
 final class RegrasDaEscola
@@ -124,8 +124,21 @@ final class RegrasDaEscola
             }
         }
 
+        // Registro 10, campo 95, regras 1 e 3 da V6: a matrícula, não a
+        // mera existência de turma, determina a aplicação do Cantinho da Leitura.
+        $temMatriculaElegivel = false;
         foreach ($turmas as $id => $linha) {
             $alunos = $porTurma[$id]['60'] ?? [];
+            $etapa = $linha['valores'][24] ?? null;
+            foreach ($alunos as $aluno) {
+                $etapaIndividual = in_array($etapa, ['22', '23', '56'], true)
+                    ? ($aluno['valores'][8] ?? null)
+                    : $etapa;
+                if (in_array($etapaIndividual, ['1', '2', '3', '14', '15', '16', '17', '18'], true)) {
+                    $temMatriculaElegivel = true;
+                    break;
+                }
+            }
             $profissionais = $porTurma[$id]['50'] ?? [];
             if ($alunos === []) {
                 $adicionar('26', $linha, null, 'A turma não tem vínculo de aluno no registro 60.');
@@ -169,6 +182,17 @@ final class RegrasDaEscola
                         $adicionar('30.17.2', $p, 17, 'Dados do campo 17 incompatíveis com o tipo de turma do vínculo.');
                     }
                 }
+            }
+        }
+
+        foreach ($tipos['10'] ?? [] as $infraestrutura) {
+            $v = $infraestrutura['valores'];
+            $preenchido = ($v[95] ?? null) !== null;
+            $temSalas = ($v[91] ?? null) !== null || ($v[92] ?? null) !== null;
+            if ($preenchido && ! $temMatriculaElegivel) {
+                $adicionar('10.95.3', $infraestrutura, 95, 'Cantinho da Leitura só pode ser informado quando houver matrícula na Educação Infantil ou nos Anos Iniciais do Ensino Fundamental.');
+            } elseif (! $preenchido && $temMatriculaElegivel && $temSalas) {
+                $adicionar('10.95.1', $infraestrutura, 95, 'Informe a quantidade de salas com Cantinho da Leitura quando se aplicar.');
             }
         }
 

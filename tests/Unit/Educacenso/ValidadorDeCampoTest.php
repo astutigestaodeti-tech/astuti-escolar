@@ -74,8 +74,8 @@ class ValidadorDeCampoTest extends TestCase
     {
         $this->assertSame([], $this->conferir('00', 17, 'EMEF.CAMINHOS@EDUCACAO.GOV.BR'));
         $this->assertNotSame([], $this->conferir('00', 17, 'SEM-ARROBA.GOV.BR'));
-        // O regex do Inep aceita hífen, mas a coluna de caracteres permitidos não: os dois valem.
-        $this->assertSame(['tem caractere não aceito pelo Educacenso: «-»'], $this->conferir('00', 17, 'ESCOLA@MONTE-SERENO.GOV.BR'));
+        // O Inep confirmou em 24/11/2026 a aceitação do hífen no domínio.
+        $this->assertSame([], $this->conferir('00', 17, 'ESCOLA@MONTE-SERENO.GOV.BR'));
     }
 
     public function test_campos_que_so_o_inep_preenche_vao_vazios(): void
