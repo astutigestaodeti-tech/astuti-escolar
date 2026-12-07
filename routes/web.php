@@ -22,6 +22,7 @@ use App\Http\Controllers\CurriculumMatrixController;
 use App\Http\Controllers\DemonstrationController;
 use App\Http\Controllers\DeveloperAgentController;
 use App\Http\Controllers\DiaryHomeController;
+use App\Http\Controllers\EducacensoExportController;
 use App\Http\Controllers\EducacensoReturnController;
 use App\Http\Controllers\EducacensoSchoolController;
 use App\Http\Controllers\EnrollmentAdministrativeCorrectionController;
@@ -253,6 +254,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/conferencia-do-censo', [CensusReadinessController::class, 'index'])->name('census.readiness.index');
     Route::post('/conferencia-do-censo/parametros', [CensusReadinessController::class, 'updateParameters'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('census.readiness.parameters');
+    Route::get('/conferencia-do-censo/gerar', [EducacensoExportController::class, 'create'])->name('census.export.create');
+    Route::post('/conferencia-do-censo/gerar', [EducacensoExportController::class, 'generate'])->name('census.export.generate');
+    Route::post('/conferencia-do-censo/gerar/download', [EducacensoExportController::class, 'download'])->name('census.export.download');
+    Route::get('/escolas/{escola}/educacenso/conferencia-arquivo', [EducacensoSchoolController::class, 'showForExport'])->whereUuid('escola')->name('census.export.conference');
     Route::get('/conferencia-do-censo/retorno', [EducacensoReturnController::class, 'create'])->name('census.return.create');
     Route::post('/conferencia-do-censo/retorno/conferir', [EducacensoReturnController::class, 'preview'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('census.return.preview');

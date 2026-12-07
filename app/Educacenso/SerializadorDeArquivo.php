@@ -12,7 +12,7 @@ use InvalidArgumentException;
  */
 final class SerializadorDeArquivo
 {
-    private const EDICAO = 2026;
+    private const EDICAO = ModoGeracao::EDICAO;
 
     private const REGISTROS = ['00', '10', '20', '30', '40', '50', '60'];
 
@@ -29,12 +29,14 @@ final class SerializadorDeArquivo
      * @param  iterable<School>  $escolas  já selecionadas pelo chamador autorizado
      * @return array{lotes: list<array{nome: string, conteudo: string}>, resumo: array}
      */
-    public function para(iterable $escolas, SchoolYear $ano, string $dataReferencia): array
+    public function para(iterable $escolas, SchoolYear $ano, string $dataReferencia, bool $ensaio = false): array
     {
+        ModoGeracao::exigir($ano->year, $ensaio);
         $leiaute = Leiaute::do(self::EDICAO);
         $resultado = ['lotes' => [], 'resumo' => [
             'ano_letivo' => $ano->year,
             'ano_leiaute' => $leiaute->ano,
+            'ensaio' => $ensaio,
             'data_referencia' => $dataReferencia,
             'escolas' => [],
             'lotes' => [],
@@ -57,13 +59,20 @@ final class SerializadorDeArquivo
         $indices = [];
         $sequencia = 0;
         foreach ($lista as $escola) {
-            $montagem = $this->montagem->para($escola, $ano, $dataReferencia);
+            $montagem = $ensaio
+                ? $this->montagem->para($escola, $ano, $dataReferencia, true)
+                : $this->montagem->para($escola, $ano, $dataReferencia);
+            $porRegra = [];
             $recusas = array_fill_keys(self::REGISTROS, 0);
             foreach ($montagem['pendencias'] as $item) {
                 $p = $item['pendencia'];
                 if ($p->recusa()) {
                     $tipo = in_array($p->registro, self::REGISTROS, true) ? $p->registro : 'outro';
                     $recusas[$tipo] = ($recusas[$tipo] ?? 0) + 1;
+                    $regra = $p->regra ?? $item['regra'] ?? null;
+                    if ($regra !== null) {
+                        $porRegra[$regra] = ($porRegra[$regra] ?? 0) + 1;
+                    }
                 }
             }
             $indice = count($resultado['resumo']['escolas']);
@@ -72,6 +81,7 @@ final class SerializadorDeArquivo
                 'situacao' => 'excluida',
                 'motivo' => 'montagem',
                 'recusas_por_registro' => $recusas,
+                'recusas_por_regra' => $porRegra,
                 'lote' => null,
             ];
             // Nunca confiar só no sinalizador: qualquer recusa exclui tudo.
@@ -99,7 +109,7 @@ final class SerializadorDeArquivo
             }
             if (count($indices) === self::LIMITE_ESCOLAS
                 || ($indices !== [] && strlen($conteudo) + strlen($bloco['conteudo']) + strlen(self::TERMINADOR) > ValidadorDeArquivo::LIMITE_BYTES)) {
-                $this->fecharLote($resultado, $conteudo, $indices, ++$sequencia);
+                $this->fecharLote($resultado, $conteudo, $indices, ++$sequencia, $ano->year, $ensaio);
                 $conteudo = '';
                 $indices = [];
             }
@@ -107,7 +117,7 @@ final class SerializadorDeArquivo
             $indices[] = $indice;
         }
         if ($indices !== []) {
-            $this->fecharLote($resultado, $conteudo, $indices, ++$sequencia);
+            $this->fecharLote($resultado, $conteudo, $indices, ++$sequencia, $ano->year, $ensaio);
         }
         $resultado['resumo']['total_escolas'] = count($resultado['resumo']['escolas']);
         $resultado['resumo']['total_incluidas'] = count(array_filter($resultado['resumo']['escolas'], fn (array $e): bool => $e['situacao'] === 'incluida'));
@@ -183,9 +193,9 @@ final class SerializadorDeArquivo
         return ['conteudo' => $linhas === [] ? '' : implode("\r\n", $linhas)."\r\n", 'recusas' => []];
     }
 
-    private function fecharLote(array &$resultado, string $conteudo, array $indices, int $sequencia): void
+    private function fecharLote(array &$resultado, string $conteudo, array $indices, int $sequencia, int $anoLetivo, bool $ensaio): void
     {
-        $nome = sprintf('CENSO_%d_%03d.txt', self::EDICAO, $sequencia);
+        $nome = sprintf('%s_%d_%03d.txt', $ensaio ? 'ENSAIO' : 'CENSO', $anoLetivo, $sequencia);
         $conteudo .= self::TERMINADOR;
         $validacao = $this->validador->conferir($conteudo, $nome);
         $resumo = [
