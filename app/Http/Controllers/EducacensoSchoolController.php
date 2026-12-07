@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Academics\CensusAgeGradeUniverse;
+use App\Auth\SchoolAccess;
 use App\Educacenso\MontagemDaEscola;
 use App\Educacenso\Tabelas;
+use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
-use App\Auth\SchoolAccess;
 use App\Security\TwoFactorSession;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -20,6 +21,7 @@ class EducacensoSchoolController extends Controller
         $municipality = $request->attributes->get('astuti.municipality');
         Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
         $school = School::query()->where('status', 'active')->findOrFail($escola);
+
         return $this->conference($municipality, $school, $montagem, false);
     }
 
@@ -37,7 +39,7 @@ class EducacensoSchoolController extends Controller
         return $this->conference($municipality, $school, $montagem, true);
     }
 
-    private function conference(\App\Models\Platform\Municipality $municipality, School $school, MontagemDaEscola $montagem, bool $fromExport): Response
+    private function conference(Municipality $municipality, School $school, MontagemDaEscola $montagem, bool $fromExport): Response
     {
         $edicao = Tabelas::anoMaisRecente();
         $ano = SchoolYear::query()->where('year', $edicao)->first();

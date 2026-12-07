@@ -30,6 +30,9 @@
         <div class="folha-cabecalho"><div><h2 id="titulo-geracao">Abrangência e referência</h2>
             <p>Ensaio com o leiaute de 2026. A edição de 2027 depende da publicação e da atualização do leiaute.</p></div></div>
         <div class="folha-corpo">
+            @if ($erro ?? null)
+                <p role="alert">{{ $erro }}</p>
+            @endif
             @if (! $anoDisponivel)
                 <p role="status">Cadastre o ano letivo de {{ $ano }} antes de gerar o arquivo.</p>
             @endif

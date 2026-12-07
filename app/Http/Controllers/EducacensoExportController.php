@@ -90,15 +90,22 @@ final class EducacensoExportController extends Controller
         $selecionadas = $this->selecionar($escolas, $rede, $abrangencia);
         $ano = SchoolYear::query()->where('year', self::EDICAO)->first();
         $data = $this->referencia();
-        abort_unless($ano !== null && $ano->id === $manifesto['ano_id']
-            && $ano->year === $manifesto['ano'] && $data === $manifesto['data_referencia'], 409,
-            'A referência mudou. Gere o resumo novamente.');
+        if ($ano === null || $ano->id !== $manifesto['ano_id']
+            || $ano->year !== $manifesto['ano'] || $data !== $manifesto['data_referencia']) {
+            $request->session()->forget(self::SESSAO);
+
+            return $this->tela($municipality, $rede, $escolas, $abrangencia,
+                erro: 'A referência mudou. Gere o resumo novamente antes de baixar.')->setStatusCode(409);
+        }
 
         $resultado = $serializador->para($selecionadas, $ano, $data);
         $lote = collect($resultado['lotes'])->firstWhere('nome', $nome);
         if ($lote === null || ! hash_equals($manifesto['lotes'][$nome], hash('sha256', $lote['conteudo']))) {
             $request->session()->forget(self::SESSAO);
-            abort(409, 'Os dados mudaram desde a geração. Gere o resumo novamente antes de baixar.');
+
+            // A página de erro 409 é genérica; a própria tela orienta a gerar de novo.
+            return $this->tela($municipality, $rede, $escolas, $abrangencia,
+                erro: 'Os dados mudaram desde a geração. Gere o resumo novamente antes de baixar.')->setStatusCode(409);
         }
 
         $resumo = $resultado['resumo'];
@@ -150,7 +157,7 @@ final class EducacensoExportController extends Controller
     }
 
     private function tela(Municipality $municipality, bool $rede, Collection $escolas, string $abrangencia,
-        ?array $resumo = null, ?string $token = null): Response
+        ?array $resumo = null, ?string $token = null, ?string $erro = null): Response
     {
         return response()->view('census.export', [
             'municipality' => $municipality,
@@ -162,6 +169,7 @@ final class EducacensoExportController extends Controller
             'dataReferencia' => $this->referencia(),
             'resumo' => $resumo,
             'token' => $token,
+            'erro' => $erro,
         ])->header('Cache-Control', 'private, no-store');
     }
 
