@@ -4,7 +4,7 @@ Gerado por `scripts/educacenso/extrair-leiaute.py`. Não edite à mão: rode o s
 
 | Conteúdo | Arquivo oficial | SHA-256 |
 |---|---|---|
-| Leiaute de importação e exportação | layout_de_importacao_e_exportacao_2026.xlsx | `68abca006f808d8c7d0ae405e350de7b77e3c70385f329cf4b8e7ff597296a09` |
+| Leiaute de importação e exportação (V6) | Layout de Importação e Exportação 2026 (Matrícula Inicial) v6.xlsx | `e8e5590e1dc92a18d9a586dd09c2ba7d002fa4558fb484d97dd872ad1260da14` |
 | municipios | Tabela de Municípios 2026.xlsx | `cea115117f79a697f3402eb67133976788544399b15c9789bcd9fe2ad08d80a3` |
 | distritos | Tabela de Distritos 2026.xlsx | `fdf61281375321ee61ddf837b5d45fa9111113c5bb952df189930de11583a7b8` |
 | paises | Tabela de Países 2026.xlsx | `ac1786fcd39d021e685c9cd4fc09e9b717089e85f7c2691d07bd48f8d38b52f1` |
@@ -26,3 +26,5 @@ Gerado por `scripts/educacenso/extrair-leiaute.py`. Não edite à mão: rode o s
 | deficiencia_recurso | Tabela de Deficiência x Recurso 2025.xlsx | `8a2d78e3d36ce970cdaf32aa94ecda2c52e1e05e5330584474603bf3d7eb8f55` |
 | transtorno_recurso | Tabela de Transtornos x Recurso 2026.xlsx | `8e5e550ad36e94227584360d5f014eed8bb6fb84337525b754a5df229db1142e` |
 | mediacao_turma_etapa | Tabela de mediação didático-pedagógica.xlsx | `8938c66295271eeede4e72209dd033aaf48366afe0b0496f5f45a1a6bfe1d898` |
+
+A V6 do leiaute foi enviada ao proprietário pelo Inep em 25/11/2026 e não está publicada no site do Censo Escolar, que ainda traz a V5 (SHA-256 `68abca006f808d8c7d0ae405e350de7b77e3c70385f329cf4b8e7ff597296a09`). As tabelas auxiliares continuam as de 2026 listadas acima, sem mudança na V6. Registro e mudanças da versão: comentário 7468679706 da issue #268.
