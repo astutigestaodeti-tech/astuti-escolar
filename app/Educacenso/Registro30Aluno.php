@@ -13,7 +13,7 @@ use App\Models\Tenant\StudentSpecialEducation;
  *
  * Os campos de escolaridade, formação e e-mail (56 a 110) pertencem a
  * gestores e profissionais (registros 40 e 50) e vão nulos para aluno.
- * O ID Inep (campo 4) só existe depois do retorno do Educacenso (fase 6).
+ * O ID Inep (campo 4) é aplicado em lote pela conferência, a partir do retorno.
  * Cada regra condicional cita o campo e a regra do leiaute do Inep.
  */
 final class Registro30Aluno

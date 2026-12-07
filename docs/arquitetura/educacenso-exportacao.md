@@ -347,6 +347,12 @@ A tabela do Anexo 4 não traz "Nenhum" para cegueira, surdocegueira e os transto
 
 **Novo:** ID Inep de aluno e servidor (12 dígitos), código Inep da turma e código da matrícula, vindos do retorno do Educacenso (seção 5).
 
+Na Matrícula Inicial V6, a conferência carrega em lote os identificadores já gravados no banco do município, por espécie e UUID do cadastro selecionado no recorte do Censo. O código próprio estável confirma a correspondência dos registros: `CodigoCenso::dePessoa` para aluno/servidor e `school_class_census.census_code` para turma. O ano do retorno é proveniência, não prazo de validade do identificador. A tabela guarda o UUID associado pelo importador, não uma cópia do código próprio recebido; não há reconstrução por nome ou CPF nem nova confirmação do arquivo histórico neste passo.
+
+O ID de pessoa preenche 30/4 e os respectivos 40/4, 50/4 e 60/4. Ausência de ID não é recusa. Mais de um ID para um cadastro, um ID de pessoa em cadastros distintos (inclusive aluno x servidor ou servidores de escolas distintas), formato inválido ou vínculo incompatível com o código próprio geram recusa, sem divulgar o valor. A leitura é conservadora mesmo quando o retorno anterior permitiu o mesmo ID em dois cadastros de servidor: não decide identidade nem altera os cadastros. A correspondência CPF/ID (30/5, regra 5 da V6) é não verificável localmente e fica como aviso.
+
+Os campos 20/4, 50/6, 60/6 e 60/7 têm tamanho zero e são exclusivos da exportação do Inep na V6. Permanecem nulos na Matrícula Inicial, mesmo com identificadores de turma e matrícula gravados; os códigos próprios da turma continuam nos campos de vínculo. Os códigos de retorno permanecem preservados para a etapa que os exigir.
+
 ## 7. Fases
 
 Cada fase é um PR com testes. Nada vai para produção sem as regras da fase cobertas.

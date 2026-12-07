@@ -29,6 +29,7 @@ final readonly class UniversoDoCenso
         public Collection $servidores,
         public Collection $escolasCenso,
         public Collection $turmasSemEtapaComprovada,
+        public IdentificadoresInep $identificadores,
     ) {}
 
     /** @param Collection<int, School> $escolas */
@@ -112,6 +113,8 @@ final readonly class UniversoDoCenso
         $docentes = $atribuicoes->pluck('staff_member_id')->flip();
         $servidores = $servidoresEscola->filter(fn (StaffMember $s): bool => ($s->status === 'active' && StaffManagerCensus::eligible($s)) || $docentes->has($s->id))->values();
 
-        return new self($matriculas, $alocacoes, $turmas, $censos, $atribuicoes, $servidores, $escolasCenso, $semEtapa);
+        $identificadores = IdentificadoresInep::carregar($matriculas, $servidores, $turmas);
+
+        return new self($matriculas, $alocacoes, $turmas, $censos, $atribuicoes, $servidores, $escolasCenso, $semEtapa, $identificadores);
     }
 }
