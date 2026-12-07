@@ -54,51 +54,90 @@ final class RetornoDoEducacenso
 
     public int $escolas = 0;
 
+    private array $blocosConfirmacao = [];
+
+    private array $estado = [];
+
     private function __construct(public readonly int $ano, public readonly string $sha256) {}
 
     /** Lê um .txt ou um .zip com um .txt dentro. */
     public static function doArquivo(string $caminho, string $nomeOriginal, int $ano): self
     {
-        $bytes = (string) file_get_contents($caminho);
-        if (str_ends_with(strtolower($nomeOriginal), '.zip')) {
-            $retorno = new self($ano, hash('sha256', $bytes));
-            if (! class_exists(ZipArchive::class)) {
-                $retorno->erros[] = 'Este servidor não abre .zip. Extraia o .txt e envie só ele.';
+        $tamanho = @filesize($caminho);
+        $sha256 = $tamanho !== false && $tamanho <= self::TAMANHO_MAXIMO ? @hash_file('sha256', $caminho) : false;
+        $retorno = new self($ano, $sha256 === false ? hash('sha256', '') : $sha256);
+        if ($tamanho === false || $tamanho > self::TAMANHO_MAXIMO || $sha256 === false) {
+            $retorno->erros[] = 'O arquivo não pôde ser lido ou passa de 20 MB.';
+
+            return $retorno;
+        }
+
+        if (! str_ends_with(strtolower($nomeOriginal), '.zip')) {
+            $bytes = @file_get_contents($caminho, false, null, 0, self::TAMANHO_MAXIMO + 1);
+            if ($bytes === false || strlen($bytes) !== $tamanho || hash('sha256', $bytes) !== $retorno->sha256) {
+                $retorno->erros[] = 'Não consegui ler o arquivo integralmente.';
 
                 return $retorno;
             }
-            $zip = new ZipArchive;
-            if ($zip->open($caminho) !== true) {
-                $retorno->erros[] = 'Não consegui abrir o .zip. Confira se é o arquivo baixado do Educacenso.';
-
-                return $retorno;
-            }
-            $txt = [];
-            for ($i = 0; $i < $zip->numFiles; $i++) {
-                $nome = (string) $zip->getNameIndex($i);
-                if (str_ends_with(strtolower($nome), '.txt') && ! str_contains($nome, '..')) {
-                    $txt[] = $i;
-                }
-            }
-            if (count($txt) !== 1 || ($zip->statIndex($txt[0])['size'] ?? PHP_INT_MAX) > self::TAMANHO_MAXIMO) {
-                $zip->close();
-                $retorno->erros[] = 'O .zip deve ter um único .txt de até 20 MB.';
-
-                return $retorno;
-            }
-            $bytes = (string) $zip->getFromIndex($txt[0]);
-            $zip->close();
 
             return self::doTexto($bytes, $ano, $retorno->sha256);
         }
 
-        return self::doTexto($bytes, $ano, hash('sha256', $bytes));
+        if (! class_exists(ZipArchive::class)) {
+            $retorno->erros[] = 'Este servidor não abre .zip. Extraia o .txt e envie só ele.';
+
+            return $retorno;
+        }
+        $zip = new ZipArchive;
+        if (@$zip->open($caminho, ZipArchive::CHECKCONS) !== true) {
+            $retorno->erros[] = 'Não consegui abrir o .zip. Confira se é o arquivo baixado do Educacenso.';
+
+            return $retorno;
+        }
+        try {
+            $stat = $zip->numFiles === 1 ? $zip->statIndex(0) : false;
+            $nome = str_replace('\\', '/', (string) ($stat['name'] ?? ''));
+            if ($stat === false || ! str_ends_with(strtolower($nome), '.txt')
+                || str_starts_with($nome, '/') || str_contains($nome, ':')
+                || in_array('..', explode('/', $nome), true)
+                || ($stat['size'] ?? PHP_INT_MAX) > self::TAMANHO_MAXIMO) {
+                $retorno->erros[] = 'O .zip deve ter um único .txt de até 20 MB, sem caminho inseguro.';
+
+                return $retorno;
+            }
+            $stream = @$zip->getStreamIndex(0);
+            if ($stream === false) {
+                $retorno->erros[] = 'Não consegui ler o .txt dentro do .zip.';
+
+                return $retorno;
+            }
+            try {
+                $bytes = @stream_get_contents($stream, self::TAMANHO_MAXIMO + 1);
+                $fim = feof($stream);
+            } finally {
+                @fclose($stream);
+            }
+            if ($bytes === false || ! $fim || strlen($bytes) > self::TAMANHO_MAXIMO
+                || strlen($bytes) !== $stat['size'] || hash('crc32b', $bytes) !== sprintf('%08x', $stat['crc'])) {
+                $retorno->erros[] = 'O tamanho ou a integridade do .txt no .zip não conferem.';
+
+                return $retorno;
+            }
+
+            return self::doTexto($bytes, $ano, $retorno->sha256);
+        } finally {
+            $zip->close();
+        }
     }
 
     public static function doTexto(string $bytes, int $ano, ?string $sha256 = null): self
     {
         $retorno = new self($ano, $sha256 ?? hash('sha256', $bytes));
-        $retorno->ler($bytes);
+        if (strlen($bytes) > self::TAMANHO_MAXIMO) {
+            $retorno->erros[] = 'O arquivo passa de 20 MB.';
+        } else {
+            $retorno->ler($bytes);
+        }
 
         return $retorno;
     }
@@ -176,12 +215,18 @@ final class RetornoDoEducacenso
 
                 continue;
             }
-            match ($tipo) {
-                '20' => $blocos[$escola]['turmas'][$c(3)] = $c(4),
-                '30' => $blocos[$escola]['pessoas'][$c(3)] = ['id' => $c(4), 'nome' => $c(6), 'nascimento' => $c(7)],
-                '60' => $blocos[$escola]['matriculas'][] = ['pessoa' => $c(3), 'turma' => $c(5), 'matricula' => $c(7)],
-                default => null,
-            };
+            if ($tipo === '20' || $tipo === '30') {
+                $grupo = $tipo === '20' ? 'turmas' : 'pessoas';
+                $valor = $tipo === '20' ? $c(4) : ['id' => $c(4), 'nome' => $c(6), 'nascimento' => $c(7)];
+                if (isset($blocos[$escola][$grupo][$c(3)]) && $blocos[$escola][$grupo][$c(3)] !== $valor) {
+                    $this->erro('Linha '.($numero + 1).': cadastro repetido com dados divergentes.');
+
+                    continue;
+                }
+                $blocos[$escola][$grupo][$c(3)] = $valor;
+            } elseif ($tipo === '60') {
+                $blocos[$escola]['matriculas'][] = ['pessoa' => $c(3), 'turma' => $c(5), 'matricula' => $c(7)];
+            }
         }
         if ($blocos === [] && $this->erros === []) {
             $this->erro('O arquivo não tem nenhum registro 00 de escola.');
@@ -190,7 +235,51 @@ final class RetornoDoEducacenso
             return;
         }
 
+        $this->blocosConfirmacao = $blocos;
+        foreach ($this->blocosConfirmacao as &$bloco) {
+            foreach ($bloco['pessoas'] as &$pessoa) {
+                $pessoa = [
+                    'id' => $pessoa['id'],
+                    'nome_hash' => self::assinatura(self::nomeLimpo($pessoa['nome'])),
+                    'nascimento_hash' => self::assinatura($pessoa['nascimento']),
+                ];
+            }
+            unset($pessoa);
+        }
+        unset($bloco);
+        $this->resolverBlocos($blocos);
+    }
+
+    /** Critérios mínimos e assinatura do estado conferido, sem nomes ou datas de nascimento. */
+    public function confirmacao(): array
+    {
+        return ['blocos' => $this->blocosConfirmacao, 'estado' => self::assinatura($this->estado)];
+    }
+
+    public static function revalidar(int $ano, string $sha256, array $confirmacao): self
+    {
+        $retorno = new self($ano, $sha256);
+        $retorno->blocosConfirmacao = $confirmacao['blocos'];
+        $retorno->resolverBlocos($confirmacao['blocos']);
+
+        return $retorno;
+    }
+
+    private static function assinatura(mixed $valor): string
+    {
+        return hash_hmac('sha256', json_encode($valor, JSON_THROW_ON_ERROR), (string) config('app.key'));
+    }
+
+    private function registrarEstado(string $chave, Collection $registros, array $campos): void
+    {
+        $this->estado[$chave] = self::assinatura($registros->map(fn ($registro): array => $registro->only($campos))
+            ->sortBy(fn (array $registro): string => json_encode($registro, JSON_THROW_ON_ERROR))->values()->all());
+    }
+
+    private function resolverBlocos(array $blocos): void
+    {
         $escolas = School::query()->whereIn('inep_code', array_map('strval', array_keys($blocos)))->get()->keyBy('inep_code');
+        $this->registrarEstado('escolas', $escolas, ['id', 'inep_code', 'name', 'status', 'updated_at']);
         foreach ($blocos as $codigo => $bloco) {
             $codigo = (string) $codigo;
             $school = $escolas->get($codigo);
@@ -202,13 +291,42 @@ final class RetornoDoEducacenso
             $this->escolas++;
             $this->resolver($school, $bloco);
         }
+        $this->conferirDuplicidades();
+    }
+
+    private function conferirDuplicidades(): void
+    {
+        $porCodigo = $porEntidade = [];
+        foreach ($this->itens as $item) {
+            if ($item['entidade'] !== null && in_array($item['situacao'], [self::NOVO, self::IGUAL, self::CONFLITO], true)) {
+                $porCodigo[$item['tipo'].'|'.$item['codigo']][$item['entidade']] = true;
+                $porEntidade[$item['tipo'].'|'.$item['entidade']][$item['codigo']] = true;
+            }
+        }
+        $vistos = [];
+        foreach ($this->itens as $indice => &$item) {
+            if ($item['situacao'] !== self::NOVO) {
+                continue;
+            }
+            $entidade = $item['tipo'].'|'.$item['entidade'];
+            $codigo = $item['tipo'].'|'.$item['codigo'];
+            if (count($porCodigo[$codigo]) > 1 || count($porEntidade[$entidade]) > 1) {
+                $item['situacao'] = self::CONFLITO;
+                $item['motivo'] = 'Identificação repetida ou divergente no próprio arquivo.';
+            } elseif (isset($vistos[$entidade])) {
+                unset($this->itens[$indice]);
+            }
+            $vistos[$entidade] = true;
+        }
+        unset($item);
+        $this->itens = array_values($this->itens);
     }
 
     /** @param  array{turmas: array<string, string>, pessoas: array<string, array>, matriculas: list<array>}  $bloco */
     private function resolver(School $escola, array $bloco): void
     {
         $chave = DB::raw("upper(left(replace(id::text, '-', ''), 20))");
-        $turmas = SchoolClassCensus::query()->with('schoolClass:id,name,school_id')
+        $turmas = SchoolClassCensus::query()->with('schoolClass:id,name,school_id,school_year_id,status,updated_at')
             ->whereIn('census_code', array_map('strval', array_keys($bloco['turmas'])))
             ->get()->filter(fn (SchoolClassCensus $t): bool => $t->schoolClass?->school_id === $escola->id)->keyBy('census_code');
         $codigos = array_map('strval', array_keys($bloco['pessoas']));
@@ -218,19 +336,29 @@ final class RetornoDoEducacenso
         $servidores = StaffMember::query()->where('school_id', $escola->id)->whereIn($chave, $codigos)
             ->get()->keyBy(fn (StaffMember $s): string => CodigoCenso::dePessoa($s->id));
         $nascimentoServidor = StaffCensus::query()->whereIn('staff_member_id', $servidores->pluck('id'))->pluck('birth_date', 'staff_member_id');
-        $matriculas = StudentEnrollment::query()->whereIn('student_id', $alunos->pluck('id'))
-            ->whereIn('school_class_id', $turmas->pluck('school_class_id'))->where('school_id', $escola->id)
-            ->orderByDesc('started_at')->get();
+        $vinculos = StudentEnrollment::query()->whereIn('student_id', $alunos->pluck('id'))
+            ->where('school_id', $escola->id)->orderByDesc('started_at')->orderBy('id')->get();
+        $matriculas = $vinculos->whereIn('school_class_id', $turmas->pluck('school_class_id'));
+
+        $prefixo = $escola->id.'|';
+        $this->registrarEstado($prefixo.'turmas', $turmas, ['school_class_id', 'census_code', 'updated_at']);
+        $this->registrarEstado($prefixo.'classes', $turmas->pluck('schoolClass')->filter(), ['id', 'name', 'school_id', 'school_year_id', 'status', 'updated_at']);
+        $this->registrarEstado($prefixo.'alunos', $alunos, ['id', 'full_name', 'birth_date', 'updated_at']);
+        $this->registrarEstado($prefixo.'servidores', $servidores, ['id', 'school_id', 'full_name', 'status', 'updated_at']);
+        $this->estado[$prefixo.'nascimentos'] = self::assinatura($nascimentoServidor->sortKeys()->all());
+        $this->registrarEstado($prefixo.'vinculos', $vinculos, ['id', 'student_id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'started_at', 'ended_at', 'updated_at']);
 
         $entidades = [...$turmas->pluck('school_class_id'), ...$alunos->pluck('id'), ...$servidores->pluck('id'), ...$matriculas->pluck('id')];
         $gravados = InepIdentifier::query()->whereIn('entity_id', $entidades)->get()->keyBy(fn ($i): string => $i->kind.'|'.$i->entity_id);
         $codigosNoArquivo = [...array_values($bloco['turmas']), ...array_column($bloco['pessoas'], 'id'), ...array_column($bloco['matriculas'], 'matricula')];
         $usados = InepIdentifier::query()->whereIn('inep_code', array_values(array_filter($codigosNoArquivo, fn ($c) => $c !== '')))
             ->get()->groupBy(fn ($i): string => $i->kind.'|'.$i->inep_code);
+        $this->registrarEstado($prefixo.'gravados', $gravados, ['id', 'kind', 'entity_id', 'inep_code', 'census_year', 'updated_at']);
+        $this->registrarEstado($prefixo.'usados', $usados->flatten(1), ['id', 'kind', 'entity_id', 'inep_code', 'census_year', 'updated_at']);
 
         $registrar = function (string $tipo, ?string $entidade, string $codigo, string $descricao, ?string $motivo = null) use ($escola, $gravados, $usados): void {
             $atual = $entidade === null ? null : $gravados->get($tipo.'|'.$entidade)?->inep_code;
-            $outro = $tipo !== InepIdentifier::STAFF_MEMBER && $entidade !== null
+            $outro = $entidade !== null
                 && $usados->get($tipo.'|'.$codigo, collect())->contains(fn ($i): bool => $i->entity_id !== $entidade);
             $situacao = match (true) {
                 $entidade === null => self::NAO_ENCONTRADO,
@@ -270,7 +398,7 @@ final class RetornoDoEducacenso
                 $registrar(InepIdentifier::STAFF_MEMBER, $servidor->id, $pessoa['id'], 'Servidor '.$servidor->full_name,
                     self::conferir($servidor->full_name, $nascimento === null ? null : date('d/m/Y', strtotime((string) $nascimento)), $pessoa));
             } else {
-                $registrar(InepIdentifier::STUDENT, null, $pessoa['id'], 'Pessoa '.$pessoa['nome']);
+                $registrar(InepIdentifier::STUDENT, null, $pessoa['id'], 'Pessoa '.($pessoa['nome'] ?? 'não identificada'));
             }
         }
         foreach ($bloco['matriculas'] as $vinculo) {
@@ -297,15 +425,21 @@ final class RetornoDoEducacenso
      */
     private static function conferir(string $nome, ?string $nascimento, array $pessoa): ?string
     {
-        $limpo = fn (?string $texto): string => trim((string) preg_replace('/[^A-Z ]+/', '', (string) Texto::normalizar($texto)));
-        if ($limpo($nome) !== $limpo($pessoa['nome'])) {
+        $nomeHash = $pessoa['nome_hash'] ?? self::assinatura(self::nomeLimpo($pessoa['nome']));
+        $nascimentoHash = $pessoa['nascimento_hash'] ?? self::assinatura($pessoa['nascimento']);
+        if (! hash_equals($nomeHash, self::assinatura(self::nomeLimpo($nome)))) {
             return 'O nome no arquivo é diferente do cadastro.';
         }
         if ($nascimento === null) {
             return 'Sem data de nascimento no cadastro para conferir.';
         }
 
-        return $nascimento === $pessoa['nascimento'] ? null : 'A data de nascimento no arquivo é diferente do cadastro.';
+        return hash_equals($nascimentoHash, self::assinatura($nascimento)) ? null : 'A data de nascimento no arquivo é diferente do cadastro.';
+    }
+
+    private static function nomeLimpo(?string $texto): string
+    {
+        return trim((string) preg_replace('/[^A-Z ]+/', '', (string) Texto::normalizar($texto)));
     }
 
     private function erro(string $mensagem): void

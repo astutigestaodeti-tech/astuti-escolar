@@ -86,6 +86,11 @@
                     </form>
                 @else
                     <p class="texto-suave">Não há código novo para gravar neste arquivo.</p>
+                    <form method="POST" action="{{ route('census.return.store', ['municipio' => $municipality->slug]) }}">
+                        @csrf
+                        <input type="hidden" name="token" value="{{ $token }}">
+                        <button class="botao" type="submit">Confirmar sem alteração</button>
+                    </form>
                 @endif
             </div>
         </section>
