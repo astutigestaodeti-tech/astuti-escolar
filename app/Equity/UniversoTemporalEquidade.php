@@ -43,6 +43,8 @@ final class UniversoTemporalEquidade
             'referencia' => $data,
             'atributos_na_emissao' => today()->toDateString(),
             'disponivel' => $this->referenciaDisponivel($ano, $data),
+            'uso_interno' => true,
+            'exige_projecao_de_divulgacao' => true,
             'escolas' => [],
         ];
         if (! $resultado['disponivel'] || $escolas === []) {

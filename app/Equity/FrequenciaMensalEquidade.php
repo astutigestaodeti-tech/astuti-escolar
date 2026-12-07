@@ -18,6 +18,12 @@ final class FrequenciaMensalEquidade
 {
     private const SOMAS = ['dias_com_chamada', 'presencas', 'faltas', 'justificadas'];
 
+    private const COM_CHAMADA = 1;
+
+    private const COM_PRESENCA = 2;
+
+    private const COM_AUSENCIA = 4;
+
     public function __construct(
         private readonly UniversoTemporalEquidade $universo,
         private readonly CoberturaMensalPresenca $cobertura,
@@ -43,6 +49,7 @@ final class FrequenciaMensalEquidade
             'uso_interno' => true,
             'exige_projecao_de_divulgacao' => true,
             'rotulo' => 'Contagens internas: não divulgar em tela ou PDF sem projeção de divulgação.',
+            'pessoas_distintas_rede' => null,
             'escolas' => [],
         ];
         if (! $resultado['disponivel'] || $escolas === []) {
@@ -70,6 +77,7 @@ final class FrequenciaMensalEquidade
         $ids = $coberturas->flatMap(fn (array $escola): array => array_column($escola['vinculos'], 'matricula'))->unique()->values()->all();
         $atributos = $this->universo->recortesParaVinculos($escolas, $ano, $ids);
 
+        $pessoasRede = [];
         foreach ($coberturas as $escola => $dados) {
             $grupos = $this->gruposVazios();
             $total = $this->contagensVazias();
@@ -81,6 +89,7 @@ final class FrequenciaMensalEquidade
                     throw new LogicException('Universo mensal e recortes de equidade divergentes.');
                 }
 
+                $pessoasRede[$linha['aluno']] = true;
                 $this->somar($total, $linha);
                 foreach ($recorte['recortes'] as $dimensao => $grupo) {
                     $this->somar($grupos[$dimensao][$grupo], $linha);
@@ -104,6 +113,7 @@ final class FrequenciaMensalEquidade
                 'recortes' => $grupos,
             ];
         }
+        $resultado['pessoas_distintas_rede'] = count($pessoasRede);
         ksort($resultado['escolas']);
 
         return $resultado;
@@ -125,6 +135,8 @@ final class FrequenciaMensalEquidade
     private function contagensVazias(): array
     {
         return [
+            // Mapa transitório: jamais integra a saída interna ou pública.
+            '_pessoas' => [],
             'vinculos' => 0,
             ...array_fill_keys(self::SOMAS, 0),
             'vinculos_com_frequencia_calculada' => 0,
@@ -142,6 +154,13 @@ final class FrequenciaMensalEquidade
     private function somar(array &$grupo, array $linha): void
     {
         $projecao = $linha['projecao'];
+        // O mesmo aluno pode ter mais de um vínculo no período, inclusive
+        // na mesma escola. Acumular a união de pessoas e de contribuintes.
+        $aluno = $linha['aluno'];
+        $grupo['_pessoas'][$aluno] = ($grupo['_pessoas'][$aluno] ?? 0)
+            | ($projecao['dias_com_chamada'] > 0 ? self::COM_CHAMADA : 0)
+            | ($projecao['presencas'] > 0 ? self::COM_PRESENCA : 0)
+            | ($projecao['faltas'] + $projecao['justificadas'] > 0 ? self::COM_AUSENCIA : 0);
         $grupo['vinculos']++;
         foreach (self::SOMAS as $campo) {
             $grupo[$campo] += $projecao[$campo];
@@ -166,6 +185,17 @@ final class FrequenciaMensalEquidade
 
     private function finalizar(array &$grupo): void
     {
+        $grupo['pessoas_distintas'] = count($grupo['_pessoas']);
+        $grupo['pessoas_com_chamada'] = 0;
+        $grupo['pessoas_com_presenca'] = 0;
+        $grupo['pessoas_com_ausencia'] = 0;
+        foreach ($grupo['_pessoas'] as $sinais) {
+            $grupo['pessoas_com_chamada'] += (int) (($sinais & self::COM_CHAMADA) !== 0);
+            $grupo['pessoas_com_presenca'] += (int) (($sinais & self::COM_PRESENCA) !== 0);
+            $grupo['pessoas_com_ausencia'] += (int) (($sinais & self::COM_AUSENCIA) !== 0);
+        }
+        unset($grupo['_pessoas']);
+
         // Mesma aritmética de dias efetivos da projeção, aplicada às somas,
         // não média de percentuais individuais arredondados. Sem percentual
         // quando a evidência do grupo é incompleta ou não existe denominador.
