@@ -310,7 +310,8 @@ final class RetornoDoEducacenso
             }
             $entidade = $item['tipo'].'|'.$item['entidade'];
             $codigo = $item['tipo'].'|'.$item['codigo'];
-            if (count($porCodigo[$codigo]) > 1 || count($porEntidade[$entidade]) > 1) {
+            $codigoRepetido = $item['tipo'] !== InepIdentifier::STAFF_MEMBER && count($porCodigo[$codigo]) > 1;
+            if ($codigoRepetido || count($porEntidade[$entidade]) > 1) {
                 $item['situacao'] = self::CONFLITO;
                 $item['motivo'] = 'Identificação repetida ou divergente no próprio arquivo.';
             } elseif (isset($vistos[$entidade])) {
@@ -358,7 +359,10 @@ final class RetornoDoEducacenso
 
         $registrar = function (string $tipo, ?string $entidade, string $codigo, string $descricao, ?string $motivo = null) use ($escola, $gravados, $usados): void {
             $atual = $entidade === null ? null : $gravados->get($tipo.'|'.$entidade)?->inep_code;
-            $outro = $entidade !== null
+            // O mesmo profissional tem um único ID Inep e um cadastro por
+            // escola: a migration 000058 permite o código repetido entre
+            // cadastros de servidor (índice parcial), então não é conflito.
+            $outro = $tipo !== InepIdentifier::STAFF_MEMBER && $entidade !== null
                 && $usados->get($tipo.'|'.$codigo, collect())->contains(fn ($i): bool => $i->entity_id !== $entidade);
             $situacao = match (true) {
                 $entidade === null => self::NAO_ENCONTRADO,
