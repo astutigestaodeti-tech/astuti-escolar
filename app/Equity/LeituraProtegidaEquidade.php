@@ -28,7 +28,7 @@ final class LeituraProtegidaEquidade
     ) {}
 
     /** Referência ISO Y-m-d, ou mês inteiro para frequência. Null de escola significa rede. */
-    public function para(Request $request, string $indicador, int $ano, string|int $referencia, ?string $escola = null): array
+    public function para(Request $request, string $indicador, int $ano, string|int $referencia, ?string $escola = null, bool $nomesDasEscolas = false): array
     {
         $municipio = $this->contexto->current();
         $usuario = $request->user()?->fresh();
@@ -40,12 +40,14 @@ final class LeituraProtegidaEquidade
         $gate = Gate::forUser($usuario);
         if ($escola === null) {
             $gate->authorize('viewNetworkPanel', [School::class, $municipio]);
-            $escolas = School::query()->where('status', 'active')->orderBy('id')->pluck('id')->all();
+            $nomes = School::query()->where('status', 'active')->orderBy('name')->orderBy('id')->pluck('name', 'id')->all();
+            $escolas = array_keys($nomes);
         } else {
             abort_unless(Str::isUuid($escola), 404);
             $unidade = School::query()->where('status', 'active')->findOrFail($escola);
             $gate->authorize('viewEquity', [$unidade, $municipio]);
             $escolas = [$unidade->id];
+            $nomes = [$unidade->id => $unidade->name];
         }
 
         abort_unless(in_array($indicador, ['universo', 'frequencia', 'desempenho', 'cobertura'], true), 422);
@@ -58,14 +60,31 @@ final class LeituraProtegidaEquidade
         }
         $anoLetivo = SchoolYear::query()->where('year', $ano)->firstOrFail();
 
-        $projetada = $this->protecao->para(match ($indicador) {
+        $interno = match ($indicador) {
             'universo' => $this->universo->para($escolas, $anoLetivo, $referencia),
             'frequencia' => $this->frequencia->para($escolas, $anoLetivo, $referencia),
             'desempenho' => $this->desempenho->para($escolas, $anoLetivo, $referencia),
             'cobertura' => $this->cobertura->para($escolas, $anoLetivo, $referencia),
-        });
+        };
+        $projetada = $this->protecao->para($interno);
         if (($projetada['projetada_para_divulgacao'] ?? false) !== true) {
             throw new LogicException('Leitura de equidade sem projeção de divulgação.');
+        }
+        if ($nomesDasEscolas) {
+            // A projeção preserva a ordem de entrada das unidades, não a
+            // ordem da consulta de escolas. Associar pela chave de origem
+            // antes de ordenar por nome; nunca devolver as chaves internas.
+            $chaves = array_keys($interno['escolas']);
+            if (count($chaves) !== count($projetada['escolas']) || array_diff($chaves, $escolas) !== []) {
+                throw new LogicException('Escopo da projeção de equidade divergente.');
+            }
+            $porEscola = array_combine($chaves, $projetada['escolas']);
+            $projetada['escolas'] = [];
+            foreach ($nomes as $id => $nome) {
+                if (isset($porEscola[$id])) {
+                    $projetada['escolas'][] = ['nome_escola' => $nome, ...$porEscola[$id]];
+                }
+            }
         }
         $escopo = $escola === null ? 'rede' : 'escola';
         if ($escola !== null) {

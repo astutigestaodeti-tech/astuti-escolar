@@ -97,6 +97,8 @@
         </div>
     </section>
 
+    @include('equity.indicators')
+
     @if ($data)
         <section class="folha equidade-secao" aria-labelledby="equidade-resumo">
             <div class="folha-cabecalho">
