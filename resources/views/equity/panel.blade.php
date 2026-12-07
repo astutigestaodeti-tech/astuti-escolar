@@ -216,11 +216,13 @@
         <section class="folha equidade-secao" aria-labelledby="equidade-saeb">
             <div class="folha-cabecalho">
                 <div><h2 id="equidade-saeb">Condicionalidade II: acompanhamento de faltas</h2>
-                    <p>Alunos dos 2º, 5º e 9º anos com mais faltas no ano selecionado.</p>
+                    <p>Alunos dos 2º, 5º e 9º anos do ensino fundamental, selecionados pela etapa cadastrada no Educacenso, com mais faltas no ano selecionado.</p>
                 </div>
             </div>
             <div class="folha-corpo">
                 <p class="texto-ajuda">Esta é uma lista operacional de frequência escolar, restrita à gestão autorizada. <strong>Frequência às aulas não é taxa de participação no Saeb.</strong> A exigência legal de participação mínima de 80% no Saeb deve ser comprovada no sistema oficial do Inep.</p>
+                <p>Corte: ano letivo {{ $year->year }}, chamadas até {{ \Illuminate\Support\Carbon::parse($data['saebCorte'])->format('d/m/Y') }}. Etapas do cadastro na emissão.</p>
+                <p>Turmas sem etapa cadastrada: <strong>{{ $data['saebSemEtapa'] }}</strong>. Cadastre a etapa para corrigir a lista; turmas multi, de correção de fluxo ou multietapa exigem etapa individual do vínculo.</p>
             </div>
             @if ($data['saeb']->isEmpty())
                 <div class="folha-corpo"><p>Nenhuma ausência registrada nos anos escolares acompanhados.</p></div>

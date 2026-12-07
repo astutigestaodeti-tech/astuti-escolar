@@ -9,6 +9,7 @@ use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
@@ -59,16 +60,21 @@ class EquityVaarTest extends TwoMunicipalityTestCase
                 ->where('code', 'matematica')->sole()->id;
             $this->classes = [];
             foreach ([
-                'segundo' => [self::ESCOLA_A1, '2º Ano A'],
-                'quinto' => [self::ESCOLA_A1, '5º Ano A'],
-                'nono' => [self::ESCOLA_A2, '9º Ano A'],
-            ] as $key => [$school, $name]) {
+                'segundo' => [self::ESCOLA_A1, '2º Ano A', 15],
+                'quinto' => [self::ESCOLA_A1, '5º Ano A', 18],
+                'nono' => [self::ESCOLA_A2, '9º Ano A', 41],
+            ] as $key => [$school, $name, $etapa]) {
                 $this->classes[$key] = SchoolClass::query()->create([
                     'id' => (string) Str::uuid(),
                     'school_id' => $school, 'school_year_id' => $year->id,
                     'name' => $name, 'stage' => 'Ensino Fundamental',
                     'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
                 ])->id;
+                SchoolClassCensus::query()->create([
+                    'school_class_id' => $this->classes[$key],
+                    'inep_stage_code' => $etapa,
+                    'class_type' => 6,
+                ]);
                 foreach (['2027-10-13', '2027-10-14'] as $day) {
                     AttendanceSession::query()->create([
                         'id' => (string) Str::uuid(),
