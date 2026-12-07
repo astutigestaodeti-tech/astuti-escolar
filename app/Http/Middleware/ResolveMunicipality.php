@@ -23,7 +23,10 @@ class ResolveMunicipality
         $municipality = Municipality::query()
             ->where('slug', $request->route('municipio'))
             ->where('status', 'active')
-            ->firstOrFail();
+            ->first();
+        // O novo fluxo de exportação não distingue município inexistente de
+        // município sem autorização. As outras rotas mantêm o contrato atual.
+        abort_if($municipality === null, $request->routeIs('census.export.*') ? 403 : 404);
 
         $user = $request->user();
 

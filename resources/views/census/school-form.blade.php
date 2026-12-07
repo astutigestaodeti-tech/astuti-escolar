@@ -46,6 +46,9 @@
 
     <div class="formulario-acoes censo-secao">
         <a class="botao secundario" href="{{ route('school.census.infrastructure.edit', $parametros) }}">Infraestrutura no Censo</a>
+        @can('exportEducacenso', [$school, $municipality])
+            <a class="botao secundario" href="{{ route('census.export.create', $parametros) }}">Gerar arquivo de migração</a>
+        @endcan
     </div>
 
     @if (session('status'))

@@ -27,6 +27,7 @@
             <p>O que corrigir antes de enviar o Censo Escolar, para a rede não receber menos do Fundeb, da merenda e do transporte.</p>
         </div>
         <div class="botoes-titulo">
+            <a class="botao secundario" href="{{ route('census.export.create', ['municipio' => $municipality->slug]) }}">Gerar arquivo de migração</a>
             <a class="botao secundario" href="{{ route('census.return.create', ['municipio' => $municipality->slug]) }}">Retorno do Educacenso</a>
             <span class="marcador">Referência {{ config('censo.year_reference') }}</span>
         </div>

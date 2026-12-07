@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Academics\CensusAgeGradeUniverse;
+use App\Auth\SchoolAccess;
 use App\Educacenso\MontagemDaEscola;
 use App\Educacenso\Tabelas;
+use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
+use App\Security\TwoFactorSession;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +21,26 @@ class EducacensoSchoolController extends Controller
         $municipality = $request->attributes->get('astuti.municipality');
         Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
         $school = School::query()->where('status', 'active')->findOrFail($escola);
+
+        return $this->conference($municipality, $school, $montagem, false);
+    }
+
+    public function showForExport(Request $request, string $municipio, string $escola, MontagemDaEscola $montagem): Response
+    {
+        $municipality = $request->attributes->get('astuti.municipality');
+        $ids = app(SchoolAccess::class)->educacensoExportSchoolIds($request->user(), $municipality);
+        abort_unless($ids === null || in_array($escola, $ids, true), 403);
+        $school = School::query()->where('status', 'active')->find($escola);
+        abort_unless($school !== null, 403);
+        $user = $request->user()?->fresh();
+        abort_unless($user !== null && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $user), 403,
+            'Confirme novamente o segundo fator para conferir o arquivo.');
+
+        return $this->conference($municipality, $school, $montagem, true);
+    }
+
+    private function conference(Municipality $municipality, School $school, MontagemDaEscola $montagem, bool $fromExport): Response
+    {
         $edicao = Tabelas::anoMaisRecente();
         $ano = SchoolYear::query()->where('year', $edicao)->first();
         $dataReferencia = CensusAgeGradeUniverse::dataReferenciaCenso($ano?->year ?? $edicao)->toDateString();
@@ -59,7 +82,7 @@ class EducacensoSchoolController extends Controller
         return response()->view('census.educacenso-school', [
             'municipality' => $municipality, 'school' => $school, 'edicao' => $edicao,
             'contagens' => $resultado['contagens'], 'recusas' => $resultado['recusas'],
-            'pronta' => $resultado['pronta'], 'grupos' => $grupos,
+            'pronta' => $resultado['pronta'], 'grupos' => $grupos, 'fromExport' => $fromExport,
         ])->header('Cache-Control', 'private, no-store');
     }
 }
