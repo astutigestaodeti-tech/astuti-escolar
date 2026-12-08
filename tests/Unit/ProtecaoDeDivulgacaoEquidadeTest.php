@@ -172,6 +172,42 @@ final class ProtecaoDeDivulgacaoEquidadeTest extends TestCase
         $this->assertMetricaProtegida($saida['escolas'][0]['total']['metricas']['percentual'], 'grupo_pequeno');
     }
 
+    public function test_sem_chamadas_prevalece_sobre_grupo_pequeno_sem_expor_termos(): void
+    {
+        foreach ([
+            $this->mensal(3, 0),
+            $this->mensal(6, 0),
+            [...$this->mensal(6, 2), 'dias_com_chamada' => 0],
+            [...$this->mensal(6, 0), 'dias_com_chamada' => 8],
+        ] as $grupo) {
+            $saida = $this->projetar([['total' => $grupo, 'recortes' => []]], [
+                'pessoas_distintas_rede' => $grupo['pessoas_distintas'],
+            ]);
+            $this->assertMetricaProtegida($saida['escolas'][0]['total']['metricas']['percentual'], 'sem_chamadas');
+        }
+
+        $grupo = $this->mensal(6, 3);
+        $saida = $this->projetar([['total' => $grupo, 'recortes' => []]], ['pessoas_distintas_rede' => 6]);
+        $this->assertMetricaProtegida($saida['escolas'][0]['total']['metricas']['percentual'], 'grupo_pequeno');
+
+        // Nulo não demonstra ausência de chamadas.
+        $grupo = [...$this->mensal(6, 6), 'dias_com_chamada' => null, 'pessoas_com_chamada' => null];
+        $saida = $this->projetar([['total' => $grupo, 'recortes' => []]], ['pessoas_distintas_rede' => 6]);
+        $this->assertMetricaProtegida($saida['escolas'][0]['total']['metricas']['percentual'], 'base_nao_comprovada');
+    }
+
+    public function test_sem_chamadas_nao_revela_parcelas_de_escola_inteira_protegida(): void
+    {
+        $saida = $this->projetar([[
+            'total' => $this->mensal(3, 0),
+            'recortes' => ['raca' => ['branca' => $this->mensal(3, 0)]],
+        ]], ['pessoas_distintas_rede' => 3]);
+        $escola = $saida['escolas'][0];
+        $this->assertProtegida($escola['total']);
+        $this->assertMetricaProtegida($escola['total']['metricas']['percentual'], 'sem_chamadas');
+        $this->assertMetricaProtegida($escola['recortes']['raca']['branca']['metricas']['percentual'], 'supressao_complementar');
+    }
+
     public function test_frequencia_com_cinco_pessoas_e_sem_pendencias_pode_exibir_a_metrica(): void
     {
         $saida = $this->projetar([['total' => $this->mensal(5, 5), 'recortes' => []]], ['pessoas_distintas_rede' => 5]);

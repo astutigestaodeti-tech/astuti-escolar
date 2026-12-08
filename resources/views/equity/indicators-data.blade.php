@@ -18,6 +18,9 @@
     $valorIndicador = static function (?array $celula, string $formato = 'contagem') use ($motivosIndicadores): string {
         $motivo = $celula['motivo'] ?? null;
         $valor = $celula['valor'] ?? null;
+        if ($motivo === 'sem_chamadas') {
+            return 'Sem chamadas registradas no mês';
+        }
         if ($motivo !== null || (! is_int($valor) && ! is_float($valor))) {
             return 'Protegido - '.($motivosIndicadores[$motivo] ?? 'Base não comprovada');
         }
@@ -46,7 +49,7 @@
         <article class="equidade-bloco-indicador">
             <h3>{{ $tituloIndicador }}</h3>
             @if ($tipo === 'frequencia')
-                <p>Frequência calculada sobre dias com chamada e cobertura comprovada, não sobre participação no Saeb.</p>
+                <p>Frequência calculada sobre dias com chamada e cobertura comprovada, não sobre participação no Saeb. Sem chamadas registradas no mês não significa frequência zero.</p>
             @elseif ($tipo === 'desempenho')
                 <p>Médias de notas registradas e taxas de decisões finais confirmadas. Não equivalem a resultados oficiais.</p>
             @elseif ($tipo === 'cobertura')
@@ -71,29 +74,43 @@
                                     @endforeach
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr>
-                                    <th scope="row">Total da escola</th>
-                                    <td>{{ $valorIndicador($unidade['total']) }}</td>
-                                    @foreach ($colunas as $campo => [$rotulo, $formato])
-                                        <td>{{ $valorIndicador($unidade['total']['metricas'][$campo] ?? null, $formato) }}</td>
-                                    @endforeach
-                                </tr>
-                            </tbody>
-                            @foreach (($unidade['recortes'] ?? $unidade['cobertura'] ?? []) as $dimensao => $grupos)
+                            @if ($unidade['total']['valor'] === null)
                                 <tbody>
-                                    <tr><th scope="rowgroup" colspan="{{ 2 + count($colunas) }}">{{ $dimensoesIndicadores[$dimensao] }}</th></tr>
-                                    @foreach ($grupos as $categoria => $celula)
-                                        <tr>
-                                            <th scope="row">{{ $categoriasIndicadores[$categoria] }}</th>
-                                            <td>{{ $valorIndicador($celula) }}</td>
-                                            @foreach ($colunas as $campo => [$rotulo, $formato])
-                                                <td>{{ $valorIndicador($celula['metricas'][$campo] ?? null, $formato) }}</td>
-                                            @endforeach
-                                        </tr>
-                                    @endforeach
+                                    <tr>
+                                        <td colspan="{{ 2 + count($colunas) }}">
+                                            @if (in_array($unidade['total']['motivo'], ['grupo_pequeno', 'supressao_complementar'], true))
+                                                Dados desta escola protegidos (menos de 5 pessoas ou proteção complementar)
+                                            @else
+                                                Dados desta escola protegidos (base não comprovada)
+                                            @endif
+                                        </td>
+                                    </tr>
                                 </tbody>
-                            @endforeach
+                            @else
+                                <tbody>
+                                    <tr>
+                                        <th scope="row">Total da escola</th>
+                                        <td>{{ $valorIndicador($unidade['total']) }}</td>
+                                        @foreach ($colunas as $campo => [$rotulo, $formato])
+                                            <td>{{ $valorIndicador($unidade['total']['metricas'][$campo] ?? null, $formato) }}</td>
+                                        @endforeach
+                                    </tr>
+                                </tbody>
+                                @foreach (($unidade['recortes'] ?? $unidade['cobertura'] ?? []) as $dimensao => $grupos)
+                                    <tbody>
+                                        <tr><th scope="rowgroup" colspan="{{ 2 + count($colunas) }}">{{ $dimensoesIndicadores[$dimensao] }}</th></tr>
+                                        @foreach ($grupos as $categoria => $celula)
+                                            <tr>
+                                                <th scope="row">{{ $categoriasIndicadores[$categoria] }}</th>
+                                                <td>{{ $valorIndicador($celula) }}</td>
+                                                @foreach ($colunas as $campo => [$rotulo, $formato])
+                                                    <td>{{ $valorIndicador($celula['metricas'][$campo] ?? null, $formato) }}</td>
+                                                @endforeach
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                @endforeach
+                            @endif
                         </table>
                     </div>
                 @empty

@@ -14,6 +14,7 @@ use App\Models\Tenant\StudentEnrollment;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use DOMDocument;
+use DOMXPath;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\Support\CensusAllocationFixture;
@@ -185,6 +186,98 @@ final class PainelEquidadeProtegidaTest extends TwoMunicipalityTestCase
         $this->assertStringContainsString('Indisponível para a referência selecionada. Não representa zero.', $this->secao($response->getContent()));
         $this->get(self::URL.'?indicadores=1&ano_indicadores=2030')->assertSessionHasErrors('ano_indicadores');
         $this->get(self::URL.'?indicadores=1&mes_indicadores=13')->assertSessionHasErrors('mes_indicadores');
+    }
+
+    public function test_escola_protegida_tem_uma_unica_linha_por_indicador_na_tela_e_impressao(): void
+    {
+        $this->tenant(function (): void {
+            SchoolYear::query()->create([
+                'id' => (string) Str::uuid(), 'year' => 2026,
+                'start_date' => '2026-02-01', 'end_date' => '2026-12-18', 'status' => 'active',
+            ]);
+        });
+        $this->login('municipal_manager');
+        $url = self::URL.'?ano=2027&ano_indicadores=2026&indicadores=1';
+        $tela = $this->get($url)->assertOk();
+        $impressao = $this->get($url.'&imprimir_indicadores=1')->assertOk()->assertViewIs('equity.indicators-print');
+        foreach ([$this->secao($tela->getContent()), $impressao->getContent()] as $html) {
+            $doc = new DOMDocument;
+            $doc->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+            $xpath = new DOMXPath($doc);
+            $tabelas = $xpath->query('//article[contains(@class, "equidade-bloco-indicador")]//table');
+            $this->assertCount(8, $tabelas);
+            foreach ($tabelas as $tabela) {
+                $this->assertCount(1, $xpath->query('./tbody/tr', $tabela));
+                $this->assertCount(0, $xpath->query('.//th[@scope="rowgroup"]', $tabela));
+                $this->assertStringContainsString('Dados desta escola protegidos (menos de 5 pessoas ou proteção complementar)', $tabela->textContent);
+            }
+            $this->assertSemIdentificacao($html);
+        }
+    }
+
+    public function test_mes_sem_chamadas_exibe_motivo_distinto_na_tela_e_impressao(): void
+    {
+        $this->login('municipal_manager');
+        $url = self::URL.'?ano=2027&indicadores=1&mes_indicadores=6';
+        $response = $this->get($url)->assertOk();
+        foreach ($response->viewData('indicadores')['frequencia']['escolas'] as $unidade) {
+            $this->assertSame([
+                'valor' => null, 'numerador' => null, 'denominador' => null, 'motivo' => 'sem_chamadas',
+            ], $unidade['total']['metricas']['percentual']);
+        }
+        $this->assertStringContainsString('Sem chamadas registradas no mês', $this->secao($response->getContent()));
+        $this->get($url.'&imprimir_indicadores=1')->assertOk()->assertSee('Sem chamadas registradas no mês');
+    }
+
+    public function test_sugestao_de_hoje_nao_altera_referencia_padrao_e_preserva_filtros(): void
+    {
+        // Ano cadastrado sem alocações: todos os totais da fotografia
+        // ficam protegidos. Hoje é uma data explícita, não um fallback.
+        $this->tenant(function (): void {
+            SchoolYear::query()->create([
+                'id' => (string) Str::uuid(), 'year' => 2026,
+                'start_date' => '2026-02-01', 'end_date' => '2026-12-18', 'status' => 'active',
+            ]);
+        });
+        $this->login('municipal_manager');
+        $r = $this->get(self::URL.'?ano=2027&ano_indicadores=2026&indicadores=1&mes_indicadores=4')->assertOk();
+        $this->assertSame('2026-05-27', $r->viewData('referenciaIndicadores'));
+        $this->assertTrue($r->viewData('indicadores')['universo']['disponivel']);
+        $this->assertNull($r->viewData('indicadores')['universo']['rede']['valor']);
+        $doc = new DOMDocument;
+        $doc->loadHTML('<?xml encoding="UTF-8">'.$this->secao($r->getContent()), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new DOMXPath($doc);
+        $link = $xpath->query('//a[normalize-space(.)="Consultar com a data de hoje"]');
+        $this->assertCount(1, $link);
+        $href = $link->item(0)->getAttribute('href');
+        parse_str(parse_url($href, PHP_URL_QUERY), $query);
+        $this->assertSame('2027', $query['ano']);
+        $this->assertSame('2026', $query['ano_indicadores']);
+        $this->assertSame('4', $query['mes_indicadores']);
+        $this->assertSame('2027-10-15', $query['referencia_indicadores']);
+        $this->assertSame('1', $query['indicadores']);
+
+        $hoje = $this->get(parse_url($href, PHP_URL_PATH).'?'.http_build_query($query))->assertOk();
+        $this->assertSame('2027-10-15', $hoje->viewData('referenciaIndicadores'));
+        $this->assertStringNotContainsString('Consultar com a data de hoje', $this->secao($hoje->getContent()));
+        // Quando a fotografia padrão contém totais divulgáveis, não sugerir.
+        $normal = $this->get(self::URL.'?ano=2027&indicadores=1')->assertOk();
+        $this->assertStringNotContainsString('Consultar com a data de hoje', $this->secao($normal->getContent()));
+    }
+
+    public function test_censo_futuro_indisponivel_sugere_hoje_sem_troca_automatica(): void
+    {
+        $this->travelTo(Carbon::parse('2027-05-01 15:00:00'));
+        $this->login('school_director', [self::ESCOLA_A1]);
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/equidade-vaar?ano=2027&indicadores=1';
+        $r = $this->get($url)->assertOk()->assertSee('Consultar com a data de hoje');
+        $this->assertSame('2027-05-26', $r->viewData('referenciaIndicadores'));
+        $this->assertFalse($r->viewData('indicadores')['universo']['disponivel']);
+        $this->assertStringContainsString('referencia_indicadores=2027-05-01', $this->secao($r->getContent()));
+        $hoje = $this->get($url.'&referencia_indicadores=2027-05-01')->assertOk();
+        $this->assertSame('2027-05-01', $hoje->viewData('referenciaIndicadores'));
+        $this->assertTrue($hoje->viewData('indicadores')['universo']['disponivel']);
+        $this->assertStringNotContainsString('Consultar com a data de hoje', $this->secao($hoje->getContent()));
     }
 
     public function test_impressao_a4_isolada_nao_executa_lista_operacional_nem_exibe_nominais(): void
