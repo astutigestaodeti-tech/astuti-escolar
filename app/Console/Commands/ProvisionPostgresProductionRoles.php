@@ -229,6 +229,20 @@ class ProvisionPostgresProductionRoles extends Command
                 $db->exec("GRANT SELECT, INSERT, UPDATE (valid_until) ON TABLE public.enrollment_additional_participations TO {$application}");
             }
 
+            $check->execute(['public.school_class_schedule_versions']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.school_class_schedule_versions FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (id, school_class_id, school_id, school_year_id, mediation, alternance, valid_from, valid_until, recorded_by, recorded_at, reason, creation_xact, creation_transaction_at) ON TABLE public.school_class_schedule_versions FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT, UPDATE (valid_until) ON TABLE public.school_class_schedule_versions TO {$application}");
+            }
+
+            $check->execute(['public.school_class_schedule_intervals']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.school_class_schedule_intervals FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (version_id, school_class_id, weekday, start_minute, end_minute) ON TABLE public.school_class_schedule_intervals FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT ON TABLE public.school_class_schedule_intervals TO {$application}");
+            }
+
             if ($auditTable === 'audit_logs') {
                 $archiveTables = [
                     'archive_documents' => 'id, school_id, student_id, custody_enrollment_id, school_year_id, series, source_type, status, recorded_by, recorded_at, origin_year_from, origin_year_until',

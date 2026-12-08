@@ -144,6 +144,106 @@ class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
         }
     }
 
+    public function test_historico_jornada_restrito_apos_reprovisionamento(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\A[a-z0-9_]+_test\z/D', $name)
+            || ! preg_match('/\A[a-z0-9_]+_test\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $this->assertGreaterThanOrEqual(170000, (int) $db->selectOne("SELECT current_setting('server_version_num') AS version")->version);
+            foreach ([
+                'school_class_schedule_versions' => [
+                    'id', 'school_class_id', 'school_id', 'school_year_id', 'mediation', 'alternance',
+                    'valid_from', 'recorded_by', 'recorded_at', 'reason', 'creation_xact', 'creation_transaction_at',
+                ],
+                'school_class_schedule_intervals' => ['version_id', 'school_class_id', 'weekday', 'start_minute', 'end_minute'],
+            ] as $table => $columns) {
+                $rights = $db->selectOne(<<<'SQL'
+                    SELECT CAST(has_table_privilege(current_user, ?, 'SELECT') AS integer) AS reading,
+                        CAST(has_table_privilege(current_user, ?, 'INSERT') AS integer) AS inserting,
+                        CAST(has_table_privilege(current_user, ?, 'UPDATE') AS integer) AS updating,
+                        CAST(has_table_privilege(current_user, ?, 'DELETE') AS integer) AS deleting,
+                        CAST(has_table_privilege(current_user, ?, 'TRUNCATE') AS integer) AS truncating
+                    SQL, array_fill(0, 5, $table));
+                $this->assertSame([1, 1, 0, 0, 0], [
+                    (int) $rights->reading, (int) $rights->inserting, (int) $rights->updating,
+                    (int) $rights->deleting, (int) $rights->truncating,
+                ]);
+                foreach ($columns as $column) {
+                    $this->denied(fn () => $db->statement("UPDATE {$table} SET {$column} = NULL WHERE false"), '42501');
+                }
+                foreach ([
+                    "DELETE FROM {$table} WHERE false",
+                    "TRUNCATE TABLE {$table}",
+                    "ALTER TABLE {$table} DISABLE TRIGGER ALL",
+                ] as $sql) {
+                    $this->denied(fn () => $db->statement($sql), '42501');
+                }
+            }
+            $this->assertTrue($db->statement('UPDATE school_class_schedule_versions SET valid_until = NULL WHERE false'));
+            $db->beginTransaction();
+            try {
+                $year = (string) Str::uuid();
+                $school = (string) Str::uuid();
+                $class = (string) Str::uuid();
+                $version = (string) Str::uuid();
+                $db->table('school_years')->insertOrIgnore([
+                    'id' => $year, 'year' => 2096, 'start_date' => '2096-02-01', 'end_date' => '2096-12-17', 'status' => 'planned',
+                ]);
+                $year = $db->table('school_years')->where('year', 2096)->value('id');
+                $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                $db->table('school_classes')->insert([
+                    'id' => $class, 'school_id' => $school, 'school_year_id' => $year,
+                    'name' => 'Turma fictícia', 'stage' => 'Ensino Fundamental',
+                    'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
+                ]);
+                $this->assertTrue($db->table('school_class_schedule_versions')->insert([
+                    'id' => $version, 'school_class_id' => $class, 'school_id' => $school, 'school_year_id' => $year,
+                    'valid_from' => '2096-04-01', 'recorded_by' => (string) Str::uuid(),
+                    'recorded_at' => now(), 'reason' => 'Fixture fictícia',
+                ]));
+                $interval = [
+                    'version_id' => $version, 'school_class_id' => $class, 'weekday' => 1,
+                    'start_minute' => 420, 'end_minute' => 720,
+                ];
+                $this->assertTrue($db->table('school_class_schedule_intervals')->insert($interval));
+                $this->assertSame(1, $db->table('school_class_schedule_versions')->where('id', $version)->update([
+                    'valid_until' => '2096-05-01',
+                ]));
+                $this->denied(fn () => $db->transaction(fn () => $db->table('school_class_schedule_intervals')->insert([
+                    ...$interval, 'weekday' => 2,
+                ])), '23514');
+            } finally {
+                $db->rollBack();
+            }
+        } finally {
+            config()->set('database.connections.tenant', $migration);
+            DB::purge('tenant');
+        }
+    }
+
     private function denied(callable $operation, string $state): void
     {
         try {
