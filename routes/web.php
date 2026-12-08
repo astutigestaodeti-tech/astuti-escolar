@@ -3,6 +3,7 @@
 use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
+use App\Http\Controllers\AlimentacaoIndicadoresController;
 use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
 use App\Http\Controllers\AssessmentPolicyController;
@@ -286,6 +287,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/alimentacao/cardapio/copiar', [SchoolMealsController::class, 'copyMenu'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('meals.menu.copy');
     Route::get('/alimentacao/relatorio', [SchoolMealsController::class, 'report'])->name('meals.report');
+    Route::get('/alimentacao/indicadores', [AlimentacaoIndicadoresController::class, 'network'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.indicators');
+    Route::get('/escolas/{escola}/alimentacao/indicadores', [AlimentacaoIndicadoresController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.indicators');
     Route::get('/escolas/{escola}/alimentacao', [SchoolMealsController::class, 'school'])
         ->whereUuid('escola')->name('school.meals.index');
     Route::post('/escolas/{escola}/alimentacao', [SchoolMealsController::class, 'saveServing'])

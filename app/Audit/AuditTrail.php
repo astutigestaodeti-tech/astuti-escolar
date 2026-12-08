@@ -157,6 +157,7 @@ class AuditTrail
         'literacy_indicators' => ['ano', 'corte', 'quantidade_escolas', 'escopo'],
         'active_search_indicators' => ['ano', 'corte', 'quantidade_escolas', 'escopo'],
         'special_education_indicators' => ['ano', 'corte', 'quantidade_escolas', 'escopo'],
+        'school_meals_indicators' => ['ano', 'corte', 'quantidade_escolas', 'escopo'],
         'educacenso_export' => ['scope', 'school_id', 'census_year', 'reference_date', 'schools', 'included', 'excluded', 'lot_count', 'lots_manifest', 'rehearsal'],
         'educacenso_return' => ['file_sha256', 'census_year', 'schools', 'linked', 'skipped', 'students', 'staff', 'classes', 'enrollments', 'conflicts', 'mismatches', 'not_found'],
         'transport_import_receipt' => ['id', 'school_id', 'school_year_id', 'row_count', 'changed_count'],
