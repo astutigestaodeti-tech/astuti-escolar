@@ -1,0 +1,167 @@
+{
+    "schema": 1,
+    "exercicio": 2026,
+    "revisao": 1,
+    "consultado_em": "2026-12-08",
+    "fontes": {
+        "decreto": {
+            "ato": "Decreto nº 12.064, de 17/06/2024",
+            "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/decreto/d12064.htm",
+            "recorte": "Art. 39, I e II; art. 40",
+            "consultado_em": "2026-12-08"
+        },
+        "portaria": {
+            "ato": "Portaria Interministerial MEC/MDS nº 12, de 17/12/2025",
+            "url": "https://www.gov.br/mds/pt-br/acesso-a-informacao/legislacao/portaria/portaria-interministerial-mec-mds-no-12-de-17-de-dezembro-de-2025",
+            "recorte": "Arts. 4º a 6º; texto do DOU de 18/12/2025 conferido no acervo do TSE",
+            "consultado_em": "2026-12-08"
+        },
+        "servico": {
+            "ato": "MEC - Acompanhar a condicionalidade de educação do Programa Bolsa Família",
+            "url": "https://www.gov.br/pt-br/servicos/comprovar-cumprimento-das-condicionalidades-da-educacao-do-programa-bolsa-familia",
+            "recorte": "Frequência mínima, períodos e público federal; atualização de 19/06/2026",
+            "consultado_em": "2026-12-08"
+        },
+        "guia": {
+            "ato": "MEC - Guia rápido 3, Registro de Frequência, versão 4.4 (2025)",
+            "url": "https://presenca.mec.gov.br/seb/rest/manuais/download?file=4%2Farquivo%2F3_-_Guia_R%C3%A1pido_-_Registro_de_Frequ%C3%AAncia__vr_4.4.pdf",
+            "recorte": "Orientação operacional; não confirma data de corte da idade",
+            "consultado_em": "2026-12-08"
+        },
+        "in50": {
+            "ato": "Instrução Normativa nº 50/SENARC/MDS, de 26/12/2025",
+            "url": "https://www.gov.br/mds/pt-br/acesso-a-informacao/legislacao/instrucoes/instrucao-normativa-no-50-senarc-mds-de-26-de-dezembro-de-2025",
+            "recorte": "Calendário nacional de 2026, educação",
+            "consultado_em": "2026-12-08"
+        },
+        "informe105": {
+            "ato": "Informe Bolsa Família nº 105 - MDS",
+            "url": "https://www.gov.br/mds/pt-br/acoes-e-programas/bolsa-familia/informes/2026/informe_bolsa_familia_n_105.pdf#page=4",
+            "recorte": "Quadro II, página 4; datas conferidas na imagem",
+            "consultado_em": "2026-12-08"
+        },
+        "informe127": {
+            "ato": "Informe Bolsa Família nº 127, de 11/08/2026 - MDS",
+            "url": "https://www.gov.br/mds/pt-br/acoes-e-programas/bolsa-familia/informes/2026/informe_bolsa_familia_n_127.pdf",
+            "recorte": "Página 1: P1–P5 e faixas; página 9: confirmação do calendário P3",
+            "consultado_em": "2026-12-08"
+        },
+        "indice": {
+            "ato": "MDS - Índice de instruções normativas",
+            "url": "https://www.gov.br/mds/pt-br/acesso-a-informacao/legislacao/instrucoes",
+            "recorte": "Pesquisa por calendário de 2027 e alterações de 2026; ausência de publicação localizada não prova inexistência",
+            "consultado_em": "2026-12-08"
+        }
+    },
+    "estado_regras": "oficial",
+    "referencia_idade": {
+        "estado": "desconhecido",
+        "data": null,
+        "criterio": null,
+        "fontes": [
+            "portaria",
+            "servico",
+            "guia"
+        ],
+        "nota": "A data de corte federal para composição do público e tratamento de aniversários no período não foi confirmada. A consulta por idade civil em data explícita é apoio local, não classificação oficial do público."
+    },
+    "faixas": [
+        {
+            "idade_minima": 4,
+            "idade_limite_exclusiva": 6,
+            "percentual_minimo": 60,
+            "exige_educacao_basica_nao_concluida": false,
+            "fontes": [
+                "decreto",
+                "portaria",
+                "servico"
+            ]
+        },
+        {
+            "idade_minima": 6,
+            "idade_limite_exclusiva": 18,
+            "percentual_minimo": 75,
+            "exige_educacao_basica_nao_concluida": true,
+            "fontes": [
+                "decreto",
+                "portaria",
+                "servico"
+            ]
+        }
+    ],
+    "calendario": {
+        "estado": "oficial",
+        "fontes": [
+            "in50",
+            "informe105",
+            "informe127"
+        ],
+        "periodos": [
+            {
+                "id": "P1",
+                "inicio": "2026-02-01",
+                "fim": "2026-03-31",
+                "impressao": "2026-03-16",
+                "registro": "2026-03-31",
+                "encerramento": "2026-04-23",
+                "fontes": [
+                    "in50",
+                    "informe105",
+                    "informe127"
+                ]
+            },
+            {
+                "id": "P2",
+                "inicio": "2026-04-01",
+                "fim": "2026-05-31",
+                "impressao": "2026-05-18",
+                "registro": "2026-05-29",
+                "encerramento": "2026-06-25",
+                "fontes": [
+                    "in50",
+                    "informe105",
+                    "informe127"
+                ]
+            },
+            {
+                "id": "P3",
+                "inicio": "2026-06-01",
+                "fim": "2026-07-31",
+                "impressao": "2026-07-15",
+                "registro": "2026-07-31",
+                "encerramento": "2026-08-27",
+                "fontes": [
+                    "in50",
+                    "informe105",
+                    "informe127"
+                ]
+            },
+            {
+                "id": "P4",
+                "inicio": "2026-08-01",
+                "fim": "2026-09-30",
+                "impressao": "2026-09-14",
+                "registro": "2026-09-30",
+                "encerramento": "2026-10-29",
+                "fontes": [
+                    "in50",
+                    "informe105",
+                    "informe127"
+                ]
+            },
+            {
+                "id": "P5",
+                "inicio": "2026-10-01",
+                "fim": "2026-11-30",
+                "impressao": "2026-11-16",
+                "registro": "2026-11-30",
+                "encerramento": "2026-12-18",
+                "fontes": [
+                    "in50",
+                    "informe105",
+                    "informe127"
+                ]
+            }
+        ]
+    }
+}
