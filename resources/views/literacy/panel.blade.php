@@ -15,6 +15,13 @@
 
 @section('content')
     <div class="folha-titulo"><div><span class="contexto">{{ $school?->name ?? 'Secretaria Municipal de Educação' }}</span><h1>{{ $school ? 'Alfabetização da escola' : 'Alfabetização da rede' }}</h1><p>Acompanhamento pedagógico do 1º e 2º ano do Ensino Fundamental.</p></div></div>
+    @if ($school ? \Illuminate\Support\Facades\Gate::allows('manageStudents', [$school, $municipality]) : \Illuminate\Support\Facades\Gate::allows('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality]))
+        <nav class="folha" aria-label="Consultas de alfabetização">
+            <div class="folha-corpo">
+                <a class="botao secundario" href="{{ route($school ? 'school.literacy.indicators' : 'literacy.indicators', [...$schoolParams, ...($year ? ['ano' => $year->id] : [])]) }}">Indicadores protegidos de alfabetização</a>
+            </div>
+        </nav>
+    @endif
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="erro" role="alert">{{ $errors->first() }}</div>@endif
     <section class="folha">
