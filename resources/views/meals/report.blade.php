@@ -19,6 +19,15 @@ $brl = fn ($n) => 'R$ '.number_format((float) $n, 2, ',', '.');
 <label>Mês <input class="entrada" name="mes" type="month" value="{{ $month }}" required></label>
 <button class="botao" type="submit">Consultar</button></form>
 <p class="texto-ajuda">Referência: {{ $month }}. O sistema conta apenas dias com pelo menos uma refeição servida em quantidade positiva.</p>
+@if ($school)
+    @can('manageStudents', [$school, $municipality])
+        <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.meals.indicators', [...$params, 'escola' => $school->id, 'ano' => $year?->id]) }}">Indicadores protegidos de alimentação escolar</a></div>
+    @endcan
+@else
+    @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
+        <div class="acoes-linha"><a class="botao secundario" href="{{ route('meals.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores protegidos de alimentação escolar</a></div>
+    @endcan
+@endif
 </div></section>
 @if($data)
 <section class="folha"><div class="folha-cabecalho"><div><h2>Consolidado {{ $school ? 'da escola' : 'da rede' }}</h2><p>Quantidade efetivamente confirmada nas unidades.</p></div></div>
