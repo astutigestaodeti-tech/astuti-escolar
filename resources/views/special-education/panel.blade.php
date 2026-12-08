@@ -12,6 +12,14 @@
             <a class="botao secundario" href="{{ route('school.students.special-education.edit', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Editar educação especial</a>
         </div>
         <div class="folha-corpo">
+            @can('manageHealth', [$school, $municipality])
+                <div class="acoes-linha">
+                    <a class="botao secundario" href="{{ route('school.special-education.indicators', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Indicadores protegidos de educação especial</a>
+                    @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
+                        <a class="botao secundario" href="{{ route('special-education.indicators', ['municipio' => $municipality->slug]) }}">Indicadores protegidos da rede</a>
+                    @endcan
+                </div>
+            @endcan
             @if ($specialEducation === null || ($specialEducation->conditions === [] && ($specialEducation->learning_disorders ?? []) === []))
                 <p class="texto-suave">Nenhuma deficiência, TEA, altas habilidades ou transtorno de aprendizagem informado.</p>
             @else
