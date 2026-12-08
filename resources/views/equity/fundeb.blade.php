@@ -27,7 +27,7 @@
             <button type="submit" class="botao">Consultar Fundeb</button>
         </form>
         @if ($fundeb !== null)
-            <p><a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano_fundeb' => $anoFundeb, 'imprimir_fundeb' => 1]) }}">Versão Fundeb para impressão A4</a></p>
+            <div class="acoes-linha"><a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano_fundeb' => $anoFundeb, 'imprimir_fundeb' => 1]) }}">Versão Fundeb para impressão A4</a></div>
             @include('equity.fundeb-data')
         @else
             <p>{{ \App\Fundeb\MatriculasPonderadas::ROTULO }}</p>

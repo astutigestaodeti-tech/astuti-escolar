@@ -14,7 +14,7 @@
             </form>
             <p class="texto-ajuda">A data de hoje é o padrão e a única que permite comprovar a jornada cadastrada. A consulta exige segundo fator recente.</p>
             @if ($jornada !== null)
-                <p><a class="botao secundario" href="{{ $urlJornada.'?'.http_build_query(['ano' => $year->year, 'corte' => $corteJornada, 'imprimir' => 1]) }}">Versão para impressão A4</a></p>
+                <div class="acoes-linha"><a class="botao secundario" href="{{ $urlJornada.'?'.http_build_query(['ano' => $year->year, 'corte' => $corteJornada, 'imprimir' => 1]) }}">Versão para impressão A4</a></div>
                 @include('integral.jornada-data')
                 @include('integral.jornada-operacional')
             @endif
