@@ -34,6 +34,20 @@
             </form>
             <p id="equidade-referencia-ajuda" class="texto-ajuda">Deixe a data vazia para usar a data do Censo do ano escolhido. Referência selecionada: {{ \Illuminate\Support\Carbon::parse($referenciaIndicadores)->format('d/m/Y') }}. O mês da frequência é independente da data de referência. Os filtros de escola e turma do painel anterior não alteram esta seção.</p>
             @if ($indicadores !== [])
+                @php
+                    $universoProjetado = $indicadores['universo'];
+                    $dataCensoIndicadores = \App\Academics\CensusAgeGradeUniverse::dataReferenciaCenso($anoIndicadores->year)->toDateString();
+                    $hojeIndicadores = today()->toDateString();
+                    $semTotaisVisiveis = ($universoProjetado['rede']['valor'] ?? null) === null
+                        && collect($universoProjetado['escolas'])->every(fn (array $unidade): bool => $unidade['total']['valor'] === null);
+                    $sugerirHoje = $referenciaIndicadores === $dataCensoIndicadores
+                        && $referenciaIndicadores !== $hojeIndicadores
+                        && (! $universoProjetado['disponivel'] || $semTotaisVisiveis);
+                @endphp
+                @if ($sugerirHoje)
+                    <p role="status">O universo na data do Censo está protegido ou indisponível. Você pode consultar a data de hoje, mantendo o ano letivo escolhido. A proteção continua valendo.</p>
+                    <p><a class="botao secundario" href="{{ $url.'?'.http_build_query([...$selection, 'indicadores' => 1, 'ano_indicadores' => $anoIndicadores->year, 'referencia_indicadores' => $hojeIndicadores, 'mes_indicadores' => $mesIndicadores, ...($fundeb !== null ? ['fundeb' => 1, 'ano_fundeb' => $anoFundeb] : [])]).'#indicadores-equidade' }}">Consultar com a data de hoje</a></p>
+                @endif
                 <p><a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano_indicadores' => $anoIndicadores->year, 'referencia_indicadores' => $referenciaIndicadores, 'mes_indicadores' => $mesIndicadores, 'imprimir_indicadores' => 1]) }}">Versão para impressão A4</a></p>
                 @include('equity.indicators-data')
             @else

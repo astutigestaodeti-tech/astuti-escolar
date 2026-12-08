@@ -371,7 +371,12 @@ final class ProtecaoDeDivulgacao
             $pendente = ($grupo['vinculos_com_pendencia'] ?? null) !== 0 || ($grupo['vinculos_pendentes_ou_cobertura_incompleta'] ?? null) !== 0;
             $percentual = $this->metrica($grupo['percentual'] ?? null, $grupo['presencas'] ?? null, $grupo['dias_com_chamada'] ?? null,
                 $this->contagem($grupo['pessoas_com_chamada'] ?? null), $pendente, $presenca);
-            if ($presenca === null || $ausencia === null || ! $this->frequenciaComprovada($grupo)) {
+            // Ausência comprovada de chamadas não é taxa zero, nem um
+            // grupo pequeno de contribuintes. Nulo continua desconhecido.
+            if ($this->contagem($grupo['dias_com_chamada'] ?? null) === 0
+                || $this->contagem($grupo['pessoas_com_chamada'] ?? null) === 0) {
+                $percentual['motivo'] = 'sem_chamadas';
+            } elseif ($presenca === null || $ausencia === null || ! $this->frequenciaComprovada($grupo)) {
                 $percentual['motivo'] ??= 'base_nao_comprovada';
             } elseif ($ausencia > 0 && $ausencia < self::LIMITE) {
                 $percentual['motivo'] ??= 'grupo_pequeno';
@@ -428,6 +433,13 @@ final class ProtecaoDeDivulgacao
 
     private function protegerMetrica(array $metrica, ?string $motivo): array
     {
+        // A ausência de chamadas tem prioridade sobre o grupo pequeno
+        // da métrica, sem liberar valor, numerador ou denominador. Uma
+        // supressão complementar ou base não comprovada do grupo continua
+        // prevalecendo, inclusive nas parcelas de escola protegida.
+        if ($metrica['motivo'] === 'sem_chamadas' && $motivo === 'grupo_pequeno') {
+            $motivo = 'sem_chamadas';
+        }
         $motivo ??= $metrica['motivo'];
         if ($motivo === null) {
             return $metrica;
