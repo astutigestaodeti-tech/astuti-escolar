@@ -29,17 +29,7 @@ final class JornadaDaTurma
      */
     public function para(SchoolYear $ano, array $turmas, string $corte): array
     {
-        $ano->getConnectionName();
-        $data = DateTimeImmutable::createFromFormat('!Y-m-d', $corte);
-        if ($data === false || $data->format('Y-m-d') !== $corte) {
-            throw new InvalidArgumentException('Corte de jornada inválido.');
-        }
-        foreach ($turmas as $id) {
-            if (! is_string($id) || ! Str::isUuid($id)) {
-                throw new InvalidArgumentException('Turma inválida.');
-            }
-        }
-        $turmas = array_values(array_unique($turmas));
+        $turmas = $this->validar($ano, $turmas, $corte);
         if ($turmas === []) {
             return [];
         }
@@ -51,69 +41,112 @@ final class JornadaDaTurma
 
         return $db->transaction(function () use ($db, $ano, $turmas, $corte): array {
             $db->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-            $ano = SchoolYear::query()->findOrFail($ano->id);
-            $classes = SchoolClass::query()->where('school_year_id', $ano->id)->whereIn('id', $turmas)
-                ->orderBy('id')->get(['id', 'school_id', 'school_year_id', 'daily_hours', 'shift']);
-            if ($classes->count() !== count($turmas)) {
-                throw new InvalidArgumentException('Turma indisponível no ano letivo informado.');
+
+            return $this->coletar($ano, $turmas, $corte);
+        });
+    }
+
+    /**
+     * Composição interna com outro produtor: a mesma fotografia, sem
+     * iniciar transação aninhada nem mudar o isolamento do chamador.
+     * Mesmo lote vazio executa as consultas fixas nesta entrada.
+     *
+     * @param  list<string>  $turmas
+     */
+    public function noRetrato(SchoolYear $ano, array $turmas, string $corte): array
+    {
+        $turmas = $this->validar($ano, $turmas, $corte);
+        $db = DB::connection('tenant');
+        if ($db->transactionLevel() !== 1) {
+            throw new LogicException('A jornada composta exige uma transação de leitura ativa.');
+        }
+        $modo = $db->selectOne("SELECT current_setting('transaction_isolation') AS isolamento, current_setting('transaction_read_only') AS leitura");
+        if ($modo->isolamento !== 'repeatable read' || $modo->leitura !== 'on') {
+            throw new LogicException('A jornada composta exige REPEATABLE READ READ ONLY.');
+        }
+
+        return $this->coletar($ano, $turmas, $corte);
+    }
+
+    private function validar(SchoolYear $ano, array $turmas, string $corte): array
+    {
+        $ano->getConnectionName();
+        $data = DateTimeImmutable::createFromFormat('!Y-m-d', $corte);
+        if ($data === false || $data->format('Y-m-d') !== $corte) {
+            throw new InvalidArgumentException('Corte de jornada inválido.');
+        }
+        foreach ($turmas as $id) {
+            if (! is_string($id) || ! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Turma inválida.');
             }
+        }
+        return array_values(array_unique($turmas));
+    }
 
-            $censos = SchoolClassCensus::query()->whereIn('school_class_id', $turmas)
-                ->get(['school_class_id', 'mediation', 'alternance', ...array_map(fn (string $dia): string => 'schedule_'.$dia, self::DIAS)])
-                ->keyBy('school_class_id');
+    private function coletar(SchoolYear $ano, array $turmas, string $corte): array
+    {
+        $ano = SchoolYear::query()->findOrFail($ano->id);
+        $classes = SchoolClass::query()->where('school_year_id', $ano->id)->whereIn('id', $turmas)
+            ->orderBy('id')->get(['id', 'school_id', 'school_year_id', 'daily_hours', 'shift']);
+        if ($classes->count() !== count($turmas)) {
+            throw new InvalidArgumentException('Turma indisponível no ano letivo informado.');
+        }
 
-            // Mesmo critério de LessonForecast: a versão mais recente por
-            // início substitui a anterior; não retornar à anterior se vencida.
-            $grades = WeeklyLessonSchedule::query()->whereIn('school_class_id', $turmas)
-                ->where('starts_on', '<=', $corte)->orderByDesc('starts_on')->orderByDesc('version')
-                ->get(['school_class_id', 'version', 'starts_on', 'ends_on', 'lesson_minutes', 'weekly_counts'])
-                ->groupBy('school_class_id');
+        $censos = SchoolClassCensus::query()->whereIn('school_class_id', $turmas)
+            ->get(['school_class_id', 'mediation', 'alternance', ...array_map(fn (string $dia): string => 'schedule_'.$dia, self::DIAS)])
+            ->keyBy('school_class_id');
 
-            $atual = $corte === today()->toDateString()
-                && $ano->start_date !== null && $ano->end_date !== null
-                && $corte >= $ano->start_date->toDateString() && $corte <= $ano->end_date->toDateString();
-            $resultado = [];
-            foreach ($classes as $turma) {
-                $censo = $censos->get($turma->id);
-                $versao = $grades->get($turma->id)?->first();
-                $versao = $versao !== null && $versao->ends_on->toDateString() >= $corte ? $versao : null;
-                $grade = $versao === null ? null : [
-                    'lesson_minutes' => $versao->lesson_minutes,
-                    'weekly_counts' => $versao->weekly_counts,
-                ];
-                $horarios = [];
-                if ($atual && $censo !== null) {
-                    foreach (self::DIAS as $dia) {
-                        $valor = $censo->{'schedule_'.$dia};
-                        if ($valor !== null) {
-                            $horarios[$dia] = [$valor];
-                        }
+        // Mesmo critério de LessonForecast: a versão mais recente por
+        // início substitui a anterior; não retornar à anterior se vencida.
+        $grades = WeeklyLessonSchedule::query()->whereIn('school_class_id', $turmas)
+            ->where('starts_on', '<=', $corte)->orderByDesc('starts_on')->orderByDesc('version')
+            ->get(['school_class_id', 'version', 'starts_on', 'ends_on', 'lesson_minutes', 'weekly_counts'])
+            ->groupBy('school_class_id');
+
+        $atual = $corte === today()->toDateString()
+            && $ano->start_date !== null && $ano->end_date !== null
+            && $corte >= $ano->start_date->toDateString() && $corte <= $ano->end_date->toDateString();
+        $resultado = [];
+        foreach ($classes as $turma) {
+            $censo = $censos->get($turma->id);
+            $versao = $grades->get($turma->id)?->first();
+            $versao = $versao !== null && $versao->ends_on->toDateString() >= $corte ? $versao : null;
+            $grade = $versao === null ? null : [
+                'lesson_minutes' => $versao->lesson_minutes,
+                'weekly_counts' => $versao->weekly_counts,
+            ];
+            $horarios = [];
+            if ($atual && $censo !== null) {
+                foreach (self::DIAS as $dia) {
+                    $valor = $censo->{'schedule_'.$dia};
+                    if ($valor !== null) {
+                        $horarios[$dia] = [$valor];
                     }
                 }
-                $leitura = $this->avaliar(
-                    $horarios, $grade, $atual ? $turma->daily_hours : null,
-                    $atual ? $turma->shift : null, $atual ? $censo?->mediation : null,
-                    $atual && $censo?->alternance === true,
-                );
-                if (! $atual) {
-                    // A grade tem versão; a permanência e a indicação
-                    // legada não. Não atribuir o cadastro atual a outro corte.
-                    $leitura['estado'] = 'desconhecido';
-                    $leitura['integral_comprovado'] = null;
-                    $leitura['pendencias'][] = ['codigo' => 'jornada_sem_vigencia_no_corte', 'dia' => null];
-                }
-                $resultado[$turma->id] = [
-                    'escola' => $turma->school_id,
-                    'ano_letivo' => $ano->year,
-                    'corte' => $corte,
-                    'atributos_na_emissao' => today()->toDateString(),
-                    'versao_grade' => $versao?->version,
-                    ...$leitura,
-                ];
             }
+            $leitura = $this->avaliar(
+                $horarios, $grade, $atual ? $turma->daily_hours : null,
+                $atual ? $turma->shift : null, $atual ? $censo?->mediation : null,
+                $atual && $censo?->alternance === true,
+            );
+            if (! $atual) {
+                // A grade tem versão; a permanência e a indicação
+                // legada não. Não atribuir o cadastro atual a outro corte.
+                $leitura['estado'] = 'desconhecido';
+                $leitura['integral_comprovado'] = null;
+                $leitura['pendencias'][] = ['codigo' => 'jornada_sem_vigencia_no_corte', 'dia' => null];
+            }
+            $resultado[$turma->id] = [
+                'escola' => $turma->school_id,
+                'ano_letivo' => $ano->year,
+                'corte' => $corte,
+                'atributos_na_emissao' => today()->toDateString(),
+                'versao_grade' => $versao?->version,
+                ...$leitura,
+            ];
+        }
 
-            return $resultado;
-        });
+        return $resultado;
     }
 
     /**
