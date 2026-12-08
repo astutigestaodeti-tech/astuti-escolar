@@ -93,7 +93,7 @@
                 <thead><tr><th scope="col">Consumidor</th><th scope="col">Regra de recorte</th><th scope="col">Referência</th></tr></thead>
                 <tbody>
                     @foreach ($recortes as $chave => [$nome, $regra])
-                        @php($recorte = $indicadores['recortes'][$chave])
+                        @php $recorte = $indicadores['recortes'][$chave]; @endphp
                         <tr>
                             <th scope="row">{{ $nome }}</th><td>{{ $regra }}</td>
                             <td>
@@ -139,7 +139,7 @@
                                 <thead><tr><th scope="col">Consumidor</th><th scope="col">Contagem na emissão</th><th scope="col">Diferença para o corte</th><th scope="col">Motivo</th></tr></thead>
                                 <tbody>
                                     @foreach ($consumidores as $chave => $nome)
-                                        @php($consumidor = $unidade['consumidores'][$chave])
+                                        @php $consumidor = $unidade['consumidores'][$chave]; @endphp
                                         <tr><th scope="row">{{ $nome }}</th><td>{{ $valorProtegido($consumidor['contagem_na_emissao']) }}</td><td>{{ $valorProtegido($consumidor['diferenca_para_corte']) }}</td><td>{{ $motivos[$consumidor['motivo']] ?? 'Indisponível - base de comparação não comprovada' }}</td></tr>
                                     @endforeach
                                 </tbody>

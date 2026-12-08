@@ -30,6 +30,8 @@ class DuplicateStudentsCommandTest extends TwoMunicipalityTestCase
                 $student = new Student;
                 $student->forceFill(['id' => (string) Str::uuid(), 'full_name' => $name, 'birth_date' => $birth])->save();
                 StudentEnrollment::query()->create(['id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => $school, 'school_year_id' => $year->id, 'school_class_id' => $school === self::ESCOLA_A1 ? $class->id : null, 'status' => 'active']);
+                // Ordem de criação explícita: o original é o cadastro mais antigo.
+                $this->travel(1)->seconds();
 
                 return $student->id;
             };

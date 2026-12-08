@@ -77,10 +77,16 @@ class DuplicateStudents
     private function decide(Collection $cluster, array $references, Collection $enrollments): array
     {
         $refs = $cluster->mapWithKeys(fn (Student $s): array => [$s->id => $this->usage($s->id, $enrollments->get($s->id, collect()), $references)]);
-        $keeper = $cluster->sortByDesc(fn (Student $s): string => sprintf('%06d%d%d%d%d%s',
-            array_sum($refs[$s->id]), $s->birth_date !== null, $s->photo_path !== null, $s->cpf !== null, $s->ra !== null,
-            str_pad((string) (PHP_INT_MAX - $s->created_at->getTimestamp()), 20, '0', STR_PAD_LEFT),
-        ))->first();
+        // Empate total (mesmo segundo de criação) não pode depender da ordem
+        // devolvida pelo banco: o menor id desempata de forma estável.
+        $keeper = $cluster->sort(function (Student $a, Student $b) use ($refs): int {
+            $chave = fn (Student $s): string => sprintf('%06d%d%d%d%d%s',
+                array_sum($refs[$s->id]), $s->birth_date !== null, $s->photo_path !== null, $s->cpf !== null, $s->ra !== null,
+                str_pad((string) (PHP_INT_MAX - $s->created_at->getTimestamp()), 20, '0', STR_PAD_LEFT),
+            );
+
+            return strcmp($chave($b), $chave($a)) ?: strcmp($a->id, $b->id);
+        })->first();
         $keeperSlots = $enrollments->get($keeper->id, collect())->map(fn ($e) => $e->school_id.'|'.$e->school_year_id)->all();
 
         $copies = [];
