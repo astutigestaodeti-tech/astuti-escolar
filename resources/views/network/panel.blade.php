@@ -45,6 +45,11 @@
                 <button class="botao secundario" type="submit">Consultar</button>
             </form>
             <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
+            @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
+                <div class="acoes-linha">
+                    <a class="botao secundario" href="{{ route('tce.indicators', ['municipio' => $municipality->slug, 'ano' => $year?->id]) }}">Indicadores protegidos TCE-SP</a>
+                </div>
+            @endcan
         </div>
     </section>
 
