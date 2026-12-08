@@ -26,6 +26,10 @@ class ResolveMunicipality
             ->first();
         // O novo fluxo de exportação não distingue município inexistente de
         // município sem autorização. As outras rotas mantêm o contrato atual.
+        $consultaAcervo = $request->routeIs('school.students.archive.index', 'school.students.archive.original');
+        if ($consultaAcervo && $municipality === null) {
+            return $this->acervoNaoEncontrado();
+        }
         abort_if($municipality === null, $request->routeIs('census.export.*') ? 403 : 404);
 
         $user = $request->user();
@@ -42,11 +46,23 @@ class ResolveMunicipality
         if ($user === null || (! $this->access->hasMunicipalAccess($user, $municipality)
             && ! $gradeAccess
             && ! ($request->routeIs('team.*') && app(TeamAccess::class)->isTeam($user, $municipality)))) {
+            if ($consultaAcervo) {
+                return $this->acervoNaoEncontrado();
+            }
             abort(403);
         }
 
         $request->attributes->set('astuti.municipality', $municipality);
 
         return $this->context->runFor($municipality, fn () => $next($request));
+    }
+
+    private function acervoNaoEncontrado(): Response
+    {
+        return response('Não encontrado.', 404, [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

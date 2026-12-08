@@ -146,6 +146,8 @@ class AuditTrail
         'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count', 'operation_id', 'selection_hash'],
         'student_import_receipt' => ['id', 'school_id', 'school_year_id', 'student_count', 'ignored_count', 'address_completed_count'],
         PresenceRegistration::class => ['id', 'school_id', 'school_year_id', 'student_id', 'period', 'source_hash'],
+        'archive_view' => ['document_id', 'version_id', 'school_id', 'school_year_id', 'version_number', 'result'],
+        'archive_integrity' => ['document_id', 'version_id', 'school_id', 'result'],
         'archive_receipt' => ['document_id', 'version_id', 'school_id', 'school_year_id', 'series', 'version_number', 'source_type', 'status'],
         'archive_receipt_result' => ['operation_id', 'school_id', 'document_id', 'version_id', 'reason_code'],
         'equity_indicators' => ['escopo', 'ano', 'referencia', 'mes', 'indicador', 'celulas_suprimidas'],
