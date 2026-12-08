@@ -3,7 +3,6 @@
 use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
-use App\Http\Controllers\BuscaAtivaIndicadoresController;
 use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
 use App\Http\Controllers\AssessmentPolicyController;
@@ -12,6 +11,7 @@ use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\AttendanceConsolidatedController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\BuscaAtivaIndicadoresController;
 use App\Http\Controllers\CensusReadinessController;
 use App\Http\Controllers\ClassCensusController;
 use App\Http\Controllers\ClassCouncilController;
