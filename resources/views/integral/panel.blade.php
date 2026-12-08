@@ -56,6 +56,8 @@
         </div>
     </section>
 
+    @include('integral.jornada')
+
     @if ($data)
         <section class="folha integral-secao" aria-labelledby="integral-resumo">
             <div class="folha-cabecalho">

@@ -162,6 +162,93 @@ final class ProtecaoDeDivulgacao
         return $saida;
     }
 
+    public const ETAPAS_TEMPO_INTEGRAL = [
+        'creche' => 'Creche', 'pre_escola' => 'Pré-escola', 'fundamental_iniciais' => 'Fundamental - anos iniciais',
+        'fundamental_finais' => 'Fundamental - anos finais', 'eja' => 'EJA', 'sem_etapa' => 'Etapa não comprovada',
+    ];
+
+    public const ESTADOS_TEMPO_INTEGRAL = [
+        'integral_comprovado' => 'Integral comprovado', 'parcial_comprovado' => 'Parcial comprovado',
+        'inferido' => 'Inferido', 'desconhecido' => 'Desconhecido', 'divergente' => 'Divergente',
+    ];
+
+    /**
+     * Uma partição de etapa x estado, com pessoas e vínculos publicados
+     * juntos somente se a aditividade de pessoas estiver comprovada.
+     * Não divulgar marginais de etapas/estados: elas permitiriam resolver
+     * células ocultas por equações. Na rede, somente totais redundantes
+     * com as escolas divulgáveis; não permitir dedução por subtração.
+     */
+    public function paraTempoIntegral(array $dados): array
+    {
+        if (($dados['uso_interno'] ?? false) !== true || ($dados['exige_projecao_de_divulgacao'] ?? false) !== true
+            || ! is_array($dados['escolas'] ?? null)) {
+            throw new InvalidArgumentException('Fonte interna de tempo integral inválida.');
+        }
+        $saida = ['projetada_para_divulgacao' => true, 'disponivel' => ($dados['disponivel'] ?? false) === true,
+            'escolas' => [], 'rede' => null];
+        if (! $saida['disponivel']) {
+            return $saida;
+        }
+        foreach ($dados['escolas'] as $unidade) {
+            $saida['escolas'][] = $this->projetarTempoIntegralUnidade($unidade);
+        }
+        $rede = $dados['rede'] ?? [];
+        $n = $this->contagem($rede['pessoas_distintas'] ?? null);
+        $v = $this->contagem($rede['vinculos'] ?? null);
+        $visiveis = array_column(array_column($saida['escolas'], 'total'), 'valor');
+        $motivo = $this->motivo($n);
+        if ($motivo === null && ($n !== $v || in_array(null, $visiveis, true) || $n !== array_sum($visiveis))) {
+            $motivo = 'supressao_complementar';
+        }
+        $saida['rede'] = $this->celula($n, $motivo);
+
+        return $saida;
+    }
+
+    private function projetarTempoIntegralUnidade(array $unidade): array
+    {
+        $n = $this->contagem($unidade['pessoas_distintas'] ?? null);
+        $v = $this->contagem($unidade['vinculos'] ?? null);
+        $motivo = $this->motivo($n);
+        $valores = [];
+        $motivos = [];
+        foreach (self::ETAPAS_TEMPO_INTEGRAL as $etapa => $rotulo) {
+            foreach (self::ESTADOS_TEMPO_INTEGRAL as $estado => $titulo) {
+                $celula = $unidade['etapas'][$etapa]['estados'][$estado] ?? [];
+                $pessoas = $this->contagem($celula['pessoas_distintas'] ?? null);
+                $vinculos = $this->contagem($celula['vinculos'] ?? null);
+                $valores[] = $pessoas;
+                $motivos[] = $this->motivo($pessoas);
+                // Sem aditividade não é seguro publicar dois totais com
+                // sobreposição ou permitir obter o número de duplicatas.
+                if ($pessoas !== $vinculos) {
+                    $motivo ??= 'supressao_complementar';
+                }
+            }
+        }
+        if ($n !== $v || in_array(null, $valores, true) || $n !== array_sum($valores)) {
+            $motivo ??= 'base_nao_comprovada';
+        }
+        $ocultar = $motivo !== null;
+        if (! $ocultar) {
+            $this->completar($valores, $motivos, $n, $ocultar);
+        }
+        if ($ocultar) {
+            return ['total' => $this->celula($n, $motivo ?? 'supressao_complementar'), 'etapas' => []];
+        }
+        $etapas = [];
+        $i = 0;
+        foreach (self::ETAPAS_TEMPO_INTEGRAL as $etapa => $rotulo) {
+            foreach (self::ESTADOS_TEMPO_INTEGRAL as $estado => $titulo) {
+                $etapas[$etapa][$estado] = $this->celula($valores[$i], $motivos[$i]);
+                $i++;
+            }
+        }
+
+        return ['total' => $this->celula($n, null), 'etapas' => $etapas];
+    }
+
     private function tipo(array $escola): string
     {
         return match (true) {

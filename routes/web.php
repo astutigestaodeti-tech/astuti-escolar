@@ -293,6 +293,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/tempo-integral', [FullTimeEducationController::class, 'index'])->name('integral.index');
     Route::get('/escolas/{escola}/tempo-integral', [FullTimeEducationController::class, 'school'])
         ->whereUuid('escola')->name('integral.school');
+    Route::get('/tempo-integral/jornada-comprovada', [FullTimeEducationController::class, 'jornada'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('integral.jornada');
+    Route::get('/escolas/{escola}/tempo-integral/jornada-comprovada', [FullTimeEducationController::class, 'jornadaEscola'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('integral.jornada.school');
     Route::post('/tempo-integral/metas', [FullTimeEducationController::class, 'saveTarget'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('integral.target');
     Route::post('/tempo-integral/receita', [FullTimeEducationController::class, 'saveRevenue'])
