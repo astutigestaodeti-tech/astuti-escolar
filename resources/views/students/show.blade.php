@@ -203,6 +203,9 @@
                 <div class="folha-corpo">
                     <h2 id="titulo-acervo-recebimento">Acervo digital</h2>
                     <p>Recebimento de histórico de escola anterior, sem substituir o original físico.</p>
+                    @can('viewArchive', [$school, $municipality])
+                        <p><a class="botao secundario" href="{{ route('school.students.archive.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Consultar documentos do acervo</a></p>
+                    @endcan
                     <a class="botao secundario" href="{{ route('school.students.archive.create', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Receber histórico anterior</a>
                 </div>
             </section>
