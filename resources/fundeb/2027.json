@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "exercicio": 2027,
+  "revisao": 1,
+  "consultado_em": "2026-12-08",
+  "fontes": {
+    "cif5": {
+      "ato": "Resolução CIF nº 5, de 26/07/2024",
+      "url": "https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/financiamento/fundeb/legislacao/2024/resolucao-no-5-de-26-de-julho-de-2024-resolucao-no-5-de-26-de-julho-de-2024-dou-imprensa-nacional.pdf/@@display-file/file",
+      "publicado_em": "2024-07-30",
+      "consultado_em": "2026-12-08",
+      "recorte": "Art. 1º, alíneas a a n e §§ 1º e 2º."
+    },
+    "retificacao5": {
+      "ato": "Retificação da Resolução CIF nº 5/2024, DOU de 10/12/2024",
+      "url": "https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/financiamento/fundeb/2026-1/Fatoresdeponderaodetalhadosporsegmentodeensino.pdf",
+      "publicado_em": "2024-12-10",
+      "consultado_em": "2026-12-08",
+      "recorte": "Quadro oficial FNDE 2026 com VAAT de creche parcial conveniada 1,27 e pré-escola parcial conveniada 1,16; link para o quadro que confirma os valores retificados."
+    },
+    "cif16": {
+      "ato": "Resolução CIF nº 16, de 29/07/2025",
+      "url": "https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/financiamento/fundeb/legislacao/2025/resolucao-cif-no-16.pdf/@@display-file/file",
+      "publicado_em": "2025-07-30",
+      "consultado_em": "2026-12-08",
+      "recorte": "Art. 1º: manutenção das ponderações de etapa, modalidade, jornada e estabelecimento para 2026."
+    },
+    "lei": {
+      "ato": "Lei nº 14.113, de 25/12/2020",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/lei/l14113.htm",
+      "publicado_em": "2020-12-25",
+      "consultado_em": "2026-12-08",
+      "recorte": "Art. 14, caput e § 1º, incisos I a V; consultar também exceções legais."
+    },
+    "cif26": {
+      "ato": "Resolução CIF nº 26, de 23/07/2026",
+      "url": "https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/financiamento/fundeb/legislacao/2026/resolucao-cif-no-26_diferencas-e-ponderacoes.pdf/@@display-file/file",
+      "publicado_em": "2026-07-27",
+      "consultado_em": "2026-12-08",
+      "recorte": "Art. 1º: manutenção expressa das ponderações de 2026 para 2027."
+    },
+    "cif24": {
+      "ato": "Resolução CIF nº 24, de 15/06/2026",
+      "url": "https://mecnormas.mec.gov.br/pesquisa/detalhar/12566/resolucao-sebmec-n-24-de-15-de-junho-de-2026",
+      "publicado_em": "2026-06-17",
+      "consultado_em": "2026-12-08",
+      "recorte": "Metodologia dos incisos I, IV e V, texto consolidado."
+    },
+    "cif28": {
+      "ato": "Resolução CIF nº 28, de 02/09/2026",
+      "url": "https://mecnormas.mec.gov.br/pesquisa/detalhar/12566/resolucao-sebmec-n-24-de-15-de-junho-de-2026",
+      "publicado_em": "2026-09-04",
+      "consultado_em": "2026-12-08",
+      "recorte": "Alterações incorporadas ao texto da CIF 24."
+    },
+    "cif25": {
+      "ato": "Resolução CIF nº 25, de 23/07/2026",
+      "url": "https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/financiamento/fundeb/legislacao/2026/resolucao-cif-no-25_cond-ii-e-iii-e-indicadores.pdf/@@display-file/file",
+      "publicado_em": "2026-07-27",
+      "consultado_em": "2026-12-08",
+      "recorte": "Arts. 1º a 3º: condicionalidades II e III e indicadores de evolução."
+    }
+  },
+  "fatores": {
+    "creche_integral_publica": {
+      "tipo": "base",
+      "vaaf": 1.55,
+      "vaat": 1.9,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "creche_integral_conveniada": {
+      "tipo": "base",
+      "vaaf": 1.45,
+      "vaat": 1.81,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "creche_parcial_publica": {
+      "tipo": "base",
+      "vaaf": 1.25,
+      "vaat": 1.6,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "creche_parcial_conveniada": {
+      "tipo": "base",
+      "vaaf": 1.15,
+      "vaat": 1.27,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26",
+        "retificacao5"
+      ]
+    },
+    "pre_escola_integral_publica": {
+      "tipo": "base",
+      "vaaf": 1.5,
+      "vaat": 1.88,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "pre_escola_integral_conveniada": {
+      "tipo": "base",
+      "vaaf": 1.4,
+      "vaat": 1.75,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "pre_escola_parcial_publica": {
+      "tipo": "base",
+      "vaaf": 1.15,
+      "vaat": 1.5,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "pre_escola_parcial_conveniada": {
+      "tipo": "base",
+      "vaaf": 1.05,
+      "vaat": 1.16,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26",
+        "retificacao5"
+      ]
+    },
+    "fundamental_integral": {
+      "tipo": "base",
+      "vaaf": 1.5,
+      "vaat": 1.5,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "fundamental_parcial_anos_iniciais": {
+      "tipo": "base",
+      "vaaf": 1,
+      "vaat": 1,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "fundamental_parcial_anos_finais": {
+      "tipo": "base",
+      "vaaf": 1.1,
+      "vaat": 1.1,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "medio_integral": {
+      "tipo": "base",
+      "vaaf": 1.52,
+      "vaat": 1.52,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "medio_parcial": {
+      "tipo": "base",
+      "vaaf": 1.25,
+      "vaat": 1.25,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "eja": {
+      "tipo": "base",
+      "vaaf": 1,
+      "vaat": 1,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "educacao_especial": {
+      "tipo": "base",
+      "vaaf": 1.4,
+      "vaat": 1.4,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "educacao_indigena": {
+      "tipo": "multiplicador",
+      "vaaf": 1.4,
+      "vaat": 1.4,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "educacao_quilombola": {
+      "tipo": "multiplicador",
+      "vaaf": 1.4,
+      "vaat": 1.4,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "educacao_campo": {
+      "tipo": "multiplicador",
+      "vaaf": 1.15,
+      "vaat": 1.15,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "aee": {
+      "tipo": "adicional",
+      "vaaf": 1.4,
+      "vaat": 1.4,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    },
+    "educacao_profissional_tecnica_articulada_ou_itinerario": {
+      "tipo": "adicional",
+      "vaaf": 1.35,
+      "vaat": 1.35,
+      "fontes": [
+        "cif5",
+        "cif16",
+        "cif26"
+      ]
+    }
+  },
+  "financeiro": {
+    "vaaf_min": {
+      "estado": "desconhecido",
+      "centavos": null,
+      "fontes": []
+    },
+    "vaat_min": {
+      "estado": "desconhecido",
+      "centavos": null,
+      "fontes": []
+    },
+    "receita_sp_vaaf": {
+      "estado": "desconhecido",
+      "centavos": null,
+      "fontes": []
+    }
+  },
+  "condicionalidades_vaar": {
+    "i": {
+      "descricao": "Seleção de gestores escolares por mérito e desempenho, admitida participação da comunidade entre candidatos previamente avaliados.",
+      "fontes": [
+        "lei",
+        "cif24",
+        "cif28"
+      ]
+    },
+    "ii": {
+      "descricao": "Participação mínima de 80% em cada ano escolar avaliado da rede nos exames nacionais, observadas exceções legais e normativas.",
+      "fontes": [
+        "lei",
+        "cif25"
+      ]
+    },
+    "iii": {
+      "descricao": "Redução de desigualdades educacionais socioeconômicas e raciais aferidas nos exames nacionais, respeitadas as especificidades indígenas.",
+      "fontes": [
+        "lei",
+        "cif25"
+      ]
+    },
+    "iv": {
+      "descricao": "Colaboração Estado-Município formalizada e em execução na legislação estadual relativa ao ICMS Educação.",
+      "fontes": [
+        "lei",
+        "cif24",
+        "cif28"
+      ]
+    },
+    "v": {
+      "descricao": "Referenciais curriculares alinhados à BNCC e aprovados pelo sistema de ensino.",
+      "fontes": [
+        "lei",
+        "cif24",
+        "cif28"
+      ]
+    }
+  }
+}
