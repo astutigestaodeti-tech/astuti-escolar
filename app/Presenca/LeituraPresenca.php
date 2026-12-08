@@ -289,7 +289,7 @@ final class LeituraPresenca
         }
         // #420 mantém chamadas fora do calendário; se as contagens divergem,
         // não aproveitar seu percentual como se fosse apenas dia letivo.
-        if ($p['dias_com_chamada'] !== $c['dias_esperados'] || $p['presencas'] + $p['ausencias'] !== $p['dias_com_chamada']
+        if ($p['dias_com_chamada'] !== $c['dias_esperados'] || $p['dias_com_chamada'] !== $p['presencas'] + $p['ausencias']
             || $p['percentual'] === null || $c['turmas'] === []
             || collect($c['turmas'])->contains(fn (array $t): bool => ! $turmas->has($t['turma']))) {
             return [...$resultado, 'motivo' => 'pendencia'];
