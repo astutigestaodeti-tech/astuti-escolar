@@ -3,6 +3,7 @@
 use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
+use App\Http\Controllers\BuscaAtivaIndicadoresController;
 use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
 use App\Http\Controllers\AssessmentPolicyController;
@@ -230,6 +231,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.literacy.save');
 
     Route::get('/busca-ativa', [ActiveSearchController::class, 'network'])->name('active-search.network');
+    Route::get('/busca-ativa/indicadores', [BuscaAtivaIndicadoresController::class, 'network'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('active-search.indicators');
+    Route::get('/escolas/{escola}/busca-ativa/indicadores', [BuscaAtivaIndicadoresController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.active-search.indicators');
     Route::post('/busca-ativa/parametros', [ActiveSearchController::class, 'saveParameters'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('active-search.parameters');
     Route::get('/escolas/{escola}/busca-ativa', [ActiveSearchController::class, 'school'])
