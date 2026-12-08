@@ -60,6 +60,12 @@ class SchoolPolicy
         return $this->access->maySeeSchool($user, $municipality, $school->id);
     }
 
+    /** Acervo: decisão 7420715447, sem ampliar a escrita do histórico acadêmico. */
+    public function receiveArchive(User $user, School $school, Municipality $municipality): bool
+    {
+        return $this->access->mayManageSchool($user, $municipality, $school->id);
+    }
+
     public function manageStudents(User $user, School $school, Municipality $municipality): bool
     {
         return $this->access->mayManageSchool($user, $municipality, $school->id);
