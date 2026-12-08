@@ -156,6 +156,8 @@ final class LeituraProtegidaAlimentacaoTest extends TestCase
         $this->liberada(0, $p['porcoes']['quantidade_em_dia_nao_letivo']);
         $this->liberada(1, $p['porcoes']['slots_zero_confirmado']);
         $this->liberada(1, $p['porcoes']['slots_com_sugestao_atual']);
+        $this->liberada(1, $p['sugestao']['pendencias']['dia_letivo_sem_chamada']);
+        $this->liberada(0, $p['sugestao']['pendencias']['chamada_sem_marca_compativel']);
         $this->protegida($p['porcoes']['slots_quantidade_diferente_da_sugestao']);
         $this->protegida($p['sugestao']['slots_sugestao_divergente']);
         $this->protegida($p['sugestao']['pendencias']['sugestao_atual_diverge_da_armazenada']);
@@ -250,9 +252,13 @@ final class LeituraProtegidaAlimentacaoTest extends TestCase
     {
         $fonte = $this->fonte(['escola-ficticia' => $this->unidade()]);
         $fonte['rede']['porcoes']['quantidade_registrada'] = 4;
+        $fonte['rede']['sugestao']['pendencias']['chamada_registrada_ou_corrigida_apos_corte'] = 1;
         $r = $this->projetar($fonte);
         $this->liberada(3, $r['escolas'][0]['porcoes']['quantidade_registrada']);
         $this->protegida($r['rede']['porcoes']['quantidade_registrada']);
+        $this->liberada(1, $r['escolas'][0]['sugestao']['pendencias']['dia_letivo_sem_chamada']);
+        $this->protegida($r['rede']['sugestao']['pendencias']['dia_letivo_sem_chamada']);
+        $this->protegida($r['rede']['sugestao']['pendencias']['chamada_registrada_ou_corrigida_apos_corte']);
         $this->expectException(InvalidArgumentException::class);
         $this->projetar($r);
     }

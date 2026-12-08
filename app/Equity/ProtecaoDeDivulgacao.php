@@ -1533,6 +1533,14 @@ final class ProtecaoDeDivulgacao
         'cobertura_no_corte' => ['turma_sem_chamada', 'marca_ausente_ou_concorrente'],
     ];
 
+    // Motivos operacionais de dias/slots podem se sobrepor, mas não
+    // são contagens de pessoas. Sua publicação é conjunta, sem limiar.
+    private const ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO = [
+        'dia_letivo_sem_chamada', 'etapa_legada_ambigua', 'chamada_sem_marca_compativel', 'etapas_sem_marca_compativel',
+        'chamada_registrada_ou_corrigida_apos_corte', 'slot_sem_sugestao_armazenada_comprovavel',
+        'slot_sem_sugestao_atual_comprovavel',
+    ];
+
     private const ALIMENTACAO_INDISPONIVEL = [
         'base_nao_comprovada', 'sem_dias_letivos', 'sem_sugestao_comprovavel', 'sem_slots_comparaveis',
         'sem_slots_validos', 'sem_slots_validos_letivos', 'sem_slots_validos_nao_letivos', 'sem_sugestao_atual',
@@ -1727,6 +1735,21 @@ final class ProtecaoDeDivulgacao
                 $r['porcoes'][$campo] = $this->celula(null, 'base_nao_comprovada');
             }
         }
+        // Os três motivos de dia sem sugestão são exclusivos. Outros
+        // motivos de dias se sobrepõem a eles. Slots válidos são
+        // comparáveis ou não têm sugestão armazenada/atual comprovada.
+        if (! $this->educacaoEspecialSoma([
+            $s['pendencias']['dia_letivo_sem_chamada'], $s['pendencias']['etapa_legada_ambigua'],
+            $s['pendencias']['chamada_sem_marca_compativel'],
+        ], $s['dias_letivos_sem_sugestao_comprovavel'])
+            || ! $this->educacaoEspecialSoma([
+                $s['slots_comparaveis'], $s['pendencias']['slot_sem_sugestao_armazenada_comprovavel'],
+                $s['pendencias']['slot_sem_sugestao_atual_comprovavel'],
+            ], $p['slots_validos'])) {
+            foreach (self::ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO as $motivo) {
+                $r['sugestao']['pendencias'][$motivo] = $this->celula(null, 'base_nao_comprovada');
+            }
+        }
         // Resultados de igualdade/diferença por slot podem transformar
         // porções em contagem de presentes (inclusive um único slot).
         // A fotografia anual não prova que cada comparação tem base
@@ -1839,6 +1862,21 @@ final class ProtecaoDeDivulgacao
             ['porcoes', 'quantidade_ou_confirmacao_invalida', 'slots_invalidos'],
         ] as [$grupo, $motivo, $campo]) {
             $r[$grupo]['pendencias'][$motivo] = $this->alimentacaoDuplicata($r[$grupo]['pendencias'][$motivo], $r[$grupo][$campo]);
+        }
+        // Nenhum subconjunto de motivos sobrepostos é divulgado se uma
+        // de suas bases ou outra célula do bloco não for publicável.
+        $publicar = $r['calendario']['dias_letivos']['valor'] !== null
+            && $r['sugestao']['dias_letivos_sem_sugestao_comprovavel']['valor'] !== null
+            && $r['sugestao']['dias_letivos_com_sugestao_parcial_ou_total']['valor'] !== null
+            && $r['sugestao']['slots_comparaveis']['valor'] !== null
+            && $r['porcoes']['slots_validos']['valor'] !== null;
+        foreach (self::ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO as $motivo) {
+            $publicar = $publicar && $r['sugestao']['pendencias'][$motivo]['valor'] !== null;
+        }
+        if (! $publicar) {
+            foreach (self::ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO as $motivo) {
+                $r['sugestao']['pendencias'][$motivo] = $this->alimentacaoOcultar($r['sugestao']['pendencias'][$motivo]);
+            }
         }
     }
 
