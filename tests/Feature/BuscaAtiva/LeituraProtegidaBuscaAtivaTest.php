@@ -168,9 +168,13 @@ final class LeituraProtegidaBuscaAtivaTest extends TestCase
         self::assertNull($r['titularidade']['pendentes']['valor']);
         $this->protegida($r['titularidade']['pendencias']['escopo_do_caso_divergente']);
         $this->liberada(6, $r['documentos']['emitidos_nao_revogados']);
-        self::assertNull($r['documentos']['sem_envio_registrado']['valor']);
-        self::assertNull($r['documentos']['sem_recibo_registrado']['valor']);
-        $this->protegida($r['documentos']['pendencias']['envio_nao_comprovado_no_corte']);
+        // 6 - 5 = 1 distribuído entre três células primárias: cada
+        // uma ainda admite 0 ou 1. A cópia da parcela pública é redundante.
+        $this->liberada(5, $r['documentos']['sem_envio_registrado']);
+        foreach (['sem_recibo_registrado', 'sem_trilha_de_entrega', 'com_recibo_registrado'] as $campo) {
+            $this->protegida($r['documentos'][$campo], 'grupo_pequeno');
+        }
+        $this->liberada(5, $r['documentos']['pendencias']['envio_nao_comprovado_no_corte']);
         $this->protegida($r['documentos']['pendencias']['recibo_nao_comprovado_no_corte']);
     }
 
