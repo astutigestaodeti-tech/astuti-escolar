@@ -386,7 +386,7 @@ final class ProtecaoDeDivulgacao
         $motivo = match (true) {
             ! $periodo['disponivel'] => $periodo['motivo'],
             ($bruto['disponivel'] ?? false) !== true, $n === null, $a === null, $m === null,
-                $base !== $n, $a > $n, $n - $a !== $m => 'base_nao_comprovada',
+            $base !== $n, $a > $n, $n - $a !== $m => 'base_nao_comprovada',
             default => null,
         };
         $vazia = $this->celula(null, $motivo ?? 'supressao_complementar');
