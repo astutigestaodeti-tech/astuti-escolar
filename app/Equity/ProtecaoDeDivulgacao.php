@@ -81,11 +81,10 @@ final class ProtecaoDeDivulgacao
     }
 
     /**
-     * Ponderações não são partições de pessoas: AEE sobrepõe a escolarização
-     * e VAAF/VAAT permitem inferência por subtração ou equações. Se houver
-     * uma parcela pequena, proteger toda a partição ponderada da unidade.
-     * A rede só é exibível se todas as parcelas escolares forem divulgáveis.
-     * A saída usa unicamente células projetadas e não repassa os UUIDs.
+     * AEE sobrepõe a escolarização: a partição é de matrículas, não de
+     * pessoas. Publicar segmentos independentes, com proteção comum
+     * das contagens e das duas ponderações exatas. A rede não acrescenta
+     * valores às escolas divulgadas.
      */
     public function paraFundeb(array $ponderadas, array $universo): array
     {
@@ -95,72 +94,275 @@ final class ProtecaoDeDivulgacao
             throw new InvalidArgumentException('Fonte interna Fundeb inválida.');
         }
         $escolas = [];
-        $ocultarRede = $this->motivo($this->contagem($universo['rede']['alunos_distintos'] ?? null)) !== null;
-        $pendenciasRede = [];
+        $mapas = [];
         foreach ($ponderadas['escolas'] as $id => $escola) {
-            $quantidade = $this->contagem($universo['escolas'][$id]['alunos_distintos'] ?? null);
-            $ocultar = $this->motivo($quantidade) !== null;
-            foreach ($escola['segmentos'] as $linha) {
-                $grupo = $universo['escolas'][$id]['segmentos'][$linha['segmento']] ?? [];
-                if ($this->motivo($this->contagem($grupo['alunos_distintos'] ?? null)) !== null
-                    || $this->motivo($this->contagem($linha['matriculas'] ?? null)) !== null) {
-                    $ocultar = true;
-                }
+            $projetada = $this->projetarFundebUnidade($escola, $universo['escolas'][$id]);
+            $escolas[] = $projetada;
+            $mapa = [];
+            foreach ($projetada['segmentos'] as $linha) {
+                $mapa[$this->fundebChave($linha)] = $linha;
             }
-            $ocultarRede = $ocultarRede || $ocultar;
-            foreach ($ponderadas['rede']['pendencias'] as $motivo => $n) {
-                // Não permitir recuperar a parcela escolar pequena pela
-                // diferença entre a rede e as outras escolas.
-                if ($this->motivo($this->contagem($escola['pendencias'][$motivo] ?? 0)) !== null) {
-                    $pendenciasRede[$motivo] = true;
-                }
-            }
-            $escolas[] = $this->projetarFundebUnidade($escola, $ocultar, []);
+            $mapas[] = $mapa;
         }
+
+        $rede = $this->projetarFundebUnidade($ponderadas['rede'], $universo['rede'], rede: true);
+        foreach (['vaaf', 'vaat'] as $campo) {
+            $rede[$campo] = $this->fundebRedeCelula($rede[$campo], array_column($escolas, $campo), decimal: true);
+        }
+        foreach ($rede['segmentos'] as &$linha) {
+            $chave = $this->fundebChave($linha);
+            foreach (['matriculas', 'vaaf', 'vaat'] as $campo) {
+                $parcelas = [];
+                foreach ($mapas as $i => $mapa) {
+                    // O produtor lista todos os segmentos positivos da
+                    // escola com simulação disponível. Ausência de linha
+                    // nesse caso é ausência de contribuição, não uma
+                    // célula ocultada; a projeção preserva todas as linhas.
+                    $parcelas[] = $mapa[$chave][$campo] ?? ($escolas[$i]['estado'] === 'simulacao_local'
+                        ? ['valor' => $campo === 'matriculas' ? 0 : '0.000000', 'motivo' => null]
+                        : ['valor' => null, 'motivo' => 'indisponivel']);
+                }
+                $linha[$campo] = $this->fundebRedeCelula($linha[$campo], $parcelas, decimal: $campo !== 'matriculas');
+            }
+            // Manter juntas as três representações da mesma contagem.
+            if ($linha['matriculas']['valor'] === null || $linha['vaaf']['valor'] === null || $linha['vaat']['valor'] === null) {
+                foreach (['matriculas', 'vaaf', 'vaat'] as $campo) {
+                    if ($linha[$campo]['valor'] !== null) {
+                        $linha[$campo] = ['valor' => null, 'motivo' => 'supressao_complementar'];
+                    }
+                }
+            }
+        }
+        unset($linha);
+        foreach ($rede['pendencias'] as $motivo => &$celula) {
+            // Ausência de pendência escolar é parcela menor que cinco
+            // no contrato anterior, não autorização de divulgar a rede.
+            $celula = $this->fundebRedeCelula($celula, array_map(
+                fn (array $escola): array => $escola['pendencias'][$motivo] ?? $this->celula(null, 'grupo_pequeno'), $escolas));
+        }
+        unset($celula);
 
         return [
             'projetada_para_divulgacao' => true,
-            'rede' => $this->projetarFundebUnidade($ponderadas['rede'], $ocultarRede, $pendenciasRede),
+            'rede' => $rede,
             'escolas' => $escolas,
         ];
     }
 
-    private function projetarFundebUnidade(array $unidade, bool $ocultar, array $pendenciasOcultas): array
+    private function projetarFundebUnidade(array $unidade, array $universo, bool $rede = false): array
     {
-        $proteger = function (?string $decimal) use ($ocultar): array {
-            if ($decimal === null) {
-                return ['valor' => null, 'motivo' => 'indisponivel'];
+        $total = $this->contagem($unidade['matriculas_incluidas'] ?? null);
+        $motivoEscola = $this->motivo($this->contagem($universo['alunos_distintos'] ?? null));
+        $valores = $motivos = $fatores = $linhas = [];
+        $sensivelPequeno = false;
+        foreach ($unidade['segmentos'] as $linha) {
+            $n = $this->contagem($linha['matriculas'] ?? null);
+            $grupo = $universo['segmentos'][$linha['segmento']] ?? [];
+            $distintos = $this->contagem($grupo['alunos_distintos'] ?? null);
+            $motivo = $this->motivo($n) ?? $this->motivo($distintos);
+            $a = $this->fundebInteiro($linha['vaaf']);
+            $t = $this->fundebInteiro($linha['vaat']);
+            if ($n === null || $n === 0 || $a === null || $t === null || $a === 0 || $t === 0
+                || $a % $n !== 0 || $t % $n !== 0) {
+                $motivo = 'base_nao_comprovada';
             }
-
-            return $ocultar
-                ? ['valor' => null, 'motivo' => 'supressao_complementar']
-                : ['valor' => $decimal, 'motivo' => null];
-        };
+            $fatores[] = $motivo === 'base_nao_comprovada' ? null : [intdiv($a, $n), intdiv($t, $n)];
+            $valores[] = $n;
+            $motivos[] = $motivo;
+            $linhas[] = $linha;
+            if (in_array($linha['segmento'], ['educacao_especial', 'aee'], true) && $motivo !== null) {
+                $sensivelPequeno = true;
+            }
+        }
+        if ($sensivelPequeno) {
+            foreach ($linhas as $i => $linha) {
+                if (in_array($linha['segmento'], ['educacao_especial', 'aee'], true)) {
+                    $motivos[$i] ??= 'supressao_complementar';
+                }
+            }
+        }
+        $ocultarTotal = $motivoEscola !== null;
+        if ($ocultarTotal) {
+            foreach ($motivos as &$motivo) {
+                $motivo ??= 'supressao_complementar';
+            }
+            unset($motivo);
+        } elseif (! $rede) {
+            // As matrículas, não os alunos distintos, são aditivas.
+            // Quando a partição é indisponível não anunciar o total.
+            if ($total === null || $this->fundebSoma($valores) !== $total) {
+                $ocultarTotal = true;
+            }
+            $motivosIniciais = $motivos;
+            $this->completar($valores, $motivos, $total, $ocultarTotal);
+            foreach (['vaaf', 'vaat'] as $campo) {
+                if ($this->fundebInteiro($unidade[$campo]) !== $this->fundebSoma(array_map(
+                    fn (array $linha): ?int => $this->fundebInteiro($linha[$campo]), $linhas))) {
+                    $ocultarTotal = true;
+                }
+            }
+            // Dois totais ponderados com fatores públicos podem resolver
+            // duas incógnitas. Só preservar ambos se houver, para CADA
+            // célula oculta, outra distribuição inteira que conserva as
+            // três somas, as faixas, a presença da linha e a testemunha.
+            if (! $ocultarTotal && $total !== null && ! $this->fundebAlternativas($valores, $motivos, $motivosIniciais, $fatores, $linhas, $total)) {
+                $ocultarTotal = true;
+            }
+        }
+        $motivoTotal = $ocultarTotal ? 'supressao_complementar' : null;
         $saida = [
             'estado' => $unidade['estado'],
             'motivo' => $unidade['motivo'],
-            'vaaf' => $proteger($unidade['vaaf']),
-            'vaat' => $proteger($unidade['vaat']),
+            'vaaf' => $this->fundebDecimal($unidade['vaaf'], $motivoTotal),
+            'vaat' => $this->fundebDecimal($unidade['vaat'], $motivoTotal),
             'segmentos' => [],
             'pendencias' => [],
         ];
-        foreach ($unidade['segmentos'] as $linha) {
-            $n = $this->contagem($linha['matriculas']);
+        foreach ($linhas as $i => $linha) {
             $saida['segmentos'][] = [
                 'segmento' => $linha['segmento'],
                 'multiplicador' => $linha['multiplicador'],
-                'matriculas' => $this->celula($n, $this->motivo($n) ?? ($ocultar ? 'supressao_complementar' : null)),
-                'vaaf' => $proteger($linha['vaaf']),
-                'vaat' => $proteger($linha['vaat']),
+                'matriculas' => $this->celula($valores[$i], $motivos[$i]),
+                'vaaf' => $this->fundebDecimal($linha['vaaf'], $motivos[$i]),
+                'vaat' => $this->fundebDecimal($linha['vaat'], $motivos[$i]),
             ];
         }
         foreach ($unidade['pendencias'] as $motivo => $n) {
             $n = $this->contagem($n);
             $saida['pendencias'][$motivo] = $this->celula($n, $this->motivo($n)
-                ?? (isset($pendenciasOcultas[$motivo]) ? 'supressao_complementar' : null));
+                ?? ($motivoEscola !== null ? 'supressao_complementar' : null));
         }
 
         return $saida;
+    }
+
+    /**
+     * Prova conservadora de não unicidade. Transferir uma matrícula
+     * entre duas linhas ocultas com o mesmo par de fatores e tipo
+     * preserva a soma simples, VAAF e VAAT, inclusive multiplicadores.
+     * Se não houver essa testemunha para cada linha, não publicar os
+     * totais ponderados (não tentar resolver um sistema por float).
+     */
+    private function fundebAlternativas(array $valores, array $motivos, array $motivosIniciais, array $fatores, array $linhas, int $total): bool
+    {
+        $ocultos = array_keys(array_filter($motivos, fn (?string $m): bool => $m !== null));
+        foreach ($ocultos as $i) {
+            if ($fatores[$i] === null || ! in_array($motivos[$i], ['grupo_pequeno', 'supressao_complementar'], true)
+                || ($motivos[$i] === 'grupo_pequeno' && $valores[$i] >= self::LIMITE)) {
+                return false;
+            }
+            $alternativa = false;
+            foreach ($ocultos as $j) {
+                if ($i === $j || $fatores[$j] !== $fatores[$i] || $linhas[$j]['tipo'] !== $linhas[$i]['tipo']
+                    || ! in_array($motivos[$j], ['grupo_pequeno', 'supressao_complementar'], true)
+                    || ($motivos[$j] === 'grupo_pequeno' && $valores[$j] >= self::LIMITE)) {
+                    continue;
+                }
+                // As linhas do produtor são estritamente positivas:
+                // uma alternativa zero removeria a própria linha.
+                foreach ([1, -1] as $delta) {
+                    if (! $this->fundebPodeVariar($i, $delta, $valores, $motivos)
+                        || ! $this->fundebPodeVariar($j, -$delta, $valores, $motivos)) {
+                        continue;
+                    }
+                    $candidato = $valores;
+                    $candidato[$i] += $delta;
+                    $candidato[$j] -= $delta;
+                    $reprojetados = $motivosIniciais;
+                    $ocultarTotal = false;
+                    $this->completar($candidato, $reprojetados, $total, $ocultarTotal);
+                    if (! $ocultarTotal && $reprojetados === $motivos) {
+                        $alternativa = true;
+                        break 2;
+                    }
+                }
+            }
+            if (! $alternativa) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function fundebPodeVariar(int $i, int $delta, array $valores, array $motivos): bool
+    {
+        $n = $valores[$i] + $delta;
+        if ($motivos[$i] === 'grupo_pequeno') {
+            return $n >= 1 && $n < self::LIMITE;
+        }
+        if ($n < self::LIMITE) {
+            return false;
+        }
+        foreach ($valores as $j => $valor) {
+            if ($motivos[$j] === null && ($n > $valor || ($n === $valor && $i > $j))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function fundebChave(array $linha): string
+    {
+        return $linha['segmento'].'|'.($linha['multiplicador'] ?? '');
+    }
+
+    private function fundebDecimal(?string $decimal, ?string $motivo): array
+    {
+        if ($decimal === null) {
+            return ['valor' => null, 'motivo' => 'indisponivel'];
+        }
+        if ($this->fundebInteiro($decimal) === null) {
+            return ['valor' => null, 'motivo' => 'base_nao_comprovada'];
+        }
+
+        return ['valor' => $motivo === null ? $decimal : null, 'motivo' => $motivo];
+    }
+
+    // Dois fatores em milésimos: o produtor usa seis casas exatas.
+    private function fundebInteiro(?string $decimal): ?int
+    {
+        if ($decimal === null || preg_match('/\A(?:0|[1-9][0-9]*)\.[0-9]{6}\z/D', $decimal) !== 1) {
+            return null;
+        }
+        $digitos = ltrim(str_replace('.', '', $decimal), '0');
+        $limite = (string) PHP_INT_MAX;
+        if (strlen($digitos) > strlen($limite) || (strlen($digitos) === strlen($limite) && strcmp($digitos, $limite) > 0)) {
+            return null;
+        }
+
+        return (int) $digitos;
+    }
+
+    private function fundebSoma(array $valores): ?int
+    {
+        $soma = 0;
+        foreach ($valores as $n) {
+            if (! is_int($n) || $n < 0 || $n > PHP_INT_MAX - $soma) {
+                return null;
+            }
+            $soma += $n;
+        }
+
+        return $soma;
+    }
+
+    private function fundebRedeCelula(array $celula, array $escolas, bool $decimal = false): array
+    {
+        if (in_array($celula['motivo'], ['indisponivel', 'base_nao_comprovada'], true)) {
+            return $celula;
+        }
+        if (! $decimal) {
+            return $this->alfabetizacaoRedeCelula($celula, $escolas);
+        }
+        $total = $this->fundebInteiro($celula['valor']);
+        $soma = $this->fundebSoma(array_map(fn (array $e): ?int => $this->fundebInteiro($e['valor']), $escolas));
+        if ($total === null || $soma !== $total) {
+            return ['valor' => null, 'motivo' => 'supressao_complementar'];
+        }
+
+        return $celula;
     }
 
     public const ETAPAS_TEMPO_INTEGRAL = [

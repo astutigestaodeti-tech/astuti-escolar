@@ -29,11 +29,12 @@
         'ponderacao_indisponivel' => 'Confira a referência, as fontes e a classificação antes de ponderar.',
     ];
     $exibirFundeb = static function (array $celula): string {
-        if ($celula['motivo'] === 'indisponivel') {
-            return 'Desconhecido';
-        }
         if ($celula['valor'] === null) {
-            return 'Protegido';
+            return match ($celula['motivo']) {
+                'indisponivel', 'base_nao_comprovada' => 'Desconhecido',
+                'grupo_pequeno' => 'Protegido - grupo pequeno',
+                default => 'Protegido - proteção complementar',
+            };
         }
 
         return is_string($celula['valor']) ? str_replace('.', ',', $celula['valor']) : (string) $celula['valor'];
@@ -63,7 +64,7 @@
         <p role="status">Desconhecido: referência, classificação ou ano letivo indisponível para a simulação completa. Não representa zero.</p>
     @endif
     <h3>Matrículas ponderadas VAAF e VAAT</h3>
-    <p>Grupos menores que cinco e parcelas complementares que poderiam revelá-los aparecem como Protegido. A soma da rede também é protegida quando necessário.</p>
+    <p>Grupos menores que cinco e parcelas complementares aparecem como Protegido, com o motivo. Os totais ponderados são protegidos quando as ponderações permitiriam recuperar um segmento. A rede só publica valores redundantes com as escolas divulgadas.</p>
     @if ($fundeb['rede'] !== null)
         @php($unidadesFundeb = [['nome_escola' => 'Rede municipal', ...$fundeb['rede']], ...$fundeb['escolas']])
         <div class="rolagem equidade-rolagem">
