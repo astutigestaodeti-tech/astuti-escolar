@@ -49,7 +49,6 @@ final class DiagnosticoBuscaAtiva
 
     private function coletar(array $escolas, SchoolYear $ano, string $corte): array
     {
-        $db = DB::connection('tenant');
         $existentes = School::query()->whereIn('id', $escolas)->pluck('id')->all();
         if (array_diff($escolas, $existentes) !== []) {
             throw new InvalidArgumentException('Escola indisponível no município.');
@@ -101,22 +100,29 @@ final class DiagnosticoBuscaAtiva
         // o serviço de políticas e os defaults do consumidor atual.
         $parametros = app(ActiveSearchAlerts::class)->parameters($ano);
         $politicas = app(AttendanceAlertPolicy::class)->versions($ano, $parametros);
-        $calendario = $db->table('school_calendar_days')->where('school_year_id', $ano->id)
-            ->where(fn (Builder $q) => $q->whereNull('school_id')->orWhereIn('school_id', $escolas))
-            ->where('date', '<=', $corte)->get(['school_id', 'date', 'kind'])->groupBy(fn ($row) => $row->school_id ?? 'rede');
-        $marcas = $this->marcas($ano, $corte, $escolas, array_keys($elegiveis));
+        $mapa = [];
+        foreach ($elegiveis as $v) {
+            $mapa[] = [
+                'vinculo' => $v->vinculo, 'escola' => $v->escola, 'pessoa' => $v->pessoa,
+                'turma' => $v->turma_comprovada, 'inicio' => $v->started_at,
+                'modalidade' => $this->modalidade($v),
+            ];
+        }
+        $marcas = $this->marcas($ano, $corte, $mapa);
         foreach ($elegiveis as $v) {
             $u = &$unidades[$v->escola];
-            $dias = $calendario->get('rede', collect())->concat($calendario->get($v->escola, collect()))->groupBy('date');
-            if ($dias->isEmpty()) {
+            $agregado = $marcas->get($v->vinculo);
+            if ($agregado === null) {
+                throw new LogicException('Agregado de marcas indisponível para vínculo elegível.');
+            }
+            if ((int) $agregado->calendario_explicito === 0) {
                 $this->pendencia($u['cobertura'], 'calendario_sem_registro_explicito');
             }
-            $modalidade = $this->modalidade($v);
+            $modalidade = $agregado->modalidade;
             if ($modalidade === 'other') {
                 $this->pendencia($u['cobertura'], 'modalidade_nao_comprovada');
             }
-            $historico = $marcas->get($v->escola, collect())->get($v->pessoa, collect());
-            [$legado, $atual, $motivos] = $this->triagens($historico, $v, $ano, $corte, $dias, $politicas->get($modalidade), $modalidade);
+            [$legado, $atual, $motivos] = $this->triagens($agregado, $politicas->get($modalidade), $modalidade);
             foreach ($motivos as $motivo) {
                 $this->pendencia($u['cobertura'], $motivo);
             }
@@ -317,73 +323,168 @@ final class DiagnosticoBuscaAtiva
         return AttendanceAlertPolicy::modality($individual ?? $turma);
     }
 
-    private function marcas(SchoolYear $ano, string $corte, array $escolas, array $ids): Collection
+    /**
+     * Uma linha por vínculo elegível, inclusive sem nenhuma marca.
+     * O mapa contém apenas as chaves transitórias e os atributos mínimos
+     * do #407; calendário e marcas são agregados no banco, não no PHP.
+     */
+    private function marcas(SchoolYear $ano, string $corte, array $mapa): Collection
     {
-        // Mesmo recorte de marcas da escola do legado, mas somente para
-        // pessoas elegíveis naquela escola. Não carregar observação.
-        return DB::connection('tenant')->table('attendance_marks as m')
-            ->join('attendance_sessions as s', 's.id', '=', 'm.attendance_session_id')
-            ->join('school_classes as t', 't.id', '=', 's.school_class_id')
-            ->where('t.school_year_id', $ano->id)->whereIn('t.school_id', $escolas)
-            ->whereBetween('s.attendance_date', [$ano->start_date->toDateString(), $corte])
-            ->whereExists(function (Builder $q) use ($ids): void {
-                $q->selectRaw('1')->from('student_enrollments as e')->whereIn('e.id', $ids)
-                    ->whereColumn('e.student_id', 'm.student_id')->whereColumn('e.school_id', 't.school_id');
-            })
-            ->orderBy('s.attendance_date')
-            ->get(['t.school_id', 't.id as turma', 'm.student_id', 's.attendance_date as dia', 'm.status'])
-            ->groupBy(['school_id', 'student_id']);
+        $inicioAno = $ano->start_date->toDateString();
+        $inicioMes = max($inicioAno, substr($corte, 0, 7).'-01');
+        $rows = DB::connection('tenant')->select(<<<'SQL'
+            WITH mapa AS MATERIALIZED (
+                SELECT vinculo, escola, pessoa, turma, inicio, modalidade
+                FROM jsonb_to_recordset(CAST(? AS jsonb))
+                    AS x(vinculo uuid, escola uuid, pessoa uuid, turma uuid, inicio date, modalidade text)
+            ), limites AS (
+                SELECT CAST(? AS uuid) AS ano, CAST(? AS date) AS inicio_ano,
+                       CAST(? AS date) AS corte, CAST(? AS date) AS inicio_mes
+            ), escolas AS (
+                SELECT DISTINCT escola FROM mapa
+            ), calendario AS MATERIALIZED (
+                SELECT c.school_id, c.date AS dia,
+                       bool_or(c.kind IN ('holiday', 'recess', 'non_school_day')) AS interrupcao,
+                       bool_or(c.kind = 'extra_school_day') AS extra
+                FROM school_calendar_days c
+                CROSS JOIN limites l
+                WHERE c.school_year_id = l.ano AND c.date <= l.corte
+                  AND (c.school_id IS NULL OR c.school_id IN (SELECT escola FROM escolas))
+                GROUP BY c.school_id, c.date
+            ), escolas_calendario AS (
+                SELECT e.escola, CAST(EXISTS (
+                    SELECT 1 FROM calendario c
+                    WHERE c.school_id IS NULL OR c.school_id = e.escola
+                ) AS integer) AS explicito
+                FROM escolas e
+            ), dias_letivos AS MATERIALIZED (
+                SELECT e.escola, g.dia::date AS dia
+                FROM escolas e
+                CROSS JOIN limites l
+                CROSS JOIN LATERAL generate_series(
+                    CAST(l.inicio_ano AS timestamp), CAST(l.corte AS timestamp), interval '1 day'
+                ) AS g(dia)
+                LEFT JOIN calendario r ON r.school_id IS NULL AND r.dia = g.dia::date
+                LEFT JOIN calendario u ON u.school_id = e.escola AND u.dia = g.dia::date
+                WHERE NOT (COALESCE(r.interrupcao, false) OR COALESCE(u.interrupcao, false))
+                  AND (EXTRACT(ISODOW FROM g.dia) <= 5
+                       OR COALESCE(r.extra, false) OR COALESCE(u.extra, false))
+            ), esperados AS (
+                SELECT v.vinculo, count(d.dia) AS dias
+                FROM mapa v
+                LEFT JOIN dias_letivos d ON d.escola = v.escola AND d.dia >= v.inicio
+                GROUP BY v.vinculo
+            ), marcas_escola AS MATERIALIZED (
+                -- O legado lê todas as turmas da escola no ano, inclusive
+                -- marcas anteriores ao início do vínculo e dias não letivos.
+                -- Não acrescentar filtro de turma atual ou de exclusão aqui.
+                SELECT v.vinculo, s.attendance_date AS dia, m.status,
+                       t.id AS turma, v.turma AS turma_comprovada, v.inicio
+                FROM mapa v
+                JOIN school_classes t ON t.school_id = v.escola
+                JOIN attendance_sessions s ON s.school_class_id = t.id
+                JOIN attendance_marks m ON m.attendance_session_id = s.id AND m.student_id = v.pessoa
+                CROSS JOIN limites l
+                WHERE t.school_year_id = l.ano AND s.attendance_date BETWEEN l.inicio_ano AND l.corte
+            ), legado_janela AS (
+                SELECT vinculo, dia, status,
+                       max(dia) FILTER (WHERE status IN ('present', 'justified'))
+                           OVER (PARTITION BY vinculo) AS ultima_nao_falta
+                FROM marcas_escola
+            ), legado AS (
+                SELECT j.vinculo,
+                       count(*) FILTER (WHERE j.status = 'absent'
+                           AND (j.ultima_nao_falta IS NULL OR j.dia > j.ultima_nao_falta)) AS sequencia,
+                       count(*) FILTER (WHERE j.status = 'present') AS p_ano,
+                       count(*) FILTER (WHERE j.status IN ('present', 'absent')) AS pf_ano,
+                       count(*) FILTER (WHERE j.status = 'present' AND j.dia >= l.inicio_mes) AS p_mes,
+                       count(*) FILTER (WHERE j.status IN ('present', 'absent') AND j.dia >= l.inicio_mes) AS pf_mes,
+                       count(*) FILTER (WHERE j.status IS NULL
+                           OR j.status NOT IN ('present', 'absent', 'justified')) AS desconhecidas
+                FROM legado_janela j
+                CROSS JOIN limites l
+                GROUP BY j.vinculo
+            ), atual_por_dia AS MATERIALIZED (
+                -- A concorrência é examinada mesmo em dias não letivos,
+                -- como no diagnóstico anterior.
+                SELECT vinculo, dia, count(*) AS quantidade, min(status) AS status
+                FROM marcas_escola
+                WHERE turma = turma_comprovada AND dia >= inicio
+                  AND status IN ('present', 'absent', 'justified')
+                GROUP BY vinculo, dia
+            ), concorrentes AS (
+                SELECT vinculo, count(*) FILTER (WHERE quantidade <> 1) AS dias
+                FROM atual_por_dia
+                GROUP BY vinculo
+            ), atual_janela AS (
+                -- Somente marcas válidas nos dias esperados. Dias sem marca
+                -- não entram na janela; P e J interrompem a sequência.
+                SELECT a.vinculo, a.dia, a.status,
+                       max(a.dia) FILTER (WHERE a.status IN ('present', 'justified'))
+                           OVER (PARTITION BY a.vinculo) AS ultima_nao_falta
+                FROM atual_por_dia a
+                JOIN mapa v ON v.vinculo = a.vinculo
+                JOIN dias_letivos d ON d.escola = v.escola AND d.dia = a.dia
+                WHERE a.quantidade = 1
+            ), atual AS (
+                SELECT j.vinculo,
+                       count(*) FILTER (WHERE j.status = 'absent'
+                           AND (j.ultima_nao_falta IS NULL OR j.dia > j.ultima_nao_falta)) AS sequencia,
+                       count(*) AS dias_com_marca,
+                       count(*) FILTER (WHERE j.status = 'present' AND j.dia >= l.inicio_mes) AS p_mes,
+                       count(*) FILTER (WHERE j.dia >= l.inicio_mes) AS pfj_mes
+                FROM atual_janela j
+                CROSS JOIN limites l
+                GROUP BY j.vinculo
+            )
+            SELECT v.vinculo, v.modalidade, c.explicito AS calendario_explicito,
+                   COALESCE(l.sequencia, 0) AS legado_sequencia,
+                   COALESCE(l.p_ano, 0) AS legado_p_ano, COALESCE(l.pf_ano, 0) AS legado_pf_ano,
+                   COALESCE(l.p_mes, 0) AS legado_p_mes, COALESCE(l.pf_mes, 0) AS legado_pf_mes,
+                   COALESCE(l.desconhecidas, 0) AS marcas_nao_reconhecidas,
+                   COALESCE(a.sequencia, 0) AS atual_sequencia,
+                   COALESCE(a.p_mes, 0) AS atual_p_mes, COALESCE(a.pfj_mes, 0) AS atual_pfj_mes,
+                   COALESCE(e.dias, 0) AS dias_esperados, COALESCE(a.dias_com_marca, 0) AS dias_com_marca,
+                   COALESCE(k.dias, 0) AS dias_com_marcas_concorrentes
+            FROM mapa v
+            JOIN escolas_calendario c ON c.escola = v.escola
+            LEFT JOIN legado l ON l.vinculo = v.vinculo
+            LEFT JOIN atual a ON a.vinculo = v.vinculo
+            LEFT JOIN esperados e ON e.vinculo = v.vinculo
+            LEFT JOIN concorrentes k ON k.vinculo = v.vinculo
+            SQL, [json_encode($mapa, JSON_THROW_ON_ERROR), $ano->id, $inicioAno, $corte, $inicioMes]);
+
+        return collect($rows)->keyBy('vinculo');
     }
 
     /** Comparação das regras existentes, não frequência temporal oficial. */
-    private function triagens(Collection $marcas, object $v, SchoolYear $ano, string $corte, Collection $calendario, array $politica, string $modalidade): array
+    private function triagens(object $m, array $politica, string $modalidade): array
     {
-        $inicioMes = max($ano->start_date->toDateString(), substr($corte, 0, 7).'-01');
-        $validas = $marcas->filter(fn ($m) => in_array($m->status, ['present', 'absent', 'justified'], true));
         $motivos = [];
-        if ($validas->count() !== $marcas->count()) {
+        $desconhecidas = (int) $m->marcas_nao_reconhecidas;
+        if ($desconhecidas > 0) {
             $motivos[] = 'marca_nao_reconhecida';
         }
-        $anoLegado = $validas->whereIn('status', ['present', 'absent']);
-        $mesLegado = $anoLegado->where('dia', '>=', $inicioMes);
-        $ultimaNaoFalta = $validas->where('status', '!=', 'absent')->max('dia');
-        $sequencia = $validas->where('status', 'absent')->filter(fn ($m) => $ultimaNaoFalta === null || $m->dia > $ultimaNaoFalta)->count();
-        $legado = $anoLegado->isEmpty() ? null : ($sequencia >= 3
-            || ($mesLegado->isNotEmpty() && round(100 * $mesLegado->where('status', 'present')->count() / $mesLegado->count()) < 75)
-            || round(100 * $anoLegado->where('status', 'present')->count() / $anoLegado->count()) < 75);
+        $anoLegado = (int) $m->legado_pf_ano;
+        $mesLegado = (int) $m->legado_pf_mes;
+        $legado = $anoLegado === 0 ? null : ((int) $m->legado_sequencia >= 3
+            || ($mesLegado > 0 && round(100 * (int) $m->legado_p_mes / $mesLegado) < 75)
+            || round(100 * (int) $m->legado_p_ano / $anoLegado) < 75);
         if ($legado === null) {
             $motivos[] = 'triagem_legada_sem_denominador';
         }
 
-        $turma = $validas->where('turma', $v->turma_comprovada)->where('dia', '>=', $v->started_at)->groupBy('dia');
         $atual = null;
-        if ($turma->contains(fn (Collection $dia): bool => $dia->count() !== 1)) {
+        if ((int) $m->dias_com_marcas_concorrentes > 0) {
             $motivos[] = 'marcas_concorrentes_na_turma';
-        } elseif ($modalidade !== 'other' && $validas->count() === $marcas->count()) {
-            $streak = $presentes = $totalMes = $total = $esperados = 0;
-            foreach (new \DatePeriod(new DateTimeImmutable(max($ano->start_date->toDateString(), $v->started_at)), new \DateInterval('P1D'), new DateTimeImmutable($corte), \DatePeriod::INCLUDE_END_DATE) as $dia) {
-                $data = $dia->format('Y-m-d');
-                $kinds = $calendario->get($data, collect())->pluck('kind');
-                if ($kinds->intersect(['holiday', 'recess', 'non_school_day'])->isNotEmpty()
-                    || ((int) $dia->format('N') >= 6 && ! $kinds->contains('extra_school_day'))) {
-                    continue;
-                }
-                $esperados++;
-                $marca = $turma->get($data)?->first();
-                if ($marca === null) {
-                    continue;
-                }
-                $total++;
-                $streak = $marca->status === 'absent' ? $streak + 1 : 0;
-                if ($data >= $inicioMes) {
-                    $totalMes++;
-                    $presentes += $marca->status === 'present' ? 1 : 0;
-                }
-            }
+        } elseif ($modalidade !== 'other' && $desconhecidas === 0) {
+            $total = (int) $m->dias_com_marca;
+            $totalMes = (int) $m->atual_pfj_mes;
             if ($total > 0) {
-                $atual = $streak >= $politica['days'] || ($totalMes > 0 && 100 * $presentes < $politica['percentage'] * $totalMes);
+                $atual = (int) $m->atual_sequencia >= $politica['days']
+                    || ($totalMes > 0 && 100 * (int) $m->atual_p_mes < $politica['percentage'] * $totalMes);
             }
-            if ($total < $esperados) {
+            if ($total < (int) $m->dias_esperados) {
                 $motivos[] = 'dias_sem_marca_na_triagem_atual';
             }
             if ($totalMes === 0) {

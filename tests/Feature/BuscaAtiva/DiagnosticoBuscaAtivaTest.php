@@ -8,6 +8,7 @@ use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\IssuedDocument;
+use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
@@ -220,6 +221,110 @@ final class DiagnosticoBuscaAtivaTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_agregado_por_vinculo_justificada_interrompe_e_dia_sem_marca_nao_interrompe(): void
+    {
+        $this->tenant(function (): void {
+            $t = $this->turma();
+            $v = $this->vinculo($t, inicio: '2027-07-01');
+            $semMarca = $this->vinculo($t, inicio: '2027-07-01');
+            $outra = $this->turma();
+            $this->vinculo($t, alocar: false);
+            // A marca de 30/06, antes do ingresso, e a de outra turma
+            // contam só no legado. J em 06/07 interrompe as faltas;
+            // 08/07 sem marca e o feriado de 12/07 não as interrompem.
+            $marcas = [
+                [$t, '2027-06-30', 'present'],
+                [$t, '2027-07-01', 'present'],
+                [$t, '2027-07-05', 'absent'],
+                [$t, '2027-07-06', 'justified'],
+                [$t, '2027-07-07', 'absent'],
+                [$t, '2027-07-09', 'absent'],
+                [$t, '2027-07-12', 'present'],
+                [$outra, '2027-07-09', 'present'],
+            ];
+            foreach ($marcas as [$turma, $dia, $status]) {
+                $sessao = AttendanceSession::query()->create([
+                    'id' => (string) Str::uuid(), 'school_class_id' => $turma->id, 'attendance_date' => $dia,
+                    'recorded_at' => now(), 'recorded_by' => $this->auditFixtureUser->id,
+                ]);
+                AttendanceMark::query()->create([
+                    'id' => (string) Str::uuid(), 'attendance_session_id' => $sessao->id, 'student_id' => $v->student_id,
+                    'status' => $status, 'observation' => 'Texto reservado fictício',
+                ]);
+            }
+            foreach ([[null, 'holiday'], [self::ESCOLA_A1, 'extra_school_day']] as [$escola, $tipo]) {
+                SchoolCalendarDay::query()->create([
+                    'id' => (string) Str::uuid(), 'school_year_id' => $this->ano->id, 'school_id' => $escola,
+                    'date' => '2027-07-12', 'kind' => $tipo, 'description' => 'Calendário fictício reservado',
+                ]);
+            }
+            // Isolar a sequência da regra percentual: 1/5 é maior
+            // que 1%, e três faltas antes/depois de J não são consecutivas.
+            app(AttendanceAlertPolicy::class)->append($this->ano, 'fundamental', [
+                'dias' => 3, 'frequencia' => 1, 'percentual_legal' => 30,
+            ], $this->auditFixtureUser->id);
+            $db = DB::connection('tenant');
+            $db->flushQueryLog();
+            $db->enableQueryLog();
+            try {
+                $r = $this->diagnostico('2027-07-12')['rede'];
+                $consultas = collect($db->getQueryLog());
+            } finally {
+                $db->disableQueryLog();
+                $db->flushQueryLog();
+            }
+            self::assertSame(2, $r['cobertura']['elegiveis']);
+            self::assertSame(1, $r['cobertura']['com_triagem_comparavel']);
+            self::assertSame(1, $r['cobertura']['sem_triagem_comparavel']);
+            self::assertSame(1, $r['triagens']['somente_legada']);
+            self::assertSame(2, $r['cobertura']['pendencias']['dias_sem_marca_na_triagem_atual']);
+            self::assertStringNotContainsString('Texto reservado fictício', json_encode($r, JSON_THROW_ON_ERROR));
+            self::assertCount(9, $consultas);
+            $consultasMarcas = $consultas->filter(fn (array $q): bool => str_contains($q['query'], 'attendance_marks'))->values();
+            self::assertCount(1, $consultasMarcas);
+            $consulta = $consultasMarcas[0];
+            self::assertStringContainsString('jsonb_to_recordset', $consulta['query']);
+            self::assertStringContainsString('generate_series', $consulta['query']);
+            foreach (json_decode($consulta['bindings'][0], true, flags: JSON_THROW_ON_ERROR) as $entrada) {
+                self::assertSame(['vinculo', 'escola', 'pessoa', 'turma', 'inicio', 'modalidade'], array_keys($entrada));
+            }
+            $db->transaction(function () use ($db, $consulta, $v, $semMarca): void {
+                $db->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+                $linhas = $db->select($consulta['query'], $consulta['bindings']);
+                self::assertCount(2, $linhas);
+                $agregados = collect($linhas)->keyBy('vinculo');
+                self::assertCount(2, $agregados);
+                $m = $agregados[$v->id];
+                self::assertSame(0, (int) $m->legado_sequencia);
+                self::assertSame(4, (int) $m->legado_p_ano);
+                self::assertSame(7, (int) $m->legado_pf_ano);
+                self::assertSame(3, (int) $m->legado_p_mes);
+                self::assertSame(6, (int) $m->legado_pf_mes);
+                self::assertSame(2, (int) $m->atual_sequencia);
+                self::assertSame(1, (int) $m->atual_p_mes);
+                self::assertSame(5, (int) $m->atual_pfj_mes);
+                self::assertSame(7, (int) $m->dias_esperados);
+                self::assertSame(5, (int) $m->dias_com_marca);
+                self::assertSame(0, (int) $m->dias_com_marcas_concorrentes);
+                self::assertSame(0, (int) $m->marcas_nao_reconhecidas);
+                self::assertSame(1, (int) $m->calendario_explicito);
+                self::assertSame(0, (int) $agregados[$semMarca->id]->dias_com_marca);
+                self::assertSame(7, (int) $agregados[$semMarca->id]->dias_esperados);
+                foreach ($linhas as $linha) {
+                    self::assertObjectNotHasProperty('pessoa', $linha);
+                    self::assertObjectNotHasProperty('turma', $linha);
+                    self::assertObjectNotHasProperty('status', $linha);
+                }
+            });
+            // Com limiar de duas faltas, 07 e 09/07 sinalizam mesmo
+            // sem marca em 08/07. O feriado também não reinicia a série.
+            app(AttendanceAlertPolicy::class)->append($this->ano, 'fundamental', [
+                'dias' => 2, 'frequencia' => 1, 'percentual_legal' => 30,
+            ], $this->auditFixtureUser->id);
+            self::assertSame(1, $this->diagnostico('2027-07-12')['rede']['triagens']['ambas_sinalizam']);
+        });
+    }
+
     public function test_consultas_fixas_sem_escrita_e_rejeita_transacao_aninhada(): void
     {
         $this->tenant(function (): void {
@@ -237,9 +342,10 @@ final class DiagnosticoBuscaAtivaTest extends TwoMunicipalityTestCase
                     self::assertSame($n, $r['rede']['cobertura']['sem_triagem_comparavel']);
                     $consultas = $db->getQueryLog();
                     self::assertSame('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY', $consultas[0]['query']);
-                    self::assertCount(10, $consultas);
+                    self::assertCount(9, $consultas);
                     foreach (array_slice($consultas, 1) as $query) {
-                        self::assertStringStartsWith('select', strtolower(ltrim($query['query'])));
+                        $sql = strtolower(ltrim($query['query']));
+                        self::assertTrue(str_starts_with($sql, 'select') || str_starts_with($sql, 'with mapa as materialized ('));
                     }
 
                     return count($consultas);
