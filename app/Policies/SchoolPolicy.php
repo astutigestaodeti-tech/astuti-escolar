@@ -61,6 +61,11 @@ class SchoolPolicy
     }
 
     /** Acervo: decisão 7420715447, sem ampliar a escrita do histórico acadêmico. */
+    public function viewArchive(User $user, School $school, Municipality $municipality): bool
+    {
+        return $this->access->mayManageSchool($user, $municipality, $school->id);
+    }
+
     public function receiveArchive(User $user, School $school, Municipality $municipality): bool
     {
         return $this->access->mayManageSchool($user, $municipality, $school->id);

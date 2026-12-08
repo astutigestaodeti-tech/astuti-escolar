@@ -24,10 +24,16 @@ class SecurityHeaders
         /** @var Response $response */
         $response = $next($request);
 
-        $response->headers->set('Content-Security-Policy', self::csp());
+        $acervo = $request->routeIs('school.students.archive.original');
+        if ($acervo || $request->routeIs('school.students.archive.index')) {
+            $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+        }
+        $response->headers->set('Content-Security-Policy', $acervo
+            ? "sandbox allow-downloads; default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+            : self::csp());
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->headers->set('Referrer-Policy', $acervo ? 'no-referrer' : 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
         // HTTPS fora do próprio computador: produção e também a VPS de desenvolvimento publicada.

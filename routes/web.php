@@ -3,6 +3,7 @@
 use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
+use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
@@ -516,6 +517,12 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->name('school.students.declarations.revoke');
 
     // Histórico escolar com anos anteriores digitados e snapshot verificável.
+    Route::get('/escolas/{escola}/alunos/{aluno}/acervo', [ArchiveConsultaController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('aluno')
+        ->middleware(RequireConfirmedTwoFactor::class.':confirmado,'.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.archive.index');
+    Route::get('/escolas/{escola}/alunos/{aluno}/acervo/versoes/{versao}/original', [ArchiveConsultaController::class, 'original'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('versao')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.archive.original');
     Route::get('/escolas/{escola}/alunos/{aluno}/acervo/receber', [ArchiveReceiptController::class, 'create'])
         ->whereUuid('escola')->whereUuid('aluno')
         ->middleware(RequireConfirmedTwoFactor::class.':confirmado,'.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.archive.create');

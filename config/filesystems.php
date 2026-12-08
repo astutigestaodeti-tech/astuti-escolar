@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Arquivos privados são entregues exclusivamente por controladores autorizados.
+            // Não registrar a rota genérica de URLs temporárias (inclusive para o acervo).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
