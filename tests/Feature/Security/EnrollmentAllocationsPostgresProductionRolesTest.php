@@ -83,6 +83,67 @@ class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
         }
     }
 
+    public function test_participacao_adicional_restrita_apos_reprovisionamento(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\A[a-z0-9_]+_test\z/D', $name)
+            || ! preg_match('/\A[a-z0-9_]+_test\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $this->assertGreaterThanOrEqual(170000, (int) $db->selectOne("SELECT current_setting('server_version_num') AS version")->version);
+            $rights = $db->selectOne(<<<'SQL'
+                SELECT CAST(has_table_privilege(current_user, 'enrollment_additional_participations', 'SELECT') AS integer) AS reading,
+                    CAST(has_table_privilege(current_user, 'enrollment_additional_participations', 'INSERT') AS integer) AS inserting,
+                    CAST(has_table_privilege(current_user, 'enrollment_additional_participations', 'UPDATE') AS integer) AS updating,
+                    CAST(has_table_privilege(current_user, 'enrollment_additional_participations', 'DELETE') AS integer) AS deleting,
+                    CAST(has_table_privilege(current_user, 'enrollment_additional_participations', 'TRUNCATE') AS integer) AS truncating,
+                    CAST(has_column_privilege(current_user, 'enrollment_additional_participations', 'valid_until', 'UPDATE') AS integer) AS closing
+                SQL);
+            $this->assertSame([1, 1, 0, 0, 0, 1], [
+                (int) $rights->reading, (int) $rights->inserting, (int) $rights->updating,
+                (int) $rights->deleting, (int) $rights->truncating, (int) $rights->closing,
+            ]);
+            foreach ([
+                'id', 'enrollment_id', 'school_id', 'offering_school_id', 'school_year_id',
+                'school_class_id', 'class_type', 'valid_from', 'recorded_by', 'recorded_at',
+            ] as $column) {
+                $this->denied(fn () => $db->statement("UPDATE enrollment_additional_participations SET {$column} = NULL WHERE false"), '42501');
+            }
+            foreach ([
+                'DELETE FROM enrollment_additional_participations WHERE false',
+                'TRUNCATE TABLE enrollment_additional_participations',
+                'ALTER TABLE enrollment_additional_participations DISABLE TRIGGER ALL',
+            ] as $sql) {
+                $this->denied(fn () => $db->statement($sql), '42501');
+            }
+            $this->assertTrue($db->statement('UPDATE enrollment_additional_participations SET valid_until = NULL WHERE false'));
+        } finally {
+            config()->set('database.connections.tenant', $migration);
+            DB::purge('tenant');
+        }
+    }
+
     private function denied(callable $operation, string $state): void
     {
         try {

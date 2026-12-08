@@ -42,14 +42,19 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
             $ended->update(['status' => 'left_network', 'ended_at' => '2027-05-20']);
             $before = DB::connection('tenant')->table('student_enrollments')->orderBy('id')->get()->all();
             $migration = require database_path('migrations/tenant/2026_12_04_000079_create_enrollment_class_allocations.php');
+            // A 000081 usa os índices compostos criados pela 000079; reverter
+            // na ordem inversa, como o migrate:rollback faria.
+            $participacoes = require database_path('migrations/tenant/2026_12_08_000081_create_enrollment_additional_participations.php');
             $db = DB::connection('tenant');
             // A tabela está vazia nesta base descartável, antes da simulação
             // de implantação. Não executar down em banco de uso.
             $this->assertSame(0, $db->table(EnrollmentAllocationHistory::TABLE)->count());
-            $db->transaction(function () use ($migration): void {
+            $db->transaction(function () use ($migration, $participacoes): void {
+                $participacoes->down();
                 $migration->down();
                 $this->assertFalse(Schema::connection('tenant')->hasTable(EnrollmentAllocationHistory::TABLE));
                 $migration->up();
+                $participacoes->up();
             });
             $row = $this->allocations($entry)->sole();
             $this->assertSame('2027-06-01', $row->valid_from);
@@ -59,12 +64,14 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
             $this->assertSame(0, EnrollmentAllocationHistory::seedCurrent());
             $this->assertCount(0, $this->allocations($ended));
             $this->assertEquals($before, $db->table('student_enrollments')->orderBy('id')->get()->all());
-            $db->transaction(function () use ($migration, $before, $db): void {
+            $db->transaction(function () use ($migration, $participacoes, $before, $db): void {
+                $participacoes->down();
                 $migration->down();
                 $this->assertFalse(Schema::connection('tenant')->hasTable(EnrollmentAllocationHistory::TABLE));
                 $this->assertEquals($before, $db->table('student_enrollments')->orderBy('id')->get()->all());
                 // Deixar o schema da suíte no estado migrado.
                 $migration->up();
+                $participacoes->up();
             });
         });
     }
