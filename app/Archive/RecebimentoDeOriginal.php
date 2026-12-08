@@ -45,8 +45,17 @@ final class RecebimentoDeOriginal
             ->whereHas('enrollments', fn ($q) => $q->where('school_id', $escola)->where('status', 'active'))
             ->when($travar, fn ($q) => $q->lockForUpdate())->first();
         abort_unless($pessoa !== null, 403);
+        // A matrícula é única por ano letivo, mas o vínculo do ano anterior
+        // continua ativo até o fechamento do ano. A custódia fica com o
+        // vínculo ativo do ano letivo mais recente desta escola.
+        $ano = StudentEnrollment::query()->where('student_enrollments.school_id', $escola)
+            ->where('student_enrollments.student_id', $aluno)->where('student_enrollments.status', 'active')
+            ->join('school_years', 'school_years.id', '=', 'student_enrollments.school_year_id')
+            ->max('school_years.year');
+        abort_unless($ano !== null, 403);
         $vinculos = StudentEnrollment::query()->where('school_id', $escola)->where('student_id', $aluno)
-            ->where('status', 'active')->orderBy('id')->when($travar, fn ($q) => $q->lockForUpdate())->limit(2)->get();
+            ->where('status', 'active')->whereHas('schoolYear', fn ($q) => $q->where('year', $ano))
+            ->orderBy('id')->when($travar, fn ($q) => $q->lockForUpdate())->limit(2)->get();
         abort_unless($vinculos->count() === 1, 409, 'Confirme o vínculo escolar ativo antes do recebimento.');
 
         return [$municipio, $unidade, $pessoa, $vinculos->first(), $user];
