@@ -41,6 +41,11 @@ final class DiagnosticoTceTest extends TwoMunicipalityTestCase
     protected function tearDown(): void
     {
         $this->travelBack();
+        // Não deixar turmas, alocações e marcas na base *_test para o
+        // teste de isolamento seguinte, que limpa só vínculos e escolas.
+        if (isset($this->municipioA)) {
+            $this->tenant(fn () => $this->limparBaseTenantDescartavel());
+        }
         parent::tearDown();
     }
 
