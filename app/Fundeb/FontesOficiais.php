@@ -92,6 +92,7 @@ final class FontesOficiais
             self::chaves($valor, ['estado', 'centavos', 'fontes']);
             if ($valor['estado'] === 'desconhecido') {
                 self::exigir($valor['centavos'] === null && $valor['fontes'] === [], 'valor desconhecido');
+
                 continue;
             }
             self::exigir($valor['estado'] === 'oficial' && is_int($valor['centavos'])
