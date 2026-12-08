@@ -250,6 +250,317 @@ final class ProtecaoDeDivulgacao
         return ['total' => $this->celula($n, null), 'etapas' => $etapas];
     }
 
+    private const CAMPOS_EDUCACAO_ESPECIAL = [
+        'universo' => ['elegiveis', 'curriculares', 'aee', 'indeterminados', 'fora_escopo'],
+        'cadastro' => ['declarados', 'sem_informacao', 'inconsistentes'],
+        'comparacao_curricular' => [
+            'publico_declarado_com_oferta_comprovada', 'publico_declarado_sem_oferta_comprovada',
+            'oferta_comprovada_sem_publico_declarado', 'publico_e_oferta_indeterminados',
+            'participacao_declarada_com_oferta_comprovada', 'participacao_declarada_sem_oferta_comprovada',
+            'oferta_comprovada_sem_participacao_declarada',
+        ],
+        'oferta' => ['vinculos_tipo_5_comprovados', 'com_publico_declarado', 'sem_publico_declarado'],
+        'fontes_temporais' => [],
+        'mapeamento' => [],
+    ];
+
+    private const PENDENCIAS_EDUCACAO_ESPECIAL = [
+        'universo' => ['alocacao_ou_janela_nao_comprovada', 'tipo_nao_comprovado', 'conflito_de_vinculos_curriculares'],
+        'cadastro' => [
+            'cadastro_ausente', 'lista_estruturada_invalida_ou_duplicada', 'situacao_aee_invalida',
+            'situacao_aee_desconhecida', 'apoio_desconhecido', 'participacao_sem_escola_declarada',
+            'dados_aee_sem_situacao_participa', 'registro_vazio_sem_negativa_confirmada',
+        ],
+        'comparacao_curricular' => [
+            'oferta_aee_nao_comprovada_no_escopo', 'aee_sem_publico_declarado',
+            'participacao_sem_alocacao_tipo_5_no_escopo', 'situacao_aee_nao_confere_com_oferta',
+        ],
+        'oferta' => [
+            'aee_sem_publico_declarado', 'aee_sem_curricular_comprovado_no_escopo', 'aee_multiplo_no_escopo',
+            'aee_sem_participacao_declarada', 'escola_ofertante_diverge_da_declarada',
+        ],
+        'fontes_temporais' => [
+            'escola_declarada_fora_do_escopo', 'escola_declarada_sem_oferta_correspondente',
+            'inicio_aee_desconhecido', 'inicio_aee_posterior_ao_corte', 'cadastro_sem_vigencia_historica',
+            'registro_temporal_nao_comprovado', 'cadastro_registrado_ou_alterado_apos_corte',
+            'atividade_global_sem_vigencia_por_oferta', 'classe_especial_atributo_na_emissao',
+        ],
+        'mapeamento' => [
+            'registro_30_17_29_desconhecidos', 'registro_30_17_2_publico_nao_declarado',
+            'categoria_sem_mapeamento_estruturado_v6', 'registro_30_17_desconhecido', 'registro_30_29_desconhecido',
+            'registro_30_49_negativa_nao_comprovada', 'registro_30_recurso_incompativel_v6_provisorio',
+            'registro_60_10_20_atividade_nao_comprovada',
+        ],
+    ];
+
+    /**
+     * Fotografia interna, por vínculo, não por pessoa distinta. Não
+     * publicar marginais sensíveis que permitam recompor outra seção.
+     * A rede não acrescenta nenhuma contagem às escolas divulgadas.
+     */
+    public function paraEducacaoEspecial(array $dados): array
+    {
+        if (($dados['uso_interno'] ?? false) !== true
+            || ($dados['exige_projecao_de_divulgacao'] ?? false) !== true
+            || ($dados['projetada_para_divulgacao'] ?? false) === true
+            || ($dados['unidade'] ?? null) !== 'vinculos'
+            || ($dados['estado_mapeamento'] ?? null) !== 'provisorio_S03'
+            || ($dados['estado_vigencia_cadastro'] ?? null) !== 'desconhecido'
+            || ! is_array($dados['escolas'] ?? null)) {
+            throw new InvalidArgumentException('Fonte interna de educação especial inválida.');
+        }
+
+        $disponivel = ($dados['disponivel'] ?? false) === true;
+        $saida = [
+            'uso_interno' => true,
+            'exige_projecao_de_divulgacao' => true,
+            'projetada_para_divulgacao' => true,
+            'unidade' => 'vinculos',
+            'estado_mapeamento' => 'provisorio_S03',
+            'estado_vigencia_cadastro' => 'desconhecido',
+            'rotulo' => 'Cadastro declarado na emissão versus alocação AEE no corte; diagnóstico provisório, não prova de execução ou direito a repasse.',
+            'disponivel' => $disponivel, 'motivo' => $disponivel ? null : 'corte_indisponivel',
+            'escolas' => [], 'rede' => null,
+        ];
+        foreach (['ano_letivo', 'ano_leiaute'] as $campo) {
+            if (is_int($dados[$campo] ?? null) && $dados[$campo] >= 1 && $dados[$campo] <= 9999) {
+                $saida[$campo] = $dados[$campo];
+            }
+        }
+        foreach (['corte', 'atributos_na_emissao'] as $campo) {
+            $saida[$campo] = $this->dataAlfabetizacao($dados[$campo] ?? null);
+        }
+        if (! $disponivel || $dados['escolas'] === []) {
+            if ($disponivel) {
+                $saida['motivo'] = 'sem_escolas_no_escopo';
+            }
+
+            return $saida;
+        }
+
+        foreach ($dados['escolas'] as $escola) {
+            $saida['escolas'][] = $this->projetarEducacaoEspecialUnidade($escola);
+        }
+        $rede = $this->projetarEducacaoEspecialUnidade($dados['rede'] ?? []);
+        foreach ($rede as $grupo => &$campos) {
+            foreach ($campos as $campo => &$celula) {
+                if ($campo === 'pendencias') {
+                    foreach ($celula as $chave => &$pendencia) {
+                        $pendencia = $this->alfabetizacaoRedeCelula($pendencia,
+                            array_map(fn (array $u): array => $u[$grupo]['pendencias'][$chave], $saida['escolas']));
+                    }
+                    unset($pendencia);
+                } elseif ($campo !== 'cobertura_pct') {
+                    $celula = $this->alfabetizacaoRedeCelula($celula,
+                        array_map(fn (array $u): array => $u[$grupo][$campo], $saida['escolas']));
+                }
+            }
+            unset($celula);
+        }
+        unset($campos);
+
+        // As máscaras de bloco devem valer também após a comparação
+        // célula a célula da rede, inclusive quando uma soma diverge.
+        $this->coordenarEducacaoEspecial($rede);
+        $rede['cadastro']['cobertura_pct'] = $this->alfabetizacaoPercentual(
+            $rede['cadastro']['declarados'], $rede['universo']['elegiveis']);
+        $saida['rede'] = $rede;
+
+        return $saida;
+    }
+
+    private function projetarEducacaoEspecialUnidade(array $unidade): array
+    {
+        $bruto = [];
+        $r = [];
+        // Lista fechada inclusive para pendências ausentes. Não devolver
+        // chaves desconhecidas, categorias de saúde ou texto do produtor.
+        foreach (self::CAMPOS_EDUCACAO_ESPECIAL as $grupo => $campos) {
+            foreach ($campos as $campo) {
+                $n = $this->contagem($unidade[$grupo][$campo] ?? null);
+                $bruto[$grupo][$campo] = $n;
+                $r[$grupo][$campo] = $this->celula($n, $this->motivo($n));
+            }
+            foreach (self::PENDENCIAS_EDUCACAO_ESPECIAL[$grupo] as $campo) {
+                $n = $this->contagem($unidade[$grupo]['pendencias'][$campo] ?? 0);
+                $bruto[$grupo]['pendencias'][$campo] = $n;
+                $r[$grupo]['pendencias'][$campo] = $this->celula($n, $this->motivo($n));
+            }
+        }
+
+        $u = $bruto['universo'];
+        $c = $bruto['cadastro'];
+        $o = $bruto['oferta'];
+        $t = $bruto['comparacao_curricular'];
+        $e = $u['elegiveis'];
+        $this->educacaoEspecialParticao($r['universo'], $u, ['curriculares', 'aee'], $e, $r['universo']['elegiveis']);
+        $this->educacaoEspecialParticao($r['cadastro'], $c, self::CAMPOS_EDUCACAO_ESPECIAL['cadastro'], $e, $r['universo']['elegiveis']);
+        $this->educacaoEspecialParticao($r['universo']['pendencias'], $u['pendencias'],
+            self::PENDENCIAS_EDUCACAO_ESPECIAL['universo'], $u['indeterminados'], $r['universo']['indeterminados']);
+
+        // As duas primeiras categorias de cada comparação podem ser
+        // estruturalmente nulas (nenhuma declaração). O grupo fica
+        // indisponível/protegido, sem converter ausência em zero.
+        $curriculares = array_intersect_key($t, array_flip(array_slice(self::CAMPOS_EDUCACAO_ESPECIAL['comparacao_curricular'], 0, 4)));
+        $participacao = array_intersect_key($t, array_flip(array_slice(self::CAMPOS_EDUCACAO_ESPECIAL['comparacao_curricular'], 4)));
+        if (! $this->educacaoEspecialSoma($curriculares, $u['curriculares'])
+            || in_array(null, $participacao, true) || array_sum($participacao) > $u['curriculares']
+            || ($t['participacao_declarada_com_oferta_comprovada'] ?? 0) + ($t['oferta_comprovada_sem_participacao_declarada'] ?? 0)
+                !== ($t['publico_declarado_com_oferta_comprovada'] ?? 0) + ($t['oferta_comprovada_sem_publico_declarado'] ?? 0)
+            || ! $this->educacaoEspecialDuplicatas($t, [
+                'oferta_aee_nao_comprovada_no_escopo' => 'publico_declarado_sem_oferta_comprovada',
+                'aee_sem_publico_declarado' => 'oferta_comprovada_sem_publico_declarado',
+                'participacao_sem_alocacao_tipo_5_no_escopo' => 'participacao_declarada_sem_oferta_comprovada',
+                'situacao_aee_nao_confere_com_oferta' => 'oferta_comprovada_sem_participacao_declarada',
+            ])) {
+            $this->mascararEducacaoEspecialGrupo($r['comparacao_curricular'], in_array(null, $curriculares, true) || in_array(null, $participacao, true)
+                ? 'supressao_complementar' : 'base_nao_comprovada');
+        }
+        if ($o['vinculos_tipo_5_comprovados'] !== $u['aee']
+            || ! $this->educacaoEspecialSoma([$o['com_publico_declarado'], $o['sem_publico_declarado']], $u['aee'])
+            || ! $this->educacaoEspecialDuplicatas($o, ['aee_sem_publico_declarado' => 'sem_publico_declarado'])) {
+            $this->mascararEducacaoEspecialGrupo($r['oferta'], 'base_nao_comprovada');
+        }
+
+        // Um motivo pode ser contado por vínculo ao mesmo tempo que
+        // outros motivos. Não são partições. Validar limites e duplicatas
+        // exatas antes de permitir o bloco de pendências sobrepostas.
+        foreach ([
+            'cadastro' => $e, 'comparacao_curricular' => $u['curriculares'],
+            'oferta' => $u['aee'], 'fontes_temporais' => $e, 'mapeamento' => $e,
+        ] as $grupo => $limite) {
+            foreach ($bruto[$grupo]['pendencias'] as $n) {
+                if ($limite === null || $n === null || $n > $limite) {
+                    $this->mascararEducacaoEspecialGrupo($r[$grupo]['pendencias'], 'base_nao_comprovada');
+                    break;
+                }
+            }
+        }
+        $cp = $c['pendencias'];
+        $fp = $bruto['fontes_temporais']['pendencias'];
+        $mp = $bruto['mapeamento']['pendencias'];
+        if (! $this->educacaoEspecialSoma([$cp['cadastro_ausente'], $cp['registro_vazio_sem_negativa_confirmada']], $c['sem_informacao'])
+            || $cp['cadastro_ausente'] !== $mp['registro_30_17_29_desconhecidos']
+            || $cp['lista_estruturada_invalida_ou_duplicada'] !== $mp['categoria_sem_mapeamento_estruturado_v6']
+            || ! $this->educacaoEspecialSoma([$cp['cadastro_ausente'], $fp['cadastro_sem_vigencia_historica']], $e)) {
+            foreach (['cadastro', 'fontes_temporais', 'mapeamento'] as $grupo) {
+                $this->mascararEducacaoEspecialGrupo($r[$grupo]['pendencias'], 'base_nao_comprovada');
+            }
+        }
+
+        $this->coordenarEducacaoEspecial($r);
+        $r['cadastro']['cobertura_pct'] = $this->alfabetizacaoPercentual($r['cadastro']['declarados'], $r['universo']['elegiveis']);
+
+        return $r;
+    }
+
+    private function educacaoEspecialSoma(array $valores, ?int $total): bool
+    {
+        return $total !== null && ! in_array(null, $valores, true) && array_sum($valores) === $total;
+    }
+
+    private function educacaoEspecialParticao(array &$saida, array $bruto, array $campos, ?int $total, array $pai): void
+    {
+        $valores = array_map(fn (string $campo): ?int => $bruto[$campo], $campos);
+        if (! $this->educacaoEspecialSoma($valores, $total)) {
+            $motivo = 'base_nao_comprovada';
+        } elseif ($pai['valor'] === null || array_filter($valores, fn (int $n): bool => $this->motivo($n) !== null) !== []) {
+            // Totais compartilhados com outras seções e motivos
+            // sobrepostos: não anunciar qual das parcelas é pequena.
+            $motivo = 'supressao_complementar';
+        } else {
+            return;
+        }
+        foreach ($campos as $campo) {
+            $saida[$campo] = $this->celula(null, $motivo);
+        }
+    }
+
+    private function educacaoEspecialDuplicatas(array $grupo, array $mapa): bool
+    {
+        foreach ($mapa as $pendencia => $campo) {
+            if ($grupo[$campo] === null || $grupo['pendencias'][$pendencia] !== $grupo[$campo]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Cada célula é uma contagem ou um subgrupo de células. */
+    private function educacaoEspecialGrupoPublico(array $grupo): bool
+    {
+        foreach ($grupo as $campo => $celula) {
+            if ($campo === 'pendencias') {
+                if (! $this->educacaoEspecialGrupoPublico($celula)) {
+                    return false;
+                }
+            } elseif ($celula['valor'] === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function mascararEducacaoEspecialGrupo(array &$grupo, string $motivo = 'supressao_complementar'): void
+    {
+        foreach ($grupo as $campo => &$celula) {
+            if ($campo === 'pendencias') {
+                $this->mascararEducacaoEspecialGrupo($celula, $motivo);
+            } else {
+                // Não anunciar faixas primárias de uma máscara integral.
+                // Indisponibilidade de uma base nula permanece distinta.
+                $celula = $this->celula(null, $celula['motivo'] === 'base_nao_comprovada' ? 'base_nao_comprovada' : $motivo);
+            }
+        }
+        unset($celula);
+    }
+
+    private function coordenarEducacaoEspecial(array &$r): void
+    {
+        $universo = array_intersect_key($r['universo'], array_flip(['elegiveis', 'curriculares', 'aee']));
+        $cadastro = array_intersect_key($r['cadastro'], array_flip(self::CAMPOS_EDUCACAO_ESPECIAL['cadastro']));
+        if (! $this->educacaoEspecialGrupoPublico($universo) || ! $this->educacaoEspecialGrupoPublico($cadastro)
+            || ! $this->educacaoEspecialGrupoPublico($r['oferta'])) {
+            // Tipo 5 é duplicata de AEE e as duas parcelas curriculares
+            // completam E. Não deixar a mesma contagem voltar por outra
+            // seção, nem a comparação curricular reconstruir C por soma.
+            foreach (['curriculares', 'aee'] as $campo) {
+                $r['universo'][$campo] = $this->celula(null, $r['universo'][$campo]['motivo'] === 'base_nao_comprovada'
+                    ? 'base_nao_comprovada' : 'supressao_complementar');
+            }
+            $universo = array_intersect_key($r['universo'], array_flip(['elegiveis', 'curriculares', 'aee']));
+        }
+        // A mesma decisão é aplicada a toda a partição de cadastro na
+        // rede: uma soma não confirmada não pode ser recuperada das demais.
+        if (! $this->educacaoEspecialGrupoPublico($cadastro)) {
+            foreach (self::CAMPOS_EDUCACAO_ESPECIAL['cadastro'] as $campo) {
+                $r['cadastro'][$campo] = $this->celula(null, $r['cadastro'][$campo]['motivo'] === 'base_nao_comprovada'
+                    ? 'base_nao_comprovada' : 'supressao_complementar');
+            }
+        }
+        foreach (['comparacao_curricular', 'oferta'] as $grupo) {
+            if (! $this->educacaoEspecialGrupoPublico($universo) || ! $this->educacaoEspecialGrupoPublico($cadastro)
+                || ! $this->educacaoEspecialGrupoPublico($r[$grupo])) {
+                $this->mascararEducacaoEspecialGrupo($r[$grupo]);
+            }
+        }
+        // Motivos de cadastro/tempo/mapeamento compartilham denominador
+        // e duplicatas. Só publicar o conjunto inteiro, quando todas as
+        // bases e comparações relacionadas também estão públicas.
+        $publicar = $this->educacaoEspecialGrupoPublico($universo) && $this->educacaoEspecialGrupoPublico($cadastro)
+            && $this->educacaoEspecialGrupoPublico($r['comparacao_curricular']) && $this->educacaoEspecialGrupoPublico($r['oferta']);
+        foreach (['cadastro', 'fontes_temporais', 'mapeamento'] as $grupo) {
+            $publicar = $publicar && $this->educacaoEspecialGrupoPublico($r[$grupo]['pendencias']);
+        }
+        if (! $publicar) {
+            foreach (['cadastro', 'fontes_temporais', 'mapeamento'] as $grupo) {
+                $this->mascararEducacaoEspecialGrupo($r[$grupo]['pendencias']);
+            }
+        }
+    }
+
     private const ETAPAS_ALFABETIZACAO = [14, 15];
 
     private const PENDENCIAS_UNIVERSO_ALFABETIZACAO = [
