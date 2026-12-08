@@ -10,6 +10,10 @@ final class LimitesDoAcervo
 
     public const MAX_PAGINAS = 50;
 
+    public const MAX_PDF_EXPANDIDO = 64 * 1024 * 1024;
+
+    public const MAX_PDF_RAZAO = 100;
+
     public const MAX_PIXELS = 40_000_000;
 
     public const MAX_ARQUIVOS = 1;
