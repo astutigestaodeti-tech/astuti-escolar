@@ -220,6 +220,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('literacy.settings');
     Route::get('/escolas/{escola}/alfabetizacao', [LiteracyController::class, 'school'])
         ->whereUuid('escola')->name('school.literacy.panel');
+    Route::get('/alfabetizacao/indicadores', [LiteracyController::class, 'indicators'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('literacy.indicators');
+    Route::get('/escolas/{escola}/alfabetizacao/indicadores', [LiteracyController::class, 'schoolIndicators'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.literacy.indicators');
     Route::get('/escolas/{escola}/turmas/{turma}/alfabetizacao', [LiteracyController::class, 'classroom'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.literacy.classroom');
     Route::post('/escolas/{escola}/turmas/{turma}/alfabetizacao', [LiteracyController::class, 'save'])

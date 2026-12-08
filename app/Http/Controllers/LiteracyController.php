@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academics\GradeAccess;
 use App\Academics\Literacy;
+use App\Alfabetizacao\LeituraProtegidaAlfabetizacao;
 use App\Audit\AuditTrail;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\AcademicPeriod;
@@ -43,6 +44,32 @@ class LiteracyController extends Controller
         Gate::authorize('manageStudents', [$school, $municipality]);
 
         return $this->panel($request, $municipality, $school);
+    }
+
+    public function indicators(Request $request, string $municipio, LeituraProtegidaAlfabetizacao $leitura): Response
+    {
+        return $this->protectedIndicators($request, $leitura, null);
+    }
+
+    public function schoolIndicators(Request $request, string $municipio, string $escola, LeituraProtegidaAlfabetizacao $leitura): Response
+    {
+        return $this->protectedIndicators($request, $leitura, $escola);
+    }
+
+    private function protectedIndicators(Request $request, LeituraProtegidaAlfabetizacao $leitura, ?string $escola): Response
+    {
+        $consulta = $leitura->consultar($request, $escola);
+        $municipality = $request->attributes->get('astuti.municipality');
+        $params = ['municipio' => $municipality->slug];
+        if ($escola !== null) {
+            $params['escola'] = $escola;
+        }
+        $url = route($escola === null ? 'literacy.indicators' : 'school.literacy.indicators', $params);
+        $retorno = route($escola === null ? 'literacy.network' : 'school.literacy.panel', $params);
+        $view = $consulta['imprimir'] ? 'alfabetizacao.indicadores-print' : 'alfabetizacao.indicadores';
+
+        return response()->view($view, compact('municipality', 'consulta', 'url', 'retorno'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     private function panel(Request $request, Municipality $municipality, ?School $school): Response
