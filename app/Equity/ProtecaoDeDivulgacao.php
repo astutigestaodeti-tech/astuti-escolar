@@ -1701,4 +1701,416 @@ final class ProtecaoDeDivulgacao
 
         return $saida;
     }
+
+    private const ALIMENTACAO_CAMPOS = [
+        'calendario' => ['dias_letivos', 'dias_letivos_com_registro', 'dias_letivos_sem_registro', 'dias_nao_letivos_com_registro'],
+        'sugestao' => [
+            'dias_letivos_com_sugestao_parcial_ou_total', 'dias_letivos_sem_sugestao_comprovavel',
+            'dias_nao_letivos_com_chamada', 'presencas_identificadas_pessoas_dia', 'slots_comparaveis', 'slots_sugestao_divergente',
+        ],
+        'porcoes' => [
+            'slots_registrados', 'slots_validos', 'slots_invalidos', 'slots_zero_confirmado', 'quantidade_registrada',
+            'quantidade_em_dia_letivo', 'quantidade_em_dia_nao_letivo', 'slots_validos_letivos', 'slots_validos_nao_letivos',
+            'escola_dias_com_quantidade_positiva', 'slots_com_sugestao_atual', 'slots_quantidade_diferente_da_sugestao',
+        ],
+        'titularidade' => ['curriculares_elegiveis', 'aee', 'complementares', 'indeterminados'],
+        'modalidades' => ['creche', 'pre_escola', 'fundamental_iniciais', 'fundamental_finais', 'eja', 'sem_etapa'],
+        'jornada' => ['integral_comprovado', 'parcial_comprovado', 'inferido', 'desconhecido', 'divergente'],
+        'cobertura_no_corte' => ['esperados', 'com_marca', 'sem_marca_comprovada', 'presentes_identificados'],
+    ];
+
+    private const ALIMENTACAO_PENDENCIAS = [
+        'calendario' => ['calendario_sem_entradas_explicitas', 'dia_letivo_sem_registro', 'registro_em_dia_nao_letivo'],
+        'sugestao' => [
+            'dia_letivo_sem_chamada', 'etapa_legada_ambigua', 'chamada_sem_marca_compativel', 'etapas_sem_marca_compativel',
+            'chamada_em_dia_nao_letivo', 'chamada_registrada_ou_corrigida_apos_corte', 'slot_sem_sugestao_armazenada_comprovavel',
+            'slot_sem_sugestao_atual_comprovavel', 'sugestao_atual_diverge_da_armazenada',
+        ],
+        'porcoes' => ['quantidade_ou_confirmacao_invalida', 'registro_confirmado_ou_alterado_apos_corte'],
+        'titularidade' => [
+            'alocacao_nao_comprovada', 'participacao_adicional_sem_contrato_T04_S04', 'conflito_de_vinculos',
+            'tipo_curricular_nao_comprovado', 'sem_etapa', 'etapa_divergente', 'etapa_fora_escopo', 'modalidade_sem_slot_legado',
+        ],
+        'jornada' => ['jornada_inferido', 'jornada_desconhecido', 'jornada_divergente'],
+        'cobertura_no_corte' => ['turma_sem_chamada', 'marca_ausente_ou_concorrente'],
+    ];
+
+    // Motivos operacionais de dias/slots podem se sobrepor, mas não
+    // são contagens de pessoas. Sua publicação é conjunta, sem limiar.
+    private const ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO = [
+        'dia_letivo_sem_chamada', 'etapa_legada_ambigua', 'chamada_sem_marca_compativel', 'etapas_sem_marca_compativel',
+        'chamada_registrada_ou_corrigida_apos_corte', 'slot_sem_sugestao_armazenada_comprovavel',
+        'slot_sem_sugestao_atual_comprovavel',
+    ];
+
+    private const ALIMENTACAO_INDISPONIVEL = [
+        'base_nao_comprovada', 'sem_dias_letivos', 'sem_sugestao_comprovavel', 'sem_slots_comparaveis',
+        'sem_slots_validos', 'sem_slots_validos_letivos', 'sem_slots_validos_nao_letivos', 'sem_sugestao_atual',
+        'sem_base_de_cobertura_no_corte', 'sem_marcas_comprovadas',
+    ];
+
+    /** Fotografia interna: vínculos e pessoas-dia não são pessoas alimentadas. */
+    public function paraAlimentacao(array $dados): array
+    {
+        if (($dados['uso_interno'] ?? false) !== true
+            || ($dados['exige_projecao_de_divulgacao'] ?? false) !== true
+            || ($dados['projetada_para_divulgacao'] ?? false) === true
+            || ($dados['estado_validacao_rt'] ?? null) !== 'provisorio_N02_N06'
+            || ! is_array($dados['escolas'] ?? null)) {
+            throw new InvalidArgumentException('Fonte interna de alimentação inválida.');
+        }
+        $disponivel = ($dados['disponivel'] ?? false) === true;
+        $r = [
+            'uso_interno' => true, 'exige_projecao_de_divulgacao' => true, 'projetada_para_divulgacao' => true,
+            'estado_validacao_rt' => 'provisorio_N02_N06',
+            'rotulo' => 'Diagnóstico provisório: sugestão de presentes e quantidades registradas, não pessoas alimentadas, prescrição ou repasse.',
+            'orientacao_alimentar' => ['quantidade_registros' => null, 'motivo' => 'fonte_estruturada_nao_disponivel'],
+            'disponivel' => $disponivel, 'motivo' => $disponivel ? null : 'corte_indisponivel',
+            'escolas' => [], 'rede' => null,
+        ];
+        if (is_int($dados['ano_letivo'] ?? null) && $dados['ano_letivo'] >= 1 && $dados['ano_letivo'] <= 9999) {
+            $r['ano_letivo'] = $dados['ano_letivo'];
+        }
+        foreach (['corte', 'atributos_na_emissao'] as $campo) {
+            $r[$campo] = $this->dataAlfabetizacao($dados[$campo] ?? null);
+        }
+        if (! $disponivel || $dados['escolas'] === []) {
+            if ($disponivel) {
+                $r['motivo'] = 'sem_escolas_no_escopo';
+            }
+
+            return $r;
+        }
+
+        foreach ($dados['escolas'] as $unidade) {
+            $r['escolas'][] = $this->projetarAlimentacaoUnidade($unidade);
+        }
+        $rede = $this->projetarAlimentacaoUnidade($dados['rede'] ?? []);
+        foreach ($rede as $grupo => &$campos) {
+            foreach ($campos as $campo => &$celula) {
+                if ($campo === 'pendencias') {
+                    foreach ($celula as $chave => &$pendencia) {
+                        $pendencia = $this->alimentacaoRedeCelula($pendencia,
+                            array_map(fn (array $u): array => $u[$grupo]['pendencias'][$chave], $r['escolas']));
+                    }
+                    unset($pendencia);
+                } elseif (! str_ends_with($campo, '_pct')) {
+                    $celula = $this->alimentacaoRedeCelula($celula,
+                        array_map(fn (array $u): array => $u[$grupo][$campo], $r['escolas']));
+                }
+            }
+            unset($celula);
+        }
+        unset($campos);
+        $this->alimentacaoCoordenar($rede);
+        $this->alimentacaoPercentuais($rede);
+        $r['rede'] = $rede;
+
+        return $r;
+    }
+
+    private function projetarAlimentacaoUnidade(array $unidade): array
+    {
+        $bruto = $r = [];
+        foreach (self::ALIMENTACAO_CAMPOS as $grupo => $campos) {
+            $pessoal = in_array($grupo, ['titularidade', 'modalidades', 'jornada', 'cobertura_no_corte'], true);
+            foreach ($campos as $campo) {
+                $n = $this->contagem($unidade[$grupo][$campo] ?? null);
+                $bruto[$grupo][$campo] = $n;
+                $r[$grupo][$campo] = $this->celula($n, $pessoal || $campo === 'presencas_identificadas_pessoas_dia'
+                    ? $this->motivo($n) : ($n === null ? 'base_nao_comprovada' : null));
+            }
+            if (isset(self::ALIMENTACAO_PENDENCIAS[$grupo])) {
+                foreach (self::ALIMENTACAO_PENDENCIAS[$grupo] as $campo) {
+                    $n = $this->contagem($unidade[$grupo]['pendencias'][$campo] ?? 0);
+                    $bruto[$grupo]['pendencias'][$campo] = $n;
+                    $r[$grupo]['pendencias'][$campo] = $this->celula($n, $pessoal ? $this->motivo($n) : ($n === null ? 'base_nao_comprovada' : null));
+                }
+            }
+        }
+
+        $t = $bruto['titularidade'];
+        $c = $t['curriculares_elegiveis'];
+        $r['modalidades'] = $this->buscaAtivaParticao($bruto['modalidades'], self::ALIMENTACAO_CAMPOS['modalidades'], $c, $r['titularidade']['curriculares_elegiveis']);
+        $r['jornada'] = [...$this->buscaAtivaParticao($bruto['jornada'], self::ALIMENTACAO_CAMPOS['jornada'], $c, $r['titularidade']['curriculares_elegiveis']),
+            'pendencias' => $r['jornada']['pendencias']];
+        $r['titularidade']['pendencias'] = [
+            ...$r['titularidade']['pendencias'],
+            ...$this->buscaAtivaParticao($t['pendencias'], ['alocacao_nao_comprovada', 'conflito_de_vinculos', 'tipo_curricular_nao_comprovado'],
+                $t['indeterminados'], $r['titularidade']['indeterminados']),
+            ...$this->buscaAtivaParticao($t['pendencias'], ['sem_etapa', 'etapa_divergente', 'etapa_fora_escopo'],
+                $bruto['modalidades']['sem_etapa'], $r['modalidades']['sem_etapa']),
+        ];
+        $r['titularidade']['pendencias']['participacao_adicional_sem_contrato_T04_S04'] = $this->alimentacaoDuplicata(
+            $r['titularidade']['pendencias']['participacao_adicional_sem_contrato_T04_S04'],
+            $r['titularidade']['aee'], $r['titularidade']['complementares']);
+        $r['titularidade']['pendencias']['modalidade_sem_slot_legado'] = $this->alimentacaoDuplicata(
+            $r['titularidade']['pendencias']['modalidade_sem_slot_legado'], $r['modalidades']['eja']);
+        foreach (['inferido', 'desconhecido', 'divergente'] as $estado) {
+            $r['jornada']['pendencias']['jornada_'.$estado] = $this->alimentacaoDuplicata(
+                $r['jornada']['pendencias']['jornada_'.$estado], $r['jornada'][$estado]);
+        }
+
+        $this->alimentacaoCobertura($r, $bruto['cobertura_no_corte'], $c);
+        $this->alimentacaoOperacional($r, $bruto);
+        $this->alimentacaoCoordenar($r);
+        $this->alimentacaoPercentuais($r);
+
+        return $r;
+    }
+
+    private function alimentacaoCobertura(array &$r, array $v, ?int $curriculares): void
+    {
+        $e = $v['esperados'];
+        $c = $v['com_marca'];
+        $s = $v['sem_marca_comprovada'];
+        $p = $v['presentes_identificados'];
+        $grupo = &$r['cobertura_no_corte'];
+        if ($e === null || $c === null || $s === null || $e !== $c + $s
+            || ($e > 0 && $e !== $curriculares)
+            || ($c === 0 ? $p !== null : ($p === null || $p > $c))) {
+            $this->mascararEducacaoEspecialGrupo($grupo, 'base_nao_comprovada');
+
+            return;
+        }
+        if ($e === 0) {
+            // Sem universo esperado no corte: pode ser dia não letivo,
+            // não prova inexistência de matrículas.
+            $this->mascararEducacaoEspecialGrupo($grupo, 'sem_base_de_cobertura_no_corte');
+            $grupo['presentes_identificados'] = $this->celula(null, 'sem_base_de_cobertura_no_corte');
+
+            return;
+        }
+        $grupo['esperados'] = $r['titularidade']['curriculares_elegiveis'];
+        if ($c === 0) {
+            // Sem marcas admissíveis não há base para contar presentes.
+            // Não anunciar zero nem faixa de proteção para essa fonte.
+            $grupo['com_marca'] = $this->celula(null, 'sem_marcas_comprovadas');
+            $grupo['presentes_identificados'] = $this->celula(null, 'sem_marcas_comprovadas');
+            $grupo['sem_marca_comprovada'] = $grupo['esperados'];
+        } elseif ($grupo['esperados']['valor'] === null || $c < self::LIMITE || $s < self::LIMITE) {
+            foreach (['com_marca', 'sem_marca_comprovada', 'presentes_identificados'] as $campo) {
+                $grupo[$campo] = $this->celula(null, 'supressao_complementar');
+            }
+        } elseif ($p < self::LIMITE || $c - $p < self::LIMITE) {
+            // A diferença entre marcas e presentes é também uma
+            // contagem de vínculos, embora não tenha célula própria.
+            $grupo['presentes_identificados'] = $this->celula(null, 'supressao_complementar');
+        }
+        $grupo['pendencias'] = $this->buscaAtivaParticao($v['pendencias'], self::ALIMENTACAO_PENDENCIAS['cobertura_no_corte'],
+            $s, $grupo['sem_marca_comprovada']);
+    }
+
+    private function alimentacaoOperacional(array &$r, array $bruto): void
+    {
+        $c = $bruto['calendario'];
+        $s = $bruto['sugestao'];
+        $p = $bruto['porcoes'];
+        // As contagens de dias, serviços e porções não são contagens de
+        // pessoas. Zero confirmado é legítimo quando a fonte existe.
+        foreach ([
+            ['calendario', 'dias_letivos', ['dias_letivos_com_registro', 'dias_letivos_sem_registro']],
+            ['porcoes', 'slots_registrados', ['slots_validos', 'slots_invalidos']],
+            ['porcoes', 'slots_validos', ['slots_validos_letivos', 'slots_validos_nao_letivos']],
+        ] as [$grupo, $total, $partes]) {
+            if (! $this->educacaoEspecialSoma(array_map(fn (string $k): ?int => $bruto[$grupo][$k], $partes), $bruto[$grupo][$total])) {
+                foreach ([$total, ...$partes] as $campo) {
+                    $r[$grupo][$campo] = $this->celula(null, 'base_nao_comprovada');
+                }
+            }
+        }
+        if (! $this->educacaoEspecialSoma([$s['dias_letivos_com_sugestao_parcial_ou_total'], $s['dias_letivos_sem_sugestao_comprovavel']], $c['dias_letivos'])) {
+            foreach (['dias_letivos_com_sugestao_parcial_ou_total', 'dias_letivos_sem_sugestao_comprovavel', 'presencas_identificadas_pessoas_dia'] as $campo) {
+                $r['sugestao'][$campo] = $this->celula(null, 'base_nao_comprovada');
+            }
+        } elseif ($s['dias_letivos_com_sugestao_parcial_ou_total'] === 0 && $s['presencas_identificadas_pessoas_dia'] === null) {
+            $r['sugestao']['presencas_identificadas_pessoas_dia'] = $this->celula(null, 'sem_sugestao_comprovavel');
+        }
+        foreach ([
+            'quantidade_registrada' => ['slots_validos', 'sem_slots_validos'],
+            'quantidade_em_dia_letivo' => ['slots_validos_letivos', 'sem_slots_validos_letivos'],
+            'quantidade_em_dia_nao_letivo' => ['slots_validos_nao_letivos', 'sem_slots_validos_nao_letivos'],
+        ] as $campo => [$base, $motivo]) {
+            if ($p[$base] === 0 && $p[$campo] === null) {
+                $r['porcoes'][$campo] = $this->celula(null, $motivo);
+            } elseif ($p[$base] === null || $p[$base] === 0 || $p[$campo] === null) {
+                $r['porcoes'][$campo] = $this->celula(null, 'base_nao_comprovada');
+            }
+        }
+        // Os três motivos de dia sem sugestão são exclusivos. Outros
+        // motivos de dias se sobrepõem a eles. Slots válidos são
+        // comparáveis ou não têm sugestão armazenada/atual comprovada.
+        if (! $this->educacaoEspecialSoma([
+            $s['pendencias']['dia_letivo_sem_chamada'], $s['pendencias']['etapa_legada_ambigua'],
+            $s['pendencias']['chamada_sem_marca_compativel'],
+        ], $s['dias_letivos_sem_sugestao_comprovavel'])
+            || ! $this->educacaoEspecialSoma([
+                $s['slots_comparaveis'], $s['pendencias']['slot_sem_sugestao_armazenada_comprovavel'],
+                $s['pendencias']['slot_sem_sugestao_atual_comprovavel'],
+            ], $p['slots_validos'])) {
+            foreach (self::ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO as $motivo) {
+                $r['sugestao']['pendencias'][$motivo] = $this->celula(null, 'base_nao_comprovada');
+            }
+        }
+        // Resultados de igualdade/diferença por slot podem transformar
+        // porções em contagem de presentes (inclusive um único slot).
+        // A fotografia anual não prova que cada comparação tem base
+        // divulgável. Mascarar o resultado, não os serviços ou porções.
+        foreach ([
+            ['sugestao', 'slots_sugestao_divergente', 'slots_comparaveis', 'sem_slots_comparaveis'],
+            ['porcoes', 'slots_quantidade_diferente_da_sugestao', 'slots_com_sugestao_atual', 'sem_sugestao_atual'],
+        ] as [$grupo, $campo, $base, $motivo]) {
+            $n = $bruto[$grupo][$campo];
+            $b = $bruto[$grupo][$base];
+            $r[$grupo][$campo] = $this->celula(null, match (true) {
+                $b === 0 && $n === null => $motivo,
+                $b === null || $n === null || $n > $b || $b === 0 => 'base_nao_comprovada',
+                default => 'supressao_complementar',
+            });
+        }
+        $r['sugestao']['pendencias']['sugestao_atual_diverge_da_armazenada'] = $this->alimentacaoDuplicata(
+            $r['sugestao']['pendencias']['sugestao_atual_diverge_da_armazenada'], $r['sugestao']['slots_sugestao_divergente']);
+
+        // Pendências de calendário e de serviço são dias/slots, não
+        // crianças. As duplicatas só repetem o total já divulgado.
+        foreach ([
+            ['calendario', 'dia_letivo_sem_registro', 'dias_letivos_sem_registro'],
+            ['calendario', 'registro_em_dia_nao_letivo', 'dias_nao_letivos_com_registro'],
+            ['sugestao', 'chamada_em_dia_nao_letivo', 'dias_nao_letivos_com_chamada'],
+            ['porcoes', 'quantidade_ou_confirmacao_invalida', 'slots_invalidos'],
+        ] as [$grupo, $motivo, $campo]) {
+            $r[$grupo]['pendencias'][$motivo] = $this->alimentacaoDuplicata($r[$grupo]['pendencias'][$motivo], $r[$grupo][$campo]);
+        }
+    }
+
+    /** Não liberar uma soma ou cópia de parcelas ocultas. */
+    private function alimentacaoDuplicata(array $celula, array ...$bases): array
+    {
+        $valores = [];
+        foreach ($bases as $base) {
+            if ($base['valor'] === null) {
+                return $this->celula(null, in_array($base['motivo'], self::ALIMENTACAO_INDISPONIVEL, true)
+                    ? $base['motivo'] : 'supressao_complementar');
+            }
+            $valores[] = $base['valor'];
+        }
+        if ($celula['valor'] === null) {
+            return $celula;
+        }
+
+        return $celula['valor'] === array_sum($valores) ? $celula : $this->celula(null, 'base_nao_comprovada');
+    }
+
+    private function alimentacaoOcultar(array $celula): array
+    {
+        return $this->celula(null, in_array($celula['motivo'], self::ALIMENTACAO_INDISPONIVEL, true)
+            ? $celula['motivo'] : 'supressao_complementar');
+    }
+
+    private function alimentacaoCoordenar(array &$r): void
+    {
+        // Aplicar novamente depois da verificação da redundância da rede.
+        $t = &$r['titularidade'];
+        $v = &$r['cobertura_no_corte'];
+        $j = &$r['jornada'];
+        if ($t['curriculares_elegiveis']['valor'] === null) {
+            foreach (self::ALIMENTACAO_CAMPOS['modalidades'] as $campo) {
+                $r['modalidades'][$campo] = $this->alimentacaoOcultar($r['modalidades'][$campo]);
+            }
+            foreach (self::ALIMENTACAO_CAMPOS['jornada'] as $campo) {
+                $j[$campo] = $this->alimentacaoOcultar($j[$campo]);
+            }
+            $v['esperados'] = $this->alimentacaoOcultar($v['esperados']);
+        }
+        foreach ([
+            'indeterminados' => ['alocacao_nao_comprovada', 'conflito_de_vinculos', 'tipo_curricular_nao_comprovado'],
+            'sem_etapa' => ['sem_etapa', 'etapa_divergente', 'etapa_fora_escopo'],
+        ] as $pai => $motivos) {
+            $base = $pai === 'indeterminados' ? $t[$pai] : $r['modalidades'][$pai];
+            if ($base['valor'] === null) {
+                foreach ($motivos as $motivo) {
+                    $t['pendencias'][$motivo] = $this->alimentacaoOcultar($t['pendencias'][$motivo]);
+                }
+            }
+        }
+        $t['pendencias']['participacao_adicional_sem_contrato_T04_S04'] = $this->alimentacaoDuplicata(
+            $t['pendencias']['participacao_adicional_sem_contrato_T04_S04'], $t['aee'], $t['complementares']);
+        $t['pendencias']['modalidade_sem_slot_legado'] = $this->alimentacaoDuplicata(
+            $t['pendencias']['modalidade_sem_slot_legado'], $r['modalidades']['eja']);
+        foreach (['inferido', 'desconhecido', 'divergente'] as $estado) {
+            $j['pendencias']['jornada_'.$estado] = $this->alimentacaoDuplicata($j['pendencias']['jornada_'.$estado], $j[$estado]);
+        }
+        // Esperados repete o curricular somente no corte com base.
+        if ($v['esperados']['valor'] !== null) {
+            $v['esperados'] = $this->alimentacaoDuplicata($v['esperados'], $t['curriculares_elegiveis']);
+        }
+        if ($v['esperados']['valor'] === null || ($v['com_marca']['motivo'] !== 'sem_marcas_comprovadas'
+            && ($v['com_marca']['valor'] === null || $v['sem_marca_comprovada']['valor'] === null))) {
+            foreach (['com_marca', 'sem_marca_comprovada', 'presentes_identificados'] as $campo) {
+                $v[$campo] = $this->alimentacaoOcultar($v[$campo]);
+            }
+        }
+        if ($v['sem_marca_comprovada']['valor'] === null) {
+            foreach ($v['pendencias'] as &$celula) {
+                $celula = $this->alimentacaoOcultar($celula);
+            }
+            unset($celula);
+        }
+        foreach ([
+            ['calendario', 'dia_letivo_sem_registro', 'dias_letivos_sem_registro'],
+            ['calendario', 'registro_em_dia_nao_letivo', 'dias_nao_letivos_com_registro'],
+            ['sugestao', 'chamada_em_dia_nao_letivo', 'dias_nao_letivos_com_chamada'],
+            ['sugestao', 'sugestao_atual_diverge_da_armazenada', 'slots_sugestao_divergente'],
+            ['porcoes', 'quantidade_ou_confirmacao_invalida', 'slots_invalidos'],
+        ] as [$grupo, $motivo, $campo]) {
+            $r[$grupo]['pendencias'][$motivo] = $this->alimentacaoDuplicata($r[$grupo]['pendencias'][$motivo], $r[$grupo][$campo]);
+        }
+        // Nenhum subconjunto de motivos sobrepostos é divulgado se uma
+        // de suas bases ou outra célula do bloco não for publicável.
+        $publicar = $r['calendario']['dias_letivos']['valor'] !== null
+            && $r['sugestao']['dias_letivos_sem_sugestao_comprovavel']['valor'] !== null
+            && $r['sugestao']['dias_letivos_com_sugestao_parcial_ou_total']['valor'] !== null
+            && $r['sugestao']['slots_comparaveis']['valor'] !== null
+            && $r['porcoes']['slots_validos']['valor'] !== null;
+        foreach (self::ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO as $motivo) {
+            $publicar = $publicar && $r['sugestao']['pendencias'][$motivo]['valor'] !== null;
+        }
+        if (! $publicar) {
+            foreach (self::ALIMENTACAO_PENDENCIAS_SUGESTAO_EM_BLOCO as $motivo) {
+                $r['sugestao']['pendencias'][$motivo] = $this->alimentacaoOcultar($r['sugestao']['pendencias'][$motivo]);
+            }
+        }
+    }
+
+    private function alimentacaoRedeCelula(array $rede, array $escolas): array
+    {
+        if (in_array($rede['motivo'], self::ALIMENTACAO_INDISPONIVEL, true)) {
+            return $rede;
+        }
+        $valores = array_column($escolas, 'valor');
+        if ($rede['valor'] === null || in_array(null, $valores, true) || $rede['valor'] !== array_sum($valores)) {
+            return $this->celula(null, 'supressao_complementar');
+        }
+
+        return $rede;
+    }
+
+    private function alimentacaoPercentuais(array &$r): void
+    {
+        foreach ([
+            ['calendario', 'cobertura_registro_pct', 'dias_letivos_com_registro', 'calendario', 'dias_letivos', 'sem_dias_letivos'],
+            ['sugestao', 'cobertura_sugestao_pct', 'dias_letivos_com_sugestao_parcial_ou_total', 'calendario', 'dias_letivos', 'sem_dias_letivos'],
+            ['cobertura_no_corte', 'cobertura_pct', 'com_marca', 'cobertura_no_corte', 'esperados', 'sem_base_de_cobertura_no_corte'],
+        ] as [$grupo, $campo, $numerador, $base, $denominador, $motivo]) {
+            $n = $r[$grupo][$numerador];
+            $d = $r[$base][$denominador];
+            if ($d['valor'] === 0) {
+                $r[$grupo][$campo] = $this->celula(null, $motivo);
+            } elseif (in_array($d['motivo'], self::ALIMENTACAO_INDISPONIVEL, true) || in_array($n['motivo'], self::ALIMENTACAO_INDISPONIVEL, true)) {
+                $r[$grupo][$campo] = $this->celula(null, in_array($d['motivo'], self::ALIMENTACAO_INDISPONIVEL, true) ? $d['motivo'] : $n['motivo']);
+            } else {
+                $r[$grupo][$campo] = $this->alfabetizacaoPercentual($n, $d);
+            }
+        }
+    }
 }

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Fundeb;
 
 use App\Equity\ProtecaoDeDivulgacao;
-use App\Fundeb\FontesOficiais;
 use App\Fundeb\MatriculasPonderadas;
 use Tests\TestCase;
 
