@@ -12,6 +12,9 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>Período de acompanhamento</h2><p>Uso restrito à equipe autorizada da unidade e à gestão municipal.</p></div></div>
         <div class="folha-corpo">
+            @can('manageStudents', [$school, $municipality])
+                <p><a class="botao secundario" href="{{ route('school.active-search.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores protegidos de busca ativa</a></p>
+            @endcan
             <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
             <form method="GET" action="{{ route('school.active-search.index', $params) }}" class="busca-ativa-form">
                 <label>Ano letivo <select class="entrada" name="ano" required>
