@@ -6,6 +6,7 @@ use App\Audit\AuditTrail;
 use App\Equity\ProtecaoDeDivulgacao;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
@@ -115,7 +116,7 @@ final class LeituraProtegidaTempoIntegral
             $orientacoes = [];
             foreach ([...$leitura['divergencias'], ...$leitura['pendencias']] as $item) {
                 $texto = self::ORIENTACOES[$item['codigo']] ?? 'Confira os dados de jornada da turma.';
-                $dia = \App\Models\Tenant\SchoolClassCensus::DAYS[$item['dia'] ?? ''] ?? null;
+                $dia = SchoolClassCensus::DAYS[$item['dia'] ?? ''] ?? null;
                 $orientacoes[] = $dia === null ? $texto : $dia.': '.$texto;
             }
             if ($orientacoes !== []) {

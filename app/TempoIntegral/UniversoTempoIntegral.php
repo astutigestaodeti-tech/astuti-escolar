@@ -9,6 +9,7 @@ use App\Models\Tenant\SchoolYear;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -78,6 +79,7 @@ final class UniversoTempoIntegral
             } elseif (! $atual['saida']['escopo_rede_completo']) {
                 $comparacao['motivo'] = 'escopo_de_rede_incompleto';
             }
+
             return [
                 'uso_interno' => true,
                 'exige_projecao_de_divulgacao' => true,
@@ -199,7 +201,7 @@ final class UniversoTempoIntegral
         return ['saida' => $saida, 'pessoas' => $pessoas];
     }
 
-    private function vinculos(array $escolas, SchoolYear $ano, string $corte): \Illuminate\Support\Collection
+    private function vinculos(array $escolas, SchoolYear $ano, string $corte): Collection
     {
         $db = DB::connection('tenant');
         $alocacoes = EnrollmentAllocationHistory::atDate($corte)
