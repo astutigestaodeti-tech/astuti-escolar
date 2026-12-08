@@ -250,6 +250,305 @@ final class ProtecaoDeDivulgacao
         return ['total' => $this->celula($n, null), 'etapas' => $etapas];
     }
 
+    private const COBERTURA_BUSCA_ATIVA = [
+        'elegiveis', 'com_triagem_comparavel', 'sem_triagem_comparavel', 'universo_indeterminado', 'fora_escopo',
+    ];
+
+    private const TRIAGENS_BUSCA_ATIVA = [
+        'ambas_sinalizam', 'somente_legada', 'somente_atual', 'nenhuma_sinaliza_nas_marcas',
+    ];
+
+    private const TITULARIDADE_BUSCA_ATIVA = [
+        'abertos_ou_encaminhados', 'titularidade_comprovada', 'pendentes', 'estado_indeterminado',
+    ];
+
+    private const DOCUMENTOS_BUSCA_ATIVA = [
+        'sem_envio_registrado', 'sem_recibo_registrado', 'sem_trilha_de_entrega', 'com_recibo_registrado',
+    ];
+
+    private const PENDENCIAS_UNIVERSO_BUSCA_ATIVA = [
+        'alocacao_ou_janela_nao_comprovada', 'conflito_de_vinculos', 'tipo_curricular_nao_comprovado',
+    ];
+
+    private const PENDENCIAS_COBERTURA_BUSCA_ATIVA = [
+        'calendario_sem_registro_explicito', 'modalidade_nao_comprovada', 'marca_nao_reconhecida',
+        'triagem_legada_sem_denominador', 'marcas_concorrentes_na_turma', 'dias_sem_marca_na_triagem_atual',
+        'triagem_atual_sem_marcas_no_mes', 'triagem_atual_nao_comprovada',
+    ];
+
+    private const PENDENCIAS_TITULARIDADE_BUSCA_ATIVA = [
+        'escopo_do_caso_divergente', 'outro_vinculo_vigente_no_corte', 'titularidade_no_corte_nao_comprovada',
+    ];
+
+    /**
+     * Projeção de uma fotografia interna já autorizada. As partições
+     * compartilham totais entre grupos; nenhuma marginal ou duplicata de
+     * pendência acrescenta uma equação para recuperar parcela protegida.
+     * A rede só repete valores divulgados por todas as escolas.
+     */
+    public function paraBuscaAtiva(array $dados): array
+    {
+        if (($dados['uso_interno'] ?? false) !== true
+            || ($dados['exige_projecao_de_divulgacao'] ?? false) !== true
+            || ($dados['projetada_para_divulgacao'] ?? false) === true
+            || ($dados['estado_regra_juridica'] ?? null) !== 'provisorio_B04'
+            || ! is_array($dados['escolas'] ?? null)) {
+            throw new InvalidArgumentException('Fonte interna de busca ativa inválida.');
+        }
+
+        $disponivel = ($dados['disponivel'] ?? false) === true;
+        $saida = [
+            'uso_interno' => true,
+            'exige_projecao_de_divulgacao' => true,
+            'projetada_para_divulgacao' => true,
+            'estado_regra_juridica' => 'provisorio_B04',
+            'rotulo' => 'Diagnóstico provisório de triagens na emissão, não frequência oficial, gatilho jurídico ou ausência de risco.',
+            'disponivel' => $disponivel,
+            'motivo' => $disponivel ? null : 'corte_indisponivel',
+            'escolas' => [], 'rede' => null,
+        ];
+        if (is_int($dados['ano_letivo'] ?? null) && $dados['ano_letivo'] >= 1 && $dados['ano_letivo'] <= 9999) {
+            $saida['ano_letivo'] = $dados['ano_letivo'];
+        }
+        foreach (['corte', 'atributos_na_emissao'] as $campo) {
+            $saida[$campo] = $this->dataAlfabetizacao($dados[$campo] ?? null);
+        }
+        if (! $disponivel || $dados['escolas'] === []) {
+            if ($disponivel) {
+                $saida['motivo'] = 'sem_escolas_no_escopo';
+            }
+
+            return $saida;
+        }
+
+        foreach ($dados['escolas'] as $escola) {
+            $saida['escolas'][] = $this->projetarBuscaAtivaUnidade($escola);
+        }
+        $rede = $this->projetarBuscaAtivaUnidade($dados['rede'] ?? []);
+        foreach ($rede as $grupo => &$campos) {
+            foreach ($campos as $campo => &$celula) {
+                if ($campo === 'pendencias') {
+                    foreach ($celula as $chave => &$pendencia) {
+                        $pendencia = $this->buscaAtivaRedeCelula($pendencia,
+                            array_map(fn (array $u): array => $u[$grupo]['pendencias'][$chave], $saida['escolas']));
+                    }
+                    unset($pendencia);
+                } elseif (! in_array($campo, ['motivo', 'cobertura_pct'], true)) {
+                    $celula = $this->buscaAtivaRedeCelula($celula,
+                        array_map(fn (array $u): array => $u[$grupo][$campo], $saida['escolas']));
+                }
+            }
+            unset($celula);
+        }
+        unset($campos);
+        $rede['cobertura']['cobertura_pct'] = $this->buscaAtivaPercentual(
+            $rede['cobertura']['com_triagem_comparavel'], $rede['cobertura']['elegiveis']);
+        $saida['rede'] = $rede;
+
+        return $saida;
+    }
+
+    private function projetarBuscaAtivaUnidade(array $unidade): array
+    {
+        $c = $unidade['cobertura'] ?? [];
+        $t = $unidade['triagens'] ?? [];
+        $casos = $unidade['titularidade'] ?? [];
+        $docs = $unidade['documentos'] ?? [];
+        $pequena = $this->celula(null, 'supressao_complementar');
+        $indisponivel = $this->celula(null, 'base_nao_comprovada');
+        $semTriagem = $this->celula(null, 'sem_triagens_comparaveis');
+        $r = [
+            'cobertura' => array_fill_keys(self::COBERTURA_BUSCA_ATIVA, $indisponivel),
+            'triagens' => array_fill_keys([...self::TRIAGENS_BUSCA_ATIVA, 'divergentes', 'indeterminadas'], $indisponivel),
+            'titularidade' => array_fill_keys(self::TITULARIDADE_BUSCA_ATIVA, $indisponivel),
+            'documentos' => array_fill_keys(['emitidos_nao_revogados', 'revogados', 'indeterminados', ...self::DOCUMENTOS_BUSCA_ATIVA], $indisponivel),
+        ];
+        $r['cobertura']['pendencias'] = array_fill_keys([...self::PENDENCIAS_UNIVERSO_BUSCA_ATIVA, ...self::PENDENCIAS_COBERTURA_BUSCA_ATIVA], $indisponivel);
+        $r['triagens']['pendencias'] = array_fill_keys(['criterio_legado_exclusivo', 'criterio_atual_exclusivo'], $indisponivel);
+        $r['titularidade']['pendencias'] = array_fill_keys(['estado_do_caso_no_corte_nao_comprovado', ...self::PENDENCIAS_TITULARIDADE_BUSCA_ATIVA], $indisponivel);
+        $r['documentos']['pendencias'] = array_fill_keys(['emissao_ou_escopo_nao_comprovado', 'eca_sem_trilha_de_entrega_no_legado',
+            'envio_nao_comprovado_no_corte', 'recibo_nao_comprovado_no_corte'], $indisponivel);
+
+        // E = C + S; S reaparece nas triagens. Se uma parcela é pequena,
+        // ocultar C/S juntos (sem anunciar a faixa de cada um), e também
+        // todos os seus descendentes, duplicatas e pendências sobrepostas.
+        $n = $this->contagem($c['elegiveis'] ?? null);
+        $com = $this->contagem($c['com_triagem_comparavel'] ?? null);
+        $sem = $this->contagem($c['sem_triagem_comparavel'] ?? null);
+        $i = $this->contagem($t['indeterminadas'] ?? null);
+        $r['triagens']['motivo'] = 'base_nao_comprovada';
+        if ($n !== null && $com !== null && $sem !== null && $com <= $n && $n - $com === $sem && $i === $sem) {
+            $r['cobertura']['elegiveis'] = $this->celula($n, $this->motivo($n));
+            $r['triagens']['motivo'] = $com === 0 ? 'sem_triagens_comparaveis' : null;
+            if ($com === 0) {
+                // Indisponibilidade sem observações, não uma célula
+                // protegida. Não distinguir E=0 de E pequeno por rótulo.
+                $r['cobertura']['com_triagem_comparavel'] = $semTriagem;
+                $r['cobertura']['sem_triagem_comparavel'] = $this->celula($sem, $this->motivo($sem));
+                $r['triagens']['indeterminadas'] = $r['cobertura']['sem_triagem_comparavel'];
+                foreach ([...self::TRIAGENS_BUSCA_ATIVA, 'divergentes'] as $campo) {
+                    $r['triagens'][$campo] = $semTriagem;
+                }
+                $r['triagens']['pendencias'] = array_fill_keys(array_keys($r['triagens']['pendencias']), $semTriagem);
+            } elseif ($this->motivo($n) !== null || $this->motivo($com) !== null || $this->motivo($sem) !== null) {
+                $r['cobertura']['com_triagem_comparavel'] = $pequena;
+                $r['cobertura']['sem_triagem_comparavel'] = $pequena;
+                foreach ([...self::TRIAGENS_BUSCA_ATIVA, 'divergentes', 'indeterminadas'] as $campo) {
+                    $r['triagens'][$campo] = $pequena;
+                }
+                $r['triagens']['pendencias'] = array_fill_keys(array_keys($r['triagens']['pendencias']), $pequena);
+            } else {
+                $r['cobertura']['com_triagem_comparavel'] = $this->celula($com, null);
+                $r['cobertura']['sem_triagem_comparavel'] = $this->celula($sem, null);
+                $r['triagens']['indeterminadas'] = $r['cobertura']['sem_triagem_comparavel'];
+                $particao = $this->buscaAtivaParticao($t, self::TRIAGENS_BUSCA_ATIVA, $com, $r['cobertura']['com_triagem_comparavel']);
+                foreach ($particao as $campo => $celula) {
+                    $r['triagens'][$campo] = $celula;
+                }
+                // D = L + A: só repetir D se ambas as parcelas forem
+                // públicas. Nem o motivo da máscara deve revelar sua faixa.
+                $l = $particao['somente_legada']['valor'];
+                $a = $particao['somente_atual']['valor'];
+                $d = $this->contagem($t['divergentes'] ?? null);
+                $r['triagens']['divergentes'] = $l !== null && $a !== null
+                    ? ($d === $l + $a ? $this->celula($d, $this->motivo($d)) : $indisponivel) : $pequena;
+                foreach (['criterio_legado_exclusivo' => 'somente_legada', 'criterio_atual_exclusivo' => 'somente_atual'] as $motivo => $campo) {
+                    $r['triagens']['pendencias'][$motivo] = $this->buscaAtivaDuplicata($t['pendencias'] ?? [], $motivo, $particao[$campo]);
+                }
+            }
+
+            // Os motivos de cobertura se sobrepõem. Vários implicam S e
+            // dois deles têm união S. Sem prova de independência, não
+            // publicar parcialmente esse conjunto de motivos: evita novas
+            // restrições por inclusão/exclusão sobre uma parcela oculta.
+            $pendencias = $this->buscaAtivaValores($c['pendencias'] ?? [], self::PENDENCIAS_COBERTURA_BUSCA_ATIVA, true);
+            $publicar = $r['cobertura']['elegiveis']['valor'] !== null
+                && $r['cobertura']['sem_triagem_comparavel']['valor'] !== null
+                && ($com === 0 || $r['cobertura']['com_triagem_comparavel']['valor'] !== null)
+                && ! in_array(null, $pendencias, true);
+            foreach ($pendencias as $valor) {
+                $publicar = $publicar && $this->motivo($valor) === null && $valor <= $n;
+            }
+            foreach ($pendencias as $motivo => $valor) {
+                $r['cobertura']['pendencias'][$motivo] = $publicar
+                    ? $this->celula($valor, null) : $pequena;
+            }
+        }
+        $r['cobertura']['cobertura_pct'] = $this->buscaAtivaPercentual(
+            $r['cobertura']['com_triagem_comparavel'], $r['cobertura']['elegiveis']);
+
+        // Os candidatos indeterminados (três motivos exclusivos) e as
+        // atividades adicionais são independentes da partição curricular.
+        foreach (['universo_indeterminado', 'fora_escopo'] as $campo) {
+            $valor = $this->contagem($c[$campo] ?? null);
+            $r['cobertura'][$campo] = $this->celula($valor, $this->motivo($valor));
+        }
+        foreach ($this->buscaAtivaParticao($c['pendencias'] ?? [], self::PENDENCIAS_UNIVERSO_BUSCA_ATIVA,
+            $this->contagem($c['universo_indeterminado'] ?? null), $r['cobertura']['universo_indeterminado'], true) as $motivo => $celula) {
+            $r['cobertura']['pendencias'][$motivo] = $celula;
+        }
+
+        $abertos = $this->contagem($casos['abertos_ou_encaminhados'] ?? null);
+        $r['titularidade']['abertos_ou_encaminhados'] = $this->celula($abertos, $this->motivo($abertos));
+        foreach ($this->buscaAtivaParticao($casos, ['titularidade_comprovada', 'pendentes'], $abertos,
+            $r['titularidade']['abertos_ou_encaminhados']) as $campo => $celula) {
+            $r['titularidade'][$campo] = $celula;
+        }
+        foreach ($this->buscaAtivaParticao($casos['pendencias'] ?? [], self::PENDENCIAS_TITULARIDADE_BUSCA_ATIVA,
+            $this->contagem($casos['pendentes'] ?? null), $r['titularidade']['pendentes'], true) as $motivo => $celula) {
+            $r['titularidade']['pendencias'][$motivo] = $celula;
+        }
+        $estado = $this->contagem($casos['estado_indeterminado'] ?? null);
+        $r['titularidade']['estado_indeterminado'] = $this->celula($estado, $this->motivo($estado));
+        $r['titularidade']['pendencias']['estado_do_caso_no_corte_nao_comprovado'] = $this->buscaAtivaDuplicata(
+            $casos['pendencias'] ?? [], 'estado_do_caso_no_corte_nao_comprovado', $r['titularidade']['estado_indeterminado']);
+
+        foreach (['emitidos_nao_revogados', 'revogados', 'indeterminados'] as $campo) {
+            $valor = $this->contagem($docs[$campo] ?? null);
+            $r['documentos'][$campo] = $this->celula($valor, $this->motivo($valor));
+        }
+        foreach ($this->buscaAtivaParticao($docs, self::DOCUMENTOS_BUSCA_ATIVA,
+            $this->contagem($docs['emitidos_nao_revogados'] ?? null), $r['documentos']['emitidos_nao_revogados']) as $campo => $celula) {
+            $r['documentos'][$campo] = $celula;
+        }
+        foreach (['emissao_ou_escopo_nao_comprovado' => 'indeterminados', 'eca_sem_trilha_de_entrega_no_legado' => 'sem_trilha_de_entrega',
+            'envio_nao_comprovado_no_corte' => 'sem_envio_registrado', 'recibo_nao_comprovado_no_corte' => 'sem_recibo_registrado'] as $motivo => $campo) {
+            $r['documentos']['pendencias'][$motivo] = $this->buscaAtivaDuplicata($docs['pendencias'] ?? [], $motivo, $r['documentos'][$campo]);
+        }
+
+        return $r;
+    }
+
+    private function buscaAtivaValores(array $bruto, array $chaves, bool $pendencias = false): array
+    {
+        $valores = [];
+        foreach ($chaves as $chave) {
+            $valores[$chave] = $this->contagem($bruto[$chave] ?? ($pendencias ? 0 : null));
+        }
+
+        return $valores;
+    }
+
+    private function buscaAtivaParticao(array $bruto, array $chaves, ?int $total, array $pai, bool $pendencias = false): array
+    {
+        $valores = array_values($this->buscaAtivaValores($bruto, $chaves, $pendencias));
+        if ($total === null || in_array(null, $valores, true) || array_sum($valores) !== $total) {
+            return array_fill_keys($chaves, $this->celula(null, 'base_nao_comprovada'));
+        }
+        if ($pai['valor'] === null) {
+            return array_fill_keys($chaves, $this->celula(null, 'supressao_complementar'));
+        }
+        $motivos = array_map(fn (int $n): ?string => $this->motivo($n), $valores);
+        $ocultarTotal = false;
+        $this->completar($valores, $motivos, $total, $ocultarTotal);
+        if ($ocultarTotal) {
+            // Pai compartilhado: não anunciar faixas que fixem uma
+            // parcela. O pai permanece, toda a distribuição é mascarada.
+            return array_fill_keys($chaves, $this->celula(null, 'supressao_complementar'));
+        }
+        $r = [];
+        foreach ($chaves as $i => $chave) {
+            $r[$chave] = $this->celula($valores[$i], $motivos[$i]);
+        }
+
+        return $r;
+    }
+
+    private function buscaAtivaDuplicata(array $pendencias, string $motivo, array $origem): array
+    {
+        // Repetir só o que já é público; não tornar o motivo da
+        // pendência uma segunda fonte de informação sobre a célula.
+        if ($origem['valor'] === null) {
+            return $this->celula(null, $origem['motivo'] === 'base_nao_comprovada'
+                ? 'base_nao_comprovada' : 'supressao_complementar');
+        }
+        $valor = $this->contagem($pendencias[$motivo] ?? 0);
+
+        return $valor === $origem['valor'] ? $origem : $this->celula(null, 'base_nao_comprovada');
+    }
+
+    private function buscaAtivaRedeCelula(array $rede, array $escolas): array
+    {
+        if (in_array($rede['motivo'], ['sem_triagens_comparaveis', 'base_nao_comprovada'], true)) {
+            return $rede;
+        }
+        $valores = array_column($escolas, 'valor');
+        if ($rede['valor'] === null || in_array(null, $valores, true) || $rede['valor'] !== array_sum($valores)) {
+            return $this->celula(null, 'supressao_complementar');
+        }
+
+        return $rede;
+    }
+
+    private function buscaAtivaPercentual(array $com, array $total): array
+    {
+        if ($com['motivo'] === 'sem_triagens_comparaveis') {
+            return $this->celula(null, 'sem_triagens_comparaveis');
+        }
+
+        return $this->alfabetizacaoPercentual($com, $total);
+    }
+
     private const CAMPOS_EDUCACAO_ESPECIAL = [
         'universo' => ['elegiveis', 'curriculares', 'aee', 'indeterminados', 'fora_escopo'],
         'cadastro' => ['declarados', 'sem_informacao', 'inconsistentes'],
