@@ -178,7 +178,7 @@ final class InspecaoPdfOriginal
             $this->exigir(count($index) % 2 === 0 && count($index) <= 2 * self::MAX_OBJETOS);
             $linhas = 0;
             for ($j = 0; $j < count($index); $j += 2) {
-                $this->exigir(is_int($index[$j]) && is_int($index[$j + 1]) && $index[$j] >= 0 && $index[$j + 1] > 0 && $index[$j] + $index[$j + 1] <= $size);
+                $this->exigir(is_int($index[$j]) && is_int($index[$j + 1]) && $index[$j] >= 0 && $index[$j + 1] > 0 && $size >= $index[$j] + $index[$j + 1]);
                 $linhas += $index[$j + 1];
             }
             $this->exigir($linhas <= $size);
@@ -379,7 +379,9 @@ final class InspecaoPdfOriginal
                 $c = $anterior[$j - 1] ?? 0;
                 $v = $a + $b - $c;
                 $paeth = abs($v - $a) <= min(abs($v - $b), abs($v - $c)) ? $a : (abs($v - $b) <= abs($v - $c) ? $b : $c);
-                $linha[$j] = (ord($s[$i + 1 + $j]) + match ($tipo) {0 => 0, 1 => $a, 2 => $b, 3 => intdiv($a + $b, 2), 4 => $paeth}) & 255;
+                $linha[$j] = (ord($s[$i + 1 + $j]) + match ($tipo) {
+                    0 => 0, 1 => $a, 2 => $b, 3 => intdiv($a + $b, 2), 4 => $paeth
+                }) & 255;
                 $out .= chr($linha[$j]);
             }
             $anterior = $linha;
