@@ -849,3 +849,19 @@ Revisão técnica complementar: pendência de responsável ambíguo recebe códi
 - Limites:
   - as branches `qa/` temporárias não puderam ser apagadas, porque o acesso ao GitHub não permite excluir branches; o ChatGPT passa a usar uma única branch de ensaio;
   - o trabalho local antigo do diário offline (stash de 24/11, migração 000062) ficou desatualizado em relação a #340 e #341 e não será reaproveitado diretamente, servindo só de referência para a Fase 2/08.
+
+## 2026-12-08 | Sessão do programador-chefe (Claude) - Fase 3 bloco A concluído
+
+- Decisões da Fase 3 delegadas pelo proprietário ao programador-chefe e registradas em #429 (93 recomendações, provisórios rotulados, bloco A sem migration antes do bloco B).
+- Integrados nesta sessão, todos com revisão, Pint, testes locais duas vezes e CI verde no SHA exato:
+  - Tempo integral: painel da jornada comprovada (#448);
+  - Alfabetização: contrato e universo (#449), projeção protegida (#450) e painel com 2FA recente e auditoria mínima (#451);
+  - Busca ativa: contrato e diagnóstico (#452), correção de volume com agregação no PostgreSQL (#455), projeção protegida (#457) e painel (#458);
+  - Educação especial e AEE: contrato e diagnóstico (#453), projeção com máscara integral de grupos sensíveis (#459) e painel (#461);
+  - Alimentação escolar: contrato e diagnóstico com agregação no PostgreSQL (#454), projeção protegida (#462) e painel sem alergia, dieta ou nome (#463);
+  - TCE-SP: contrato e inventário (#456), projeção protegida (#465) e painel só da rede (#467);
+  - Fundeb: proteção por segmento com supressão complementar e prova conservadora de não unicidade nos totais ponderados (#464);
+  - correções do programador-chefe: espaçamento `.acoes-linha` com checar-margens em zero (#460) e desempate determinístico entre alunos repetidos, que causava teste intermitente (#466).
+- Lições registradas para as próximas tarefas: diagnósticos nunca materializam marcas por pessoa-dia no PHP; a limpeza da base de teste foi extraída para `TwoMunicipalityTestCase::limparBaseTenantDescartavel()`; em arquivo Blade com bloco `@php ... @endphp`, não usar `@php(...)` em linha.
+- Próximo: bloco B com migrations, uma por vez (participação adicional única T04/S04, histórico de jornada T03, orientação alimentar N06/N07, estados da educação especial S02/S10), cada uma implantada na VPS pelo proprietário com backup verificado.
+- VPS de desenvolvimento ainda na versão 4bee35a no fim do dia; as telas novas dependem da atualização.
