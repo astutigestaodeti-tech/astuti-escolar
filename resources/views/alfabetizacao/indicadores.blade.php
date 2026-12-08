@@ -41,10 +41,12 @@
                     <button class="botao" type="submit">Consultar</button>
                 </form>
                 <p id="alfabetizacao-corte-ajuda" class="texto-ajuda">A data padrão é hoje. A distribuição representa a coorte vigente no corte, não uma coorte diferente para cada bimestre. A proteção permanece em qualquer consulta.</p>
-                @if ($consulta['corte'] !== today()->toDateString())
-                    <p><a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano' => $consulta['ano_id'], 'corte' => today()->toDateString()]) }}">Consultar com a data de hoje</a></p>
-                @endif
-                <p><a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano' => $consulta['ano_id'], 'corte' => $consulta['corte'], 'imprimir' => 1]) }}">Versão para impressão A4</a></p>
+                <div class="acoes-linha">
+                    @if ($consulta['corte'] !== today()->toDateString())
+                        <a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano' => $consulta['ano_id'], 'corte' => today()->toDateString()]) }}">Consultar com a data de hoje</a>
+                    @endif
+                    <a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano' => $consulta['ano_id'], 'corte' => $consulta['corte'], 'imprimir' => 1]) }}">Versão para impressão A4</a>
+                </div>
             @else
                 <p>Nenhum ano letivo cadastrado para consultar os indicadores.</p>
             @endif
