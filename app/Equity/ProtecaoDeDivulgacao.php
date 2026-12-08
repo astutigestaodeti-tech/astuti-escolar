@@ -3,6 +3,7 @@
 namespace App\Equity;
 
 use App\Academics\SmallCellSuppression;
+use App\Models\Tenant\LiteracyAssessment;
 use InvalidArgumentException;
 
 /** Projeção de divulgação, sem consultas, sem chaves de escola ou de pessoa. */
@@ -247,6 +248,278 @@ final class ProtecaoDeDivulgacao
         }
 
         return ['total' => $this->celula($n, null), 'etapas' => $etapas];
+    }
+
+    private const ETAPAS_ALFABETIZACAO = [14, 15];
+
+    private const PENDENCIAS_UNIVERSO_ALFABETIZACAO = [
+        'sem_etapa', 'etapa_divergente', 'alocacao_nao_comprovada',
+        'tipo_curricular_nao_comprovado', 'conflito_de_vinculos',
+    ];
+
+    private const PENDENCIAS_SONDAGEM = [
+        'avaliacao_sem_data', 'avaliacoes_concorrentes', 'avaliacao_de_outra_escola',
+        'escopo_da_avaliacao_nao_comprovado', 'avaliacao_sem_data_de_lancamento',
+        'avaliacao_revisada_apos_corte', 'lancamento_fora_da_vigencia',
+        'alocacao_da_avaliacao_nao_comprovada', 'rubrica_invalida',
+    ];
+
+    /**
+     * Coorte no corte, por etapa e termo. Não repassar os dados internos.
+     * A rede só publica valores redundantes com as células escolares
+     * divulgáveis, sem acrescentar equações de reconstrução.
+     */
+    public function paraAlfabetizacao(array $dados): array
+    {
+        if (($dados['uso_interno'] ?? false) !== true
+            || ($dados['exige_projecao_de_divulgacao'] ?? false) !== true
+            || ($dados['projetada_para_divulgacao'] ?? false) === true
+            || ($dados['estado_data_observada'] ?? null) !== 'desconhecido'
+            || ! is_array($dados['escolas'] ?? null) || ! is_array($dados['periodos'] ?? null)) {
+            throw new InvalidArgumentException('Fonte interna de alfabetização inválida.');
+        }
+        $saida = [
+            'uso_interno' => true,
+            'exige_projecao_de_divulgacao' => true,
+            'projetada_para_divulgacao' => true,
+            'estado_data_observada' => 'desconhecido',
+            'unidade' => 'pessoas_distintas',
+            'rotulo' => 'Sondagem interna provisória: coorte no corte, bimestre declarado e data de lançamento, não data observada; não é ICA nem Saeb.',
+            'rotulo_escrita_alfabetica' => 'Indicador local provisório de escrita alfabética entre avaliadas; não é ICA nem Saeb.',
+            'disponivel' => ($dados['disponivel'] ?? false) === true,
+            'periodos' => [], 'escolas' => [], 'rede' => null,
+        ];
+        if (is_int($dados['ano_letivo'] ?? null) && $dados['ano_letivo'] >= 1 && $dados['ano_letivo'] <= 9999) {
+            $saida['ano_letivo'] = $dados['ano_letivo'];
+        }
+        foreach (['corte', 'atributos_na_emissao'] as $campo) {
+            $saida[$campo] = $this->dataAlfabetizacao($dados[$campo] ?? null);
+        }
+        $referencia = $dados['referencia_ano'] ?? null;
+        $saida['referencia_ano'] = in_array($referencia, ['vigente', 'anterior_nao_concluido', 'planejamento', 'historico_concluido', 'sem_ano'], true)
+            ? $referencia : null;
+        if (! $saida['disponivel'] || $dados['escolas'] === []) {
+            return $saida;
+        }
+
+        foreach (range(1, 4) as $termo) {
+            $p = $dados['periodos'][$termo] ?? [];
+            $disponivel = ($p['disponivel'] ?? false) === true;
+            $motivo = $disponivel ? null : (in_array($p['motivo'] ?? null, ['bimestre_nao_comprovado', 'bimestre_ainda_nao_iniciado'], true)
+                ? $p['motivo'] : 'bimestre_nao_comprovado');
+            $saida['periodos'][$termo] = [
+                'disponivel' => $disponivel, 'motivo' => $motivo,
+                'inicio' => $this->dataAlfabetizacao($p['inicio'] ?? null),
+                'fim' => $this->dataAlfabetizacao($p['fim'] ?? null),
+            ];
+        }
+        // Preservar a ordem de entrada, sem IDs e sem ordenar por resultado.
+        foreach ($dados['escolas'] as $escola) {
+            $saida['escolas'][] = $this->projetarAlfabetizacaoUnidade($escola, $saida['periodos']);
+        }
+
+        $rede = $this->projetarAlfabetizacaoUnidade($dados['rede'] ?? [], $saida['periodos']);
+        foreach (self::ETAPAS_ALFABETIZACAO as $etapa) {
+            foreach ($saida['periodos'] as $termo => $periodo) {
+                if (! $periodo['disponivel']) {
+                    continue;
+                }
+                $linha = &$rede['etapas'][$etapa]['bimestres'][$termo];
+                $escolas = array_map(fn (array $u): array => $u['etapas'][$etapa]['bimestres'][$termo], $saida['escolas']);
+                foreach (['elegiveis', 'avaliadas', 'nao_avaliadas'] as $campo) {
+                    $linha[$campo] = $this->alfabetizacaoRedeCelula($linha[$campo], array_column($escolas, $campo));
+                }
+                foreach (['escrita', 'leitura', 'pendencias'] as $campo) {
+                    foreach ($linha[$campo] as $chave => $celula) {
+                        $linha[$campo][$chave] = $this->alfabetizacaoRedeCelula($celula,
+                            array_map(fn (array $u): array => $u[$campo][$chave], $escolas));
+                    }
+                }
+                // Percentuais nunca são repassados a partir do bruto.
+                $linha['cobertura_pct'] = $this->alfabetizacaoPercentual($linha['avaliadas'], $linha['elegiveis']);
+                $linha['escrita_alfabetica_pct'] = $this->alfabetizacaoPercentual($linha['escrita']['alphabetic'], $linha['avaliadas']);
+                unset($linha);
+            }
+        }
+        foreach ($rede['pendencias'] as $chave => $celula) {
+            $rede['pendencias'][$chave] = $this->alfabetizacaoRedeCelula($celula,
+                array_map(fn (array $u): array => $u['pendencias'][$chave], $saida['escolas']));
+        }
+        $saida['rede'] = $rede;
+
+        return $saida;
+    }
+
+    private function dataAlfabetizacao(mixed $valor): ?string
+    {
+        return is_string($valor) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $valor) === 1 ? $valor : null;
+    }
+
+    private function projetarAlfabetizacaoUnidade(array $unidade, array $periodos): array
+    {
+        $saida = ['etapas' => [], 'pendencias' => []];
+        // Chaves fixas, inclusive quando ausentes, para não divulgar a
+        // existência de uma pendência de uma única criança pela chave.
+        foreach (self::PENDENCIAS_UNIVERSO_ALFABETIZACAO as $motivo) {
+            $n = $this->contagem($unidade['pendencias'][$motivo] ?? 0);
+            $saida['pendencias'][$motivo] = $this->celula($n, $this->motivo($n));
+        }
+        foreach (self::ETAPAS_ALFABETIZACAO as $etapa) {
+            $saida['etapas'][$etapa] = ['bimestres' => []];
+            $base = $unidade['etapas'][$etapa] ?? [];
+            foreach ($periodos as $termo => $periodo) {
+                $saida['etapas'][$etapa]['bimestres'][$termo] = $this->projetarAlfabetizacaoTermo(
+                    $base['bimestres'][$termo] ?? [], $periodo, $this->contagem($base['elegiveis'] ?? null));
+            }
+        }
+
+        return $saida;
+    }
+
+    private function projetarAlfabetizacaoTermo(array $bruto, array $periodo, ?int $base): array
+    {
+        $escrita = array_keys(LiteracyAssessment::WRITING);
+        $leitura = array_keys(LiteracyAssessment::READING);
+        $n = $this->contagem($bruto['elegiveis'] ?? null);
+        $a = $this->contagem($bruto['avaliadas'] ?? null);
+        $m = $this->contagem($bruto['nao_avaliadas'] ?? null);
+        $motivo = match (true) {
+            ! $periodo['disponivel'] => $periodo['motivo'],
+            ($bruto['disponivel'] ?? false) !== true, $n === null, $a === null, $m === null,
+                $base !== $n, $a > $n, $n - $a !== $m => 'base_nao_comprovada',
+            default => null,
+        };
+        $vazia = $this->celula(null, $motivo ?? 'supressao_complementar');
+        $r = [
+            'disponivel' => $periodo['disponivel'] && $motivo === null,
+            'motivo' => $motivo,
+            'elegiveis' => $vazia, 'avaliadas' => $vazia, 'nao_avaliadas' => $vazia,
+            'cobertura_pct' => $vazia, 'escrita_alfabetica_pct' => $vazia,
+            'avaliadas_com_data_observada' => $this->celula(null, $motivo ?? 'data_observada_desconhecida'),
+            'escrita' => array_fill_keys($escrita, $vazia),
+            'leitura' => array_fill_keys($leitura, $vazia),
+            'pendencias' => array_fill_keys(self::PENDENCIAS_SONDAGEM, $vazia),
+        ];
+        if ($motivo !== null) {
+            return $r;
+        }
+
+        $r['elegiveis'] = $this->celula($n, $this->motivo($n));
+        if ($a === 0) {
+            // Ausência de registros admissíveis é indisponibilidade da
+            // distribuição, não uma categoria pedagógica nem taxa zero.
+            $sem = $this->celula(null, 'sem_avaliadas');
+            $r['avaliadas'] = $sem;
+            $r['nao_avaliadas'] = $this->celula($m, $this->motivo($m));
+            $r['cobertura_pct'] = $sem;
+            $r['escrita_alfabetica_pct'] = $sem;
+            $r['escrita'] = array_fill_keys($escrita, $sem);
+            $r['leitura'] = array_fill_keys($leitura, $sem);
+
+            return $r;
+        }
+
+        if ($this->motivo($n) !== null || $this->motivo($a) !== null || $this->motivo($m) !== null) {
+            // O mesmo N reaparece em todos os termos. Ocultar A e M juntos,
+            // bem como ambas as distribuições. Não anunciar qual das duas
+            // parcelas está abaixo do limiar: N e as faixas poderiam fixá-la.
+            return $r;
+        }
+
+        $r['avaliadas'] = $this->celula($a, null);
+        $r['nao_avaliadas'] = $this->celula($m, null);
+        $r['cobertura_pct'] = $this->alfabetizacaoPercentual($r['avaliadas'], $r['elegiveis']);
+        $r['escrita'] = $this->alfabetizacaoDistribuicao($bruto['escrita'] ?? [], $escrita, $a);
+        $r['leitura'] = $this->alfabetizacaoDistribuicao($bruto['leitura'] ?? [], $leitura, $a);
+        $r['escrita_alfabetica_pct'] = $this->alfabetizacaoPercentual($r['escrita']['alphabetic'], $r['avaliadas']);
+
+        // A pendência de data é A + indeterminadas. Não a divulgar se a
+        // diferença revelar parcela pequena de não avaliadas. Os motivos
+        // restantes podem sobrepor-se; não divulgar um total deles.
+        $i = $this->contagem($bruto['indeterminadas'] ?? null);
+        $s = $this->contagem($bruto['sem_registro'] ?? null);
+        $semData = $this->contagem($bruto['pendencias']['avaliacao_sem_data'] ?? 0);
+        if ($i !== null && $s !== null && $i + $s === $m && $semData === $a + $i
+            && $this->motivo($i) === null && $this->motivo($s) === null) {
+            $r['pendencias']['avaliacao_sem_data'] = $this->celula($semData, null);
+            foreach (self::PENDENCIAS_SONDAGEM as $chave) {
+                if ($chave === 'avaliacao_sem_data') {
+                    continue;
+                }
+                $v = $this->contagem($bruto['pendencias'][$chave] ?? 0);
+                // Motivos sobrepostos não formam uma partição. A máscara
+                // genérica evita revelar a faixa da parcela complementar.
+                if ($v !== null && $v <= $i && $this->motivo($v) === null) {
+                    $r['pendencias'][$chave] = $this->celula($v, null);
+                }
+            }
+        }
+
+        return $r;
+    }
+
+    private function alfabetizacaoDistribuicao(array $bruto, array $categorias, int $total): array
+    {
+        $valores = [];
+        foreach ($categorias as $chave) {
+            $valores[] = $this->contagem($bruto[$chave] ?? null);
+        }
+        if (in_array(null, $valores, true) || array_sum($valores) !== $total) {
+            return array_fill_keys($categorias, $this->celula(null, 'base_nao_comprovada'));
+        }
+        $motivos = array_map(fn (int $n): ?string => $this->motivo($n), $valores);
+        $ocultarTotal = false;
+        $this->completar($valores, $motivos, $total, $ocultarTotal);
+        if ($ocultarTotal) {
+            // A é compartilhado pelos dois domínios. Se não há testemunha
+            // mantendo A visível, não publicar nem as faixas das categorias.
+            // Toda a distribuição fica complementarmente protegida.
+            return array_fill_keys($categorias, $this->celula(null, 'supressao_complementar'));
+        }
+
+        $saida = [];
+        foreach ($categorias as $i => $chave) {
+            $saida[$chave] = $this->celula($valores[$i], $motivos[$i]);
+        }
+
+        return $saida;
+    }
+
+    private function alfabetizacaoRedeCelula(array $rede, array $escolas): array
+    {
+        // Indisponibilidade estrutural de um termo ou de uma distribuição
+        // sem observações não é uma supressão de privacidade.
+        if (in_array($rede['motivo'], ['sem_avaliadas', 'bimestre_nao_comprovado', 'bimestre_ainda_nao_iniciado'], true)) {
+            return $rede;
+        }
+        if ($rede['motivo'] === 'base_nao_comprovada') {
+            return $rede;
+        }
+        $valores = array_column($escolas, 'valor');
+        if ($rede['valor'] === null || in_array(null, $valores, true) || $rede['valor'] !== array_sum($valores)) {
+            return $this->celula(null, 'supressao_complementar');
+        }
+
+        return $rede;
+    }
+
+    private function alfabetizacaoPercentual(array $numerador, array $denominador): array
+    {
+        if ($numerador['valor'] === null || $denominador['valor'] === null) {
+            $motivos = [$numerador['motivo'], $denominador['motivo']];
+            foreach (['bimestre_nao_comprovado', 'bimestre_ainda_nao_iniciado', 'sem_avaliadas', 'base_nao_comprovada'] as $motivo) {
+                if (in_array($motivo, $motivos, true)) {
+                    return $this->celula(null, $motivo);
+                }
+            }
+
+            return $this->celula(null, 'supressao_complementar');
+        }
+        if ($denominador['valor'] <= 0 || $numerador['valor'] > $denominador['valor']) {
+            return $this->celula(null, 'base_nao_comprovada');
+        }
+
+        return ['valor' => round(100 * $numerador['valor'] / $denominador['valor'], 1), 'motivo' => null];
     }
 
     private function tipo(array $escola): string
