@@ -80,6 +80,7 @@ final class JornadaDaTurma
                 throw new InvalidArgumentException('Turma inválida.');
             }
         }
+
         return array_values(array_unique($turmas));
     }
 
