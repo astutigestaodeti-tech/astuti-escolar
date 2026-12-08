@@ -457,7 +457,6 @@ select.entrada{cursor:pointer}
 .formulario-acoes{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
 .status-sucesso{display:flex;gap:10px;align-items:center;padding:12px 14px;margin-bottom:18px;border-radius:var(--raio-controle);background:#eef7f0;border:1px solid #bfdcc6;color:#1f5a2e;font-size:14.5px}
 .folha-titulo .acoes-titulo{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.acoes-linha{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 @media (max-width:640px){.formulario-grade{grid-template-columns:1fr}}
 
 /* Lista de escolas: ano letivo, INEP e números do ano */
