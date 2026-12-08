@@ -198,6 +198,15 @@
                 </div>
             </section>
         @endif
+        @can('receiveArchive', [$school, $municipality])
+            <section class="folha cartao" aria-labelledby="titulo-acervo-recebimento">
+                <div class="folha-corpo">
+                    <h2 id="titulo-acervo-recebimento">Acervo digital</h2>
+                    <p>Recebimento de histórico de escola anterior, sem substituir o original físico.</p>
+                    <a class="botao secundario" href="{{ route('school.students.archive.create', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Receber histórico anterior</a>
+                </div>
+            </section>
+        @endcan
         <section class="folha cartao ficha-historico" aria-labelledby="titulo-vinculos">
             <span class="acao-icone"><x-icon name="turmas" /></span>
             <h2 id="titulo-vinculos">Histórico de vínculos nesta escola</h2>
