@@ -22,6 +22,13 @@
         </div>
     </div>
 
+    <section class="folha" aria-labelledby="titulo-conferencia-presenca">
+        <div class="folha-corpo">
+            <h2 id="titulo-conferencia-presenca">Conferência para digitação humana</h2>
+            <p>Consulte a frequência mensal com verificação de calendário e cobertura. O controle local existente permanece abaixo.</p>
+            <a class="botao secundario" href="{{ route('presence.conference', ['municipio' => $municipality->slug, 'exercicio' => $ano?->year, 'periodo' => $periodo]) }}">Abrir conferência do Presença</a>
+        </div>
+    </section>
     <div class="nota" role="note">
         <x-icon name="info" :size="18" />
         <p>O Astuti não guarda quem recebe o Bolsa Família nem o motivo da baixa frequência. A lista de beneficiários e o registro do motivo ficam no próprio Sistema Presença; aqui o operador vê a frequência e marca o que já lançou. O controle local não é recibo do MEC.</p>

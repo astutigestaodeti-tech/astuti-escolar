@@ -151,7 +151,7 @@
                 <a class="menu-item {{ $buscaAtivaAtivo ? 'ativo' : '' }}" href="{{ route('active-search.network', $parametrosMunicipio) }}" @if ($buscaAtivaAtivo) aria-current="page" @endif>
                     <x-icon name="indicadores" /><span>Busca ativa</span>
                 </a>
-                <a class="menu-item {{ $presencaAtivo ? 'ativo' : '' }}" href="{{ route('presence.network', $parametrosMunicipio) }}" @if ($presencaAtivo) aria-current="page" @endif>
+                <a class="menu-item {{ $presencaAtivo && ! request()->routeIs('presence.conference') ? 'ativo' : '' }}" href="{{ route('presence.network', $parametrosMunicipio) }}" @if ($presencaAtivo && ! request()->routeIs('presence.conference')) aria-current="page" @endif>
                     <x-icon name="indicadores" /><span>Sistema Presença</span>
                 </a>
                 <a class="menu-item {{ $alimentacaoAtiva ? 'ativo' : '' }}" href="{{ route('meals.menu', $parametrosMunicipio) }}" @if ($alimentacaoAtiva) aria-current="page" @endif>
@@ -164,6 +164,11 @@
                     <x-icon name="escola" /><span>Dados da Prefeitura</span>
                 </a>
             @endcan
+            @if ($usuario && ($papeisUsuario->contains('municipal_manager') || $papeisUsuario->contains('school_director') || $papeisUsuario->contains('school_secretary')))
+                <a class="menu-item {{ request()->routeIs('presence.conference') ? 'ativo' : '' }}" href="{{ route('presence.conference', $parametrosMunicipio) }}" @if (request()->routeIs('presence.conference')) aria-current="page" @endif>
+                    <x-icon name="conferir" /><span>Conferência do Presença</span>
+                </a>
+            @endif
             @if ($usuario && app(\App\Multiprofessional\TeamAccess::class)->isTeam($usuario, $municipality))
                 <a class="menu-item {{ $equipeAtiva ? 'ativo' : '' }}" href="{{ route('team.index', $parametrosMunicipio) }}" @if ($equipeAtiva) aria-current="page" @endif>
                     <x-icon name="alunos" /><span>Equipe multiprofissional</span>

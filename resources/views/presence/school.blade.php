@@ -30,6 +30,13 @@
         <a class="botao secundario" href="{{ route('schools.show', $parametros) }}">Voltar à escola</a>
     </div>
 
+    <section class="folha" aria-labelledby="titulo-conferencia-presenca">
+        <div class="folha-corpo">
+            <h2 id="titulo-conferencia-presenca">Conferência para digitação humana</h2>
+            <p>Consulte a frequência mensal com verificação de calendário e cobertura. O controle local existente permanece abaixo.</p>
+            <a class="botao secundario" href="{{ route('presence.conference', ['municipio' => $municipality->slug, 'escola' => $school->id, 'exercicio' => $ano?->year, 'periodo' => $periodo]) }}">Abrir conferência do Presença</a>
+        </div>
+    </section>
     <section class="folha" aria-labelledby="titulo-filtro">
         <div class="folha-cabecalho"><div><h2 id="titulo-filtro">Período e busca</h2>
             <p>{{ $total }} aluno(s) de 4 a 17 anos. Abaixo do mínimo: {{ $contagem[SistemaPresenca::ABAIXO] ?? 0 }}. Mês sem frequência: {{ $contagem[SistemaPresenca::SEM_CHAMADA] ?? 0 }}. Lançados: {{ $lancados }}. Revisar lançamento: {{ $revisar }}. Vínculo ou fronteira a conferir: {{ $contagem[SistemaPresenca::PENDENTE] ?? 0 }}.</p></div></div>

@@ -1,0 +1,38 @@
+.presenca-conferencia-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:end;gap:12px}
+.presenca-conferencia-filtros .formulario-campo{min-width:0;margin:0}
+.presenca-conferencia-filtros .entrada{width:100%;max-width:100%;min-width:0}
+.presenca-conferencia-filtros .botao{justify-self:start}
+.presenca-conferencia-acao{margin:16px 0 0}
+.presenca-conferencia-aviso{line-height:1.5}
+.presenca-conferencia-reserva{font-size:.9em}
+.presenca-conferencia-escola{margin-top:24px}
+.presenca-conferencia-turma{margin-top:16px;min-width:0}
+.presenca-conferencia-rolagem{max-width:100%;overflow-x:auto}
+.presenca-conferencia-tabela{width:100%;table-layout:fixed;border-collapse:collapse}
+.presenca-conferencia-tabela caption{text-align:left;font-size:.9em;padding:8px 0;overflow-wrap:anywhere}
+.presenca-conferencia-tabela th,.presenca-conferencia-tabela td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.presenca-conferencia-tabela thead th:first-child{width:35%}
+.presenca-conferencia-impressao{font:12pt/1.4 Arial,sans-serif;color:#111;background:#fff;margin:0}
+.presenca-conferencia-impressao main{box-sizing:border-box;max-width:160mm;margin:0 auto}
+.presenca-conferencia-impressao h1{font-size:18pt}
+.presenca-conferencia-impressao h3{font-size:14pt}
+.presenca-conferencia-impressao h4{font-size:12pt}
+.presenca-conferencia-impressao table{font-size:10pt}
+.presenca-conferencia-impressao th,.presenca-conferencia-impressao td{border:1px solid #777;padding:5px;text-align:left}
+.presenca-conferencia-impressao footer{margin-top:16px;border-top:1px solid #777;padding-top:8px;font-size:10pt}
+.presenca-conferencia-imprimir{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.presenca-conferencia-imprimir p{flex-basis:100%;margin:0}
+@media screen{
+    .pagina-presenca-conferencia .presenca-conferencia-tabela{min-width:560px}
+    .presenca-conferencia-impressao main{padding:16px}
+}
+@media print{
+    @page{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+    .presenca-conferencia-imprimir{display:none!important}
+    .presenca-conferencia-impressao,.presenca-conferencia-impressao main{width:auto;max-width:none;margin:0;padding:0}
+    .presenca-conferencia-impressao .presenca-conferencia-rolagem{overflow:visible}
+    .presenca-conferencia-impressao thead{display:table-header-group}
+    .presenca-conferencia-impressao tr{break-inside:avoid}
+    .presenca-conferencia-impressao h3,.presenca-conferencia-impressao h4,.presenca-conferencia-impressao caption{break-after:avoid}
+    .presenca-conferencia-impressao footer{break-inside:avoid}
+}
