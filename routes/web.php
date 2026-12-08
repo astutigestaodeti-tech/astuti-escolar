@@ -87,6 +87,7 @@ use App\Http\Controllers\StudentReportCardController;
 use App\Http\Controllers\StudentsCensusController;
 use App\Http\Controllers\StudentSpecialEducationController;
 use App\Http\Controllers\SupplementalAssessmentController;
+use App\Http\Controllers\TceIndicadoresController;
 use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
 use App\Http\Controllers\WaitlistController;
@@ -191,6 +192,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('academic.periods.close');
     Route::get('/painel-da-rede', [NetworkPanelController::class, 'index'])->name('network.panel.index');
+    Route::get('/tce/indicadores', [TceIndicadoresController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('tce.indicators');
     Route::get('/relatorio-mensal-secretaria', [MonthlySecretariatReportController::class, 'index'])->name('secretariat.monthly.index');
     Route::get('/equipe-multiprofissional/indicadores', [MultiprofessionalIndicatorsController::class, 'index'])->name('team.indicators');
     Route::get('/equipe-multiprofissional', [MultiprofessionalController::class, 'index'])

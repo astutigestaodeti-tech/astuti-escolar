@@ -849,3 +849,8 @@ Revisão técnica complementar: pendência de responsável ambíguo recebe códi
 - Limites:
   - as branches `qa/` temporárias não puderam ser apagadas, porque o acesso ao GitHub não permite excluir branches; o ChatGPT passa a usar uma única branch de ensaio;
   - o trabalho local antigo do diário offline (stash de 24/11, migração 000062) ficou desatualizado em relação a #340 e #341 e não será reaproveitado diretamente, servindo só de referência para a Fase 2/08.
+
+## 2026-12-08 | Fase 3/10 - Painel protegido TCE-SP (#277)
+
+- Consulta exclusiva da rede, com Gate existente, segundo fator recente sem bypass, escopo de escolas ativas resolvido no servidor e revalidado antes da auditoria mínima. Tela e impressão reutilizam a projeção do #465, sem diagnóstico bruto, dados nominais, alteração de banco ou envio externo.
+- Inventário interno e validação provisória C04; recortes dos consumidores, matrículas, comparações, calendário e cobertura. Testes HTTP e inventário de telas acrescentados; Pint, Artisan, CI e margens pendentes de execução pelo programador-chefe.
