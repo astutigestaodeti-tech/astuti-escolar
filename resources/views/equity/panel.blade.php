@@ -99,6 +99,10 @@
 
     @include('equity.indicators')
 
+    @if ($manager)
+        @include('equity.fundeb')
+    @endif
+
     @if ($data)
         <section class="folha equidade-secao" aria-labelledby="equidade-resumo">
             <div class="folha-cabecalho">

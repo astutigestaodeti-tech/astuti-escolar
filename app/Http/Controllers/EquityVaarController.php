@@ -6,6 +6,7 @@ use App\Academics\CensusAgeGradeUniverse;
 use App\Audit\AuditTrail;
 use App\Equity\EquityReadiness;
 use App\Equity\LeituraProtegidaEquidade;
+use App\Fundeb\LeituraProtegidaFundeb;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
@@ -186,6 +187,9 @@ class EquityVaarController extends Controller
             'referencia_indicadores' => ['nullable', 'date_format:Y-m-d'],
             'mes_indicadores' => ['nullable', 'integer', 'between:1,12'],
             'imprimir_indicadores' => ['nullable', 'boolean'],
+            'fundeb' => ['nullable', 'boolean'],
+            'ano_fundeb' => ['nullable', 'integer', 'between:2024,2100'],
+            'imprimir_fundeb' => ['nullable', 'boolean'],
         ]);
 
         $municipalManager = Gate::allows('viewNetworkPanel', [School::class, $municipality]);
@@ -212,6 +216,25 @@ class EquityVaarController extends Controller
             abort_unless($schoolId !== null && $year !== null, 404);
             SchoolClass::query()->where('school_year_id', $year->id)
                 ->where('school_id', $schoolId)->findOrFail($classId);
+        }
+
+        // A consulta Fundeb é independente do recorte legado e dos indicadores.
+        // A própria rota exige RECENT e WITHOUT_BYPASS, inclusive na impressão.
+        $consultarFundeb = $request->boolean('fundeb');
+        $imprimirFundeb = $request->boolean('imprimir_fundeb');
+        abort_if(($consultarFundeb || $imprimirFundeb) && ! $municipalManager, 403);
+        abort_if($imprimirFundeb && $request->boolean('imprimir_indicadores'), 422);
+        $exerciciosFundeb = $municipalManager
+            ? $years->pluck('year')->merge([2026, 2027])->unique()->sortDesc()->values()->all() : [];
+        $anoFundeb = (int) ($filters['ano_fundeb'] ?? $year?->year ?? today()->year);
+        $fundeb = null;
+        if ($consultarFundeb || $imprimirFundeb) {
+            abort_unless(in_array($anoFundeb, $exerciciosFundeb, true), 422);
+            $fundeb = app(LeituraProtegidaFundeb::class)->para($request, $anoFundeb, $imprimirFundeb);
+        }
+        if ($imprimirFundeb) {
+            return response()->view('equity.fundeb-print', compact('municipality', 'fundeb'))
+                ->header('Cache-Control', 'private, no-store');
         }
 
         // Filtros independentes do painel legado: a gestão sempre consulta
@@ -274,6 +297,9 @@ class EquityVaarController extends Controller
             'referenciaIndicadores' => $referenciaIndicadores,
             'referenciaInformada' => $referenciaInformada,
             'mesIndicadores' => $mesIndicadores,
+            'exerciciosFundeb' => $exerciciosFundeb,
+            'anoFundeb' => $anoFundeb,
+            'fundeb' => $fundeb,
         ])->header('Cache-Control', 'private, no-store');
     }
 }
