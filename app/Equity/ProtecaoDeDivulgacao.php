@@ -79,6 +79,89 @@ final class ProtecaoDeDivulgacao
         return $resultado;
     }
 
+    /**
+     * Ponderações não são partições de pessoas: AEE sobrepõe a escolarização
+     * e VAAF/VAAT permitem inferência por subtração ou equações. Se houver
+     * uma parcela pequena, proteger toda a partição ponderada da unidade.
+     * A rede só é exibível se todas as parcelas escolares forem divulgáveis.
+     * A saída usa unicamente células projetadas e não repassa os UUIDs.
+     */
+    public function paraFundeb(array $ponderadas, array $universo): array
+    {
+        if (($ponderadas['exige_projecao_de_divulgacao'] ?? false) !== true
+            || ($universo['exige_projecao_de_divulgacao'] ?? false) !== true
+            || array_keys($ponderadas['escolas']) !== array_keys($universo['escolas'])) {
+            throw new InvalidArgumentException('Fonte interna Fundeb inválida.');
+        }
+        $escolas = [];
+        $ocultarRede = $this->motivo($this->contagem($universo['rede']['alunos_distintos'] ?? null)) !== null;
+        $pendenciasRede = [];
+        foreach ($ponderadas['escolas'] as $id => $escola) {
+            $quantidade = $this->contagem($universo['escolas'][$id]['alunos_distintos'] ?? null);
+            $ocultar = $this->motivo($quantidade) !== null;
+            foreach ($escola['segmentos'] as $linha) {
+                $grupo = $universo['escolas'][$id]['segmentos'][$linha['segmento']] ?? [];
+                if ($this->motivo($this->contagem($grupo['alunos_distintos'] ?? null)) !== null
+                    || $this->motivo($this->contagem($linha['matriculas'] ?? null)) !== null) {
+                    $ocultar = true;
+                }
+            }
+            $ocultarRede = $ocultarRede || $ocultar;
+            foreach ($ponderadas['rede']['pendencias'] as $motivo => $n) {
+                // Não permitir recuperar a parcela escolar pequena pela
+                // diferença entre a rede e as outras escolas.
+                if ($this->motivo($this->contagem($escola['pendencias'][$motivo] ?? 0)) !== null) {
+                    $pendenciasRede[$motivo] = true;
+                }
+            }
+            $escolas[] = $this->projetarFundebUnidade($escola, $ocultar, []);
+        }
+
+        return [
+            'projetada_para_divulgacao' => true,
+            'rede' => $this->projetarFundebUnidade($ponderadas['rede'], $ocultarRede, $pendenciasRede),
+            'escolas' => $escolas,
+        ];
+    }
+
+    private function projetarFundebUnidade(array $unidade, bool $ocultar, array $pendenciasOcultas): array
+    {
+        $proteger = function (?string $decimal) use ($ocultar): array {
+            if ($decimal === null) {
+                return ['valor' => null, 'motivo' => 'indisponivel'];
+            }
+
+            return $ocultar
+                ? ['valor' => null, 'motivo' => 'supressao_complementar']
+                : ['valor' => $decimal, 'motivo' => null];
+        };
+        $saida = [
+            'estado' => $unidade['estado'],
+            'motivo' => $unidade['motivo'],
+            'vaaf' => $proteger($unidade['vaaf']),
+            'vaat' => $proteger($unidade['vaat']),
+            'segmentos' => [],
+            'pendencias' => [],
+        ];
+        foreach ($unidade['segmentos'] as $linha) {
+            $n = $this->contagem($linha['matriculas']);
+            $saida['segmentos'][] = [
+                'segmento' => $linha['segmento'],
+                'multiplicador' => $linha['multiplicador'],
+                'matriculas' => $this->celula($n, $this->motivo($n) ?? ($ocultar ? 'supressao_complementar' : null)),
+                'vaaf' => $proteger($linha['vaaf']),
+                'vaat' => $proteger($linha['vaat']),
+            ];
+        }
+        foreach ($unidade['pendencias'] as $motivo => $n) {
+            $n = $this->contagem($n);
+            $saida['pendencias'][$motivo] = $this->celula($n, $this->motivo($n)
+                ?? (isset($pendenciasOcultas[$motivo]) ? 'supressao_complementar' : null));
+        }
+
+        return $saida;
+    }
+
     private function tipo(array $escola): string
     {
         return match (true) {
