@@ -49,10 +49,10 @@ final class ValidadorDeOriginalTest extends TestCase
         $segmento = fn (int $marcador, string $dados): string => "\xff".chr($marcador).pack('n', strlen($dados) + 2).$dados;
         $tabela = "\x01".str_repeat("\0", 15)."\0";
 
-        return "\xff\xd8".$segmento(0xdb, "\0".str_repeat("\x01", 64))
-            .$segmento(0xc0, pack('CnnCCCC', 8, 1, 1, 1, 1, 0x11, 0))
-            .$segmento(0xc4, "\0".$tabela."\x10".$tabela)
-            .$segmento(0xda, "\x01\x01\0\0\x3f\0")."\x3f\xff\xd9";
+        return "\xff\xd8".$segmento(0xDB, "\0".str_repeat("\x01", 64))
+            .$segmento(0xC0, pack('CnnCCCC', 8, 1, 1, 1, 1, 0x11, 0))
+            .$segmento(0xC4, "\0".$tabela."\x10".$tabela)
+            .$segmento(0xDA, "\x01\x01\0\0\x3f\0")."\x3f\xff\xd9";
     }
 
     private function verificar(string $bytes, ?string $motivo, ?string $mime = null, string $sufixo = ''): void

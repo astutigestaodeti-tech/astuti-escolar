@@ -163,7 +163,7 @@ final class InspecaoImagemOriginal
                 return 'arquivo_truncado';
             }
             $marcador = ord($dados[$p++]);
-            if ($marcador === 0xd9) {
+            if ($marcador === 0xD9) {
                 if ($p !== $n || ! $scan || $largura === null || count($cobertos) !== count($componentes)) {
                     return 'assinatura_incoerente';
                 }
@@ -182,7 +182,7 @@ final class InspecaoImagemOriginal
             }
             $s = substr($dados, $p + 2, $tam - 2);
             $p += $tam;
-            if (in_array($marcador, [0xc0, 0xc1, 0xc2], true)) {
+            if (in_array($marcador, [0xC0, 0xC1, 0xC2], true)) {
                 if ($largura !== null || strlen($s) < 6) {
                     return 'assinatura_incoerente';
                 }
@@ -205,7 +205,7 @@ final class InspecaoImagemOriginal
                     }
                     $componentes[$id] = ord($s[$i + 2]);
                 }
-            } elseif ($marcador === 0xdb) {
+            } elseif ($marcador === 0xDB) {
                 for ($i = 0; $i < strlen($s);) {
                     $info = ord($s[$i++]);
                     $precisao = $info >> 4;
@@ -223,7 +223,7 @@ final class InspecaoImagemOriginal
                     $quantizacao[$q] = true;
                     $i += $bytes;
                 }
-            } elseif ($marcador === 0xc4) {
+            } elseif ($marcador === 0xC4) {
                 for ($i = 0; $i < strlen($s);) {
                     if (strlen($s) - $i < 17) {
                         return 'assinatura_incoerente';
@@ -248,17 +248,17 @@ final class InspecaoImagemOriginal
                     $i += $nCodigos;
                     $huffman[$info] = true;
                 }
-            } elseif ($marcador === 0xda) {
+            } elseif ($marcador === 0xDA) {
                 if ($largura === null || strlen($s) < 6 || strlen($s) !== 4 + 2 * ord($s[0]) || ord($s[0]) < 1 || ord($s[0]) > count($componentes)) {
                     return 'assinatura_incoerente';
                 }
                 $ss = ord($s[strlen($s) - 3]);
                 $se = ord($s[strlen($s) - 2]);
                 $ahAl = ord($s[strlen($s) - 1]);
-                if ($quadro !== 0xc2 && ($ss !== 0 || $se !== 63 || $ahAl !== 0)) {
+                if ($quadro !== 0xC2 && ($ss !== 0 || $se !== 63 || $ahAl !== 0)) {
                     return 'assinatura_incoerente';
                 }
-                if ($quadro === 0xc2 && ($ss > $se || $se > 63 || ($ss === 0 && $se !== 0) || ($ss > 0 && ord($s[0]) !== 1) || ($ahAl >> 4) > 13 || ($ahAl & 15) > 13)) {
+                if ($quadro === 0xC2 && ($ss > $se || $se > 63 || ($ss === 0 && $se !== 0) || ($ss > 0 && ord($s[0]) !== 1) || ($ahAl >> 4) > 13 || ($ahAl & 15) > 13)) {
                     return 'assinatura_incoerente';
                 }
                 $selecionados = [];
@@ -268,8 +268,8 @@ final class InspecaoImagemOriginal
                         return 'assinatura_incoerente';
                     }
                     $tab = ord($s[$i + 1]);
-                    if (! isset($quantizacao[$componentes[$id]]) || (($quadro !== 0xc2 || ($ss === 0 && ($ahAl >> 4) === 0)) && ! isset($huffman[$tab >> 4]))
-                        || (($quadro !== 0xc2 || $ss > 0) && ! isset($huffman[0x10 | ($tab & 15)]))) {
+                    if (! isset($quantizacao[$componentes[$id]]) || (($quadro !== 0xC2 || ($ss === 0 && ($ahAl >> 4) === 0)) && ! isset($huffman[$tab >> 4]))
+                        || (($quadro !== 0xC2 || $ss > 0) && ! isset($huffman[0x10 | ($tab & 15)]))) {
                         return 'assinatura_incoerente';
                     }
                     $selecionados[$id] = true;
@@ -287,7 +287,7 @@ final class InspecaoImagemOriginal
                         return 'arquivo_truncado';
                     }
                     $m = ord($dados[$p]);
-                    if ($m === 0 || ($m >= 0xd0 && $m <= 0xd7)) {
+                    if ($m === 0 || ($m >= 0xD0 && $m <= 0xD7)) {
                         $p++;
 
                         continue;
@@ -299,7 +299,7 @@ final class InspecaoImagemOriginal
                     return 'arquivo_truncado';
                 }
                 $scan = true;
-            } elseif (! in_array($marcador, [0xdd, 0xfe], true) && ($marcador < 0xe0 || $marcador > 0xef)) {
+            } elseif (! in_array($marcador, [0xDD, 0xFE], true) && ($marcador < 0xE0 || $marcador > 0xEF)) {
                 return 'ilegivel';
             }
         }

@@ -9,7 +9,7 @@ final class ValidadorDeOriginal
     /** Somente leitura de um temporário local, regular e privado do chamador. */
     public function validar(string $caminho): ResultadoValidacaoOriginal
     {
-        if (str_contains($caminho, "\0") || str_contains($caminho, "://") || ! is_file($caminho) || is_link($caminho)) {
+        if (str_contains($caminho, "\0") || str_contains($caminho, '://') || ! is_file($caminho) || is_link($caminho)) {
             return new ResultadoValidacaoOriginal('ilegivel', null, null, null);
         }
         $arquivo = @fopen($caminho, 'rb');
