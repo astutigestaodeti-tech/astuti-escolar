@@ -11,15 +11,17 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
+use Tests\Support\LimpaBaseTenantDescartavel;
 use Tests\TestCase;
 
 class MunicipalityIsolationTest extends TestCase
 {
+    use LimpaBaseTenantDescartavel;
+
     private TenantContext $context;
 
     private Municipality $municipioA;
@@ -290,12 +292,9 @@ class MunicipalityIsolationTest extends TestCase
                     '--realpath' => true,
                     '--force' => true,
                 ]);
-                foreach (['student_enrollment_destinations', 'student_enrollments', 'students'] as $table) {
-                    if (Schema::connection('tenant')->hasTable($table)) {
-                        DB::connection('tenant')->table($table)->delete();
-                    }
-                }
-                DB::connection('tenant')->table('schools')->delete();
+                // Mesma limpeza completa dos casos com dois municípios: um teste
+                // anterior pode ter deixado turmas, alocações ou marcas.
+                $this->limparBaseTenantDescartavel();
                 app(AuditActor::class)->runAs($this->fixtureAuditUserId, function () use ($id, $name): void {
                     School::create(['id' => $id, 'name' => 'Escola Central']);
                     School::create(['id' => substr_replace($id, '3', 0, 1), 'name' => $name]);
