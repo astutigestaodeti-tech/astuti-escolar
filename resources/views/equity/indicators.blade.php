@@ -46,9 +46,13 @@
                 @endphp
                 @if ($sugerirHoje)
                     <p role="status">O universo na data do Censo está protegido ou indisponível. Você pode consultar a data de hoje, mantendo o ano letivo escolhido. A proteção continua valendo.</p>
-                    <p><a class="botao secundario" href="{{ $url.'?'.http_build_query([...$selection, 'indicadores' => 1, 'ano_indicadores' => $anoIndicadores->year, 'referencia_indicadores' => $hojeIndicadores, 'mes_indicadores' => $mesIndicadores, ...($fundeb !== null ? ['fundeb' => 1, 'ano_fundeb' => $anoFundeb] : [])]).'#indicadores-equidade' }}">Consultar com a data de hoje</a></p>
                 @endif
-                <p><a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano_indicadores' => $anoIndicadores->year, 'referencia_indicadores' => $referenciaIndicadores, 'mes_indicadores' => $mesIndicadores, 'imprimir_indicadores' => 1]) }}">Versão para impressão A4</a></p>
+                <div class="acoes-linha">
+                    @if ($sugerirHoje)
+                        <a class="botao secundario" href="{{ $url.'?'.http_build_query([...$selection, 'indicadores' => 1, 'ano_indicadores' => $anoIndicadores->year, 'referencia_indicadores' => $hojeIndicadores, 'mes_indicadores' => $mesIndicadores, ...($fundeb !== null ? ['fundeb' => 1, 'ano_fundeb' => $anoFundeb] : [])]).'#indicadores-equidade' }}">Consultar com a data de hoje</a>
+                    @endif
+                    <a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano_indicadores' => $anoIndicadores->year, 'referencia_indicadores' => $referenciaIndicadores, 'mes_indicadores' => $mesIndicadores, 'imprimir_indicadores' => 1]) }}">Versão para impressão A4</a>
+                </div>
                 @include('equity.indicators-data')
             @else
                 <p>Consulte os indicadores para visualizar universo, frequência mensal, notas e resultados confirmados e cobertura de atributos.</p>
