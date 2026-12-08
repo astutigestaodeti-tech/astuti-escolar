@@ -20,6 +20,17 @@ class SchoolPolicy
         return $ids === null || in_array($school->id, $ids, true);
     }
 
+    /** Presença P-D02: unidade de gestão própria, ou rede para gestor municipal. */
+    public function operatePresenca(User $user, School|Municipality $escopo, ?Municipality $municipality = null): bool
+    {
+        if ($escopo instanceof Municipality) {
+            return $this->access->managesMunicipality($user, $escopo);
+        }
+
+        return $municipality !== null && $escopo->status === 'active'
+            && $this->access->mayManageSchool($user, $municipality, $escopo->id);
+    }
+
     public function viewNetworkPanel(User $user, Municipality $municipality): bool
     {
         return $this->access->managesMunicipality($user, $municipality);

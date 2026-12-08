@@ -150,6 +150,7 @@ class AuditTrail
         'archive_integrity' => ['document_id', 'version_id', 'school_id', 'result'],
         'archive_receipt' => ['document_id', 'version_id', 'school_id', 'school_year_id', 'series', 'version_number', 'source_type', 'status'],
         'archive_receipt_result' => ['operation_id', 'school_id', 'document_id', 'version_id', 'reason_code'],
+        'presenca_lista' => ['school_id', 'exercicio', 'periodo', 'quantidade_linhas'],
         'equity_indicators' => ['escopo', 'ano', 'referencia', 'mes', 'indicador', 'celulas_suprimidas'],
         'educacenso_export' => ['scope', 'school_id', 'census_year', 'reference_date', 'schools', 'included', 'excluded', 'lot_count', 'lots_manifest', 'rehearsal'],
         'educacenso_return' => ['file_sha256', 'census_year', 'schools', 'linked', 'skipped', 'students', 'staff', 'classes', 'enrollments', 'conflicts', 'mismatches', 'not_found'],
