@@ -2113,4 +2113,502 @@ final class ProtecaoDeDivulgacao
             }
         }
     }
+
+    private const TCE_MATRICULAS = [
+        'registros_no_ano', 'candidatos_no_corte', 'comprovadas_no_corte', 'curriculares', 'adicionais', 'indeterminadas',
+    ];
+
+    private const TCE_CONSUMIDORES = [
+        'painel_rede' => 'status_atual_nao_reconstitui_corte',
+        'relatorio_mensal' => 'estoque_atual_nao_e_movimento_da_competencia',
+        'conferencia_censo' => 'referencia_censitaria_distinta_do_corte',
+        'equidade_universo_bruto' => 'ativos_e_concluidos_com_turma_atual_antes_da_protecao',
+    ];
+
+    private const TCE_MOTIVOS_INDISPONIVEIS = [
+        'escola_fora_do_escopo_ativo_do_consumidor', 'exercicio_do_consumidor_distinto_ou_indisponivel',
+        'base_de_comparacao_nao_comprovada',
+    ];
+
+    private const TCE_OPERACIONAIS = [
+        'calendario' => ['dias_planejados_ano', 'dias_planejados_ate_corte', 'dias_abaixo_referencia'],
+        'cobertura' => [
+            'turmas_com_alocacao_no_periodo', 'turmas_sem_calendario_explicito', 'turmas_dia_esperadas',
+            'turmas_dia_com_chamada', 'turmas_dia_sem_chamada', 'sessoes_sem_marca',
+        ],
+    ];
+
+    private const TCE_PENDENCIAS = [
+        'matriculas' => [
+            'sem_registros_de_matricula_no_ano', 'alocacao_ou_janela_indeterminada', 'conflito_de_vinculos',
+            'matricula_ativa_com_inicio_posterior_ao_corte', 'composicao_ativos_diverge_do_corte',
+        ],
+        'calendario' => [
+            'calendario_anual_sem_registro_explicito', 'calendario_ate_corte_sem_registro_explicito',
+            'aplicabilidade_minimo_nao_comprovada', 'planejamento_anual_abaixo_referencia_provisoria',
+        ],
+        'cobertura' => [
+            'sem_turma_com_alocacao_curricular_comprovada_no_periodo', 'vigencia_do_horario_nao_comprovada',
+            'turmas_sem_calendario_explicito', 'turmas_sem_horario_explicito',
+            'turma_dia_letivo_sem_chamada', 'sessao_sem_marca',
+        ],
+    ];
+
+    /** Inventário interno, sem responder quesitos nem identificar pessoas ou escolas. */
+    public function paraTce(array $dados): array
+    {
+        if (($dados['uso_interno'] ?? false) !== true
+            || ($dados['exige_projecao_de_divulgacao'] ?? false) !== true
+            || ($dados['projetada_para_divulgacao'] ?? false) === true
+            || ($dados['estado_validacao'] ?? null) !== 'provisorio_C04'
+            || ($dados['tipo_exercicio'] ?? null) !== 'ano_letivo'
+            || ! is_array($dados['escolas'] ?? null)) {
+            throw new InvalidArgumentException('Fonte interna TCE inválida.');
+        }
+        $disponivel = ($dados['disponivel'] ?? false) === true;
+        $r = [
+            'uso_interno' => true, 'exige_projecao_de_divulgacao' => true, 'projetada_para_divulgacao' => true,
+            'tipo_exercicio' => 'ano_letivo', 'estado_validacao' => 'provisorio_C04',
+            'rotulo' => 'Inventário interno de evidências; não resposta, nota, remessa ou conformidade TCE-SP.',
+            'disponivel' => $disponivel, 'motivo' => $disponivel ? null : 'corte_indisponivel',
+            'exercicio' => $this->tceExercicio($dados['exercicio'] ?? null),
+            'corte' => $this->dataAlfabetizacao($dados['corte'] ?? null),
+            'atributos_na_emissao' => $this->dataAlfabetizacao($dados['atributos_na_emissao'] ?? null),
+            'recortes' => [], 'escolas' => [], 'rede' => null,
+        ];
+        if (! $disponivel || $dados['escolas'] === []) {
+            if ($disponivel) {
+                $r['motivo'] = 'sem_escolas_no_escopo';
+            }
+
+            return $r;
+        }
+
+        $r['recortes'] = $this->tceRecortes($dados['recortes'] ?? [], $r['exercicio'], $r['corte']);
+        foreach ($dados['escolas'] as $escola) {
+            $r['escolas'][] = $this->tceUnidade($escola);
+        }
+        $r['rede'] = $this->tceRede($dados['rede'] ?? [], $r['escolas']);
+
+        return $r;
+    }
+
+    private function tceExercicio(mixed $ano): ?int
+    {
+        return is_int($ano) && $ano >= 1 && $ano <= 9999 ? $ano : null;
+    }
+
+    private function tceRecortes(array $dados, ?int $ano, ?string $corte): array
+    {
+        $censo = $dados['conferencia_censo'] ?? [];
+        $motivosCenso = [
+            'ano_configurado_sem_cadastro', 'exercicio_configurado_diverge_do_selecionado',
+            'status_atual_e_referencia_censitaria_distintos_do_corte',
+        ];
+
+        return [
+            'painel_rede' => ['exercicio' => $ano, 'referencia' => 'status_atual_na_emissao',
+                'motivo' => 'status_atual_nao_reconstitui_corte'],
+            'relatorio_mensal' => ['exercicio' => $ano, 'competencia' => $corte === null ? null : substr($corte, 0, 7),
+                'referencia' => 'matriculas_ativas_na_emissao', 'motivo' => 'estoque_atual_distinto_de_movimentos_da_competencia'],
+            'conferencia_censo' => ['exercicio' => $this->tceExercicio($censo['exercicio'] ?? null),
+                'referencia_etaria' => $this->dataAlfabetizacao($censo['referencia_etaria'] ?? null),
+                'referencia_censitaria' => $this->dataAlfabetizacao($censo['referencia_censitaria'] ?? null),
+                'motivo' => in_array($censo['motivo'] ?? null, $motivosCenso, true) ? $censo['motivo'] : 'base_de_comparacao_nao_comprovada'],
+            'equidade' => ['exercicio' => $ano, 'motivo' => 'ativos_e_concluidos_com_turma_atual_antes_da_protecao'],
+            'hoje_na_escola' => ['motivo' => 'referencia_vigente_na_emissao_e_ultimo_dia_letivo_transcorrido'],
+            'frequencia_mensal' => ['motivo' => 'competencia_e_turma_atual_com_fim_inclusivo_sem_cobertura_esperada'],
+            'presenca' => ['motivo' => 'mes_do_exercicio_civil_com_alocacao_temporal_e_cobertura_propria'],
+            'tempo_integral' => ['motivo' => 'subuniverso_jornada_pessoas_distintas_nao_comparavel_a_total_de_vinculos'],
+            'alfabetizacao' => ['motivo' => 'subuniverso_serie_1_2_textual_nao_comparavel_a_total_de_vinculos'],
+            'fila' => ['motivo' => 'pedido_ano_ingresso_nao_equivale_a_matricula'],
+            'educacenso' => ['motivo' => 'referencia_oficial_e_universo_de_registros_distintos_do_corte'],
+            'ano_civil' => ['motivo' => 'exercicio_civil_nao_equivale_ao_ano_letivo'],
+        ];
+    }
+
+    private function tceUnidade(array $u, bool $rede = false): array
+    {
+        $r = ['matriculas' => [], 'consumidores' => [], 'calendario' => [], 'cobertura' => []];
+        $m = $u['matriculas'] ?? [];
+        $bruto = $this->buscaAtivaValores($m, self::TCE_MATRICULAS);
+        foreach ($bruto as $campo => $n) {
+            $motivo = $n === null && $bruto['registros_no_ano'] === null && ! $rede
+                ? 'sem_registros_de_matricula_no_ano' : $this->motivo($n);
+            $r['matriculas'][$campo] = $this->celula($n, $motivo);
+        }
+        $mat = &$r['matriculas'];
+        $candidatos = $bruto['candidatos_no_corte'];
+        $comprovadas = $bruto['comprovadas_no_corte'];
+        $indeterminadas = $bruto['indeterminadas'];
+        // Na escola o produtor deixa comprovadas/curriculares/adicionais
+        // nulos se só há indeterminadas. Nunca converter isso em zero.
+        if ($comprovadas === null && $bruto['registros_no_ano'] !== null) {
+            foreach (['comprovadas_no_corte', 'curriculares', 'adicionais'] as $campo) {
+                $mat[$campo] = $this->celula(null, 'base_de_corte_nao_comprovada');
+            }
+            if ($candidatos !== null && $indeterminadas === $candidatos && ! $rede) {
+                // A igualdade entre candidatos e indeterminadas revelaria
+                // uma base comprovada nula como se fosse zero observado.
+                $mat['indeterminadas'] = $this->celula(null, 'supressao_complementar');
+            }
+        } elseif ($candidatos !== null && $comprovadas !== null && $indeterminadas !== null) {
+            $this->tceParticao($mat, $bruto, 'candidatos_no_corte', ['comprovadas_no_corte', 'indeterminadas']);
+            $this->tceParticao($mat, $bruto, 'comprovadas_no_corte', ['curriculares', 'adicionais']);
+        }
+        // Registros do ano contém os candidatos. Proteger a diferença
+        // implícita sem retirar o total de candidatos que serve de pai.
+        if ($bruto['registros_no_ano'] !== null && $candidatos !== null) {
+            if ($bruto['registros_no_ano'] < $candidatos) {
+                $mat['registros_no_ano'] = $this->celula(null, 'base_nao_comprovada');
+            } elseif ($mat['candidatos_no_corte']['valor'] === null
+                || $bruto['registros_no_ano'] - $candidatos < self::LIMITE) {
+                $mat['registros_no_ano'] = $this->tceOcultar($mat['registros_no_ano']);
+            }
+        }
+        foreach (self::TCE_PENDENCIAS['matriculas'] as $campo) {
+            $n = $this->contagem($m['pendencias'][$campo] ?? 0);
+            $flag = in_array($campo, ['sem_registros_de_matricula_no_ano', 'composicao_ativos_diverge_do_corte'], true);
+            $mat['pendencias'][$campo] = $this->celula($n, $flag ? ($n === null ? 'base_nao_comprovada' : null) : $this->motivo($n));
+        }
+        $duplicata = $mat['pendencias']['alocacao_ou_janela_indeterminada'];
+        $mat['pendencias']['alocacao_ou_janela_indeterminada'] = $mat['indeterminadas']['valor'] === null
+            ? $mat['indeterminadas'] : ($duplicata['valor'] === $mat['indeterminadas']['valor']
+                ? $duplicata : $this->celula(null, 'base_nao_comprovada'));
+        $this->tcePendenciasMatriculas($mat);
+
+        foreach (self::TCE_OPERACIONAIS as $grupo => $campos) {
+            foreach ($campos as $campo) {
+                $n = $this->contagem($u[$grupo][$campo] ?? null);
+                $motivo = match ($campo) {
+                    'dias_planejados_ano' => 'calendario_anual_sem_registro_explicito',
+                    'dias_planejados_ate_corte' => 'calendario_ate_corte_sem_registro_explicito',
+                    'dias_abaixo_referencia' => 'referencia_anual_nao_comprovada',
+                    'turmas_com_alocacao_no_periodo', 'turmas_sem_calendario_explicito' => 'sem_turma_com_alocacao_curricular_comprovada_no_periodo',
+                    default => 'base_de_cobertura_nao_comprovada',
+                };
+                $r[$grupo][$campo] = $this->celula($n, $n === null ? $motivo : null);
+            }
+            foreach (self::TCE_PENDENCIAS[$grupo] as $campo) {
+                $n = $this->contagem($u[$grupo]['pendencias'][$campo] ?? 0);
+                $r[$grupo]['pendencias'][$campo] = $this->celula($n, $n === null ? 'base_nao_comprovada' : null);
+            }
+        }
+        $minimo = $rede ? 'minimo_anual_provisorio_por_escola' : 'minimo_anual_provisorio';
+        $n = $u['calendario'][$minimo] ?? null;
+        $r['calendario'][$minimo] = $this->celula($n === 200 ? 200 : null, $n === 200 ? null : 'aplicabilidade_minimo_nao_comprovada');
+        if ($rede) {
+            $r['calendario']['unidade'] = 'escola_dias';
+        }
+        $this->tceOperacionais($r);
+
+        if (! $rede) {
+            foreach (self::TCE_CONSUMIDORES as $nome => $recorte) {
+                $r['consumidores'][$nome] = $this->tceConsumidor($u['consumidores'][$nome] ?? [], $recorte, $comprovadas, $mat['comprovadas_no_corte']);
+            }
+            $this->tceCoordenarConsumidores($r);
+        }
+
+        return $r;
+    }
+
+    private function tceParticao(array &$m, array $bruto, string $pai, array $filhos): void
+    {
+        $total = $bruto[$pai];
+        $parcelas = array_map(fn (string $k): ?int => $bruto[$k], $filhos);
+        if ($total === null || in_array(null, $parcelas, true) || array_sum($parcelas) !== $total) {
+            foreach ($filhos as $campo) {
+                $m[$campo] = $this->celula(null, 'base_nao_comprovada');
+            }
+
+            return;
+        }
+        // Duas parcelas, pai e várias comparações redundantes: ocultar
+        // as duas juntas, sem anunciar qual foi a pequena.
+        if ($m[$pai]['valor'] === null || array_filter($parcelas, fn (int $n): bool => $n < self::LIMITE) !== []) {
+            foreach ($filhos as $campo) {
+                $m[$campo] = $this->celula(null, 'supressao_complementar');
+            }
+        }
+    }
+
+    private function tcePendenciasMatriculas(array &$mat): void
+    {
+        $registros = $mat['registros_no_ano']['valor'];
+        $candidatos = $mat['candidatos_no_corte']['valor'];
+        $indeterminadas = $mat['indeterminadas']['valor'];
+        $conflitos = $mat['pendencias']['conflito_de_vinculos']['valor'];
+        $posteriores = $mat['pendencias']['matricula_ativa_com_inicio_posterior_ao_corte']['valor'];
+        // Conflitos são subconjunto das indeterminadas; inícios
+        // posteriores são subconjunto dos registros fora do corte.
+        $this->tceBloco($mat['pendencias'], $registros !== null && $candidatos !== null
+            && $indeterminadas !== null && $mat['comprovadas_no_corte']['valor'] !== null
+            && $conflitos !== null && $posteriores !== null
+            && $indeterminadas - $conflitos >= self::LIMITE
+            && $registros - $candidatos - $posteriores >= self::LIMITE);
+    }
+
+    private function tceConsumidor(array $c, string $recorte, ?int $base, array $basePublica): array
+    {
+        $n = $this->contagem($c['contagem_na_emissao'] ?? null);
+        $d = $c['diferenca_para_corte'] ?? null;
+        $motivo = $c['motivo'] ?? null;
+        $estrutural = in_array($motivo, self::TCE_MOTIVOS_INDISPONIVEIS, true);
+        $r = [
+            'contagem_na_emissao' => $this->celula($n, $n === null && $estrutural ? $motivo : $this->motivo($n)),
+            'diferenca_para_corte' => $this->celula(null, 'base_de_comparacao_nao_comprovada'),
+            'motivo' => 'base_de_comparacao_nao_comprovada', 'regra_de_recorte' => $recorte,
+        ];
+        if ($d === null && $estrutural) {
+            $r['diferenca_para_corte'] = $this->celula(null, $motivo);
+            $r['motivo'] = $motivo;
+            // A contagem de outro exercício tem unidade temporal
+            // distinta. Não a confundir com uma diferença no corte.
+            if ($basePublica['valor'] === null && $motivo !== 'exercicio_do_consumidor_distinto_ou_indisponivel') {
+                $r['contagem_na_emissao'] = $this->tceOcultar($r['contagem_na_emissao']);
+            }
+
+            return $r;
+        }
+        if (! is_int($d) || $base === null || $n === null || $d !== $n - $base
+            || $motivo !== ($d === 0 ? $recorte : 'divergencia_de_contagem')) {
+            $r['contagem_na_emissao'] = $this->celula(null, 'base_nao_comprovada');
+
+            return $r;
+        }
+        if ($basePublica['valor'] === null || $r['contagem_na_emissao']['valor'] === null || abs($d) < self::LIMITE) {
+            // Ocultar a contagem também: se base e contagem fossem
+            // públicas, mascarar só a diferença seria inútil. O motivo
+            // de divergência/igualdade não pode denunciar o resultado.
+            $r['contagem_na_emissao'] = $this->tceOcultar($r['contagem_na_emissao']);
+            $r['diferenca_para_corte'] = $this->celula(null, 'supressao_complementar');
+            $r['motivo'] = 'comparacao_protegida';
+        } else {
+            $r['diferenca_para_corte'] = $this->celula($d, null);
+            $r['motivo'] = 'divergencia_de_contagem';
+        }
+
+        return $r;
+    }
+
+    private function tceCoordenarConsumidores(array &$r): void
+    {
+        $mat = &$r['matriculas'];
+        $cons = &$r['consumidores'];
+        $base = $mat['comprovadas_no_corte']['valor'];
+        // Painel da rede e relatório mensal são a mesma contagem.
+        // Uma máscara de uma cópia deve valer também na outra.
+        $p = $cons['painel_rede']['contagem_na_emissao']['valor'];
+        $m = $cons['relatorio_mensal']['contagem_na_emissao']['valor'];
+        $ocultar = [];
+        if ($p === null || $m === null || $p !== $m) {
+            $ocultar = ['painel_rede' => true, 'relatorio_mensal' => true];
+        }
+        // Outros consumidores com bases distintas podem ter contagens
+        // próximas. Não publicar duas contagens cuja diferença positiva
+        // em módulo esteja abaixo do limiar. Igualdade entre cópias
+        // públicas não acrescenta uma nova contagem.
+        foreach ($cons as $nome => $c) {
+            $n = $c['contagem_na_emissao']['valor'];
+            if ($n === null) {
+                // Nem uma diferença redundante pode reintroduzir uma
+                // contagem cujo valor foi recusado pela rede.
+                if ($c['diferenca_para_corte']['valor'] !== null) {
+                    $ocultar[$nome] = true;
+                }
+
+                continue;
+            }
+            if ($base === null && $c['motivo'] !== 'exercicio_do_consumidor_distinto_ou_indisponivel') {
+                $ocultar[$nome] = true;
+            }
+            foreach (self::TCE_MATRICULAS as $campo) {
+                $v = $mat[$campo]['valor'];
+                if ($v !== null && $n !== $v && abs($n - $v) < self::LIMITE) {
+                    $ocultar[$nome] = true;
+                }
+            }
+            foreach ($cons as $outro => $c2) {
+                $v = $c2['contagem_na_emissao']['valor'];
+                if ($v !== null && $v !== $n && abs($n - $v) < self::LIMITE) {
+                    $ocultar[$nome] = $ocultar[$outro] = true;
+                }
+            }
+        }
+        if (isset($ocultar['painel_rede']) || isset($ocultar['relatorio_mensal'])) {
+            $ocultar['painel_rede'] = $ocultar['relatorio_mensal'] = true;
+        }
+        foreach ($ocultar as $nome => $ignorado) {
+            $cons[$nome]['contagem_na_emissao'] = $this->tceOcultar($cons[$nome]['contagem_na_emissao']);
+            $cons[$nome]['diferenca_para_corte'] = $this->tceOcultar($cons[$nome]['diferenca_para_corte']);
+            if (! in_array($cons[$nome]['motivo'], self::TCE_MOTIVOS_INDISPONIVEIS, true)) {
+                $cons[$nome]['motivo'] = 'comparacao_protegida';
+            }
+        }
+        // O indicador binário de composição dos ativos não é uma
+        // contagem de pessoas, mas pode revelar uma divergência ocultada.
+        if ($cons['painel_rede']['diferenca_para_corte']['valor'] === null) {
+            $this->tceBloco($mat['pendencias'], false);
+        }
+    }
+
+    private function tceOperacionais(array &$r): void
+    {
+        $c = &$r['cobertura'];
+        $e = $c['turmas_dia_esperadas']['valor'];
+        $com = $c['turmas_dia_com_chamada']['valor'];
+        $sem = $c['turmas_dia_sem_chamada']['valor'];
+        $vazias = $c['sessoes_sem_marca']['valor'];
+        if ($e !== null && ($com === null || $sem === null || $e !== $com + $sem || $vazias === null || $vazias > $com)) {
+            foreach (['turmas_dia_esperadas', 'turmas_dia_com_chamada', 'turmas_dia_sem_chamada', 'sessoes_sem_marca'] as $campo) {
+                $c[$campo] = $this->celula(null, 'base_nao_comprovada');
+            }
+        }
+        foreach ([
+            'vigencia_do_horario_nao_comprovada' => 'turmas_com_alocacao_no_periodo',
+            'turmas_sem_calendario_explicito' => 'turmas_sem_calendario_explicito',
+            'turma_dia_letivo_sem_chamada' => 'turmas_dia_sem_chamada',
+            'sessao_sem_marca' => 'sessoes_sem_marca',
+        ] as $motivo => $campo) {
+            $duplicata = $c['pendencias'][$motivo];
+            $base = $c[$campo];
+            $c['pendencias'][$motivo] = $duplicata['valor'] === null ? $duplicata
+                : ($base['valor'] === null ? $this->tceOcultar($base)
+                    : ($duplicata['valor'] === $base['valor'] ? $duplicata : $this->celula(null, 'base_nao_comprovada')));
+        }
+        // Operacionais: nenhum limiar; motivos sobrepostos em bloco.
+        $this->tceBloco($c['pendencias'], true);
+        $this->tceBloco($r['calendario']['pendencias'], true);
+    }
+
+    private function tceOcultar(array $celula): array
+    {
+        if ($celula['valor'] === null) {
+            return $celula;
+        }
+
+        return $this->celula(null, 'supressao_complementar');
+    }
+
+    private function tceBloco(array &$celulas, bool $basePublica): void
+    {
+        if (! $basePublica || in_array(null, array_column($celulas, 'valor'), true)) {
+            foreach ($celulas as &$celula) {
+                // Razões primárias dentro do bloco não devem anunciar
+                // quais parcelas determinaram a máscara complementar.
+                $celula = $celula['valor'] !== null || $celula['motivo'] === 'grupo_pequeno'
+                    ? $this->celula(null, 'supressao_complementar') : $celula;
+            }
+            unset($celula);
+        }
+    }
+
+    private function tceRedeCelula(array $celula, array $escolas): array
+    {
+        // Indisponibilidade do produtor é estrutural; proteção de uma
+        // escola jamais vira zero nem é imputada pela soma das demais.
+        if ($celula['valor'] === null && ! in_array($celula['motivo'], ['grupo_pequeno', 'supressao_complementar'], true)) {
+            return $celula;
+        }
+        $valores = array_column($escolas, 'valor');
+        if ($celula['valor'] === null || in_array(null, $valores, true) || $celula['valor'] !== array_sum($valores)) {
+            return $this->celula(null, 'supressao_complementar');
+        }
+
+        return $celula;
+    }
+
+    private function tceRede(array $u, array $escolas): array
+    {
+        $r = $this->tceUnidade($u, rede: true);
+        foreach (['matriculas', 'calendario', 'cobertura'] as $grupo) {
+            foreach ($r[$grupo] as $campo => &$celula) {
+                if ($campo === 'pendencias') {
+                    foreach ($celula as $motivo => &$pendencia) {
+                        $pendencia = $this->tceRedeCelula($pendencia,
+                            array_map(fn (array $e): array => $e[$grupo]['pendencias'][$motivo], $escolas));
+                    }
+                    unset($pendencia);
+                    $this->tceBloco($celula, true);
+                } elseif (! in_array($campo, ['unidade', 'minimo_anual_provisorio_por_escola'], true)) {
+                    $celula = $this->tceRedeCelula($celula, array_map(fn (array $e): array => $e[$grupo][$campo], $escolas));
+                }
+            }
+            unset($celula);
+        }
+        // Não usar uma parcela pública da rede para recompor a outra.
+        $mat = &$r['matriculas'];
+        foreach ([
+            'candidatos_no_corte' => ['comprovadas_no_corte', 'indeterminadas'],
+            'comprovadas_no_corte' => ['curriculares', 'adicionais'],
+        ] as $pai => $filhos) {
+            if ($mat[$pai]['valor'] === null || $mat[$filhos[0]]['valor'] === null || $mat[$filhos[1]]['valor'] === null) {
+                foreach ($filhos as $campo) {
+                    $mat[$campo] = $this->tceOcultar($mat[$campo]);
+                }
+            }
+        }
+        if ($mat['candidatos_no_corte']['valor'] === null) {
+            $mat['registros_no_ano'] = $this->tceOcultar($mat['registros_no_ano']);
+        }
+        $this->tcePendenciasMatriculas($mat);
+        $this->tceOperacionais($r);
+
+        foreach (self::TCE_CONSUMIDORES as $nome => $recorte) {
+            $c = $u['consumidores'][$nome] ?? [];
+            $parcelas = array_map(fn (array $e): array => $e['consumidores'][$nome], $escolas);
+            $n = $this->contagem($c['contagem_na_emissao'] ?? null);
+            $d = $c['diferenca_para_corte'] ?? null;
+            $r['consumidores'][$nome] = [
+                'contagem_na_emissao' => $this->tceRedeCelula($this->celula($n, $this->motivo($n)), array_column($parcelas, 'contagem_na_emissao')),
+                'diferenca_para_corte' => $this->tceRedeCelula($this->celula(is_int($d) ? $d : null,
+                    ! is_int($d) ? 'base_de_comparacao_nao_comprovada' : (abs($d) < self::LIMITE ? 'grupo_pequeno' : null)), array_column($parcelas, 'diferenca_para_corte')),
+                'regra_de_recorte' => $recorte, 'motivo' => 'comparacao_protegida',
+            ];
+            if ($r['consumidores'][$nome]['diferenca_para_corte']['valor'] === null && is_int($d)) {
+                $r['consumidores'][$nome]['contagem_na_emissao'] = $this->tceOcultar($r['consumidores'][$nome]['contagem_na_emissao']);
+            }
+            $publica = true;
+            $contagens = array_fill_keys([...self::TCE_MOTIVOS_INDISPONIVEIS, $recorte, 'divergencia_de_contagem'], 0);
+            foreach ($parcelas as $parcela) {
+                if (! array_key_exists($parcela['motivo'], $contagens)) {
+                    $publica = false;
+                } else {
+                    $contagens[$parcela['motivo']]++;
+                }
+            }
+            $semComparacao = array_sum(array_intersect_key($contagens, array_flip(self::TCE_MOTIVOS_INDISPONIVEIS)));
+            $divergencia = $contagens['divergencia_de_contagem'];
+            $publica = $publica && ($c['escolas_sem_comparacao'] ?? null) === $semComparacao
+                && ($c['escolas_com_divergencia'] ?? null) === $divergencia;
+            foreach ($contagens as $motivo => $quantidade) {
+                $publica = $publica && ($c['pendencias'][$motivo] ?? 0) === $quantidade;
+            }
+            $destino = &$r['consumidores'][$nome];
+            $destino['escolas_com_divergencia'] = $this->celula($divergencia, $publica ? null : 'supressao_complementar');
+            $destino['escolas_sem_comparacao'] = $this->celula($semComparacao, $publica ? null : 'supressao_complementar');
+            $destino['pendencias'] = [];
+            foreach ($contagens as $motivo => $quantidade) {
+                $destino['pendencias'][$motivo] = $this->celula($quantidade, $publica ? null : 'supressao_complementar');
+            }
+            if ($publica && $semComparacao > 0) {
+                $motivoEstrutural = 'base_de_comparacao_nao_comprovada';
+                foreach (self::TCE_MOTIVOS_INDISPONIVEIS as $motivo) {
+                    if ($contagens[$motivo] === count($escolas)) {
+                        $motivoEstrutural = $motivo;
+                    }
+                }
+                $destino['motivo'] = $motivoEstrutural;
+                if ($d === null) {
+                    $destino['diferenca_para_corte'] = $this->celula(null, $motivoEstrutural);
+                }
+            } elseif ($publica && $destino['diferenca_para_corte']['valor'] !== null) {
+                $destino['motivo'] = 'divergencia_de_contagem';
+            }
+            unset($destino);
+        }
+        $this->tceCoordenarConsumidores($r);
+
+        return $r;
+    }
 }
