@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\BuscaAtiva;
 
+use App\Attendance\AttendanceAlertPolicy;
 use App\BuscaAtiva\DiagnosticoBuscaAtiva;
 use App\Models\Tenant\ActiveSearchCase;
 use App\Models\Tenant\AttendanceMark;
@@ -191,7 +192,7 @@ final class DiagnosticoBuscaAtivaTest extends TwoMunicipalityTestCase
             // 8/11 no mês (<75) faria ambas sinalizarem. Retirar uma
             // falta do mês não mudaria a sequência; acrescentar presença
             // em junho não mudaria o mês. Usar política atual de 70%.
-            app(\App\Attendance\AttendanceAlertPolicy::class)->append($this->ano, 'fundamental', [
+            app(AttendanceAlertPolicy::class)->append($this->ano, 'fundamental', [
                 'dias' => 5, 'frequencia' => 70, 'percentual_legal' => 30,
             ], $this->auditFixtureUser->id);
             $r = $this->diagnostico()['rede'];
