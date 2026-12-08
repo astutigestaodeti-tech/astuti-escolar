@@ -18,6 +18,7 @@ use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\ClassGradesController;
 use App\Http\Controllers\ClassTeacherAssignmentController;
 use App\Http\Controllers\ClassYearEndController;
+use App\Http\Controllers\ConferenciaPresencaController;
 use App\Http\Controllers\ConfirmedStudentImportController;
 use App\Http\Controllers\ConfirmedTransportImportController;
 use App\Http\Controllers\CurriculumMatrixController;
@@ -250,6 +251,9 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.revoke');
     Route::get('/escolas/{escola}/educacenso', [EducacensoSchoolController::class, 'show'])->whereUuid('escola')->name('census.educacenso.school');
     Route::get('/sistema-presenca', [SistemaPresencaController::class, 'network'])->name('presence.network');
+    Route::get('/sistema-presenca/conferencia', [ConferenciaPresencaController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->name('presence.conference');
     Route::get('/escolas/{escola}/sistema-presenca', [SistemaPresencaController::class, 'school'])->whereUuid('escola')->name('school.presence.index');
     Route::post('/escolas/{escola}/sistema-presenca', [SistemaPresencaController::class, 'mark'])->whereUuid('escola')
         ->middleware(RequireConfirmedTwoFactor::class)->name('school.presence.mark');
