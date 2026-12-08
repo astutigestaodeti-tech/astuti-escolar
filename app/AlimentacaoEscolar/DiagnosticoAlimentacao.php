@@ -97,18 +97,11 @@ final class DiagnosticoAlimentacao
             ->whereIn('school_id', $escolas)->whereBetween('meal_date', [$inicio, $corte])
             ->get(['school_id', 'meal_date', 'stage', 'meal_type', 'quantity', 'suggested_present', 'confirmed_at', 'updated_at'])
             ->groupBy(['school_id', 'meal_date']);
-        $chamadas = $db->table('attendance_sessions as s')
-            ->join('school_classes as t', 't.id', '=', 's.school_class_id')
-            ->leftJoin('attendance_marks as m', 'm.attendance_session_id', '=', 's.id')
-            ->where('t.school_year_id', $ano->id)->whereIn('t.school_id', $escolas)
-            ->whereNull('t.deleted_at')->whereBetween('s.attendance_date', [$inicio, $corte])
-            ->get(['t.school_id', 't.id as turma', 's.attendance_date as dia', 's.recorded_at', 's.last_corrected_at',
-                'm.student_id as pessoa', 'm.status'])
-            ->groupBy(['school_id', 'dia']);
-        $legados = $this->legados($ano, $escolas);
+        $chamadas = $this->chamadasAgregadas($ano, $escolas, $inicio, $corte, $this->legados($ano, $escolas));
 
         $unidades = array_fill_keys($escolas, $this->vazio());
         $letivosNoCorte = [];
+        $mapaCobertura = [];
         foreach ($escolas as $id) {
             $u = &$unidades[$id];
             $dias = $calendario->get('rede', collect())->concat($calendario->get($id, collect()))->groupBy('date');
@@ -120,8 +113,8 @@ final class DiagnosticoAlimentacao
                 $data = $dia->format('Y-m-d');
                 $letivo = $this->letivo($dia, $dias);
                 $itens = $registros->get($id, collect())->get($data, collect());
-                $marcas = $chamadas->get($id, collect())->get($data, collect());
-                $this->dia($u, $letivo, $itens, $marcas, $legados->get($id, collect()), $data, $corte);
+                $agregado = $chamadas->get($id, collect())->get($data, collect());
+                $this->dia($u, $letivo, $itens, $agregado, $corte);
             }
             unset($u);
         }
@@ -161,22 +154,25 @@ final class DiagnosticoAlimentacao
                     $this->pendencia($u['jornada'], 'jornada_'.$estado);
                 }
                 if ($letivosNoCorte[$v->escola]) {
-                    $u['cobertura_no_corte']['esperados']++;
-                    $m = $chamadas->get($v->escola, collect())->get($corte, collect())
-                        ->where('turma', $v->turma_comprovada);
-                    $valida = $m->where('pessoa', $v->pessoa)->whereIn('status', ['present', 'absent', 'justified']);
-                    if ($valida->count() === 1) {
-                        $u['cobertura_no_corte']['com_marca']++;
-                        if ($valida->first()->status === 'present') {
-                            $u['cobertura_no_corte']['presentes_identificados']++;
-                        }
-                    } else {
-                        $u['cobertura_no_corte']['sem_marca_comprovada']++;
-                        $this->pendencia($u['cobertura_no_corte'], $m->isEmpty() ? 'turma_sem_chamada' : 'marca_ausente_ou_concorrente');
-                    }
+                    $mapaCobertura[] = [
+                        'escola' => $v->escola, 'turma' => $v->turma_comprovada, 'pessoa' => $v->pessoa,
+                    ];
                 }
             }
             unset($u);
+        }
+        foreach ($this->coberturaNoCorte($mapaCobertura, $corte) as $linha) {
+            $v = &$unidades[$linha->escola]['cobertura_no_corte'];
+            $v['esperados'] = (int) $linha->esperados;
+            $v['com_marca'] = (int) $linha->com_marca;
+            $v['sem_marca_comprovada'] = $v['esperados'] - $v['com_marca'];
+            $v['presentes_identificados'] = (int) $linha->presentes;
+            foreach (['turma_sem_chamada', 'marca_ausente_ou_concorrente'] as $motivo) {
+                if ((int) $linha->$motivo > 0) {
+                    $v['pendencias'][$motivo] = (int) $linha->$motivo;
+                }
+            }
+            unset($v);
         }
 
         $rede = $this->vazio();
@@ -221,64 +217,145 @@ final class DiagnosticoAlimentacao
             ->get(['e.school_id', 'e.student_id as pessoa', 't.id as turma', 'e.started_at', 'e.ended_at',
                 'p.birth_date', 't.stage', 't.name as nome_turma']);
         $referencia = CarbonImmutable::create((int) $ano->year, 3, 31);
+        $mapa = [];
         foreach ($linhas as $l) {
             $nascimento = $l->birth_date === null ? null : CarbonImmutable::parse($l->birth_date);
             $idade = $nascimento === null || $nascimento->greaterThan($referencia) ? null : (int) $nascimento->diffInYears($referencia);
-            $l->etapa_legada = match (CensusReadiness::stage($l->stage.' '.$l->nome_turma, $idade)) {
+            $etapa = match (CensusReadiness::stage($l->stage.' '.$l->nome_turma, $idade)) {
                 'creche' => 'creche',
                 'pre_escola' => 'pre_escola',
                 'fundamental_iniciais', 'fundamental_finais' => 'fundamental',
                 default => null,
             };
-            unset($l->birth_date, $l->stage, $l->nome_turma);
+            // O parâmetro JSON não leva texto, nascimento ou escola:
+            // o escopo escolar vem da turma verificada no próprio SELECT.
+            if ($etapa !== null) {
+                $mapa[] = [
+                    'turma' => $l->turma, 'pessoa' => $l->pessoa, 'etapa_legada' => $etapa,
+                    'inicio' => $l->started_at, 'fim' => $l->ended_at,
+                ];
+            }
         }
 
-        return $linhas->groupBy(['school_id', 'turma', 'pessoa']);
+        return collect($mapa);
     }
 
-    /** A mesma aproximação legada, mas sem afirmar 0 quando nenhuma marca sustenta a etapa. */
-    private function sugestao(Collection $marcas, Collection $legados, string $dia): array
+    /**
+     * Agrega no PostgreSQL antes de materializar em PHP. No máximo três
+     * linhas por escola-dia (uma por etapa, ou uma sem etapa se só houver
+     * sessão). As marcas e identidades anuais não saem do banco.
+     */
+    private function chamadasAgregadas(SchoolYear $ano, array $escolas, string $inicio, string $corte, Collection $legados): Collection
     {
-        $pessoas = [];
-        foreach ($marcas as $m) {
-            if ($m->pessoa === null || ! in_array($m->status, ['present', 'absent', 'justified'], true)) {
-                continue;
-            }
-            $candidatos = $legados->get($m->turma, collect())->get($m->pessoa, collect())
-                ->filter(fn ($v) => ($v->started_at === null || $v->started_at <= $dia)
-                    && ($v->ended_at === null || $v->ended_at >= $dia));
-            foreach ($candidatos as $v) {
-                if ($v->etapa_legada !== null) {
-                    $pessoas[$m->pessoa][$v->etapa_legada][] = $m->status;
+        $limite = Carbon::parse($corte, config('app.timezone'))->addDay()->startOfDay()->toIso8601String();
+        $rows = DB::connection('tenant')->select(<<<'SQL'
+            WITH mapa AS (
+                SELECT turma, pessoa, etapa_legada, inicio, fim
+                FROM jsonb_to_recordset(CAST(? AS jsonb))
+                    AS x(turma uuid, pessoa uuid, etapa_legada text, inicio date, fim date)
+            ), sessoes AS MATERIALIZED (
+                SELECT s.id, t.school_id, t.id AS turma, s.attendance_date AS dia,
+                       s.recorded_at, s.last_corrected_at
+                FROM attendance_sessions s
+                JOIN school_classes t ON t.id = s.school_class_id
+                WHERE t.school_year_id = CAST(? AS uuid)
+                  AND t.school_id IN (SELECT CAST(id AS uuid) FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS x(id))
+                  AND t.deleted_at IS NULL
+                  AND s.attendance_date BETWEEN CAST(? AS date) AND CAST(? AS date)
+            ), dias AS (
+                SELECT s.school_id, s.dia, 1 AS teve_sessao,
+                       CAST(bool_or(EXISTS (
+                           SELECT 1 FROM attendance_marks m WHERE m.attendance_session_id = s.id
+                       )) AS integer) AS teve_marca,
+                       CAST(bool_or(s.recorded_at >= CAST(? AS timestamptz)
+                           OR COALESCE(s.last_corrected_at >= CAST(? AS timestamptz), false)) AS integer) AS posterior
+                FROM sessoes s
+                GROUP BY s.school_id, s.dia
+            ), candidatos AS MATERIALIZED (
+                SELECT s.school_id, s.dia, mapa.pessoa, mapa.etapa_legada,
+                       bool_or(m.status = 'present') AS presente
+                FROM sessoes s
+                JOIN attendance_marks m ON m.attendance_session_id = s.id
+                JOIN mapa ON mapa.turma = s.turma AND mapa.pessoa = m.student_id
+                  AND (mapa.inicio IS NULL OR mapa.inicio <= s.dia)
+                  AND (mapa.fim IS NULL OR mapa.fim >= s.dia)
+                WHERE m.status IN ('present', 'absent', 'justified')
+                  AND mapa.etapa_legada IN ('creche', 'pre_escola', 'fundamental')
+                GROUP BY s.school_id, s.dia, mapa.pessoa, mapa.etapa_legada
+            ), ambiguidades AS (
+                SELECT school_id, dia, count(*) AS pessoas_ambiguas
+                FROM (
+                    SELECT school_id, dia, pessoa
+                    FROM candidatos
+                    GROUP BY school_id, dia, pessoa
+                    HAVING count(*) > 1
+                ) AS pessoas
+                GROUP BY school_id, dia
+            ), etapas AS (
+                SELECT school_id, dia, etapa_legada,
+                       count(*) AS pessoas_com_marca,
+                       count(*) FILTER (WHERE presente) AS presentes
+                FROM candidatos
+                GROUP BY school_id, dia, etapa_legada
+            )
+            SELECT d.school_id, d.dia, d.teve_sessao, d.teve_marca, d.posterior,
+                   COALESCE(a.pessoas_ambiguas, 0) AS pessoas_ambiguas,
+                   e.etapa_legada, e.pessoas_com_marca, e.presentes
+            FROM dias d
+            LEFT JOIN ambiguidades a ON a.school_id = d.school_id AND a.dia = d.dia
+            LEFT JOIN etapas e ON e.school_id = d.school_id AND e.dia = d.dia
+            SQL, [
+            json_encode($legados->all(), JSON_THROW_ON_ERROR), $ano->id,
+            json_encode($escolas, JSON_THROW_ON_ERROR), $inicio, $corte, $limite, $limite,
+        ]);
+
+        return collect($rows)->groupBy(['school_id', 'dia']);
+    }
+
+    /**
+     * A cobertura também sai agregada, por escola. A relação de entrada
+     * contém somente vínculos curriculares comprovados no corte letivo;
+     * a unicidade de sessão/turma/data e marca/sessão/pessoa é do banco.
+     */
+    private function coberturaNoCorte(array $mapa, string $corte): array
+    {
+        return DB::connection('tenant')->select(<<<'SQL'
+            SELECT x.escola, count(*) AS esperados,
+                   count(*) FILTER (WHERE m.status IN ('present', 'absent', 'justified')) AS com_marca,
+                   count(*) FILTER (WHERE m.status = 'present') AS presentes,
+                   count(*) FILTER (WHERE s.id IS NULL) AS turma_sem_chamada,
+                   count(*) FILTER (WHERE s.id IS NOT NULL
+                       AND (m.status IS NULL OR m.status NOT IN ('present', 'absent', 'justified'))) AS marca_ausente_ou_concorrente
+            FROM jsonb_to_recordset(CAST(? AS jsonb)) AS x(escola uuid, turma uuid, pessoa uuid)
+            LEFT JOIN attendance_sessions s ON s.school_class_id = x.turma AND s.attendance_date = CAST(? AS date)
+            LEFT JOIN attendance_marks m ON m.attendance_session_id = s.id AND m.student_id = x.pessoa
+            GROUP BY x.escola
+            SQL, [json_encode($mapa, JSON_THROW_ON_ERROR), $corte]);
+    }
+
+    /** A mesma aproximação legada, sem zero para etapa sem marca compatível. */
+    private function sugestao(Collection $agregado): array
+    {
+        $contagens = array_fill_keys(array_keys(SchoolMeals::STAGES), null);
+        $ambigua = (int) ($agregado->first()?->pessoas_ambiguas ?? 0) > 0;
+        if (! $ambigua) {
+            foreach ($agregado as $linha) {
+                if ($linha->etapa_legada !== null && (int) $linha->pessoas_com_marca > 0) {
+                    $contagens[$linha->etapa_legada] = (int) $linha->presentes;
                 }
             }
-        }
-        $contagens = array_fill_keys(array_keys(SchoolMeals::STAGES), null);
-        $ambigua = false;
-        foreach ($pessoas as $etapas) {
-            if (count($etapas) !== 1) {
-                $ambigua = true;
-
-                continue;
-            }
-            $etapa = array_key_first($etapas);
-            $contagens[$etapa] = ($contagens[$etapa] ?? 0) + (in_array('present', $etapas[$etapa], true) ? 1 : 0);
-        }
-        if ($ambigua) {
-            // O legado escolheria a primeira etapa; não escolher uma
-            // vencedora arbitrária nem publicar um total parcial como exato.
-            $contagens = array_fill_keys(array_keys(SchoolMeals::STAGES), null);
         }
 
         return [$contagens, $ambigua];
     }
 
-    private function dia(array &$u, bool $letivo, Collection $itens, Collection $marcas, Collection $legados, string $dia, string $corte): void
+    private function dia(array &$u, bool $letivo, Collection $itens, Collection $agregado, string $corte): void
     {
         $c = &$u['calendario'];
         $s = &$u['sugestao'];
         $p = &$u['porcoes'];
-        [$sugestao, $ambigua] = $this->sugestao($marcas, $legados, $dia);
+        [$sugestao, $ambigua] = $this->sugestao($agregado);
+        $teveSessao = (int) ($agregado->first()?->teve_sessao ?? 0) === 1;
         $conhecidas = array_filter($sugestao, fn (?int $n): bool => $n !== null);
         if ($letivo) {
             $c['dias_letivos']++;
@@ -290,7 +367,7 @@ final class DiagnosticoAlimentacao
             }
             if ($conhecidas === []) {
                 $s['dias_letivos_sem_sugestao_comprovavel']++;
-                $this->pendencia($s, $marcas->isEmpty() ? 'dia_letivo_sem_chamada' : ($ambigua ? 'etapa_legada_ambigua' : 'chamada_sem_marca_compativel'));
+                $this->pendencia($s, ! $teveSessao ? 'dia_letivo_sem_chamada' : ($ambigua ? 'etapa_legada_ambigua' : 'chamada_sem_marca_compativel'));
             } else {
                 $s['dias_letivos_com_sugestao_parcial_ou_total']++;
                 $s['presencas_identificadas_pessoas_dia'] += array_sum($conhecidas);
@@ -303,13 +380,12 @@ final class DiagnosticoAlimentacao
                 $c['dias_nao_letivos_com_registro']++;
                 $this->pendencia($c, 'registro_em_dia_nao_letivo');
             }
-            if ($marcas->isNotEmpty()) {
+            if ($teveSessao) {
                 $s['dias_nao_letivos_com_chamada']++;
                 $this->pendencia($s, 'chamada_em_dia_nao_letivo');
             }
         }
-        if ($marcas->contains(fn ($m) => $this->posterior($m->recorded_at, $corte)
-            || $this->posterior($m->last_corrected_at, $corte))) {
+        if ((int) ($agregado->first()?->posterior ?? 0) === 1) {
             $this->pendencia($s, 'chamada_registrada_ou_corrigida_apos_corte');
         }
         $positivo = false;

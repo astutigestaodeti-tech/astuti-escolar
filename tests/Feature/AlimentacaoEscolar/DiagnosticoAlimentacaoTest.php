@@ -230,6 +230,72 @@ final class DiagnosticoAlimentacaoTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_chamadas_anuais_saem_agregadas_e_cobertura_le_apenas_o_corte(): void
+    {
+        $this->tenant(function (): void {
+            $t = $this->turma();
+            $p = $this->vinculo($t);
+            $j = $this->vinculo($t);
+            $f = $this->vinculo($t);
+            $datas = ['2027-07-02', '2027-07-05', '2027-07-06', '2027-07-07', '2027-07-08',
+                '2027-07-09', '2027-07-12', '2027-07-13', '2027-07-14', '2027-07-15'];
+            foreach ($datas as $data) {
+                $this->chamada($t, $data, [$p->student_id => 'present', $j->student_id => 'justified', $f->student_id => 'absent']);
+            }
+            $db = DB::connection('tenant');
+            $db->flushQueryLog();
+            $db->enableQueryLog();
+            try {
+                $r = $this->diagnostico()['rede'];
+                $consultas = collect($db->getQueryLog());
+            } finally {
+                $db->disableQueryLog();
+                $db->flushQueryLog();
+            }
+
+            self::assertSame(10, $r['sugestao']['dias_letivos_com_sugestao_parcial_ou_total']);
+            self::assertSame(10, $r['sugestao']['presencas_identificadas_pessoas_dia']);
+            self::assertSame(3, $r['cobertura_no_corte']['com_marca']);
+            self::assertSame(1, $r['cobertura_no_corte']['presentes_identificados']);
+            self::assertCount(14, $consultas);
+
+            // Reexecutar as duas leituras exatas, com os mesmos parâmetros,
+            // em uma fotografia somente leitura da fixture imutável.
+            $chamadas = $consultas->filter(fn (array $q): bool => str_contains($q['query'], 'attendance_marks'))->values();
+            self::assertCount(2, $chamadas);
+            $anual = $chamadas[0];
+            $corte = $chamadas[1];
+            self::assertStringContainsString('jsonb_to_recordset', $anual['query']);
+            self::assertStringContainsString('s.attendance_date = CAST(? AS date)', $corte['query']);
+            self::assertSame('2027-07-15', $corte['bindings'][1]);
+            foreach (json_decode($anual['bindings'][0], true, flags: JSON_THROW_ON_ERROR) as $entrada) {
+                self::assertSame(['turma', 'pessoa', 'etapa_legada', 'inicio', 'fim'], array_keys($entrada));
+            }
+            $db->transaction(function () use ($db, $anual, $corte, $datas): void {
+                $db->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+                $linhas = $db->select($anual['query'], $anual['bindings']);
+                self::assertCount(count($datas), $linhas);
+                self::assertLessThanOrEqual(2 * count($datas) * count(SchoolMeals::STAGES), count($linhas));
+                self::assertLessThan(3 * count($datas), count($linhas));
+                foreach ($linhas as $linha) {
+                    self::assertSame('fundamental', $linha->etapa_legada);
+                    self::assertSame(3, (int) $linha->pessoas_com_marca);
+                    self::assertSame(1, (int) $linha->presentes);
+                    self::assertSame(0, (int) $linha->pessoas_ambiguas);
+                    self::assertSame(1, (int) $linha->teve_sessao);
+                    self::assertSame(1, (int) $linha->teve_marca);
+                    self::assertObjectNotHasProperty('pessoa', $linha);
+                    self::assertObjectNotHasProperty('turma', $linha);
+                }
+                $linhas = $db->select($corte['query'], $corte['bindings']);
+                self::assertCount(1, $linhas);
+                self::assertSame(3, (int) $linhas[0]->com_marca);
+                self::assertSame(1, (int) $linhas[0]->presentes);
+                self::assertObjectNotHasProperty('pessoa', $linhas[0]);
+            });
+        });
+    }
+
     public function test_consultas_fixas_somente_leitura_e_saida_sem_identificadores_ou_texto(): void
     {
         $this->tenant(function (): void {
@@ -253,9 +319,10 @@ final class DiagnosticoAlimentacaoTest extends TwoMunicipalityTestCase
                     }
                     $consultas = $db->getQueryLog();
                     self::assertSame('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY', $consultas[0]['query']);
-                    self::assertCount(13, $consultas);
+                    self::assertCount(14, $consultas);
                     foreach (array_slice($consultas, 1) as $query) {
-                        self::assertStringStartsWith('select', strtolower(ltrim($query['query'])));
+                        $sql = strtolower(ltrim($query['query']));
+                        self::assertTrue(str_starts_with($sql, 'select') || str_starts_with($sql, 'with mapa as ('));
                         self::assertStringNotContainsString('student_health', $query['query']);
                         self::assertStringNotContainsString('student_special_education', $query['query']);
                     }
