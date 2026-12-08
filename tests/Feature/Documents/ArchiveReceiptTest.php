@@ -176,6 +176,35 @@ final class ArchiveReceiptTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_vinculo_ativo_do_ano_anterior_nao_impede_recebimento_e_custodia_fica_no_ano_mais_recente(): void
+    {
+        // Renovação: o vínculo do ano anterior continua ativo até o fechamento do ano.
+        $vinculoAtual = $this->tenant(function (): string {
+            $anterior = SchoolYear::query()->create([
+                'id' => (string) Str::uuid(), 'year' => 2026, 'status' => 'active',
+                'start_date' => '2026-02-01', 'end_date' => '2026-12-15',
+            ]);
+            $turma = SchoolClass::query()->create([
+                'id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1, 'school_year_id' => $anterior->id,
+                'name' => 'Turma fictícia anterior', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular',
+                'shift' => 'Manhã', 'status' => 'active',
+            ]);
+            StudentEnrollment::query()->create([
+                'id' => (string) Str::uuid(), 'student_id' => $this->aluno, 'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $anterior->id, 'school_class_id' => $turma->id, 'status' => 'active',
+                'started_at' => '2026-02-01',
+            ]);
+
+            return StudentEnrollment::query()->where('student_id', $this->aluno)
+                ->whereHas('schoolYear', fn ($q) => $q->where('year', 2027))->sole()->id;
+        });
+
+        $this->login('school_secretary', [self::ESCOLA_A1]);
+        $this->get($this->url())->assertOk();
+        $this->post($this->url(), $this->dados($this->pdf()))->assertCreated();
+        $this->tenant(fn () => $this->assertSame($vinculoAtual, ArchiveDocument::query()->sole()->custody_enrollment_id));
+    }
+
     public function test_cada_perfil_autorizado_cria_original_distinto(): void
     {
         foreach (['school_director', 'school_secretary', 'municipal_manager'] as $i => $papel) {
