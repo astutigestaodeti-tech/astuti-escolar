@@ -25,3 +25,30 @@
 .integral-jornada-form .texto-ajuda{width:100%;margin:0}
 @media(max-width:650px){.integral-jornada-form .botao{width:100%}}
 .pagina-tempo-integral .rolagem + .folha-corpo > h3:first-child{margin-top:18px}
+
+/* Jornada comprovada: apresentação compartilhada com impressão isolada. */
+.integral-jornada-rolagem{width:100%;max-width:100%;overflow-x:auto;margin:12px 0 20px}
+.integral-jornada-tabela{width:100%;min-width:660px;border-collapse:collapse;table-layout:fixed}
+.integral-jornada-tabela caption{text-align:left;font-weight:700;padding:8px 0}
+.integral-jornada-tabela th,.integral-jornada-tabela td{padding:8px 10px;border:1px solid var(--linha,#b9c2cc);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:break-word}
+.integral-jornada-tabela th:first-child{width:25%}
+.integral-jornada-tabela.integral-jornada-correcoes th:first-child{width:24%}
+.integral-jornada-correcoes th:nth-child(2){width:24%}
+.integral-jornada-correcoes ul{margin:0;padding-left:18px}
+.integral-jornada-operacional{margin-top:24px}
+.integral-jornada-impressao{margin:24px;font:14px/1.4 system-ui,sans-serif;color:#161616;background:#fff}
+.integral-jornada-impressao main{max-width:1100px;margin:0 auto}
+.integral-jornada-impressao .integral-jornada-tabela{min-width:0}
+.integral-jornada-imprimir{margin-bottom:20px}
+@page integral-jornada{size:A4 landscape;margin:20mm 20mm 20mm 30mm}
+@media print{
+    body.integral-jornada-impressao{page:integral-jornada;margin:0;padding:0;font-size:10pt}
+    .integral-jornada-impressao main{max-width:none;margin:0;padding:0}
+    .integral-jornada-imprimir{display:none}
+    .integral-jornada-impressao .integral-jornada-rolagem{overflow:visible;max-width:none}
+    .integral-jornada-impressao .integral-jornada-tabela{min-width:0;width:100%}
+    .integral-jornada-impressao .integral-jornada-tabela th,.integral-jornada-impressao .integral-jornada-tabela td{padding:4px 6px;color:#000;background:#fff}
+    .integral-jornada-impressao thead{display:table-header-group}
+    .integral-jornada-impressao tr{break-inside:avoid}
+    .integral-jornada-impressao h2,.integral-jornada-impressao h3,.integral-jornada-impressao caption{break-after:avoid}
+}

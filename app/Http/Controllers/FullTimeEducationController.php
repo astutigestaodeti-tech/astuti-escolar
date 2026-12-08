@@ -10,6 +10,7 @@ use App\Models\Tenant\IntegralPactTarget;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
+use App\TempoIntegral\LeituraProtegidaTempoIntegral;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -44,7 +45,24 @@ class FullTimeEducationController extends Controller
         return $this->panel($request, $readiness, $school);
     }
 
-    private function panel(Request $request, FullTimeReadiness $readiness, ?School $school): Response
+    public function jornada(Request $request, string $municipio, FullTimeReadiness $readiness): Response
+    {
+        $municipality = $request->attributes->get('astuti.municipality');
+        Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
+
+        return $this->panel($request, $readiness, null, true);
+    }
+
+    public function jornadaEscola(Request $request, string $municipio, string $escola, FullTimeReadiness $readiness): Response
+    {
+        $municipality = $request->attributes->get('astuti.municipality');
+        $school = School::query()->where('status', 'active')->findOrFail($escola);
+        Gate::authorize('manageStudents', [$school, $municipality]);
+
+        return $this->panel($request, $readiness, $school, true);
+    }
+
+    private function panel(Request $request, FullTimeReadiness $readiness, ?School $school, bool $consultarJornada = false): Response
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $manager = Gate::allows('viewNetworkPanel', [School::class, $municipality]);
@@ -58,6 +76,24 @@ class FullTimeEducationController extends Controller
         $year = $years->firstWhere('year', (int) ($validated['ano'] ?? today()->year)) ?? $years->first();
         if (isset($validated['ano']) && ($year === null || $year->year !== (int) $validated['ano'])) {
             throw ValidationException::withMessages(['ano' => 'Ano letivo não cadastrado.']);
+        }
+
+        $jornada = null;
+        $corteJornada = today()->toDateString();
+        if ($consultarJornada) {
+            $filtrosJornada = $request->validate([
+                'corte' => ['nullable', 'date_format:Y-m-d'],
+                'imprimir' => ['nullable', 'boolean'],
+            ]);
+            $corteJornada = $filtrosJornada['corte'] ?? $corteJornada;
+            abort_if($year === null, 422);
+            $jornada = app(LeituraProtegidaTempoIntegral::class)->para($request, $year, $corteJornada, $school?->id, $request->boolean('imprimir'));
+            if ($request->boolean('imprimir')) {
+                // Impressão isolada: não consultar nem carregar o retrato
+                // nominal legado, metas ou finanças.
+                return response()->view('integral.jornada-print', compact('municipality', 'jornada'))
+                    ->header('Cache-Control', 'private, no-store');
+            }
         }
 
         $data = $year === null ? null : $readiness->forYear($year, $school?->id);
@@ -87,6 +123,8 @@ class FullTimeEducationController extends Controller
             'applied' => $applied,
             'minimum' => $minimum,
             'remaining' => $remaining,
+            'jornada' => $jornada,
+            'corteJornada' => $corteJornada,
         ])->header('Cache-Control', 'private, no-store');
     }
 
