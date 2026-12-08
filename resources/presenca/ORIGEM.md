@@ -1,0 +1,28 @@
+# Catálogo do Sistema Presença
+
+PR1 de #269 (D03 e D04). Consulta às fontes: 08/12/2026. Dados públicos, sem estudantes, NIS, beneficiários ou motivos nominais. Não é integração federal.
+
+## Exercícios
+
+- **2026.json, revisão 1:** limites mensais de idade e frequência do Decreto nº 12.064/2024, art. 39, I e II, e Portaria Interministerial MEC/MDS nº 12/2025, art. 4º. A faixa de 6 a 18 anos incompletos exige educação básica não concluída. Isso não determina, por si, pertencimento ao público federal.
+- Calendário de 2026: IN nº 50/SENARC/MDS de 26/12/2025, Quadro II do Informe Bolsa Família nº 105, página 4 (datas conferidas visualmente). Informe nº 127, páginas 1 e 9, confirma os cinco públicos e o P3. Datas de início/fim dos períodos são os limites civis inclusivos dos meses indicados, não dias de aula. Impressão, abertura de registro e encerramento são as três datas nacionais publicadas; não são calendário letivo nem prazo de repercussão Sicon. Abertura de registro pode anteceder o fim da apuração (P2). Nenhuma prorrogação específica localizada nesta consulta; ato posterior/local comprovado exige revisão explícita, não inferência.
+- **2027.json, revisão 1:** faixas normativas vigentes na consulta, como hipótese provisória para o exercício futuro. Calendário desconhecido, lista de períodos vazia. Nenhuma data de impressão, registro, encerramento ou apuração presumida. A IN nº 56/SENARC/MDS de 24/11/2026 trata de comissões intersetoriais, não do calendário 2027. Pesquisados índice MDS, informes e serviço MEC em 08/12/2026. Ausência de publicação localizada não é prova de inexistência.
+- Fontes são identificadas no próprio JSON por chave; cada faixa, referência de idade, calendário e período aponta para os registros com ato, URL, recorte e data de consulta. Revisões ficam no Git; atualizar o exercício e incrementar revisão somente com evidência oficial registrada. Não baixar ou atualizar automaticamente em runtime.
+
+## Fontes oficiais e limites de verificação
+
+- Decreto: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/decreto/d12064.htm
+- Portaria: https://www.gov.br/mds/pt-br/acesso-a-informacao/legislacao/portaria/portaria-interministerial-mec-mds-no-12-de-17-de-dezembro-de-2025; DOU: https://in.gov.br/web/dou/-/portaria-interministerial-mec/mds-n-12-de-17-de-dezembro-de-2025-676171528 (acesso direto falhou; arts. 4º a 6º conferidos no espelho institucional do DOU de 18/12/2025 no TSE: https://sintse.tse.jus.br/documentos/2025/Dez/18/para-conhecimento-institucional/retificacao-resolucao-no-3-de-16-de-dezembro-de-2025-onde-se-le-na-ementa-dispoe-sobre-a-governanca).
+- IN 50: https://www.gov.br/mds/pt-br/acesso-a-informacao/legislacao/instrucoes/instrucao-normativa-no-50-senarc-mds-de-26-de-dezembro-de-2025; quadro reproduzido oficialmente em https://www.gov.br/mds/pt-br/acoes-e-programas/bolsa-familia/informes/2026/informe_bolsa_familia_n_105.pdf#page=4.
+- Informe 127: https://www.gov.br/mds/pt-br/acoes-e-programas/bolsa-familia/informes/2026/informe_bolsa_familia_n_127.pdf.
+- Serviço MEC: https://www.gov.br/pt-br/servicos/comprovar-cumprimento-das-condicionalidades-da-educacao-do-programa-bolsa-familia.
+- Manual Presença: https://presenca.mec.gov.br/ (menu Manual Presença identificado, arquivo integral vigente não recuperado). Guia oficial de registro v4.4: https://presenca.mec.gov.br/seb/rest/manuais/download?file=4%2Farquivo%2F3_-_Guia_R%C3%A1pido_-_Registro_de_Frequ%C3%AAncia__vr_4.4.pdf (texto consultado; imagem indisponível). Guia v4.2 do MEC também consultado: https://www.gov.br/mec/pt-br/assuntos/eb/acompanhamento-educacional-bolsa-familia/documentos/3__Guia_Rpido__Registro_de_Frequncia__vr_4.2.pdf. Não apresentar guia como manual integral. O guia não prova o corte etário do público federal.
+- Índice de INs: https://www.gov.br/mds/pt-br/acesso-a-informacao/legislacao/instrucoes; IN 56: https://www.gov.br/mds/pt-br/acesso-a-informacao/legislacao/instrucoes/Instrucao_Normativa_n__56_2026_SENARC_MDS.pdf.
+
+## Contrato de leitura
+
+A idade civil é calculada na data explicitamente fornecida pelo chamador, ou recebida em anos completos nessa mesma data. Faixas são intervalos [mínimo, limite exclusivo). Não se aplica automaticamente o aniversário no meio do período ao registro oficial: a data de referência usada pelo MDS/MEC na formação do público continua desconhecida (null), pendência D04. O cálculo local muda no aniversário, sem determinar a obrigação federal de um mês/bimestre. O serviço antigo usa primeiro dia do período como convenção local; não foi alterado e não se atribui origem federal a essa escolha. A confirmação da conclusão da educação básica e da lista federal é externa ao catálogo. Data civil inválida ou idade negativa é erro de argumento; data fora de faixa/sem regra retorna null. Nenhum dado pessoal persistido.
+
+Período contém data civil inclusiva somente se consta no catálogo desse exercício; janeiro, dezembro e exercício ausente retornam null. Não retornar automaticamente P1/P5 ou a janela de registro como período de apuração. Calendário oficial/provisório/desconhecido é independente de estado das faixas. Exercício ausente não herda regras nem datas de outro ano. Arquivo existente inválido gera exceção; nunca convertido silenciosamente em desconhecido.
+
+D04 continua aberto quanto à data de referência da idade, regras operacionais de conclusão, arredondamento, recesso/situações coletivas, transferências e unidade de apuração. Art. 4º §1º da Portaria indica dias letivos e §2º trata de horas complementares; Portaria MDS nº 1.058/2025 menciona carga horária mensal. Nenhuma alteração de cálculo, projeções #420/#421, tela, lançamento ou envio federal neste PR.
