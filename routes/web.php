@@ -26,6 +26,7 @@ use App\Http\Controllers\CurriculumMatrixController;
 use App\Http\Controllers\DemonstrationController;
 use App\Http\Controllers\DeveloperAgentController;
 use App\Http\Controllers\DiaryHomeController;
+use App\Http\Controllers\EducacaoEspecialIndicadoresController;
 use App\Http\Controllers\EducacensoExportController;
 use App\Http\Controllers\EducacensoReturnController;
 use App\Http\Controllers\EducacensoSchoolController;
@@ -614,6 +615,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::put('/escolas/{escola}/alunos/{aluno}/censo', [StudentCensusController::class, 'update'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.census.update');
     // Educação especial e AEE (Censo): mesmo acesso da ficha de saúde.
+    Route::get('/educacao-especial/indicadores', [EducacaoEspecialIndicadoresController::class, 'network'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('special-education.indicators');
+    Route::get('/escolas/{escola}/educacao-especial/indicadores', [EducacaoEspecialIndicadoresController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.special-education.indicators');
     Route::get('/escolas/{escola}/alunos/{aluno}/educacao-especial', [StudentSpecialEducationController::class, 'edit'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.special-education.edit');
     Route::post('/escolas/{escola}/alunos/{aluno}/educacao-especial', [StudentSpecialEducationController::class, 'update'])
