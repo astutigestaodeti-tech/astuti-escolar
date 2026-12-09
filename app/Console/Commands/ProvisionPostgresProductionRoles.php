@@ -343,6 +343,15 @@ class ProvisionPostgresProductionRoles extends Command
             }
 
             if ($auditTable === 'audit_logs') {
+                $check->execute(['public.active_search_episode_events']);
+                if ($check->fetchColumn() !== null) {
+                    $object = $this->ident('active_search_episode_events');
+                    $insert = 'id, episode_id, enrollment_id, school_id, school_year_id, revision, previous_version_id, event_code, event_on, responsible_user_id, next_action_code, due_on, closure_code, recorded_by';
+                    $columns = $insert.', return_evidence, recorded_at';
+                    $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT, INSERT ({$insert}) ON TABLE public.{$object} TO {$application}");
+                }
                 $supportTables = [
                     'aee_offer_versions' => 'id, offer_id, enrollment_id, school_id, school_year_id, revision, previous_version_id, active, staff_member_id, function_code, space_code, weekday, start_minute, end_minute, valid_from, valid_until, recorded_by',
                     'aee_session_versions' => 'id, offer_version_id, offer_id, session_on, revision, previous_version_id, outcome_code, cancellation_code, presence_code, pedagogical_note, recorded_by',
