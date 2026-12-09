@@ -79,6 +79,7 @@ class AuditTrail
     /** Nada fora desta lista chega ao JSON de auditoria. */
     private const ALLOWED_FIELDS = [
         'school_class_schedule_version' => ['id', 'school_class_id', 'school_id', 'school_year_id', 'previous_version_id', 'valid_from', 'previous_valid_until', 'interval_count', 'weekly_minutes', 'reason_code'],
+        'student_special_education_state_version' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'domain_code', 'valid_from', 'valid_until'],
         'pnae_nutritionist_assignment' => ['id', 'user_id', 'municipality_id', 'assignment_type', 'crn_region', 'credential_valid_until', 'valid_from', 'valid_until', 'school_count'],
         'student_meal_orientation' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'status', 'valid_from', 'valid_until', 'item_count'],
         'enrollment_additional_participation' => ['id', 'enrollment_id', 'school_id', 'offering_school_id', 'school_year_id', 'school_class_id', 'class_type', 'valid_from', 'valid_until', 'reason_code'],
