@@ -53,6 +53,12 @@ class SchoolPolicy
         return $this->confirmPnaeMealOrientation($user, $municipality);
     }
 
+    /** A03: somente o vínculo ativo de gestão municipal pode gerir a rubrica da rede. */
+    public function publishLiteracyRubric(User $user, Municipality $municipality): bool
+    {
+        return $this->access->managesMunicipality($user, $municipality);
+    }
+
     public function viewNetworkPanel(User $user, Municipality $municipality): bool
     {
         return $this->access->managesMunicipality($user, $municipality);
