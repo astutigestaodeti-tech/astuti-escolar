@@ -25,6 +25,9 @@
 @if($validDate)<a class="botao secundario" href="{{ route('school.meals.menu', [...$params, 'ano' => $year->year, 'semana' => $date->startOfWeek(\Carbon\CarbonInterface::MONDAY)->toDateString()]) }}">Cardápio da semana</a>@endif
 <a class="botao secundario" href="{{ route('school.meals.report', [...$params, 'mes' => $date->format('Y-m')]) }}">Relatório mensal</a>
 <a class="botao secundario" href="{{ route('school.meals.kitchen', $params) }}">Quadro para a cozinha</a>
+@can('viewMealOrientationOperational', [$school, $municipality])
+<a class="botao secundario" href="{{ route('school.meals.operational', $params) }}">Orientações confirmadas da cozinha</a>
+@endcan
 @can('viewMealAllergyNames', [$school, $municipality])
 <a class="botao secundario" href="{{ route('school.meals.allergies', $params) }}">Consulta nominal restrita</a>
 @endcan

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Academics\PedagogicalAccess;
+use App\AlimentacaoEscolar\CozinhaAccess;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
 use App\Multiprofessional\TeamAccess;
@@ -41,12 +42,21 @@ class ResolveMunicipality
             && $request->routeIs('school.active-search.index', 'school.active-search.class', 'school.students.justifications.*', 'school.classes.attendance-conference.*', 'school.attendance-conference.*', 'school.classes.lesson-reconciliation.*', 'school.lesson-reconciliation.*', 'school.classes.attendance.index', 'school.classes.lessons.store', 'school.classes.lessons.report', 'school.classes.weekly-schedule.index', 'school.classes.weekly-schedule.store', 'school.classes.grades.index', 'school.classes.grades.store', 'school.classes.grades.correct', 'school.classes.supplemental.index', 'school.classes.supplemental.store', 'school.students.report-card.show', 'school.students.assessment-records.index', 'school.students.assessment-records.store', 'pedagogical.council.index', 'pedagogical.council.save', 'pedagogical.council.transition', 'pedagogical.council.minutes')
             && app(PedagogicalAccess::class)->directsSchool($user, $municipality, $schoolId);
 
+        $kitchenAccess = false;
+        if ($user !== null && $request->routeIs('school.meals.operational', 'meals.operational.units')) {
+            $ids = app(CozinhaAccess::class)->kitchenSchoolIds($user, $municipality);
+            $kitchenAccess = $request->routeIs('meals.operational.units')
+                ? $ids !== []
+                : is_string($schoolId) && in_array($schoolId, $ids, true);
+        }
+
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas
         // fichas escolares, nos módulos de gestão ou nas demais rotas.
         if ($user === null || (! $this->access->hasMunicipalAccess($user, $municipality)
             && ! $gradeAccess
+            && ! $kitchenAccess
             && ! ($request->routeIs('team.*') && app(TeamAccess::class)->isTeam($user, $municipality)))) {
-            if ($consultaAcervo) {
+            if ($consultaAcervo && ($user === null || ! app(CozinhaAccess::class)->hasKitchenMembership($user, $municipality))) {
                 return $this->acervoNaoEncontrado();
             }
             abort(403);

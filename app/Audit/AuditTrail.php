@@ -81,6 +81,7 @@ class AuditTrail
         'school_class_schedule_version' => ['id', 'school_class_id', 'school_id', 'school_year_id', 'previous_version_id', 'valid_from', 'previous_valid_until', 'interval_count', 'weekly_minutes', 'reason_code'],
         'student_special_education_state_version' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'domain_code', 'valid_from', 'valid_until'],
         'pnae_nutritionist_assignment' => ['id', 'user_id', 'municipality_id', 'assignment_type', 'crn_region', 'credential_valid_until', 'valid_from', 'valid_until', 'school_count'],
+        'meal_orientation_operational' => ['school_id', 'data', 'quantidade'],
         'student_meal_orientation' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'status', 'valid_from', 'valid_until', 'item_count', 'confirmation_basis', 'confirmation_document_date'],
         'enrollment_additional_participation' => ['id', 'enrollment_id', 'school_id', 'offering_school_id', 'school_year_id', 'school_class_id', 'class_type', 'valid_from', 'valid_until', 'reason_code'],
         'demo_enrollment_start_repair' => ['regra', 'previstos', 'aplicados', 'pulados', 'inconsistencia', 'frequencia_fora_do_ano', 'fronteira_pendente', 'frequencia_sem_vinculo'],
