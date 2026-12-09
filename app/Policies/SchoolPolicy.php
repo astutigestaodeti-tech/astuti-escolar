@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Auth\SchoolAccess;
 use App\Auth\WaitlistAccess;
+use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\User;
@@ -35,6 +36,14 @@ class SchoolPolicy
     public function designatePnaeNutritionist(User $user, Municipality $municipality): bool
     {
         return $this->access->managesMunicipality($user, $municipality);
+    }
+
+    /** N02c: requisito de identidade; o serviço verifica a autoridade sob trava. */
+    public function confirmPnaeMealOrientation(User $user, Municipality $municipality): bool
+    {
+        return $user->status === 'active' && $municipality->status === 'active'
+            && Membership::query()->where('user_id', $user->id)->where('municipality_id', $municipality->id)
+                ->where('status', 'active')->where('role', Membership::PNAE_NUTRITIONIST)->exists();
     }
 
     public function viewNetworkPanel(User $user, Municipality $municipality): bool
