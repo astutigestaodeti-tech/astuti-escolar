@@ -74,8 +74,9 @@ final class SondagemVersionadaAlfabetizacaoTest extends TwoMunicipalityTestCase
             });
             $newRubric = $this->publicarSondagem($manager, 2);
             $this->get($url)->assertOk()->assertSee('Rubrica vigente para novos registros: versão 2')->assertSee('Rubrica versão 1')->assertSee('Nível fictício 1');
-            $this->post($store, [...$payload, 'observado_em' => '2003-02-20'])->assertStatus(303)->assertSessionHasErrors('sondagem');
-            $this->get($url)->assertOk()->assertSee('A rubrica vigente mudou');
+            // Segue o destino real do PRG, onde a mensagem é exibida.
+            $this->followingRedirects()->post($store, [...$payload, 'observado_em' => '2003-02-20'])
+                ->assertOk()->assertSee('A rubrica vigente mudou');
             $revise = $store.'/'.$id.'/revisar';
             $revision = ['bimestre' => 1, 'motivo' => 3, 'observado_em' => '2003-02-15', 'escrita' => 0, 'leitura' => 1];
             $this->post($revise, [...$revision, 'motivo' => 5])->assertStatus(303)->assertSessionHasErrors('sondagem');

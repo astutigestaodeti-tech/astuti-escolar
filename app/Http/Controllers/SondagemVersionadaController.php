@@ -90,7 +90,7 @@ final class SondagemVersionadaController extends Controller
             $levels = $db->table(RubricaAlfabetizacaoService::LEVELS)->whereIn('rubric_version_id', $rubricIds)
                 ->orderBy('domain_code')->orderBy('level_code')->get(['rubric_version_id', 'domain_code', 'level_code', 'label', 'description'])
                 ->groupBy('rubric_version_id')->map(fn (Collection $items): Collection => $items->groupBy('domain_code')
-                    ->map(fn (Collection $domain): Collection => $domain->keyBy('level_code')));
+                ->map(fn (Collection $domain): Collection => $domain->keyBy('level_code')));
             $legacy = $db->table('literacy_assessments')->where('school_class_id', $class->id)
                 ->whereIn('student_enrollment_id', $entries->pluck('id'))->where('term', $term)
                 ->get(['student_enrollment_id', 'writing', 'reading'])->keyBy('student_enrollment_id');
