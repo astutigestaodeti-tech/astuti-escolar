@@ -59,6 +59,46 @@ final class DiagnosticoAlimentacao
         });
     }
 
+    /**
+     * Fonte operacional interna: somente escola previamente autorizada e
+     * classificação curricular já usada pelo diagnóstico. Não chama legado.
+     * AEE exige a fonte de participação adicional de N04.
+     */
+    public function alunosEsperadosNoCorte(string $escola, SchoolYear $ano, int $categoria, string $corte): array
+    {
+        $etapa = [1 => 'creche', 2 => 'pre_escola', 3 => 'fundamental_iniciais', 4 => 'fundamental_finais', 5 => 'eja'][$categoria] ?? null;
+        $resultado = ['quantidade' => null, 'fonte' => 'diagnostico_alimentacao_titularidade', 'motivo' => 'fonte_indisponivel'];
+        if ($etapa === null || $ano->status === 'planned' || $ano->start_date === null || $ano->end_date === null
+            || $corte < $ano->start_date->toDateString() || $corte > $ano->end_date->toDateString()
+            || $corte > today('America/Sao_Paulo')->toDateString()) {
+            return $resultado;
+        }
+        $pessoas = [];
+        $curriculares = 0;
+        foreach ($this->vinculos([$escola], $ano, $corte) as $v) {
+            if (! $this->janelaComprovada($v) || $v->turma_comprovada === null) {
+                return [...$resultado, 'motivo' => 'titularidade_indeterminada'];
+            }
+            $tipo = (int) $v->class_type;
+            if (in_array($tipo, [4, 5], true)) {
+                continue;
+            }
+            if (! in_array($tipo, [6, 9], true) || (int) $v->conflito === 1) {
+                return [...$resultado, 'motivo' => 'titularidade_indeterminada'];
+            }
+            [$classificacao, $motivo] = $this->etapa($v);
+            if ($motivo !== null) {
+                return [...$resultado, 'motivo' => 'etapa_indeterminada'];
+            }
+            $curriculares++;
+            if ($classificacao === $etapa) {
+                $pessoas[$v->pessoa] = true;
+            }
+        }
+
+        return $curriculares === 0 ? $resultado : [...$resultado, 'quantidade' => count($pessoas), 'motivo' => null];
+    }
+
     private function coletar(array $escolas, SchoolYear $ano, string $corte): array
     {
         $db = DB::connection('tenant');
