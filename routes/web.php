@@ -14,6 +14,7 @@ use App\Http\Controllers\AttendanceConsolidatedController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\BuscaAtivaIndicadoresController;
+use App\Http\Controllers\CatalogoAlimentarController;
 use App\Http\Controllers\CensusReadinessController;
 use App\Http\Controllers\ClassCensusController;
 use App\Http\Controllers\ClassCouncilController;
@@ -292,6 +293,15 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('atribuicao')->name('meals.nutritionists.close-form');
     Route::post('/alimentacao/nutricionistas/{atribuicao}/encerrar', [AtribuicoesNutricionistasController::class, 'close'])
         ->whereUuid('atribuicao')->name('meals.nutritionists.close');
+    Route::get('/alimentacao/nutricionista', [CatalogoAlimentarController::class, 'portal'])->name('meals.nutritionist.index');
+    Route::get('/alimentacao/catalogo-orientacoes', [CatalogoAlimentarController::class, 'index'])->name('meals.catalog.index');
+    Route::post('/alimentacao/catalogo-orientacoes', [CatalogoAlimentarController::class, 'create'])->name('meals.catalog.create');
+    Route::get('/alimentacao/catalogo-orientacoes/{versao}', [CatalogoAlimentarController::class, 'show'])
+        ->whereNumber('versao')->name('meals.catalog.show');
+    Route::post('/alimentacao/catalogo-orientacoes/{versao}/itens', [CatalogoAlimentarController::class, 'item'])
+        ->whereNumber('versao')->name('meals.catalog.item');
+    Route::post('/alimentacao/catalogo-orientacoes/{versao}/publicar', [CatalogoAlimentarController::class, 'publish'])
+        ->whereNumber('versao')->name('meals.catalog.publish');
     Route::get('/alimentacao/cardapio', [SchoolMealsController::class, 'menu'])->name('meals.menu');
     Route::post('/alimentacao/cardapio', [SchoolMealsController::class, 'saveMenu'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('meals.menu.save');

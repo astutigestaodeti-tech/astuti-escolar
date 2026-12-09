@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\AlimentacaoEscolar\AutoridadeTecnicaPnae;
 use App\AlimentacaoEscolar\CozinhaAccess;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Membership;
@@ -18,6 +19,7 @@ class HomeController extends Controller
         $redes = collect();
         $teamOnlySlugs = [];
         $cozinhaRedes = [];
+        $nutricaoRedes = [];
         $user = $request->user();
 
         // Não há página de apresentação: quem não entrou vai direto para o login.
@@ -42,6 +44,12 @@ class HomeController extends Controller
             $teamOnlySlugs = $redes->reject(fn (Municipality $municipality) => $access->hasMunicipalAccess($user, $municipality))
                 ->pluck('slug')->all();
             foreach ($municipios as $municipality) {
+                if (app(AutoridadeTecnicaPnae::class)->hasIdentity($user, $municipality)) {
+                    $nutricaoRedes[] = [
+                        'nome' => $municipality->legal_name,
+                        'url' => route('meals.nutritionist.index', ['municipio' => $municipality->slug]),
+                    ];
+                }
                 $ids = app(CozinhaAccess::class)->kitchenSchoolIds($user, $municipality);
                 if ($ids !== []) {
                     $cozinhaRedes[] = [
@@ -55,15 +63,18 @@ class HomeController extends Controller
         }
 
         // Cada instalação atende uma Prefeitura: com uma rede só, escolher é um clique a mais.
-        if ($redes->isEmpty() && count($cozinhaRedes) === 1) {
+        if ($redes->isEmpty() && $cozinhaRedes === [] && count($nutricaoRedes) === 1) {
+            return redirect()->to($nutricaoRedes[0]['url']);
+        }
+        if ($redes->isEmpty() && $nutricaoRedes === [] && count($cozinhaRedes) === 1) {
             return redirect()->to($cozinhaRedes[0]['url']);
         }
-        if ($redes->count() === 1 && $cozinhaRedes === []) {
+        if ($redes->count() === 1 && $cozinhaRedes === [] && $nutricaoRedes === []) {
             $slug = $redes->first()->slug;
 
             return redirect()->route(in_array($slug, $teamOnlySlugs, true) ? 'team.index' : 'schools.index', ['municipio' => $slug]);
         }
 
-        return view('welcome', compact('redes', 'teamOnlySlugs', 'cozinhaRedes'));
+        return view('welcome', compact('redes', 'teamOnlySlugs', 'cozinhaRedes', 'nutricaoRedes'));
     }
 }

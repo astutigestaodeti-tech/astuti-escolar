@@ -129,11 +129,7 @@ final class CatalogoOrientacaoAlimentarService
             $revalidate = function () use ($db, $request, $municipality, $actor): void {
                 $this->authorize($request, $municipality, $actor->id);
                 $today = today('America/Sao_Paulo')->toDateString();
-                $rt = $db->table(AtribuicaoNutricionistaService::TABLE)->where('assignment_type', 1)
-                    ->where('direct_individual_employment', true)->where('valid_from', '<=', $today)
-                    ->where(fn ($query) => $query->whereNull('valid_until')->orWhere('valid_until', '>', $today))
-                    ->where('credential_valid_until', '>=', $today)->get(['user_id']);
-                if ($rt->count() !== 1 || $rt->first()->user_id !== $actor->id) {
+                if (! app(AutoridadeTecnicaPnae::class)->canManageCatalog($db, $actor, $today)) {
                     $this->reject('catalogo_sem_autoridade_tecnica_configurada');
                 }
             };

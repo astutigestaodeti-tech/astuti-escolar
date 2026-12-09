@@ -94,11 +94,11 @@ class TwoFactorSession
             $session->put(self::REASON_KEY, $reason);
         }
 
-        // N02f: inclusive quando RequireLoginTwoFactor interrompe antes
+        // N02f/N02g: inclusive quando RequireLoginTwoFactor interrompe antes
         // do controlador. Nunca guardar formulário, query ou Referer.
-        if ($request->routeIs('meals.nutritionists.index', 'meals.nutritionists.store', 'meals.nutritionists.close-form', 'meals.nutritionists.close')) {
+        if (null !== ($retorno = RotasFormularioProtegido::retorno($request))) {
             $session->forget([self::PENDING_INPUT_KEY, '_old_input']);
-            $session->put('url.intended', route('meals.nutritionists.index', ['municipio' => $request->route('municipio')], absolute: false));
+            $session->put('url.intended', route($retorno, ['municipio' => $request->route('municipio')], absolute: false));
 
             return;
         }

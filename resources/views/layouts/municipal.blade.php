@@ -21,7 +21,7 @@
     $partes = preg_split('/\s+/u', $nomeCurto) ?: [];
     $monograma = mb_strtoupper(mb_substr($partes[0] ?? '', 0, 1).mb_substr($partes[count($partes) - 1] ?? '', 0, 1));
     $usuario = auth()->user();
-    $nomesPapeis = ['municipal_manager' => 'Gestão municipal', 'school_director' => 'Direção escolar', 'school_secretary' => 'Secretaria escolar', 'teacher' => 'Professor(a)', 'psicologo' => 'Psicologia', 'assistente_social' => 'Serviço Social', 'pedagogo_equipe' => 'Pedagogia da equipe'];
+    $nomesPapeis = ['municipal_manager' => 'Gestão municipal', 'school_director' => 'Direção escolar', 'school_secretary' => 'Secretaria escolar', 'teacher' => 'Professor(a)', 'psicologo' => 'Psicologia', 'assistente_social' => 'Serviço Social', 'pedagogo_equipe' => 'Pedagogia da equipe', 'pnae_nutritionist' => 'Nutrição PNAE'];
     $papeisUsuario = $usuario
         ? \App\Models\Platform\Membership::query()
             ->where('user_id', $usuario->id)->where('municipality_id', $municipality->id)->where('status', 'active')
@@ -120,6 +120,13 @@
         </div>
 
         <nav class="menu" aria-label="Módulos">
+            @if ($areaNutricionista ?? false)
+                <span class="menu-titulo">Alimentação escolar</span>
+                <a class="menu-item {{ request()->routeIs('meals.nutritionist.index') ? 'ativo' : '' }}" href="{{ route('meals.nutritionist.index', $parametrosMunicipio) }}"><x-icon name="turmas" /><span>Área da nutricionista</span></a>
+                @if ($canManageCatalog ?? false)
+                    <a class="menu-item {{ request()->routeIs('meals.catalog.*') ? 'ativo' : '' }}" href="{{ route('meals.catalog.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Catálogo de orientações</span></a>
+                @endif
+            @else
             <span class="menu-titulo">Gestão escolar</span>
             @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
                 <a class="menu-item {{ $painelAtivo ? 'ativo' : '' }}" href="{{ route('network.panel.index', $parametrosMunicipio) }}" @if ($painelAtivo) aria-current="page" @endif>
@@ -200,6 +207,7 @@
                 <a class="menu-item {{ request()->routeIs('developer.agent.*') ? 'ativo' : '' }}" href="{{ route('developer.agent.index', $parametrosMunicipio) }}" @if (request()->routeIs('developer.agent.*')) aria-current="page" @endif>
                     <x-icon name="indicadores" /><span>Agente</span>
                 </a>
+            @endif
             @endif
         </nav>
 
