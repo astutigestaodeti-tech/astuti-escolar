@@ -865,3 +865,8 @@ Revisão técnica complementar: pendência de responsável ambíguo recebe códi
 - Lições registradas para as próximas tarefas: diagnósticos nunca materializam marcas por pessoa-dia no PHP; a limpeza da base de teste foi extraída para `TwoMunicipalityTestCase::limparBaseTenantDescartavel()`; em arquivo Blade com bloco `@php ... @endphp`, não usar `@php(...)` em linha.
 - Próximo: bloco B com migrations, uma por vez (participação adicional única T04/S04, histórico de jornada T03, orientação alimentar N06/N07, estados da educação especial S02/S10), cada uma implantada na VPS pelo proprietário com backup verificado.
 - VPS de desenvolvimento ainda na versão 4bee35a no fim do dia; as telas novas dependem da atualização.
+
+## 2026-12-09 | A03/A04b - Serviços de alfabetização
+
+- Base 8e2140c (#484 integrado), sobre a 000087 do #483. Serviços de rubrica da rede e observação versionada, Gate dedicado, 2FA real, auditoria mínima e serialização por vínculo, sem rota, tela, migration nem alteração no legado. Referências #273 e #429.
+- Testes novos para catálogo, autorização, vigência, cadeia e concorrência de dois processos PostgreSQL. Ambiente de codificação sem checkout Laravel, Composer, Pint ou PostgreSQL: execução e conferência de CI pendentes, sem aprovação técnica nem implantação.
