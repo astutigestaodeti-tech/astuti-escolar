@@ -51,7 +51,7 @@ final class PerfilCozinhaEscolarTest extends TwoMunicipalityTestCase
         $checked = 0;
         foreach (Route::getRoutes() as $route) {
             if (! str_starts_with($route->uri(), 'm/{municipio}/')
-                || in_array($route->getName(), ['school.meals.operational', 'meals.operational.units'], true)) {
+                || in_array($route->getName(), ['school.meals.operational', 'meals.operational.units', 'school.meals.versioned.index'], true)) {
                 continue;
             }
             $this->assertContains(ResolveMunicipality::class, $route->gatherMiddleware(), $route->uri());

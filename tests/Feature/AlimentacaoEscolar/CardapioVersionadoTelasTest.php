@@ -37,7 +37,9 @@ final class CardapioVersionadoTelasTest extends TwoMunicipalityTestCase
             $next = $this->ultimoCardapio(Cardapio::RECIPES, $draft->series_id);
             $this->post($url.'/fichas/publicar', ['rascunho' => $draft->id, 'confirmacao' => '1'])->assertStatus(303)
                 ->assertSessionHasErrors(['cardapio_versionado' => 'Existe versão mais recente. Refaça a consulta.']);
-            $this->get($url)->assertOk()->assertSee('Existe versão mais recente.');
+            // A mensagem aparece na página de destino do PRG (seguir o redirecionamento).
+            $this->followingRedirects()->post($url.'/fichas/publicar', ['rascunho' => $draft->id, 'confirmacao' => '1'])
+                ->assertOk()->assertSee('Existe versão mais recente.');
             $this->post($url.'/fichas/publicar', ['rascunho' => $next->id, 'confirmacao' => '1'])->assertStatus(303)->assertSessionHasNoErrors();
             $recipe = $this->ultimoCardapio(Cardapio::RECIPES, $draft->series_id);
             $this->get($url.'/fichas/'.$draft->series_id)->assertOk()->assertSee('Histórico imutável')->assertSee('Ficha inicial fictícia')->assertSee('Criar revisão em rascunho');
