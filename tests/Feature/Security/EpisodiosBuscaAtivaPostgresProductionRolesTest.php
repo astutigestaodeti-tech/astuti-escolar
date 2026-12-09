@@ -94,6 +94,17 @@ final class EpisodiosBuscaAtivaPostgresProductionRolesTest extends TestCase
     {
         $db->beginTransaction();
         try {
+            // Não reutilizar anos de outras classes deste job compartilhado.
+            $number = collect(range(2080, 2099))->first(fn (int $candidate): bool => $db->table('school_years')->where('year', $candidate)->exists() === false);
+            $this->assertNotNull($number);
+            $friday = (new \DateTimeImmutable($number.'-03-01'))->modify('next friday');
+            $opening = $friday->format('Y-m-d');
+            $deadline = $friday->modify('+1 day')->format('Y-m-d');
+            $days = array_map(fn (int $offset): string => $friday->modify('+'.$offset.' days')->format('Y-m-d'), [3, 4, 5]);
+            $returnDay = $days[2];
+            $returnDeadline = $friday->modify('+6 days')->format('Y-m-d');
+            $start = $number.'-02-01';
+            $end = $number.'-12-17';
             $year = Str::uuid()->toString();
             $school = Str::uuid()->toString();
             $student = Str::uuid()->toString();
@@ -101,18 +112,18 @@ final class EpisodiosBuscaAtivaPostgresProductionRolesTest extends TestCase
             $actor = Str::uuid()->toString();
             $episode = Str::uuid()->toString();
             $db->table('school_years')->insert([
-                'id' => $year, 'year' => 2097, 'start_date' => '2097-02-01', 'end_date' => '2097-12-17', 'status' => 'active',
+                'id' => $year, 'year' => $number, 'start_date' => $start, 'end_date' => $end, 'status' => 'active',
             ]);
             $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
             $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno fictício busca ativa']);
             $db->table('student_enrollments')->insert([
                 'id' => $entry, 'student_id' => $student, 'school_id' => $school, 'school_year_id' => $year,
-                'status' => 'active', 'started_at' => '2097-02-01',
+                'status' => 'active', 'started_at' => $start,
             ]);
             $row = [
                 'id' => $episode, 'episode_id' => $episode, 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
-                'revision' => 1, 'previous_version_id' => null, 'event_code' => 1, 'event_on' => '2097-03-01',
-                'responsible_user_id' => $actor, 'next_action_code' => 1, 'due_on' => '2097-03-02', 'closure_code' => null, 'recorded_by' => $actor,
+                'revision' => 1, 'previous_version_id' => null, 'event_code' => 1, 'event_on' => $opening,
+                'responsible_user_id' => $actor, 'next_action_code' => 1, 'due_on' => $deadline, 'closure_code' => null, 'recorded_by' => $actor,
             ];
             $this->assertTrue($db->table(EpisodiosBuscaAtivaService::TABLE)->insert($row));
             $another = Str::uuid()->toString();
@@ -124,19 +135,19 @@ final class EpisodiosBuscaAtivaPostgresProductionRolesTest extends TestCase
             ]);
             $db->table('enrollment_class_allocations')->insert([
                 'id' => Str::uuid()->toString(), 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
-                'school_class_id' => $class, 'class_type' => 6, 'class_inep_stage_code' => 14, 'valid_from' => '2097-02-01',
-                'recorded_by' => $actor, 'recorded_at' => '2097-02-01 10:00:00', 'source' => 'ingresso', 'reason' => 'Fixture fictícia',
+                'school_class_id' => $class, 'class_type' => 6, 'class_inep_stage_code' => 14, 'valid_from' => $start,
+                'recorded_by' => $actor, 'recorded_at' => $start.' 10:00:00', 'source' => 'ingresso', 'reason' => 'Fixture fictícia',
             ]);
             $db->table('school_calendar_days')->insert([
                 'id' => Str::uuid()->toString(), 'school_year_id' => $year, 'school_id' => $school,
-                'date' => '2097-03-01', 'kind' => 'event', 'description' => 'Calendário fictício',
+                'date' => $opening, 'kind' => 'event', 'description' => 'Calendário fictício',
             ]);
             $contact = [...$row, 'id' => Str::uuid()->toString(), 'revision' => 2, 'previous_version_id' => $episode, 'event_code' => 2, 'next_action_code' => 2];
             $this->denied(fn () => $db->transaction(fn () => $db->table(EpisodiosBuscaAtivaService::TABLE)->insert([...$contact, 'event_code' => 5])), '23514');
-            $this->denied(fn () => $db->transaction(fn () => $db->table(EpisodiosBuscaAtivaService::TABLE)->insert([...$contact, 'due_on' => '2097-03-01'])), '23514');
+            $this->denied(fn () => $db->transaction(fn () => $db->table(EpisodiosBuscaAtivaService::TABLE)->insert([...$contact, 'due_on' => $opening])), '23514');
             $this->assertTrue($db->table(EpisodiosBuscaAtivaService::TABLE)->insert($contact));
             $this->denied(fn () => $db->transaction(fn () => $db->table(EpisodiosBuscaAtivaService::TABLE)->insert([...$contact, 'id' => Str::uuid()->toString()])), '23514');
-            foreach (['2097-03-04', '2097-03-05', '2097-03-06'] as $day) {
+            foreach ($days as $day) {
                 $session = Str::uuid()->toString();
                 $db->table('attendance_sessions')->insert([
                     'id' => $session, 'school_class_id' => $class, 'attendance_date' => $day,
@@ -147,14 +158,14 @@ final class EpisodiosBuscaAtivaPostgresProductionRolesTest extends TestCase
                 ]);
             }
             $returned = [...$contact, 'id' => Str::uuid()->toString(), 'revision' => 3, 'previous_version_id' => $contact['id'],
-                'event_code' => 5, 'event_on' => '2097-03-06', 'next_action_code' => 7, 'due_on' => '2097-03-07'];
+                'event_code' => 5, 'event_on' => $returnDay, 'next_action_code' => 7, 'due_on' => $returnDeadline];
             $this->assertTrue($db->table(EpisodiosBuscaAtivaService::TABLE)->insert($returned));
             $proof = json_decode($db->table(EpisodiosBuscaAtivaService::TABLE)->where('id', $returned['id'])->value('return_evidence'), true, flags: JSON_THROW_ON_ERROR);
-            $this->assertSame(['2097-03-04', '2097-03-05', '2097-03-06'], array_column($proof, 'day'));
+            $this->assertSame($days, array_column($proof, 'day'));
             $close = [...$returned, 'id' => Str::uuid()->toString(), 'revision' => 4, 'previous_version_id' => $returned['id'],
                 'event_code' => 6, 'next_action_code' => null, 'due_on' => null, 'closure_code' => 2];
             $this->denied(fn () => $db->transaction(fn () => $db->table(EpisodiosBuscaAtivaService::TABLE)->insert($close)), '23514');
-            $db->table('student_enrollments')->where('id', $entry)->update(['status' => 'transferred', 'ended_at' => '2097-03-06']);
+            $db->table('student_enrollments')->where('id', $entry)->update(['status' => 'transferred', 'ended_at' => $returnDay]);
             $this->assertTrue($db->table(EpisodiosBuscaAtivaService::TABLE)->insert($close));
             $this->assertNull($db->table(EpisodiosBuscaAtivaService::TABLE)->where('id', $close['id'])->value('return_evidence'));
             $this->assertSame(4, $db->table(EpisodiosBuscaAtivaService::TABLE)->where('episode_id', $episode)->count());
