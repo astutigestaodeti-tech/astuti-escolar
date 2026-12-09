@@ -17,3 +17,10 @@
 .pagina-alfabetizacao .alfabetizacao-lancamento .entrada { width: 100%; }
 .pagina-alfabetizacao .alfabetizacao-tabela.alfabetizacao-lancamento th, .pagina-alfabetizacao .alfabetizacao-tabela.alfabetizacao-lancamento td { vertical-align: middle; }
 .pagina-alfabetizacao .alfabetizacao-rolagem + .alfabetizacao-form { margin-top: 18px; }
+
+.pagina-sondagem-versionada .alfabetizacao-observacao { margin: 12px 0; padding: 12px 0; border-top: 1px solid var(--linha, #ddd); }
+.pagina-sondagem-versionada summary { cursor: pointer; margin: 8px 0; }
+@media print {
+    .pagina-sondagem-versionada .app { display: none !important; }
+    .pagina-sondagem-versionada::before { content: "Consulta pedagógica restrita. Impressão não disponibilizada."; display: block; }
+}

@@ -27,7 +27,7 @@
             @if ($closed)<p class="texto-ajuda">Ano letivo encerrado. Somente consulta.</p>
             @elseif ($periodClosed)<p class="texto-ajuda">Bimestre fechado. Correção exclusiva da gestão com justificativa.</p>
             @endif
-            <p class="texto-ajuda">Sondagem pedagógica, sem nota numérica e sem alteração automática do resultado final.</p>
+            <p class="texto-ajuda">Sondagem legada: data de observação desconhecida. Sondagem pedagógica, sem nota numérica e sem alteração automática do resultado final.</p>
         </div>
     </section>
     <section class="folha">
@@ -44,7 +44,9 @@
                             <thead><tr><th scope="col">Aluno</th><th scope="col">Escrita</th><th scope="col">Leitura</th></tr></thead>
                             <tbody>
                                 @foreach ($enrollments as $entry)
-                                    @php($record = $records->get($entry->id))
+                                    @php
+                                        $record = $records->get($entry->id);
+                                    @endphp
                                     <tr>
                                         <th scope="row">{{ $entry->student->full_name }}</th>
                                         <td><select class="entrada" name="sondagem[{{ $entry->id }}][escrita]" aria-label="Escrita de {{ $entry->student->full_name }}"><option value="">Sem sondagem</option>@foreach($writing as $key => $label)<option value="{{ $key }}" @selected(old('sondagem.'.$entry->id.'.escrita', $record?->writing) === $key)>{{ $label }}</option>@endforeach</select></td>
@@ -62,7 +64,9 @@
                 </form>
             @else
                 @foreach ($enrollments as $entry)
-                    @php($record = $records->get($entry->id))
+                    @php
+                        $record = $records->get($entry->id);
+                    @endphp
                     <div class="alfabetizacao-aluno">
                         <h3>{{ $entry->student->full_name }}</h3>
                         <p>{{ $record ? 'Escrita: '.$writing[$record->writing].'. Leitura: '.$reading[$record->reading].'.' : 'Sem sondagem.' }}</p>
