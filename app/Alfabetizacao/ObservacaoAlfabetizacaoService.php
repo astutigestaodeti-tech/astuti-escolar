@@ -39,7 +39,7 @@ final class ObservacaoAlfabetizacaoService
             $period = $this->period($db, $entry, $periodId);
             $class = $this->allocation($entry, $observadoEm);
             $this->authorize($request, $municipality, $actor, $entry, $class, $observadoEm, false);
-            if (null !== $period->closed_at) {
+            if ($period->closed_at !== null) {
                 $this->reject('bimestre_fechado');
             }
             $this->validateScope($db, $entry, $year, $student, $period, $class, $observadoEm);
@@ -49,7 +49,7 @@ final class ObservacaoAlfabetizacaoService
             $this->validateScope($db, $entry, $year, $student, $period, $class, $observadoEm);
 
             foreach ($rows as $row) {
-                if ($observadoEm !== $row->observed_on || 1 !== (int) $row->revision) {
+                if ($observadoEm !== $row->observed_on || (int) $row->revision !== 1) {
                     continue;
                 }
                 if ($class->id === $row->school_class_id && strtolower($rubricVersionId) === $row->rubric_version_id
@@ -86,16 +86,16 @@ final class ObservacaoAlfabetizacaoService
 
         return $db->transaction(function () use ($db, $request, $municipality, $actor, $versionId, $motivo, $dataObservacao, $escrita, $leitura): string {
             $initial = $db->table(self::TABLE)->where('id', $versionId)->first(['enrollment_id', 'academic_period_id']);
-            abort_if(null === $initial, 404);
+            abort_if($initial === null, 404);
             [$entry, $year, $student] = $this->lockEnrollment($db, $request, $municipality, $actor, $initial->enrollment_id);
             $period = $this->period($db, $entry, $initial->academic_period_id);
             $rows = $this->versions($db, $entry->id, $period->id);
             $previous = $rows->firstWhere('id', strtolower($versionId));
-            abort_if(null === $previous, 404);
+            abort_if($previous === null, 404);
 
             $class = $this->allocation($entry, $dataObservacao);
             $oldClass = $this->allocation($entry, $previous->observed_on);
-            $closed = null !== $period->closed_at;
+            $closed = $period->closed_at !== null;
             $this->authorize($request, $municipality, $actor, $entry, $oldClass, $previous->observed_on, $closed);
             $this->authorize($request, $municipality, $actor, $entry, $class, $dataObservacao, $closed);
             // A 000087 fixa o escopo e a rubrica na cadeia, inclusive a turma.
@@ -109,7 +109,7 @@ final class ObservacaoAlfabetizacaoService
             $this->validateScope($db, $entry, $year, $student, $period, $class, $dataObservacao);
 
             $successor = $rows->firstWhere('previous_version_id', $previous->id);
-            if (null !== $successor) {
+            if ($successor !== null) {
                 if ($motivo === (int) $successor->revision_reason_code && $this->sameValues($successor, $dataObservacao, $escrita, $leitura)) {
                     return $successor->id;
                 }
@@ -142,11 +142,11 @@ final class ObservacaoAlfabetizacaoService
         $context = app(TenantContext::class)->current();
         $municipality = $context?->fresh();
         $actor = $request->user()?->fresh();
-        abort_unless($municipality instanceof Municipality && 'active' === $municipality->status
+        abort_unless($municipality instanceof Municipality && $municipality->status === 'active'
             && $municipality->db_key === $context->db_key
-            && (null === $expected || ($municipality->id === $expected->id && $municipality->db_key === $expected->db_key))
+            && ($expected === null || ($municipality->id === $expected->id && $municipality->db_key === $expected->db_key))
             && $request->attributes->get('astuti.municipality')?->id === $municipality->id
-            && $actor instanceof User && (null === $actorId || $actor->id === $actorId)
+            && $actor instanceof User && ($actorId === null || $actor->id === $actorId)
             && app(TwoFactorSession::class)->isVerifiedWithoutBypass($request, $actor), 403);
         // Sem herdar a visibilidade municipal nem a permissão opcional da secretaria.
         abort_unless(DB::connection('platform')->table('memberships')->where('municipality_id', $municipality->id)
@@ -160,7 +160,7 @@ final class ObservacaoAlfabetizacaoService
     {
         $initial = $db->table('student_enrollments')->where('id', $id)
             ->first(['id', 'student_id', 'school_id', 'school_year_id']);
-        abort_if(null === $initial, 404);
+        abort_if($initial === null, 404);
         $this->authenticate($request, $municipality, $actor->id);
         abort_unless(DB::connection('platform')->table('memberships as m')
             ->join('school_scopes as s', 's.membership_id', '=', 'm.id')
@@ -175,7 +175,7 @@ final class ObservacaoAlfabetizacaoService
         $student = $db->table('students')->where('id', $initial->student_id)->lockForUpdate()->first(['id', 'deleted_at']);
         $entry = $db->table('student_enrollments')->where('id', $id)->lockForUpdate()
             ->first(['id', 'student_id', 'school_id', 'school_year_id', 'started_at', 'ended_at', 'deleted_at']);
-        abort_if(null === $year || null === $student || null === $entry, 404);
+        abort_if($year === null || $student === null || $entry === null, 404);
         if ($entry->student_id !== $initial->student_id || $entry->school_id !== $initial->school_id
             || $entry->school_year_id !== $initial->school_year_id) {
             $this->reject('escopo_alterado_refaca_consulta');
@@ -190,7 +190,7 @@ final class ObservacaoAlfabetizacaoService
         $period = $db->table('academic_periods')->where('id', $id)->where('school_year_id', $entry->school_year_id)
             ->where('kind', 'bimestre')->whereBetween('number', [1, 4])->sharedLock()
             ->first(['id', 'number', 'starts_on', 'ends_on', 'closed_at']);
-        abort_if(null === $period, 404);
+        abort_if($period === null, 404);
 
         return $period;
     }
@@ -200,18 +200,18 @@ final class ObservacaoAlfabetizacaoService
         $allocations = EnrollmentAllocationHistory::atDate($date)->where('enrollment_id', $entry->id)
             ->where('school_id', $entry->school_id)->where('school_year_id', $entry->school_year_id)
             ->get(['school_class_id', 'class_type', 'class_inep_stage_code', 'inep_stage_code']);
-        if (1 !== $allocations->count()) {
+        if ($allocations->count() !== 1) {
             $this->reject('alocacao_curricular_nao_comprovada');
         }
         $allocation = $allocations->first();
-        $individual = null === $allocation->inep_stage_code ? null : (int) $allocation->inep_stage_code;
+        $individual = $allocation->inep_stage_code === null ? null : (int) $allocation->inep_stage_code;
         $stage = (int) $allocation->class_inep_stage_code;
         $eligible = match ($stage) {
-            14, 15 => null === $individual || $individual === $stage,
+            14, 15 => $individual === null || $individual === $stage,
             22, 23, 56 => in_array($individual, [14, 15], true),
             default => false,
         };
-        if (null === $allocation->school_class_id || ! in_array((int) $allocation->class_type, [6, 9], true) || ! $eligible) {
+        if ($allocation->school_class_id === null || ! in_array((int) $allocation->class_type, [6, 9], true) || ! $eligible) {
             $this->reject('alocacao_curricular_nao_comprovada');
         }
 
@@ -242,16 +242,16 @@ final class ObservacaoAlfabetizacaoService
         if ($date > today('America/Sao_Paulo')->toDateString()) {
             $this->reject('data_observacao_futura');
         }
-        if ('active' !== $year->status || null !== $year->deleted_at || null === $year->start_date || null === $year->end_date
-            || null !== $student->deleted_at || null !== $entry->deleted_at || null === $entry->started_at
-            || $date < $entry->started_at || (null !== $entry->ended_at && $date >= $entry->ended_at)
+        if ($year->status !== 'active' || $year->deleted_at !== null || $year->start_date === null || $year->end_date === null
+            || $student->deleted_at !== null || $entry->deleted_at !== null || $entry->started_at === null
+            || $date < $entry->started_at || ($entry->ended_at !== null && $date >= $entry->ended_at)
             || $date < $year->start_date || $date > $year->end_date || $date < $period->starts_on || $date > $period->ends_on) {
             $this->reject('data_fora_da_vigencia');
         }
         // Não obter lock da turma depois do vínculo. A linha de fechamento
         // é protegida à parte; o trigger da 000087 também valida estes fatos.
         $closure = $db->table('class_year_closures')->where('school_class_id', $class->id)->sharedLock()->first(['closed_at']);
-        if (null !== $closure?->closed_at
+        if ($closure?->closed_at !== null
             || ! $db->table('school_classes')->where('id', $class->id)->where('school_id', $entry->school_id)
                 ->where('school_year_id', $entry->school_year_id)->where('status', 'active')->whereNull('deleted_at')->exists()
             || ! $db->table('schools')->where('id', $entry->school_id)->where('status', 'active')->whereNull('deleted_at')->exists()) {

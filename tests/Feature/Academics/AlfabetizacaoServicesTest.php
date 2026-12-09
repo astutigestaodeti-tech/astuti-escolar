@@ -8,7 +8,6 @@ use App\AlimentacaoEscolar\AtribuicaoNutricionistaService;
 use App\Audit\AuditTrail;
 use App\Models\Tenant\School;
 use App\Models\User;
-use App\Security\DevelopmentAdminAccess;
 use App\Security\Totp;
 use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
@@ -197,11 +196,9 @@ final class AlfabetizacaoServicesTest extends TwoMunicipalityTestCase
             $first = $record($teacher);
             $revision = $service->revisar($teacher, $first, 1, '2003-02-15', 1, 1);
 
-            // A exceção de desenvolvimento não substitui a sessão de entrada.
-            $this->mock(DevelopmentAdminAccess::class, function ($mock): void {
-                $mock->shouldReceive('active')->andReturnTrue();
-            });
-            $this->assertTrue(app(TwoFactorSession::class)->isVerified($missing, $missing->user()));
+            // Sem confirmação de entrada não há registro. A exceção de
+            // desenvolvimento é recusada por isVerifiedWithoutBypass, coberta
+            // em StrictTwoFactorSessionTest (DevelopmentAdminAccess é final).
             $this->forbidden(fn () => $record($missing));
             $teacher->session()->put('astuti.two_factor.verified_at', now()->subSeconds(43201)->getTimestamp());
             $this->forbidden(fn () => $record($teacher));
@@ -300,7 +297,7 @@ final class AlfabetizacaoServicesTest extends TwoMunicipalityTestCase
                 $this->assertSame(4, $db->table(self::OBSERVATIONS)->count());
                 $this->assertSame(4, $db->table('audit_logs')->where('auditable_type', ObservacaoAlfabetizacaoService::AUDIT_TYPE)->count());
             } finally {
-                if (null !== $process && $process->isRunning()) {
+                if ($process !== null && $process->isRunning()) {
                     $process->stop(1);
                 }
                 if ($db->transactionLevel() > 0) {
@@ -321,12 +318,12 @@ final class AlfabetizacaoServicesTest extends TwoMunicipalityTestCase
         $waiting = false;
         do {
             $db->selectOne('SELECT pg_stat_clear_snapshot()');
-            $waiting = 1 === (int) $db->selectOne(<<<'SQL'
+            $waiting = (int) $db->selectOne(<<<'SQL'
                 SELECT CAST(EXISTS (
                     SELECT 1 FROM pg_stat_activity a
                     WHERE a.application_name = ? AND pg_backend_pid() = ANY(pg_blocking_pids(a.pid))
                 ) AS integer) AS waiting
-                SQL, [$name])->waiting;
+                SQL, [$name])->waiting === 1;
             if (! $waiting && $process->isRunning()) {
                 usleep(20000);
             }
@@ -488,7 +485,7 @@ final class AlfabetizacaoServicesTest extends TwoMunicipalityTestCase
             $operation();
             $this->fail('Operação não autorizada aceita.');
         } catch (AuthorizationException $exception) {
-            $this->assertFalse($exception->hasStatus() && 403 !== $exception->status());
+            $this->assertFalse($exception->hasStatus() && $exception->status() !== 403);
         } catch (HttpExceptionInterface $exception) {
             $this->assertSame(403, $exception->getStatusCode());
         }

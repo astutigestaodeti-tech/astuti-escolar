@@ -34,7 +34,7 @@ final class RubricaAlfabetizacaoService
         return $this->operation($request, function (Connection $db, User $actor, callable $revalidate) use ($copiarVersao): string {
             if ($copiarVersao !== null) {
                 $source = $this->version($db, $copiarVersao);
-                if ('published' !== $source->status) {
+                if ($source->status !== 'published') {
                     $this->reject('rubrica_origem_nao_publicada');
                 }
             }
@@ -66,7 +66,7 @@ final class RubricaAlfabetizacaoService
     {
         return $this->operation($request, function (Connection $db, User $actor, callable $revalidate) use ($versionId, $dominio, $codigo, $rotulo, $descricao): string {
             $version = $this->version($db, $versionId);
-            if ('draft' !== $version->status) {
+            if ($version->status !== 'draft') {
                 $this->reject('rubrica_publicada');
             }
             if (! in_array($dominio, [1, 2], true) || $codigo < 0 || $codigo > 32767) {
@@ -74,14 +74,14 @@ final class RubricaAlfabetizacaoService
             }
             $this->text($rotulo, 80);
             $this->text($descricao, 500);
-            if ((0 === $codigo && 'Não observado' !== $rotulo)
-                || ($codigo > 0 && 'não observado' === mb_strtolower($rotulo, 'UTF-8'))) {
+            if (($codigo === 0 && $rotulo !== 'Não observado')
+                || ($codigo > 0 && mb_strtolower($rotulo, 'UTF-8') === 'não observado')) {
                 $this->reject('rotulo_nao_observado_invalido');
             }
             $existing = $db->table(self::LEVELS)->where('rubric_version_id', $version->id)
                 ->where('domain_code', $dominio)->where('level_code', $codigo)->first(['label', 'description']);
             $revalidate();
-            if (null !== $existing) {
+            if ($existing !== null) {
                 if ($rotulo === $existing->label && $descricao === $existing->description) {
                     return $version->id;
                 }
@@ -102,7 +102,7 @@ final class RubricaAlfabetizacaoService
         return $this->operation($request, function (Connection $db, User $actor, callable $revalidate) use ($versionId): string {
             $version = $this->version($db, $versionId);
             $revalidate();
-            if ('published' === $version->status) {
+            if ($version->status === 'published') {
                 if ($actor->id === $version->published_by) {
                     return $version->id;
                 }
@@ -115,8 +115,8 @@ final class RubricaAlfabetizacaoService
                 }
             }
             $revalidate();
-            if (1 !== $db->table(self::VERSIONS)->where('id', $version->id)->where('status', 'draft')
-                ->update(['status' => 'published', 'published_by' => $actor->id])) {
+            if ($db->table(self::VERSIONS)->where('id', $version->id)->where('status', 'draft')
+                ->update(['status' => 'published', 'published_by' => $actor->id]) !== 1) {
                 throw new LogicException('Publicação da rubrica não realizada sob trava.');
             }
             $this->audit($db, 'published', $version->id, (int) $version->version, $actor);
@@ -146,11 +146,11 @@ final class RubricaAlfabetizacaoService
         $context = app(TenantContext::class)->current();
         $municipality = $context?->fresh();
         $actor = $request->user()?->fresh();
-        abort_unless($municipality instanceof Municipality && 'active' === $municipality->status
+        abort_unless($municipality instanceof Municipality && $municipality->status === 'active'
             && $municipality->db_key === $context->db_key
-            && (null === $expected || ($municipality->id === $expected->id && $municipality->db_key === $expected->db_key))
+            && ($expected === null || ($municipality->id === $expected->id && $municipality->db_key === $expected->db_key))
             && $request->attributes->get('astuti.municipality')?->id === $municipality->id
-            && $actor instanceof User && (null === $actorId || $actor->id === $actorId)
+            && $actor instanceof User && ($actorId === null || $actor->id === $actorId)
             && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $actor), 403);
         Gate::forUser($actor)->authorize('publishLiteracyRubric', [School::class, $municipality]);
 
@@ -162,7 +162,7 @@ final class RubricaAlfabetizacaoService
         abort_unless(Str::isUuid($id), 404);
         $row = $db->table(self::VERSIONS)->where('id', $id)->lockForUpdate()
             ->first(['id', 'version', 'status', 'published_by']);
-        abort_if(null === $row, 404);
+        abort_if($row === null, 404);
 
         return $row;
     }
@@ -170,7 +170,7 @@ final class RubricaAlfabetizacaoService
     private function text(string $value, int $max): void
     {
         if (! mb_check_encoding($value, 'UTF-8') || mb_strlen($value, 'UTF-8') < 3 || mb_strlen($value, 'UTF-8') > $max
-            || 0 !== preg_match('/\A[\s\p{Z}]|[\s\p{Z}]\z|\p{Cc}|\p{Zl}|\p{Zp}/u', $value)) {
+            || preg_match('/\A[\s\p{Z}]|[\s\p{Z}]\z|\p{Cc}|\p{Zl}|\p{Zp}/u', $value) !== 0) {
             $this->reject('texto_rubrica_invalido');
         }
     }
