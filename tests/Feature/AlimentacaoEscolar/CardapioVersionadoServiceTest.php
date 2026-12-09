@@ -295,5 +295,4 @@ final class CardapioVersionadoServiceTest extends TwoMunicipalityTestCase
             $this->assertSame(403, $exception->getStatusCode());
         }
     }
-
 }
