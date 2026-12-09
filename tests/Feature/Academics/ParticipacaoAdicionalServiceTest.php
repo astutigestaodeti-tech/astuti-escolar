@@ -10,7 +10,9 @@ use App\Security\DevelopmentAdminAccess;
 use App\Security\Totp;
 use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
@@ -333,7 +335,7 @@ class ParticipacaoAdicionalServiceTest extends TwoMunicipalityTestCase
         ]);
     }
 
-    private function audits(Connection $db): \Illuminate\Database\Query\Builder
+    private function audits(Connection $db): Builder
     {
         return $db->table('audit_logs')->where('auditable_type', AdditionalParticipationService::AUDIT_TYPE);
     }
@@ -353,7 +355,7 @@ class ParticipacaoAdicionalServiceTest extends TwoMunicipalityTestCase
         try {
             $operation();
             $this->fail('Operação não autorizada aceita.');
-        } catch (\Illuminate\Auth\Access\AuthorizationException $exception) {
+        } catch (AuthorizationException $exception) {
             $this->assertFalse($exception->hasStatus() && $exception->status() !== 403);
         } catch (HttpExceptionInterface $exception) {
             $this->assertSame(403, $exception->getStatusCode());
