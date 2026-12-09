@@ -352,6 +352,24 @@ class ProvisionPostgresProductionRoles extends Command
                     $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
                     $db->exec("GRANT SELECT, INSERT ({$insert}) ON TABLE public.{$object} TO {$application}");
                 }
+                $menuTables = [
+                    'pnae_food_genres' => 'id, name, recorded_by',
+                    'pnae_recipe_versions' => 'id, series_id, revision, previous_version_id, status, name, preparation, yield_portions, ingredients, recorded_by',
+                    'pnae_menu_versions' => 'id, series_id, revision, previous_version_id, status, school_year_id, category_code, valid_from, valid_until, slots, recorded_by',
+                    'pnae_menu_exceptions' => 'id, school_id, menu_version_id, service_on, meal_code, position, replacement_recipe_id, reason_code, recorded_by',
+                    'pnae_menu_served_versions' => 'id, school_id, menu_version_id, service_on, meal_code, recorded_by',
+                ];
+                foreach ($menuTables as $table => $insert) {
+                    $check->execute(['public.'.$table]);
+                    if ($check->fetchColumn() === null) {
+                        continue;
+                    }
+                    $object = $this->ident($table);
+                    $columns = $insert.', recorded_at'.($table === 'pnae_menu_served_versions' ? ', served_recipes' : '');
+                    $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT, INSERT ({$insert}) ON TABLE public.{$object} TO {$application}");
+                }
                 $supportTables = [
                     'aee_offer_versions' => 'id, offer_id, enrollment_id, school_id, school_year_id, revision, previous_version_id, active, staff_member_id, function_code, space_code, weekday, start_minute, end_minute, valid_from, valid_until, recorded_by',
                     'aee_session_versions' => 'id, offer_version_id, offer_id, session_on, revision, previous_version_id, outcome_code, cancellation_code, presence_code, pedagogical_note, recorded_by',
