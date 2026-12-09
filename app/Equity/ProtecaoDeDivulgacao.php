@@ -1162,6 +1162,12 @@ final class ProtecaoDeDivulgacao
         return $saida;
     }
 
+    /** Segunda leitura: não modificar a projeção legada nem publicar o bruto. */
+    public function paraAlfabetizacaoVersionada(array $dados, array $legado): array
+    {
+        return (new ProjecaoVersionadaAlfabetizacao)->para($dados, $legado);
+    }
+
     private function dataAlfabetizacao(mixed $valor): ?string
     {
         return is_string($valor) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $valor) === 1 ? $valor : null;

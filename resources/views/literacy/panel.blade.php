@@ -40,37 +40,33 @@
     </section>
     @if ($year)
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>Escrita alfabética ao fim do 2º ano</h2><p>Resultado da sondagem do 4º bimestre.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Distribuição e cobertura protegidas</h2><p>Sondagem legada e observações versionadas em seções independentes.</p></div></div>
             <div class="folha-corpo">
-                <p><strong>{{ $second['alphabetic_pct'] === null ? 'Sem sondagem' : number_format($second['alphabetic_pct'], 1, ',', '.').'%' }}</strong> entre os avaliados.</p>
-                <p>{{ $second['writing']['alphabetic'] }} alfabéticos; {{ $second['assessed'] }} avaliados de {{ $second['total'] }} matrículas no recorte. {{ $second['missing'] }} sem sondagem.</p>
-                <p class="texto-ajuda">Indicador interno, não corresponde ao resultado oficial do SARESP, ICMS Educação ou VAAR.</p>
+                <p>Consulte os indicadores protegidos por ano letivo, data de corte, etapa e bimestre. As versões da rubrica são apresentadas separadamente, sem conversão das categorias legadas.</p>
+                <p class="texto-ajuda">Rubrica pedagógica interna provisória da rede municipal. Não equivale ao ICA nem ao Saeb. A consulta exige confirmação recente do segundo fator e registra auditoria.</p>
             </div>
         </section>
-        @include('literacy.distribution')
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>{{ $school ? 'Distribuição por turma' : 'Distribuição por escola' }}</h2><p>{{ $term }}º bimestre, com quantidade de avaliados e alfabéticos.</p></div></div>
-            <div class="rolagem alfabetizacao-rolagem"><table class="tabela alfabetizacao-tabela">
-                <thead><tr><th scope="col">{{ $school ? 'Turma' : 'Escola' }}</th><th scope="col">Matrículas</th><th scope="col">Avaliados</th><th scope="col">Alfabéticos</th><th scope="col">Percentual alfabético</th></tr></thead>
-                <tbody>
-                    @forelse ($school ? $classRows : $schoolRows as $item)
-                        @php($row = $item['distribution'][$term])
-                        <tr><th scope="row">
+            <div class="folha-cabecalho"><div><h2>{{ $school ? 'Turmas de alfabetização' : 'Escolas de alfabetização' }}</h2><p>Acesso às rotinas pedagógicas, sem distribuição nominal ou contagens brutas.</p></div></div>
+            <div class="folha-corpo">
+                <ul>
+                    @forelse ($school ? $classes : $schools as $item)
+                        <li>
                             @if ($school)
-                                <a href="{{ route('school.literacy.classroom', [...$schoolParams, 'turma' => $item['class']->id, 'bimestre' => $term]) }}">{{ $item['class']->name }}</a>
+                                <a href="{{ route('school.literacy.classroom', [...$schoolParams, 'turma' => $item->id, 'bimestre' => $term]) }}">{{ $item->name }}</a>
                             @else
-                                <a href="{{ route('school.literacy.panel', [...$params, 'escola' => $item['school']->id, 'ano' => $year->id, 'bimestre' => $term]) }}">{{ $item['school']->name }}</a>
+                                <a href="{{ route('school.literacy.panel', [...$params, 'escola' => $item->id, 'ano' => $year->id, 'bimestre' => $term]) }}">{{ $item->name }}</a>
                             @endif
-                        </th><td>{{ $row['total'] }}</td><td>{{ $row['assessed'] }}</td><td>{{ $row['writing']['alphabetic'] }}</td><td>{{ $row['alphabetic_pct'] === null ? 'Sem dados' : number_format($row['alphabetic_pct'], 1, ',', '.').'%' }}</td></tr>
+                        </li>
                     @empty
-                        <tr><td colspan="5">Nenhuma turma elegível encontrada.</td></tr>
+                        <li>Nenhuma turma ou escola elegível encontrada.</li>
                     @endforelse
-                </tbody>
-            </table></div>
+                </ul>
+            </div>
         </section>
         @if ($nominal)
             <section class="folha">
-                <div class="folha-cabecalho"><div><h2>Alunos para avaliação de reforço</h2><p>Triagem do {{ $term }}º bimestre: escrita ainda não alfabética ou leitura ainda sem fluência em textos. Avalie as necessidades de cada estudante.</p></div></div>
+                <div class="folha-cabecalho"><div><h2>Alunos para avaliação de reforço</h2><p>Sondagem legada, triagem do {{ $term }}º bimestre: escrita ainda não alfabética ou leitura ainda sem fluência em textos. Avalie as necessidades de cada estudante. Os níveis das rubricas versionadas não são convertidos para esse critério.</p></div></div>
                 <div class="rolagem alfabetizacao-rolagem"><table class="tabela alfabetizacao-tabela">
                     <thead><tr><th scope="col">Aluno</th><th scope="col">Escrita</th><th scope="col">Leitura</th><th scope="col">Sondagem</th></tr></thead>
                     <tbody>

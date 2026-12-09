@@ -149,7 +149,7 @@ final class PainelAlfabetizacaoTest extends TwoMunicipalityTestCase
         $this->login('municipal_manager');
         $this->get('/m/municipio-a/alfabetizacao')->assertOk()->assertSee('Indicadores protegidos de alfabetização');
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertViewIs('alfabetizacao.indicadores')->assertSee('Protegido - grupo pequeno')
+            ->assertViewIs('alfabetizacao.indicadores')->assertSee('Sondagem legada')->assertSee('Protegido - grupo pequeno')
             ->assertSee('Protegido - proteção complementar')->assertSee('Indisponível - bimestre ainda não iniciado')
             ->assertSee('não é ICA nem Saeb')->assertSee('A data de lançamento não é a data observada')
             ->assertSee('Pré-silábica')->assertSee('Lê textos com fluência')->assertDontSee('Aluno Fictício Sigiloso');
