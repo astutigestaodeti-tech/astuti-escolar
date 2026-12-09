@@ -22,6 +22,7 @@
     ];
 @endphp
 <div class="equidade-dados-projetados">
+    <h2>Sondagem legada</h2>
     <p><strong>{{ $indicadores['rotulo'] }}</strong></p>
     <p>{{ $indicadores['rotulo_escrita_alfabetica'] }} A data de lançamento não é a data observada da avaliação; esta permanece desconhecida.</p>
     <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
@@ -41,7 +42,9 @@
             <article class="equidade-bloco-indicador">
                 <h3>{{ $unidade['nome_escola'] }}</h3>
                 @foreach ([14 => '1º ano', 15 => '2º ano'] as $etapa => $titulo)
-                    @php($bimestres = $unidade['etapas'][$etapa]['bimestres'])
+                    @php
+                        $bimestres = $unidade['etapas'][$etapa]['bimestres'];
+                    @endphp
                     <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - {{ $titulo }}">
                         <table class="equidade-tabela-projetada">
                             <caption>{{ $titulo }} - distribuição e cobertura</caption>
@@ -74,3 +77,7 @@
         @endforeach
     @endif
 </div>
+
+@if (isset($indicadores['versionadas']))
+    @include('alfabetizacao.indicadores-versionadas', ['versionadas' => $indicadores['versionadas']])
+@endif
