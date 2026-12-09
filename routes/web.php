@@ -63,6 +63,7 @@ use App\Http\Controllers\PlanoPedagogicoController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
 use App\Http\Controllers\ReportCardPublicationController;
+use App\Http\Controllers\RubricaAlfabetizacaoController;
 use App\Http\Controllers\SchoolAbsenceAlertsController;
 use App\Http\Controllers\SchoolAttendanceController;
 use App\Http\Controllers\SchoolCalendarController;
@@ -233,6 +234,14 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('literacy.settings');
     Route::get('/escolas/{escola}/alfabetizacao', [LiteracyController::class, 'school'])
         ->whereUuid('escola')->name('school.literacy.panel');
+    Route::get('/alfabetizacao/rubricas', [RubricaAlfabetizacaoController::class, 'index'])->name('literacy.rubrics.index');
+    Route::post('/alfabetizacao/rubricas', [RubricaAlfabetizacaoController::class, 'create'])->name('literacy.rubrics.create');
+    Route::get('/alfabetizacao/rubricas/{versao}', [RubricaAlfabetizacaoController::class, 'show'])
+        ->whereUuid('versao')->name('literacy.rubrics.show');
+    Route::post('/alfabetizacao/rubricas/{versao}/niveis', [RubricaAlfabetizacaoController::class, 'level'])
+        ->whereUuid('versao')->name('literacy.rubrics.level');
+    Route::post('/alfabetizacao/rubricas/{versao}/publicar', [RubricaAlfabetizacaoController::class, 'publish'])
+        ->whereUuid('versao')->name('literacy.rubrics.publish');
     Route::get('/alfabetizacao/indicadores', [LiteracyController::class, 'indicators'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('literacy.indicators');
     Route::get('/escolas/{escola}/alfabetizacao/indicadores', [LiteracyController::class, 'schoolIndicators'])

@@ -24,3 +24,6 @@
     .pagina-sondagem-versionada .app { display: none !important; }
     .pagina-sondagem-versionada::before { content: "Consulta pedagógica restrita. Impressão não disponibilizada."; display: block; }
 }
+.pagina-alfabetizacao .alfabetizacao-publicar { display: grid; gap: 12px; }
+.pagina-alfabetizacao .alfabetizacao-confirmacao { display: flex; align-items: flex-start; gap: 8px; }
+.pagina-alfabetizacao .alfabetizacao-confirmacao input { flex: 0 0 auto; margin-top: 4px; }

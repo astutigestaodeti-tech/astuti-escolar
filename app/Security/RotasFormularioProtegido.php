@@ -42,6 +42,11 @@ final class RotasFormularioProtegido
         'school.students.plans.activate' => 'school.students.plans.show',
         'school.students.plans.close' => 'school.students.plans.show',
         'school.students.plans.print' => 'school.students.plans.show',
+        'literacy.rubrics.index' => 'literacy.rubrics.index',
+        'literacy.rubrics.create' => 'literacy.rubrics.index',
+        'literacy.rubrics.show' => 'literacy.rubrics.index',
+        'literacy.rubrics.level' => 'literacy.rubrics.index',
+        'literacy.rubrics.publish' => 'literacy.rubrics.index',
     ];
 
     public static function protegida(Request $request): bool

@@ -19,6 +19,11 @@
         <nav class="folha" aria-label="Consultas de alfabetização">
             <div class="folha-corpo">
                 <a class="botao secundario" href="{{ route($school ? 'school.literacy.indicators' : 'literacy.indicators', [...$schoolParams, ...($year ? ['ano' => $year->id] : [])]) }}">Indicadores protegidos de alfabetização</a>
+                @if (! $school && \Illuminate\Support\Facades\Gate::allows('publishLiteracyRubric', [\App\Models\Tenant\School::class, $municipality]))
+                    <div class="acoes-linha">
+                        <a class="botao secundario" href="{{ route('literacy.rubrics.index', $params) }}">Gestão de rubricas de alfabetização</a>
+                    </div>
+                @endif
             </div>
         </nav>
     @endif
