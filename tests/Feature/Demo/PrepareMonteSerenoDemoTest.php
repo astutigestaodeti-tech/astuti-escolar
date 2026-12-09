@@ -22,10 +22,13 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Tests\Support\LimpaAtribuicoesDemoDescartaveis;
 use Tests\Support\TwoMunicipalityTestCase;
 
 class PrepareMonteSerenoDemoTest extends TwoMunicipalityTestCase
 {
+    use LimpaAtribuicoesDemoDescartaveis;
+
     private const EMAIL = 'demo.monte-sereno@astuti.invalid';
 
     private string $lastOutput = '';
@@ -36,12 +39,22 @@ class PrepareMonteSerenoDemoTest extends TwoMunicipalityTestCase
 
         // Reutiliza um banco efêmero exclusivo dos testes, nunca o banco do notebook.
         $settings = config('tenancy.connections.municipio_b');
+        $this->rememberDemoCleanupSettings($settings);
         app(TenantContext::class)->runFor($this->municipioB, function (): void {
             // Limpeza exclusiva da base descartável de teste; a aplicação não expõe exclusão física.
             DB::connection('tenant')->table('schools')->where('id', self::ESCOLA_B1)->delete();
         });
         Municipality::query()->where('slug', 'monte-sereno')->delete();
         config()->set('tenancy.connections', ['monte_sereno' => $settings]);
+    }
+
+    protected function tearDown(): void
+    {
+        try {
+            $this->limparAtribuicoesDemoDescartaveis();
+        } finally {
+            parent::tearDown();
+        }
     }
 
     public function test_comando_cria_cenario_sintetico_e_login_acessa_consulta_real(): void
