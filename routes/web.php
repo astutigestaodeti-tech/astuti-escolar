@@ -8,6 +8,7 @@ use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
+use App\Http\Controllers\AtribuicoesNutricionistasController;
 use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\AttendanceConsolidatedController;
 use App\Http\Controllers\Auth\LoginController;
@@ -285,6 +286,12 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/conferencia-do-censo/retorno', [EducacensoReturnController::class, 'store'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('census.return.store');
     // Alimentação escolar: cardápio na rede, registro na escola, PNAE agregado.
+    Route::get('/alimentacao/nutricionistas', [AtribuicoesNutricionistasController::class, 'index'])->name('meals.nutritionists.index');
+    Route::post('/alimentacao/nutricionistas', [AtribuicoesNutricionistasController::class, 'store'])->name('meals.nutritionists.store');
+    Route::get('/alimentacao/nutricionistas/{atribuicao}/encerrar', [AtribuicoesNutricionistasController::class, 'closeForm'])
+        ->whereUuid('atribuicao')->name('meals.nutritionists.close-form');
+    Route::post('/alimentacao/nutricionistas/{atribuicao}/encerrar', [AtribuicoesNutricionistasController::class, 'close'])
+        ->whereUuid('atribuicao')->name('meals.nutritionists.close');
     Route::get('/alimentacao/cardapio', [SchoolMealsController::class, 'menu'])->name('meals.menu');
     Route::post('/alimentacao/cardapio', [SchoolMealsController::class, 'saveMenu'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('meals.menu.save');
