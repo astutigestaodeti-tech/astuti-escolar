@@ -42,13 +42,16 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
             }
             $this->denied($db, fn () => $db->table(self::ORIENTATIONS)->insert($this->newRow($row, ['recorded_by' => null])), '23502');
 
+            $db->table('meal_orientation_catalog_versions')->insert([
+                'catalog_version' => 1, 'created_by' => $this->auditFixtureUser->id,
+            ]);
             foreach ([
                 ['catalog_version' => 0],
                 ['code' => 0],
                 ['action_kind' => 5],
             ] as $change) {
                 $this->denied($db, fn () => $db->table(self::CATALOG)->insert([
-                    'catalog_version' => 1, 'code' => 900001, 'action_kind' => 1, ...$change,
+                    'catalog_version' => 1, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício A', ...$change,
                 ]), '23514');
             }
             // Códigos exclusivamente sintéticos, sem significado alimentar.
@@ -169,7 +172,7 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
                 // Apenas dados sintéticos da base descartável já validada.
                 $db->table(self::ITEMS)->delete();
                 $db->table(self::ORIENTATIONS)->delete();
-                $db->table(self::CATALOG)->delete();
+                $db->statement('TRUNCATE TABLE student_meal_orientation_items, meal_orientation_catalog, meal_orientation_catalog_versions');
                 $this->limparBaseTenantDescartavel();
             }
         });
@@ -181,6 +184,8 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
             $migration = require database_path('migrations/tenant/2026_12_08_000083_create_meal_orientations.php');
             $schema = $db->getSchemaBuilder();
             $nutricionista = require database_path('migrations/tenant/2026_12_09_000085_create_pnae_nutritionist_assignments.php');
+            $catalogo = require database_path('migrations/tenant/2026_12_09_000086_version_meal_orientation_catalog.php');
+            $catalogo->down();
             $nutricionista->down();
             $migration->down();
             foreach ([self::ITEMS, self::ORIENTATIONS, self::CATALOG] as $table) {
@@ -191,6 +196,7 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
             }
             $migration->up();
             $nutricionista->up();
+            $catalogo->up();
             foreach ([self::ITEMS, self::ORIENTATIONS, self::CATALOG] as $table) {
                 $this->assertTrue($schema->hasTable($table));
             }
@@ -251,11 +257,20 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
 
     private function catalogFixture(Connection $db): void
     {
+        foreach ([1, 2] as $version) {
+            if (! $db->table('meal_orientation_catalog_versions')->where('catalog_version', $version)->exists()) {
+                $db->table('meal_orientation_catalog_versions')->insert([
+                    'catalog_version' => $version, 'created_by' => $this->auditFixtureUser->id,
+                ]);
+            }
+        }
         $db->table(self::CATALOG)->insert([
-            ['catalog_version' => 1, 'code' => 900001, 'action_kind' => 1],
-            ['catalog_version' => 1, 'code' => 900002, 'action_kind' => 2],
-            ['catalog_version' => 2, 'code' => 900001, 'action_kind' => 1],
+            ['catalog_version' => 1, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício A'],
+            ['catalog_version' => 1, 'code' => 900002, 'action_kind' => 2, 'operational_label' => 'Item fictício B'],
+            ['catalog_version' => 2, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício C'],
         ]);
+        $db->table('meal_orientation_catalog_versions')->whereIn('catalog_version', [1, 2])
+            ->update(['status' => 'published', 'published_by' => $this->auditFixtureUser->id]);
     }
 
     private function item(array $row): array

@@ -106,7 +106,14 @@ final class BaseConfirmacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
             'id' => $entry, 'student_id' => $student, 'school_id' => self::ESCOLA_A1,
             'school_year_id' => $year, 'status' => 'active', 'started_at' => '2027-02-01',
         ]);
-        $db->table('meal_orientation_catalog')->insert(['catalog_version' => 1, 'code' => 900001, 'action_kind' => 1]);
+        $db->table('meal_orientation_catalog_versions')->insert([
+            'catalog_version' => 1, 'created_by' => $this->auditFixtureUser->id,
+        ]);
+        $db->table('meal_orientation_catalog')->insert([
+            'catalog_version' => 1, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício A',
+        ]);
+        $db->table('meal_orientation_catalog_versions')->where('catalog_version', 1)
+            ->update(['status' => 'published', 'published_by' => $this->auditFixtureUser->id]);
 
         return [
             'id' => (string) Str::uuid(), 'enrollment_id' => $entry,

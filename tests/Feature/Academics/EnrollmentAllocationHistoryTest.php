@@ -42,18 +42,20 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
             $ended->update(['status' => 'left_network', 'ended_at' => '2027-05-20']);
             $before = DB::connection('tenant')->table('student_enrollments')->orderBy('id')->get()->all();
             $migration = require database_path('migrations/tenant/2026_12_04_000079_create_enrollment_class_allocations.php');
-            // As migrations 000081 a 000085 dependem da sequência anterior; reverter
+            // As migrations 000081 a 000086 dependem da sequência anterior; reverter
             // na ordem inversa, como o migrate:rollback faria.
             $participacoes = require database_path('migrations/tenant/2026_12_08_000081_create_enrollment_additional_participations.php');
             $jornada = require database_path('migrations/tenant/2026_12_08_000082_create_school_class_schedule_history.php');
             $orientacoes = require database_path('migrations/tenant/2026_12_08_000083_create_meal_orientations.php');
             $estados = require database_path('migrations/tenant/2026_12_08_000084_create_special_education_state_versions.php');
             $nutricionista = require database_path('migrations/tenant/2026_12_09_000085_create_pnae_nutritionist_assignments.php');
+            $catalogo = require database_path('migrations/tenant/2026_12_09_000086_version_meal_orientation_catalog.php');
             $db = DB::connection('tenant');
             // A tabela está vazia nesta base descartável, antes da simulação
             // de implantação. Não executar down em banco de uso.
             $this->assertSame(0, $db->table(EnrollmentAllocationHistory::TABLE)->count());
-            $db->transaction(function () use ($migration, $participacoes, $jornada, $orientacoes, $estados, $nutricionista): void {
+            $db->transaction(function () use ($migration, $participacoes, $jornada, $orientacoes, $estados, $nutricionista, $catalogo): void {
+                $catalogo->down();
                 $nutricionista->down();
                 $estados->down();
                 $orientacoes->down();
@@ -67,6 +69,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
                 $orientacoes->up();
                 $estados->up();
                 $nutricionista->up();
+                $catalogo->up();
             });
             $row = $this->allocations($entry)->sole();
             $this->assertSame('2027-06-01', $row->valid_from);
@@ -76,7 +79,8 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
             $this->assertSame(0, EnrollmentAllocationHistory::seedCurrent());
             $this->assertCount(0, $this->allocations($ended));
             $this->assertEquals($before, $db->table('student_enrollments')->orderBy('id')->get()->all());
-            $db->transaction(function () use ($migration, $participacoes, $jornada, $orientacoes, $estados, $nutricionista, $before, $db): void {
+            $db->transaction(function () use ($migration, $participacoes, $jornada, $orientacoes, $estados, $nutricionista, $catalogo, $before, $db): void {
+                $catalogo->down();
                 $nutricionista->down();
                 $estados->down();
                 $orientacoes->down();
@@ -92,6 +96,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
                 $orientacoes->up();
                 $estados->up();
                 $nutricionista->up();
+                $catalogo->up();
             });
         });
     }

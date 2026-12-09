@@ -46,6 +46,12 @@ class SchoolPolicy
                 ->where('status', 'active')->where('role', Membership::PNAE_NUTRITIONIST)->exists();
     }
 
+    /** N02d: identidade profissional; só a RT vigente pode gerir o catálogo no serviço. */
+    public function managePnaeMealCatalog(User $user, Municipality $municipality): bool
+    {
+        return $this->confirmPnaeMealOrientation($user, $municipality);
+    }
+
     public function viewNetworkPanel(User $user, Municipality $municipality): bool
     {
         return $this->access->managesMunicipality($user, $municipality);
