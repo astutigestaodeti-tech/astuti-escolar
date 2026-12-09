@@ -581,11 +581,14 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}', [PlanoPedagogicoController::class, 'show'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.show');
     Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/rascunho', [PlanoPedagogicoController::class, 'draft'])
-        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.draft');
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.plans.draft');
     Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/vigente', [PlanoPedagogicoController::class, 'activate'])
-        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.activate');
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.plans.activate');
     Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/encerrar', [PlanoPedagogicoController::class, 'close'])
-        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.close');
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.plans.close');
     Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/imprimir', [PlanoPedagogicoController::class, 'print'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.print');
     Route::get('/escolas/{escola}/alunos/{aluno}/imprimir', [StudentRegistrationPrintController::class, 'configure'])

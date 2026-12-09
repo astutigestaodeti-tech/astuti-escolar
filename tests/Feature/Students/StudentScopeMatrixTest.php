@@ -141,7 +141,8 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
 
     private function routeUrl(Route $route, string $school, array $ids): string
     {
-        $params = ['municipio' => 'municipio-a', 'escola' => $school, ...$ids];
+        // {tipo} do planejamento pedagógico (S06) aceita só valores fechados.
+        $params = ['municipio' => 'municipio-a', 'escola' => $school, 'tipo' => 'pei', ...$ids];
         $uri = preg_replace_callback('/\{([^}?]+)\??\}/', fn (array $match): string => $params[$match[1]] ?? (string) Str::uuid(), $route->uri());
 
         return '/'.$uri;
