@@ -34,6 +34,9 @@ final class RotasFormularioProtegido
         'meals.confirmation.index' => 'meals.nutritionist.index',
         'meals.confirmation.show' => 'meals.nutritionist.index',
         'meals.confirmation.store' => 'meals.nutritionist.index',
+        'school.literacy.classroom' => 'school.literacy.classroom',
+        'school.literacy.versioned.store' => 'school.literacy.classroom',
+        'school.literacy.versioned.revise' => 'school.literacy.classroom',
         'literacy.rubrics.index' => 'literacy.rubrics.index',
         'literacy.rubrics.create' => 'literacy.rubrics.index',
         'literacy.rubrics.show' => 'literacy.rubrics.index',
@@ -65,6 +68,10 @@ final class RotasFormularioProtegido
         $params = ['municipio' => $request->route('municipio')];
         if (is_string($request->route('escola'))) {
             $params['escola'] = $request->route('escola');
+        }
+
+        if (is_string($request->route('turma'))) {
+            $params['turma'] = $request->route('turma');
         }
 
         return route($name, $params, absolute: false);
