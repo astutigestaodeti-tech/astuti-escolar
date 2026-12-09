@@ -268,7 +268,8 @@ final class PlanoPedagogicoService
                 || preg_match('/\A[\s\p{Z}]|[\s\p{Z}]\z|\p{Cc}|\p{Zl}|\p{Zp}/u', $value) !== 0) {
                 $this->reject('texto_pedagogico_invalido');
             }
-            if (preg_match('/\b(?:cid|icd|diagn[oó]stic[oa]s?|laudos?|medica[mç][\p{L}]*|medicamentos?|rem[eé]dios?|prescri[çc][aã]o|receitu[aá]rios?|cl[ií]nic[oa]s?|patologias?|doen[çc]as?|autismo|autista|tea|tdah|transtornos?|terapias?|psiqui[aá]tric[oa]s?)\b|\b[A-Z]\s*[0-9]{2}(?:[.,][0-9A-Z]{1,4})?\b|\b[0-9]+(?:[.,][0-9]+)?\s*(?:mg|mcg|ml|µg)\b/iu', $value) !== 0) {
+            if (preg_match('/\b(?:cid|icd|diagn[oó]stic[oa]s?|laudos?|medica[mç][\p{L}]*|medicamentos?|rem[eé]dios?|prescri[çc][aã]o|receitu[aá]rios?|cl[ií]nic[oa]s?|patologias?|doen[çc]as?|autismo|autista|tea|tdah|transtornos?|terapias?|psiqui[aá]tric[oa]s?)\b|\b[0-9]+(?:[.,][0-9]+)?\s*(?:mg|mcg|ml|µg)\b/iu', $value) !== 0
+                || preg_match('/\b[A-Z][0-9]{2}(?:[.,][0-9A-Z]{1,4})?\b/u', $value) !== 0) {
                 $this->reject('conteudo_clinico_nao_permitido');
             }
             $data[$field] = $value;

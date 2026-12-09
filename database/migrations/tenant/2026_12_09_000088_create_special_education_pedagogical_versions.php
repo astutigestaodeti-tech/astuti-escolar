@@ -18,7 +18,9 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
         AND value !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'
         AND position(chr(8232) in value) = 0 AND position(chr(8233) in value) = 0
         AND value !~* '\m(cid|icd|diagn[oó]stic[oa]s?|laudos?|medica[mç][a-záéíóúãõç]*|medicamentos?|rem[eé]dios?|prescri[çc][aã]o|receitu[aá]rios?|cl[ií]nic[oa]s?|patologias?|doen[çc]as?|autismo|autista|tea|tdah|transtornos?|terapias?|psiqui[aá]tric[oa]s?)\M'
-        AND value !~* '\m[A-Z][[:space:]]*[0-9]{2}([.,][0-9A-Z]{1,4})?\M'
+        -- Código no formato CID (letra maiúscula + dois dígitos), sensível a caixa
+        -- para não recusar textos comuns como "de 5 a 10 palavras".
+        AND value !~ '\m[A-Z][0-9]{2}([.,][0-9A-Z]{1,4})?\M'
         AND value !~* '\m[0-9]+([.,][0-9]+)?[[:space:]]*(mg|mcg|ml|µg)\M'
 $$;
 
@@ -143,7 +145,8 @@ BEGIN
             OR NOT EXISTS (SELECT 1 FROM schools WHERE id = NEW.school_id AND status = 'active' AND deleted_at IS NULL) THEN
             RAISE EXCEPTION 'Plano fora do vínculo ou ano letivo disponível.' USING ERRCODE = '23514';
         END IF;
-        IF effective.id IS NOT NULL AND NEW.valid_from < CASE WHEN effective.status = 'closed' THEN effective.closed_on ELSE effective.valid_from END THEN
+        IF effective.id IS NOT NULL -- Parênteses: em PL/pgSQL o THEN do CASE seria lido como o do IF.
+            AND NEW.valid_from < (CASE WHEN effective.status = 'closed' THEN effective.closed_on ELSE effective.valid_from END) THEN
             RAISE EXCEPTION 'Vigência pedagógica não pode retroceder.' USING ERRCODE = '23514';
         END IF;
     ELSE

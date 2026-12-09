@@ -127,7 +127,8 @@ final class PlanoPedagogicoServiceTest extends TwoMunicipalityTestCase
             $this->refused(fn () => $s->tornarVigente($diretor, $entry, 2, $draft), 'participacao_pedagogica_nao_registrada');
             $draft = $s->salvarRascunho($diretor, $entry, 2, $draft, '2027-03-02', 30, $this->content());
             $this->refused(fn () => $s->tornarVigente($diretor, $entry, 2, $draft), 'vigencia_exige_inicio_hoje');
-            $draft = $s->salvarRascunho($diretor, $entry, 2, $draft, '2027-03-01', 30, $this->content());
+            // Texto comum com números ("a 10") não é código CID e passa no serviço e no CHECK.
+            $draft = $s->salvarRascunho($diretor, $entry, 2, $draft, '2027-03-01', 30, [...$this->content(), 'objectives' => 'Ler de 5 a 10 palavras e de 2 em 2 semanas comunicar escolhas']);
             $this->forbidden(fn () => $s->tornarVigente($expired, $entry, 2, $draft));
             $this->forbidden(fn () => $s->tornarVigente($fora, $entry, 2, $draft));
             $active = $s->tornarVigente($diretor, $entry, 2, $draft);
