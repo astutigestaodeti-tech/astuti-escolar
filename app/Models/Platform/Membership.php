@@ -8,6 +8,8 @@ class Membership extends Model
 {
     public const PNAE_NUTRITIONIST = 'pnae_nutritionist';
 
+    public const SCHOOL_KITCHEN = 'school_kitchen';
+
     protected $connection = 'platform';
 
     protected $keyType = 'string';

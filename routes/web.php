@@ -23,6 +23,7 @@ use App\Http\Controllers\ClassYearEndController;
 use App\Http\Controllers\ConferenciaPresencaController;
 use App\Http\Controllers\ConfirmedStudentImportController;
 use App\Http\Controllers\ConfirmedTransportImportController;
+use App\Http\Controllers\CozinhaOrientacoesController;
 use App\Http\Controllers\CurriculumMatrixController;
 use App\Http\Controllers\DemonstrationController;
 use App\Http\Controllers\DeveloperAgentController;
@@ -301,6 +302,12 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->name('school.meals.save');
     Route::get('/escolas/{escola}/alimentacao/cardapio', [SchoolMealsController::class, 'schoolMenu'])
         ->whereUuid('escola')->name('school.meals.menu');
+    Route::get('/alimentacao/orientacoes-cozinha/unidades', [CozinhaOrientacoesController::class, 'units'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->name('meals.operational.units');
+    Route::get('/escolas/{escola}/alimentacao/orientacoes-cozinha', [CozinhaOrientacoesController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->name('school.meals.operational');
     Route::get('/escolas/{escola}/alimentacao/cozinha', [SchoolMealsController::class, 'kitchen'])
         ->whereUuid('escola')->name('school.meals.kitchen');
     Route::get('/escolas/{escola}/alimentacao/restricoes', [SchoolMealsController::class, 'allergies'])

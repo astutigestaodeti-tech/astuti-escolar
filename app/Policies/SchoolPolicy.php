@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\AlimentacaoEscolar\CozinhaAccess;
 use App\Auth\SchoolAccess;
 use App\Auth\WaitlistAccess;
 use App\Models\Platform\Membership;
@@ -136,6 +137,12 @@ class SchoolPolicy
             ->where('membership.status', 'active')
             ->whereIn('membership.role', ['school_director', 'school_secretary'])
             ->where('scope.school_id', $school->id)->exists();
+    }
+
+    /** N02e: acesso próprio da unidade; não concede acesso à ficha de saúde. */
+    public function viewMealOrientationOperational(User $user, School $school, Municipality $municipality): bool
+    {
+        return app(CozinhaAccess::class)->mayRead($user, $municipality, $school->id);
     }
 
     /** A lista nominal de reforço fica na unidade, não no painel municipal. */

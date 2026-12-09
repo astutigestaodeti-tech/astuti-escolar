@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\AlimentacaoEscolar\CozinhaAccess;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
@@ -16,6 +17,7 @@ class HomeController extends Controller
     {
         $redes = collect();
         $teamOnlySlugs = [];
+        $cozinhaRedes = [];
         $user = $request->user();
 
         // Não há página de apresentação: quem não entrou vai direto para o login.
@@ -30,24 +32,38 @@ class HomeController extends Controller
                 ->distinct()
                 ->pluck('municipality_id');
 
-            $redes = Municipality::query()
+            $municipios = Municipality::query()
                 ->whereIn('id', $municipalityIds)
                 ->where('status', 'active')
                 ->orderBy('legal_name')
-                ->get()
-                ->filter(fn (Municipality $municipality) => $access->hasMunicipalAccess($user, $municipality)
+                ->get();
+            $redes = $municipios->filter(fn (Municipality $municipality) => $access->hasMunicipalAccess($user, $municipality)
                     || app(TeamAccess::class)->isTeam($user, $municipality));
             $teamOnlySlugs = $redes->reject(fn (Municipality $municipality) => $access->hasMunicipalAccess($user, $municipality))
                 ->pluck('slug')->all();
+            foreach ($municipios as $municipality) {
+                $ids = app(CozinhaAccess::class)->kitchenSchoolIds($user, $municipality);
+                if ($ids !== []) {
+                    $cozinhaRedes[] = [
+                        'nome' => $municipality->legal_name,
+                        'url' => count($ids) === 1
+                            ? route('school.meals.operational', ['municipio' => $municipality->slug, 'escola' => $ids[0]])
+                            : route('meals.operational.units', ['municipio' => $municipality->slug]),
+                    ];
+                }
+            }
         }
 
         // Cada instalação atende uma Prefeitura: com uma rede só, escolher é um clique a mais.
-        if ($redes->count() === 1) {
+        if ($redes->isEmpty() && count($cozinhaRedes) === 1) {
+            return redirect()->to($cozinhaRedes[0]['url']);
+        }
+        if ($redes->count() === 1 && $cozinhaRedes === []) {
             $slug = $redes->first()->slug;
 
             return redirect()->route(in_array($slug, $teamOnlySlugs, true) ? 'team.index' : 'schools.index', ['municipio' => $slug]);
         }
 
-        return view('welcome', compact('redes', 'teamOnlySlugs'));
+        return view('welcome', compact('redes', 'teamOnlySlugs', 'cozinhaRedes'));
     }
 }

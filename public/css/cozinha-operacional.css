@@ -1,0 +1,33 @@
+/* Página isolada: nenhum menu ou link de ficha escolar. */
+.cozinha-operacional { margin: 0; color: #172435; background: #f3f5f7; font: 16px/1.5 system-ui, sans-serif; }
+.cozinha-operacional * { box-sizing: border-box; }
+.cozinha-operacional [hidden] { display: none !important; }
+.cozinha-pagina { width: min(100%, 880px); margin: 0 auto; padding: 20px; overflow-wrap: anywhere; }
+.cozinha-pagina h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 12px; }
+.cozinha-pagina h2 { font-size: 1.25rem; margin: 0 0 6px; }
+.cozinha-pagina p { margin: 0 0 10px; }
+.cozinha-pagina .folha { --recuo-folha: 22px; background: white; border: 1px solid #cbd5e1; border-radius: 8px; margin: 12px 0; }
+.cozinha-pagina .folha-corpo { padding: var(--recuo-folha); }
+.cozinha-pagina ul { padding-left: 22px; margin: 8px 0 12px; }
+.cozinha-pagina li { margin: 6px 0; }
+.cozinha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+.cozinha-acoes form { margin-left: auto; }
+.cozinha-pagina button, .cozinha-acoes a { font: inherit; color: #123d64; background: #fff; border: 1px solid #8dabc5; border-radius: 5px; padding: 8px 12px; cursor: pointer; text-decoration: none; }
+.cozinha-pagina a:focus-visible, .cozinha-pagina button:focus-visible { outline: 3px solid #305d86; outline-offset: 2px; }
+.cozinha-alerta, .cozinha-expirada { font-weight: 600; }
+.cozinha-so-impressao { display: none; }
+@media (max-width: 600px) {
+    .cozinha-pagina { padding: 16px; }
+    .cozinha-pagina .folha { --recuo-folha: 16px; }
+}
+@page { size: A4 portrait; margin: 20mm 20mm 20mm 30mm; }
+@media print {
+    .cozinha-operacional { background: #fff; color: #000; font-size: 11pt; }
+    .cozinha-pagina { width: auto; margin: 0; padding: 0; }
+    .cozinha-acoes { display: none; }
+    .cozinha-pagina .folha { border-radius: 0; margin: 8pt 0; }
+    .cozinha-pagina .folha-corpo { padding: 12pt; }
+    .cozinha-aluno { break-inside: avoid; }
+    .cozinha-consulta [data-cozinha-dados] { display: none !important; }
+    .cozinha-consulta .cozinha-so-impressao { display: block; }
+}
