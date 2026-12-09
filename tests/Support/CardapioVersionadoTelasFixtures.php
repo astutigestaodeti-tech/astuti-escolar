@@ -20,23 +20,31 @@ trait CardapioVersionadoTelasFixtures
         return app(TenantContext::class)->runFor($this->municipioA, fn () => $callback(DB::connection('tenant')));
     }
 
-    protected function prepararCardapio(User $rt, ?User $qt = null): string
+    /** @param list<string> $qtSchools escolas da QT, incluídas na criação (exigência do trigger da 000085). */
+    protected function prepararCardapio(User $rt, ?User $qt = null, array $qtSchools = []): string
     {
         $this->travelTo(Carbon::parse('2027-03-01 10:00:00', 'America/Sao_Paulo'));
 
-        return $this->tenantCardapio(function (Connection $db) use ($rt, $qt): string {
+        return $this->tenantCardapio(function (Connection $db) use ($rt, $qt, $qtSchools): string {
             $year = Str::uuid()->toString();
             $db->table('school_years')->insert([
                 'id' => $year, 'year' => 2027, 'start_date' => '2027-02-01', 'end_date' => '2027-12-17', 'status' => 'active',
             ]);
             foreach (array_filter([1 => $rt, 2 => $qt]) as $type => $actor) {
-                $db->table(AtribuicaoNutricionistaService::TABLE)->insert([
-                    'id' => Str::uuid()->toString(), 'user_id' => $actor->id, 'assignment_type' => $type,
-                    'crn_region' => 8, 'crn_number' => 'FICTICIO-'.$type, 'credential_number' => 'DOC-FICTICIO-'.$type,
-                    'credential_valid_until' => '2027-12-31', 'designation_reference' => 'Designação fictícia',
-                    'direct_individual_employment' => $type === 1, 'valid_from' => '2027-03-01',
-                    'recorded_by' => $this->auditFixtureUser->id,
-                ]);
+                $assignment = Str::uuid()->toString();
+                // Atribuição e escolas na mesma transação (exigência do trigger da 000085).
+                $db->transaction(function () use ($db, $assignment, $actor, $type, $qtSchools): void {
+                    $db->table(AtribuicaoNutricionistaService::TABLE)->insert([
+                        'id' => $assignment, 'user_id' => $actor->id, 'assignment_type' => $type,
+                        'crn_region' => 8, 'crn_number' => 'FICTICIO-'.$type, 'credential_number' => 'DOC-FICTICIO-'.$type,
+                        'credential_valid_until' => '2027-12-31', 'designation_reference' => 'Designação fictícia',
+                        'direct_individual_employment' => $type === 1, 'valid_from' => '2027-03-01',
+                        'recorded_by' => $this->auditFixtureUser->id,
+                    ]);
+                    foreach ($type === 2 ? $qtSchools : [] as $school) {
+                        $db->table(AtribuicaoNutricionistaService::SCHOOLS)->insert(['assignment_id' => $assignment, 'school_id' => $school]);
+                    }
+                });
             }
 
             return $year;

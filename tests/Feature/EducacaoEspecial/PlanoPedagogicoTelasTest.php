@@ -5,6 +5,7 @@ namespace Tests\Feature\EducacaoEspecial;
 use App\EducacaoEspecial\EstadoEducacaoEspecialService;
 use App\EducacaoEspecial\PlanoPedagogicoService;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\Support\PlanoPedagogicoTelasFixtures;
 use Tests\Support\TwoMunicipalityTestCase;
@@ -95,7 +96,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
     {
         try {
             [$f] = $this->prepararPei();
-            $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-15 10:00:00', 'America/Sao_Paulo'));
+            $this->travelTo(Carbon::parse('2027-01-15 10:00:00', 'America/Sao_Paulo'));
             $director = $this->contaPei('school_director', [self::ESCOLA_A1]);
             $this->entrarPei($director);
             foreach ([1 => 'estudo-de-caso', 2 => 'pei'] as $kind => $tipo) {
@@ -111,7 +112,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
                 $this->get($url.'/imprimir')->assertOk()->assertSee('class="doc-timbre"', false)
                     ->assertSee('Vigência a partir de 15/02/2027')->assertDontSee('Versão vigente na emissão');
             }
-            $this->travelTo(\Illuminate\Support\Carbon::parse('2027-02-15 10:00:00', 'America/Sao_Paulo'));
+            $this->travelTo(Carbon::parse('2027-02-15 10:00:00', 'America/Sao_Paulo'));
             $this->entrarPei($director);
             $url = $this->urlPei($f);
             $this->get($url)->assertOk()->assertSee('Imprimir versão vigente em A4')->assertDontSee('Vigência agendada');
@@ -125,7 +126,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
             $this->post($url.'/rascunho', $this->dadosPei(['anterior' => $this->cabecaPei($f), 'inicio' => '2027-02-17']))
                 ->assertStatus(303)->assertSessionHasNoErrors();
             $late = $this->cabecaPei($f);
-            $this->travelTo(\Illuminate\Support\Carbon::parse('2027-02-18 10:00:00', 'America/Sao_Paulo'));
+            $this->travelTo(Carbon::parse('2027-02-18 10:00:00', 'America/Sao_Paulo'));
             $this->entrarPei($director);
             $this->followingRedirects()->post($url.'/vigente', ['anterior' => $late, 'confirmacao' => '1'])->assertOk()
                 ->assertSee('Não é permitido iniciar uma nova versão em data anterior à de hoje.')->assertSee('Objetivo futuro fictício');
