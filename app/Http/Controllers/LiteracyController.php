@@ -84,28 +84,22 @@ class LiteracyController extends Controller
         $term = (int) ($input['bimestre'] ?? 4);
         $classes = $year ? $this->literacy->classes($year, $school?->id) : collect();
         $nominal = $school !== null && Gate::allows('viewLiteracySupportNames', [$school, $municipality]);
-        $enrollments = $this->literacy->enrollments($classes, $nominal);
-        $assessments = $this->literacy->assessments($enrollments);
-        $byClass = $enrollments->groupBy('school_class_id');
-        $classRows = $classes->map(function (SchoolClass $class) use ($byClass, $assessments): array {
-            $entries = $byClass->get($class->id, collect());
-
-            return ['class' => $class, 'distribution' => $this->literacy->distribution($entries, $assessments)];
-        });
-        $secondIds = $classes->filter(fn (SchoolClass $class): bool => Literacy::grade($class) === 2)->pluck('id');
-        $second = $this->literacy->distribution($enrollments->whereIn('school_class_id', $secondIds), $assessments)[4];
-        $distribution = $this->literacy->distribution($enrollments, $assessments);
-        $schools = School::query()->whereIn('id', $classes->pluck('school_id'))->orderBy('name')->get(['id', 'name']);
-        $schoolRows = $schools->map(fn (School $item): array => [
-            'school' => $item,
-            'distribution' => $this->literacy->distribution($enrollments->where('school_id', $item->id), $assessments),
-        ]);
-        $support = $nominal ? $this->supportRows($enrollments, $assessments, $term) : collect();
+        // Os agregados (inclusive o legado) têm uma única fronteira de
+        // divulgação: a consulta protegida, com 2FA recente e auditoria.
+        // Não manter nesta página uma distribuição bruta concorrente.
+        $schools = $school === null
+            ? School::query()->whereIn('id', $classes->pluck('school_id'))->orderBy('name')->orderBy('id')->get(['id', 'name'])
+            : collect();
+        $support = collect();
+        if ($nominal) {
+            $enrollments = $this->literacy->enrollments($classes, true);
+            $support = $this->supportRows($enrollments, $this->literacy->assessments($enrollments), $term);
+        }
         $settings = $year && $school === null ? $this->literacy->settings($year->id) : null;
 
         return response()->view('literacy.panel', compact(
-            'municipality', 'school', 'year', 'years', 'term', 'distribution', 'second',
-            'schoolRows', 'classRows', 'support', 'settings', 'nominal',
+            'municipality', 'school', 'year', 'years', 'term', 'classes', 'schools',
+            'support', 'settings', 'nominal',
         ))->header('Cache-Control', 'no-store, private');
     }
 
