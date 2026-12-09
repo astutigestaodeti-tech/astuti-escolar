@@ -80,6 +80,7 @@ class AuditTrail
     private const ALLOWED_FIELDS = [
         'school_class_schedule_version' => ['id', 'school_class_id', 'school_id', 'school_year_id', 'previous_version_id', 'valid_from', 'previous_valid_until', 'interval_count', 'weekly_minutes', 'reason_code'],
         'special_education_pedagogical_version' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'kind', 'revision', 'previous_version_id', 'status', 'valid_from', 'review_due_on', 'closed_on'],
+        'aee_session_fact' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'offer_id', 'offer_version_id', 'revision', 'previous_version_id', 'valid_from', 'valid_until', 'session_on', 'day'],
         'school_support_fact' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'function_code', 'need_id', 'revision', 'previous_version_id', 'decision_id', 'assignment_id', 'absence_id', 'valid_from', 'valid_until', 'effective_on', 'day'],
         'student_special_education_state_version' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'domain_code', 'valid_from', 'valid_until'],
         'pnae_nutritionist_assignment' => ['id', 'user_id', 'municipality_id', 'assignment_type', 'crn_region', 'credential_valid_until', 'valid_from', 'valid_until', 'school_count'],

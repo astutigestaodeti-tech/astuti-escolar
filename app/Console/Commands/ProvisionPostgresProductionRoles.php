@@ -344,6 +344,8 @@ class ProvisionPostgresProductionRoles extends Command
 
             if ($auditTable === 'audit_logs') {
                 $supportTables = [
+                    'aee_offer_versions' => 'id, offer_id, enrollment_id, school_id, school_year_id, revision, previous_version_id, active, staff_member_id, function_code, space_code, weekday, start_minute, end_minute, valid_from, valid_until, recorded_by',
+                    'aee_session_versions' => 'id, offer_version_id, offer_id, session_on, revision, previous_version_id, outcome_code, cancellation_code, presence_code, pedagogical_note, recorded_by',
                     'school_support_needs' => 'id, enrollment_id, school_id, school_year_id, function_code, valid_from, valid_until, recorded_by',
                     'school_support_decisions' => 'id, need_id, revision, previous_version_id, decision_code, effective_on, recorded_by',
                     'school_support_assignments' => 'id, need_id, decision_id, revision, previous_version_id, staff_member_id, valid_from, valid_until, recorded_by',
