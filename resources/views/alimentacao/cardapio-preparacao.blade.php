@@ -1,0 +1,1 @@
+<label>Preparação publicada <select class="entrada" data-recipe required><option value="">Selecione</option>@foreach ($published as $preparation)<option value="{{ $preparation->id }}" @selected($preparation->id === $selected)>{{ $preparation->name }} - versão {{ $preparation->revision }}</option>@endforeach</select></label>

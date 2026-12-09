@@ -12,6 +12,7 @@
 <main class="cozinha-pagina" data-cozinha-expira="{{ $seconds }}">
     <nav class="cozinha-acoes" aria-label="Ações da consulta">
         <a href="{{ $url }}">Atualizar consulta</a>
+        @if ($imprimir === false)<a href="{{ route('school.meals.versioned.index', ['municipio' => request()->route('municipio'), 'escola' => request()->route('escola')]) }}">Cardápio do dia</a>@endif
         @if ($imprimir)
             <button type="button" data-cozinha-print>Imprimir A4</button>
         @else

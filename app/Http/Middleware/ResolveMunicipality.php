@@ -44,7 +44,7 @@ class ResolveMunicipality
             && app(PedagogicalAccess::class)->directsSchool($user, $municipality, $schoolId);
 
         $kitchenAccess = false;
-        if ($user !== null && $request->routeIs('school.meals.operational', 'meals.operational.units')) {
+        if ($user !== null && $request->routeIs('school.meals.operational', 'meals.operational.units', 'school.meals.versioned.index')) {
             $ids = app(CozinhaAccess::class)->kitchenSchoolIds($user, $municipality);
             $kitchenAccess = $request->routeIs('meals.operational.units')
                 ? $ids !== []
@@ -52,7 +52,7 @@ class ResolveMunicipality
         }
 
         $nutritionist = $user !== null && app(AutoridadeTecnicaPnae::class)->hasIdentity($user, $municipality);
-        $nutritionAccess = $nutritionist && $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish', 'meals.confirmation.index', 'meals.confirmation.show', 'meals.confirmation.store');
+        $nutritionAccess = $nutritionist && $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish', 'meals.confirmation.index', 'meals.confirmation.show', 'meals.confirmation.store', 'meals.versioned.index', 'meals.versioned.week', 'meals.versioned.genre', 'meals.versioned.recipe', 'meals.versioned.recipe.save', 'meals.versioned.recipe.publish', 'meals.versioned.menu', 'meals.versioned.menu.save', 'meals.versioned.menu.publish', 'school.meals.versioned.index', 'school.meals.versioned.exception', 'school.meals.versioned.confirm');
 
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas
         // fichas escolares, nos módulos de gestão ou nas demais rotas.

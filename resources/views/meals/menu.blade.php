@@ -38,6 +38,7 @@
 <p>Prévia para o mural. Confira o cardápio e utilize a impressão do navegador para imprimir ou salvar em PDF.</p>
 <div class="alimentacao-links">
 <button class="botao" type="button" data-cardapio-imprimir>Imprimir / Salvar em PDF</button>
+<a class="botao secundario" href="{{ route($school ? 'school.meals.versioned.index' : 'meals.versioned.week', [...$params, ...($school ? ['escola' => $school->id] : []), 'ano' => $year->year, 'data' => max($start, $year->start_date->toDateString()), 'imprimir' => 1]) }}">Versão A4 do cardápio versionado</a>
 <a class="botao secundario" href="{{ $base.'?'.http_build_query(['ano' => $year->year, 'semana' => $start]) }}">Voltar ao cardápio</a>
 </div>
 <noscript><p>Utilize a opção Imprimir do navegador (Ctrl + P).</p></noscript>
@@ -61,6 +62,7 @@
 <a class="botao secundario" href="{{ $base.'?'.http_build_query(['ano' => $year->year, 'semana' => $weeks[1]->toDateString()]) }}">Próxima semana</a>
 @endif
 <a class="botao secundario" href="{{ $base.'?'.http_build_query(['ano' => $year->year, 'semana' => $start, 'imprimir' => 1]) }}">Versão A4 para o mural</a>
+<a class="botao secundario" href="{{ route($school ? 'school.meals.versioned.index' : 'meals.versioned.week', [...$params, ...($school ? ['escola' => $school->id] : []), 'ano' => $year->year, 'data' => max($start, $year->start_date->toDateString()), 'semana' => 1]) }}">Cardápio versionado da semana</a>
 </div>
 @endif
 </div></section>

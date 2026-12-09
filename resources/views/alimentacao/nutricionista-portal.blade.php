@@ -15,6 +15,9 @@
 <section class="folha">
     <div class="folha-cabecalho"><div><h2>Funções disponíveis</h2></div></div>
     <div class="folha-corpo">
+        @if($canManageCatalog || ($canConfirmOrientations ?? false))
+            <div class="alimentacao-links"><a class="botao" href="{{ route('meals.versioned.index', $params) }}">Cardápio versionado</a></div>
+        @endif
         @if($canManageCatalog)
             <p>Você pode administrar o catálogo de orientações como responsável técnica vigente.</p>
             <div class="alimentacao-links"><a class="botao" href="{{ route('meals.catalog.index', $params) }}">Catálogo de orientações</a></div>

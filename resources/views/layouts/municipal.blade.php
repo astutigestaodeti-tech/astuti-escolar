@@ -126,6 +126,9 @@
                 @if ($canConfirmOrientations ?? false)
                     <a class="menu-item {{ request()->routeIs('meals.confirmation.*') ? 'ativo' : '' }}" href="{{ route('meals.confirmation.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Confirmação técnica</span></a>
                 @endif
+                @if (($canManageCatalog ?? false) || ($canConfirmOrientations ?? false) || request()->routeIs('meals.versioned.*'))
+                    <a class="menu-item {{ request()->routeIs('meals.versioned.*') ? 'ativo' : '' }}" href="{{ route('meals.versioned.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Cardápio versionado</span></a>
+                @endif
                 @if ($canManageCatalog ?? false)
                     <a class="menu-item {{ request()->routeIs('meals.catalog.*') ? 'ativo' : '' }}" href="{{ route('meals.catalog.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Catálogo de orientações</span></a>
                 @endif
