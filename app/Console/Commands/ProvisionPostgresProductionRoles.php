@@ -321,6 +321,11 @@ class ProvisionPostgresProductionRoles extends Command
                         'update' => null,
                     ],
                 ];
+                $literacyTables['special_education_pedagogical_versions'] = [
+                    'columns' => 'id, enrollment_id, school_id, school_year_id, kind, revision, previous_version_id, status, valid_from, review_due_on, review_interval_days, barriers, accessibility_resources, objectives, strategies, aee_teacher_participated, regular_teacher_participated, coordination_participated, family_informed, closed_on, recorded_by, recorded_at',
+                    'insert' => 'id, enrollment_id, school_id, school_year_id, kind, revision, previous_version_id, status, valid_from, review_due_on, review_interval_days, barriers, accessibility_resources, objectives, strategies, aee_teacher_participated, regular_teacher_participated, coordination_participated, family_informed, closed_on, recorded_by',
+                    'update' => null,
+                ];
                 foreach ($literacyTables as $table => $permissions) {
                     $check->execute(['public.'.$table]);
                     if ($check->fetchColumn() === null) {

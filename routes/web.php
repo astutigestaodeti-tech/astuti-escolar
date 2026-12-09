@@ -59,9 +59,11 @@ use App\Http\Controllers\OfflineAttendanceController;
 use App\Http\Controllers\OfflineDiaryManagementController;
 use App\Http\Controllers\OrientacoesAlimentaresEscolaController;
 use App\Http\Controllers\PedagogicalPanelController;
+use App\Http\Controllers\PlanoPedagogicoController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
 use App\Http\Controllers\ReportCardPublicationController;
+use App\Http\Controllers\RubricaAlfabetizacaoController;
 use App\Http\Controllers\SchoolAbsenceAlertsController;
 use App\Http\Controllers\SchoolAttendanceController;
 use App\Http\Controllers\SchoolCalendarController;
@@ -232,6 +234,14 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('literacy.settings');
     Route::get('/escolas/{escola}/alfabetizacao', [LiteracyController::class, 'school'])
         ->whereUuid('escola')->name('school.literacy.panel');
+    Route::get('/alfabetizacao/rubricas', [RubricaAlfabetizacaoController::class, 'index'])->name('literacy.rubrics.index');
+    Route::post('/alfabetizacao/rubricas', [RubricaAlfabetizacaoController::class, 'create'])->name('literacy.rubrics.create');
+    Route::get('/alfabetizacao/rubricas/{versao}', [RubricaAlfabetizacaoController::class, 'show'])
+        ->whereUuid('versao')->name('literacy.rubrics.show');
+    Route::post('/alfabetizacao/rubricas/{versao}/niveis', [RubricaAlfabetizacaoController::class, 'level'])
+        ->whereUuid('versao')->name('literacy.rubrics.level');
+    Route::post('/alfabetizacao/rubricas/{versao}/publicar', [RubricaAlfabetizacaoController::class, 'publish'])
+        ->whereUuid('versao')->name('literacy.rubrics.publish');
     Route::get('/alfabetizacao/indicadores', [LiteracyController::class, 'indicators'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('literacy.indicators');
     Route::get('/escolas/{escola}/alfabetizacao/indicadores', [LiteracyController::class, 'schoolIndicators'])
@@ -576,6 +586,20 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/alunos', [SchoolStudentController::class, 'index'])->whereUuid('escola')->name('school.students.index');
     Route::get('/escolas/{escola}/alunos/cep/{cep}', [PostalCodeLookupController::class, 'show'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:20,1'])->name('school.students.postal.lookup');
     Route::get('/escolas/{escola}/alunos/{aluno}', [SchoolStudentController::class, 'show'])->whereUuid('escola')->whereUuid('aluno')->name('school.students.show');
+    // S06: planejamento pedagógico nominal, isolado da ficha de saúde.
+    Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}', [PlanoPedagogicoController::class, 'show'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/rascunho', [PlanoPedagogicoController::class, 'draft'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.plans.draft');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/vigente', [PlanoPedagogicoController::class, 'activate'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.plans.activate');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/encerrar', [PlanoPedagogicoController::class, 'close'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.plans.close');
+    Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/imprimir', [PlanoPedagogicoController::class, 'print'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.print');
     Route::get('/escolas/{escola}/alunos/{aluno}/imprimir', [StudentRegistrationPrintController::class, 'configure'])
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.print.configure');
     Route::post('/escolas/{escola}/alunos/{aluno}/imprimir', [StudentRegistrationPrintController::class, 'preview'])
