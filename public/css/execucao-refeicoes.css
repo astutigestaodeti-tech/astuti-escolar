@@ -1,0 +1,15 @@
+.execucao-refeicoes .execucao-quantidades,.execucao-refeicoes .execucao-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.execucao-refeicoes .execucao-quantidades>div{padding:10px;border:1px solid #cbd5e1;border-radius:5px;min-width:0}
+.execucao-refeicoes .execucao-quantidades dt{font-weight:600}
+.execucao-refeicoes .execucao-quantidades dd{margin:4px 0 0;overflow-wrap:anywhere}
+.execucao-refeicoes .execucao-quantidades small{display:block}
+.execucao-refeicoes .cardapio-form h3{margin:8px 0 0}
+.execucao-refeicoes details{margin-top:16px}
+@media(max-width:600px){.execucao-refeicoes .execucao-quantidades,.execucao-refeicoes .execucao-campos{grid-template-columns:minmax(0,1fr)}}
+@page execucao-refeicoes{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@media print{
+    .execucao-refeicoes{page:execucao-refeicoes}
+    .execucao-refeicoes .execucao-controles{display:none!important}
+    .execucao-refeicoes .cozinha-pagina{width:auto;margin:0;padding:0}
+    .execucao-refeicoes .execucao-quantidades>div{break-inside:avoid}
+}

@@ -182,6 +182,96 @@ final class ExecucaoRefeicoesService
         });
     }
 
+    /**
+     * Consulta técnica interna. Soma apenas a última revisão de cada refeição
+     * da publicação vigente, sem somar ausências como zero nem pessoas.
+     */
+    public function consultarRede(Request $request, ?string $ano, string $dia, ?string $escola = null): array
+    {
+        [$municipality, $actor] = $this->identidade($request);
+        $db = DB::connection('tenant');
+
+        return $db->transaction(function () use ($db, $request, $municipality, $actor, $ano, $dia, $escola): array {
+            foreach ([AtribuicaoNutricionistaService::LOCK_KEY, CardapioVersionadoService::LOCK_KEY, self::LOCK_KEY] as $key) {
+                $db->selectOne('SELECT pg_advisory_xact_lock(CAST(? AS bigint))', [$key]);
+            }
+            $authority = app(AutoridadeTecnicaPnae::class);
+            $today = today('America/Sao_Paulo')->toDateString();
+            $check = function () use ($request, $db, $authority, $municipality, $actor, $today): array {
+                [$fresh, $user] = $this->identidade($request);
+                abort_unless($fresh->id === $municipality->id && $fresh->db_key === $municipality->db_key && $user->id === $actor->id, 403);
+                abort_unless($authority->hasIdentity($user, $fresh) && $authority->canConfirm($db, $fresh, $user, $today), 403);
+
+                return $authority->escopoExecucao($db, $fresh, $user, $today);
+            };
+            $scope = $check();
+            abort_unless($escola === null || isset($scope[$escola]), 403);
+            $this->data($dia);
+            if ($ano !== null) {
+                $this->ano($db, $ano, $dia);
+            }
+            $schools = $db->table('schools')->whereIn('id', array_keys($scope))->where('status', 'active')
+                ->whereNull('deleted_at')->orderBy('name')->orderBy('id')->get(['id', 'name']);
+            $fields = ['planned_portions', 'produced_portions', 'served_portions', 'leftover_portions'];
+            $rows = [];
+            foreach ($schools as $school) {
+                if ($escola !== null && $school->id !== $escola) {
+                    continue;
+                }
+                $row = ['escola' => $school->name, 'categorias' => $scope[$school->id], 'ofertas' => 0, 'registradas' => 0, 'zero' => 0, 'canceladas' => 0];
+                foreach ($fields as $field) {
+                    $row[$field] = ['total' => null, 'informadas' => 0];
+                }
+                $rows[$school->id] = $row;
+            }
+            if ($ano !== null) {
+                foreach (array_keys(CardapioVersionadoService::CATEGORIAS) as $category) {
+                    $ids = array_values(array_filter(array_keys($rows), fn (string $id): bool => in_array($category, $scope[$id], true)));
+                    $menu = $ids === [] ? null : $this->menu($db, $ano, $category, $dia);
+                    if ($menu === null) {
+                        continue;
+                    }
+                    $slots = array_values(array_filter(json_decode($menu->slots, true, flags: JSON_THROW_ON_ERROR), fn (array $slot): bool => $slot['day'] === $dia));
+                    $meals = array_column($slots, 'meal');
+                    foreach ($ids as $id) {
+                        $rows[$id]['ofertas'] += count($meals);
+                    }
+                    if ($meals === []) {
+                        continue;
+                    }
+                    $heads = $db->table(self::TABLE)->where('menu_version_id', $menu->id)->where('service_on', $dia)
+                        ->whereIn('school_id', $ids)->whereIn('meal_code', $meals)
+                        ->selectRaw('DISTINCT ON (school_id, meal_code) school_id, meal_code, status, planned_portions, produced_portions, served_portions, leftover_portions')
+                        ->orderBy('school_id')->orderBy('meal_code')->orderByDesc('revision');
+                    $totals = $db->query()->fromSub($heads, 'heads')->select('school_id')
+                        ->selectRaw("count(*) AS registradas, count(*) FILTER (WHERE status = 'zero') AS zero, count(*) FILTER (WHERE status = 'cancelled') AS canceladas");
+                    foreach ($fields as $field) {
+                        $totals->selectRaw("sum($field) AS {$field}_total, count($field) AS {$field}_informadas");
+                    }
+                    foreach ($totals->groupBy('school_id')->get() as $total) {
+                        $id = $total->school_id;
+                        foreach (['registradas', 'zero', 'canceladas'] as $key) {
+                            $rows[$id][$key] += (int) $total->$key;
+                        }
+                        foreach ($fields as $field) {
+                            $value = $total->{$field.'_total'};
+                            if ($value !== null) {
+                                $rows[$id][$field]['total'] = ($rows[$id][$field]['total'] ?? 0) + (int) $value;
+                            }
+                            $rows[$id][$field]['informadas'] += (int) $total->{$field.'_informadas'};
+                        }
+                    }
+                }
+            }
+            abort_unless($scope === $check(), 403);
+            $this->auditar($actor, 'network_day_viewed', null, [
+                'school_id' => $escola, 'school_year_id' => $ano, 'service_on' => $dia, 'item_count' => count($rows),
+            ]);
+
+            return ['escolas' => $schools, 'linhas' => array_values($rows)];
+        }, 3);
+    }
+
     private function menu(Connection $db, string $ano, int $categoria, string $dia): ?object
     {
         return $db->table(CardapioVersionadoService::MENUS)->where('school_year_id', $ano)->where('category_code', $categoria)

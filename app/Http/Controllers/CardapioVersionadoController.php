@@ -158,6 +158,7 @@ final class CardapioVersionadoController extends Controller
             return response()->view('alimentacao.cardapio-dia', compact('municipality', 'school', 'years', 'year', 'day', 'category', 'print', 'weekly', 'rows', 'canException', 'canConfirm', 'recipes', 'params', 'route') + [
                 'categories' => Cardapio::CATEGORIAS, 'meals' => Cardapio::REFEICOES, 'reasons' => Cardapio::MOTIVOS,
                 'today' => $this->today(), 'start' => $start, 'rt' => $rt,
+                'canExecution' => $school !== null && ($local || in_array($school->id, app(CozinhaAccess::class)->kitchenSchoolIds($actor, $municipality), true)),
             ]);
         });
     }

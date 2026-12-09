@@ -44,6 +44,7 @@ use App\Http\Controllers\EnrollmentDiagnosticsController;
 use App\Http\Controllers\EnrollmentMovementController;
 use App\Http\Controllers\EnrollmentRenewalController;
 use App\Http\Controllers\EquityVaarController;
+use App\Http\Controllers\ExecucaoRefeicoesController;
 use App\Http\Controllers\ExistingStudentEnrollmentController;
 use App\Http\Controllers\FullTimeEducationController;
 use App\Http\Controllers\GeoLocationController;
@@ -368,6 +369,14 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.versioned.exception');
     Route::post('/escolas/{escola}/alimentacao/cardapio-versionado/confirmar', [CardapioVersionadoController::class, 'confirm'])
         ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.versioned.confirm');
+    Route::get('/alimentacao/execucao-refeicoes', [ExecucaoRefeicoesController::class, 'network'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.execution.index');
+    Route::get('/escolas/{escola}/alimentacao/execucao-refeicoes', [ExecucaoRefeicoesController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.execution.index');
+    Route::post('/escolas/{escola}/alimentacao/execucao-refeicoes', [ExecucaoRefeicoesController::class, 'store'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.execution.store');
+    Route::post('/escolas/{escola}/alimentacao/execucao-refeicoes/revisar', [ExecucaoRefeicoesController::class, 'revise'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.execution.revise');
     Route::get('/alimentacao/cardapio', [SchoolMealsController::class, 'menu'])->name('meals.menu');
     Route::post('/alimentacao/cardapio', [SchoolMealsController::class, 'saveMenu'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('meals.menu.save');
