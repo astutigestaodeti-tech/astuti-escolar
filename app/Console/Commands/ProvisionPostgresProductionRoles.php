@@ -338,6 +338,27 @@ class ProvisionPostgresProductionRoles extends Command
             }
 
             if ($auditTable === 'audit_logs') {
+                $supportTables = [
+                    'school_support_needs' => 'id, enrollment_id, school_id, school_year_id, function_code, valid_from, valid_until, recorded_by',
+                    'school_support_decisions' => 'id, need_id, revision, previous_version_id, decision_code, effective_on, recorded_by',
+                    'school_support_assignments' => 'id, need_id, decision_id, revision, previous_version_id, staff_member_id, valid_from, valid_until, recorded_by',
+                    'school_support_absences' => 'id, assignment_id, staff_member_id, school_id, absent_on, recorded_by',
+                    'school_support_substitutions' => 'id, assignment_id, absence_id, substitute_staff_member_id, service_on, revision, previous_version_id, recorded_by',
+                ];
+                foreach ($supportTables as $table => $insert) {
+                    $check->execute(['public.'.$table]);
+                    if ($check->fetchColumn() === null) {
+                        continue;
+                    }
+                    $object = $this->ident($table);
+                    $columns = $insert.', recorded_at';
+                    $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT, INSERT ({$insert}) ON TABLE public.{$object} TO {$application}");
+                }
+            }
+
+            if ($auditTable === 'audit_logs') {
                 $archiveTables = [
                     'archive_documents' => 'id, school_id, student_id, custody_enrollment_id, school_year_id, series, source_type, status, recorded_by, recorded_at, origin_year_from, origin_year_until',
                     'archive_originals' => 'id, document_id, school_id, student_id, storage_key, mime_type, size_bytes, sha256, received_at, status',
