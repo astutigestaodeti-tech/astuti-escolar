@@ -15,7 +15,12 @@
             <h1>{{ $school->name }}</h1>
             <p>Dados da unidade, turmas e consulta de alunos.</p>
         </div>
-        <span class="etiqueta ok">Ativa</span>
+        <div class="acoes-linha">
+            <span class="etiqueta ok">Ativa</span>
+            @can('manageHealth', [$school, $municipality])
+                <a class="botao secundario" href="{{ route('school.support.daily', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Cobertura diária de apoio PAE/AVE</a>
+            @endcan
+        </div>
     </div>
 
     @if (session('status'))

@@ -4,6 +4,7 @@ use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\ActiveSearchController;
 use App\Http\Controllers\AlimentacaoIndicadoresController;
+use App\Http\Controllers\ApoioEscolarController;
 use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
 use App\Http\Controllers\AssessmentPolicyController;
@@ -586,6 +587,29 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/alunos', [SchoolStudentController::class, 'index'])->whereUuid('escola')->name('school.students.index');
     Route::get('/escolas/{escola}/alunos/cep/{cep}', [PostalCodeLookupController::class, 'show'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:20,1'])->name('school.students.postal.lookup');
     Route::get('/escolas/{escola}/alunos/{aluno}', [SchoolStudentController::class, 'show'])->whereUuid('escola')->whereUuid('aluno')->name('school.students.show');
+    // S07: apoio funcional e cobertura diária, sem inferir atendimento.
+    Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/apoio', [ApoioEscolarController::class, 'show'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->name('school.students.support.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/apoio/necessidade', [ApoioEscolarController::class, 'need'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.support.need');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/apoio/decisao', [ApoioEscolarController::class, 'decision'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.support.decision');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/apoio/atribuicao', [ApoioEscolarController::class, 'assign'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.support.assign');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/apoio/ausencia', [ApoioEscolarController::class, 'absence'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.support.absence');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/apoio/substituicao', [ApoioEscolarController::class, 'substitute'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.support.substitute');
+    Route::get('/escolas/{escola}/apoio-escolar', [ApoioEscolarController::class, 'daily'])
+        ->whereUuid('escola')->name('school.support.daily');
+    Route::get('/escolas/{escola}/apoio-escolar/imprimir', [ApoioEscolarController::class, 'print'])
+        ->whereUuid('escola')->name('school.support.print');
+
     // S06: planejamento pedagógico nominal, isolado da ficha de saúde.
     Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}', [PlanoPedagogicoController::class, 'show'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.show');

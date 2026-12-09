@@ -37,6 +37,14 @@ final class RotasFormularioProtegido
         'school.literacy.classroom' => 'school.literacy.classroom',
         'school.literacy.versioned.store' => 'school.literacy.classroom',
         'school.literacy.versioned.revise' => 'school.literacy.classroom',
+        'school.students.support.show' => 'school.students.support.show',
+        'school.students.support.need' => 'school.students.support.show',
+        'school.students.support.decision' => 'school.students.support.show',
+        'school.students.support.assign' => 'school.students.support.show',
+        'school.students.support.absence' => 'school.support.daily',
+        'school.students.support.substitute' => 'school.support.daily',
+        'school.support.daily' => 'school.support.daily',
+        'school.support.print' => 'school.support.daily',
         'school.students.plans.show' => 'school.students.plans.show',
         'school.students.plans.draft' => 'school.students.plans.show',
         'school.students.plans.activate' => 'school.students.plans.show',
@@ -83,6 +91,13 @@ final class RotasFormularioProtegido
         // Referer ou conteúdo do formulário. Não alterar os retornos antigos.
         if ($name === 'school.students.plans.show') {
             foreach (['aluno', 'matricula', 'tipo'] as $key) {
+                $params[$key] = $request->route($key);
+            }
+        }
+
+        // S07: retorno fixo à ficha do vínculo, ou à cobertura diária da escola.
+        if ($name === 'school.students.support.show') {
+            foreach (['aluno', 'matricula'] as $key) {
                 $params[$key] = $request->route($key);
             }
         }

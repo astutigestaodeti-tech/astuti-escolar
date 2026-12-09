@@ -244,6 +244,7 @@
                             <div class="vinculo-datas so-tela" role="group" aria-label="Planejamento pedagógico deste vínculo">
                                 <small><strong>Planejamento pedagógico - PAEE</strong></small>
                                 <div class="formulario-acoes">
+                                    <a class="botao secundario" href="{{ route('school.students.support.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id]) }}">Apoio escolar PAE/AVE</a>
                                     <a class="botao secundario" href="{{ route('school.students.plans.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id, 'tipo' => 'estudo-de-caso']) }}">Estudo de caso pedagógico</a>
                                     <a class="botao secundario" href="{{ route('school.students.plans.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id, 'tipo' => 'pei']) }}">Plano educacional individualizado (PEI)</a>
                                 </div>
