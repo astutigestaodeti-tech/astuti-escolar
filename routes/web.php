@@ -51,6 +51,7 @@ use App\Http\Controllers\InstitutionProfileController;
 use App\Http\Controllers\LessonReconciliationController;
 use App\Http\Controllers\LessonRecordController;
 use App\Http\Controllers\LiteracyController;
+use App\Http\Controllers\SondagemVersionadaController;
 use App\Http\Controllers\MonthlySecretariatReportController;
 use App\Http\Controllers\MultiprofessionalController;
 use App\Http\Controllers\MultiprofessionalIndicatorsController;
@@ -239,6 +240,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('turma')->name('school.literacy.classroom');
     Route::post('/escolas/{escola}/turmas/{turma}/alfabetizacao', [LiteracyController::class, 'save'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.literacy.save');
+    Route::post('/escolas/{escola}/turmas/{turma}/alfabetizacao/observacoes', [SondagemVersionadaController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.literacy.versioned.store');
+    Route::post('/escolas/{escola}/turmas/{turma}/alfabetizacao/observacoes/{versao}/revisar', [SondagemVersionadaController::class, 'revise'])
+        ->whereUuid('escola')->whereUuid('turma')->whereUuid('versao')->name('school.literacy.versioned.revise');
 
     Route::get('/busca-ativa', [ActiveSearchController::class, 'network'])->name('active-search.network');
     Route::get('/busca-ativa/indicadores', [BuscaAtivaIndicadoresController::class, 'network'])
