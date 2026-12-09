@@ -136,9 +136,14 @@ final class OrientacaoAlimentarServiceTest extends TwoMunicipalityTestCase
             foreach ($denied as $request) {
                 $this->forbidden(fn () => $service->encerrar($request, $id, '2027-05-01'));
             }
-            foreach ([$director, $secretary, ...$denied, Request::create('/teste')] as $request) {
+            foreach ([$director, $secretary, $other, $manager, $teacher] as $request) {
                 foreach ([$id, (string) Str::uuid()] as $target) {
-                    $this->refused(fn () => $service->confirmar($request, $target), 'confirmacao_sem_autoridade_tecnica_configurada');
+                    $this->refused(fn () => $service->confirmar($request, $target, 1, '2027-02-01'), 'confirmacao_sem_autoridade_tecnica_configurada');
+                }
+            }
+            foreach ([$missing, $expired, Request::create('/teste')] as $request) {
+                foreach ([$id, (string) Str::uuid()] as $target) {
+                    $this->forbidden(fn () => $service->confirmar($request, $target, 1, '2027-02-01'));
                 }
             }
             $this->assertSame('pending', $db->table(self::ORIENTATIONS)->where('id', $id)->value('status'));
@@ -186,7 +191,7 @@ final class OrientacaoAlimentarServiceTest extends TwoMunicipalityTestCase
                 $request->session()->forget('astuti.two_factor');
                 $this->forbidden(fn () => $service->registrar($request, $entry, '2027-04-01', $this->items()));
                 $this->forbidden(fn () => $service->encerrar($request, $id, '2027-05-01'));
-                $this->refused(fn () => $service->confirmar($request, $id), 'confirmacao_sem_autoridade_tecnica_configurada');
+                $this->forbidden(fn () => $service->confirmar($request, $id, 1, '2027-02-01'));
                 $this->assertSame(1, $this->audits($db)->count());
             });
         } finally {
@@ -236,7 +241,7 @@ final class OrientacaoAlimentarServiceTest extends TwoMunicipalityTestCase
                 'confirmation_basis' => 1, 'confirmation_document_date' => '2000-01-01',
             ]);
             $before = $db->table(self::ORIENTATIONS)->where('id', $id)->sole();
-            $this->refused(fn () => $service->confirmar($request, $id), 'confirmacao_sem_autoridade_tecnica_configurada');
+            $this->refused(fn () => $service->confirmar($request, $id, 1, '2027-02-01'), 'confirmacao_sem_autoridade_tecnica_configurada');
             $this->refused(fn () => $service->registrar($request, $entry, '2027-04-01', $this->items()), 'orientacao_aberta_exige_encerramento');
             $service->encerrar($request, $id, '2027-04-01');
             $after = $db->table(self::ORIENTATIONS)->where('id', $id)->sole();
