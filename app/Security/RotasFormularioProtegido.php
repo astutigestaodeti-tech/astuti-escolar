@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 
 /**
  * Telas cujos formulários nunca podem ficar na sessão nem em cache:
- * documentos profissionais e catálogo técnico do PNAE (N02f, N02g).
+ * documentos profissionais, catálogo técnico e orientações individuais do PNAE.
  * Cada rota aponta para a tela de retorno após o desafio de 2FA.
  * Centralizado aqui para TwoFactorSession e SecurityHeaders não
  * acumularem listas próprias a cada tela nova.
@@ -24,6 +24,13 @@ final class RotasFormularioProtegido
         'meals.catalog.create' => 'meals.nutritionist.index',
         'meals.catalog.item' => 'meals.nutritionist.index',
         'meals.catalog.publish' => 'meals.nutritionist.index',
+        'school.meals.orientations.index' => 'school.meals.orientations.index',
+        'school.meals.orientations.select' => 'school.meals.orientations.index',
+        'school.meals.orientations.search' => 'school.meals.orientations.index',
+        'school.meals.orientations.create' => 'school.meals.orientations.index',
+        'school.meals.orientations.store' => 'school.meals.orientations.index',
+        'school.meals.orientations.show' => 'school.meals.orientations.index',
+        'school.meals.orientations.close' => 'school.meals.orientations.index',
         'meals.confirmation.index' => 'meals.nutritionist.index',
         'meals.confirmation.show' => 'meals.nutritionist.index',
         'meals.confirmation.store' => 'meals.nutritionist.index',
@@ -40,5 +47,21 @@ final class RotasFormularioProtegido
         $name = $request->route()?->getName();
 
         return is_string($name) ? (self::ROTAS[$name] ?? null) : null;
+    }
+
+    /** Destino GET fixo, sem query, matrícula ou orientação no retorno. */
+    public static function urlRetorno(Request $request): ?string
+    {
+        $name = self::retorno($request);
+        if ($name === null) {
+            return null;
+        }
+
+        $params = ['municipio' => $request->route('municipio')];
+        if (is_string($request->route('escola'))) {
+            $params['escola'] = $request->route('escola');
+        }
+
+        return route($name, $params, absolute: false);
     }
 }

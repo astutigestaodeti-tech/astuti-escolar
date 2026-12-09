@@ -103,14 +103,17 @@ trait ConfirmacaoPnaeFixtures
                     ]);
                 }
                 if ($pending) {
-                    $db->table('student_meal_orientations')->insert([
-                        'id' => $orientation, 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
-                        'valid_from' => $date, 'recorded_by' => $actor, 'reason_code' => 1,
-                    ]);
-                    $db->table('student_meal_orientation_items')->insert([
-                        'orientation_id' => $orientation, 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
-                        'catalog_version' => 1, 'code' => 1,
-                    ]);
+                    // Itens só entram na transação de criação da orientação (000083).
+                    $db->transaction(function () use ($db, $orientation, $entry, $school, $year, $date, $actor): void {
+                        $db->table('student_meal_orientations')->insert([
+                            'id' => $orientation, 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
+                            'valid_from' => $date, 'recorded_by' => $actor, 'reason_code' => 1,
+                        ]);
+                        $db->table('student_meal_orientation_items')->insert([
+                            'orientation_id' => $orientation, 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
+                            'catalog_version' => 1, 'code' => 1,
+                        ]);
+                    });
                 }
                 $ids[$name] = ['entry' => $entry, 'orientation' => $orientation, 'student' => $student, 'class' => $class];
                 if (! $pending) {

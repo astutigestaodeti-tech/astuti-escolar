@@ -15,7 +15,6 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\BuscaAtivaIndicadoresController;
 use App\Http\Controllers\CatalogoAlimentarController;
-use App\Http\Controllers\ConfirmacaoAlimentarController;
 use App\Http\Controllers\CensusReadinessController;
 use App\Http\Controllers\ClassCensusController;
 use App\Http\Controllers\ClassCouncilController;
@@ -24,6 +23,7 @@ use App\Http\Controllers\ClassGradesController;
 use App\Http\Controllers\ClassTeacherAssignmentController;
 use App\Http\Controllers\ClassYearEndController;
 use App\Http\Controllers\ConferenciaPresencaController;
+use App\Http\Controllers\ConfirmacaoAlimentarController;
 use App\Http\Controllers\ConfirmedStudentImportController;
 use App\Http\Controllers\ConfirmedTransportImportController;
 use App\Http\Controllers\CozinhaOrientacoesController;
@@ -57,6 +57,7 @@ use App\Http\Controllers\MultiprofessionalIndicatorsController;
 use App\Http\Controllers\NetworkPanelController;
 use App\Http\Controllers\OfflineAttendanceController;
 use App\Http\Controllers\OfflineDiaryManagementController;
+use App\Http\Controllers\OrientacoesAlimentaresEscolaController;
 use App\Http\Controllers\PedagogicalPanelController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
@@ -335,6 +336,20 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->name('school.meals.kitchen');
     Route::get('/escolas/{escola}/alimentacao/restricoes', [SchoolMealsController::class, 'allergies'])
         ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.meals.allergies');
+    Route::get('/escolas/{escola}/alimentacao/orientacoes', [OrientacoesAlimentaresEscolaController::class, 'index'])
+        ->whereUuid('escola')->name('school.meals.orientations.index');
+    Route::get('/escolas/{escola}/alimentacao/orientacoes/nova', [OrientacoesAlimentaresEscolaController::class, 'select'])
+        ->whereUuid('escola')->name('school.meals.orientations.select');
+    Route::post('/escolas/{escola}/alimentacao/orientacoes/nova', [OrientacoesAlimentaresEscolaController::class, 'search'])
+        ->whereUuid('escola')->name('school.meals.orientations.search');
+    Route::get('/escolas/{escola}/alimentacao/orientacoes/nova/{matricula}', [OrientacoesAlimentaresEscolaController::class, 'create'])
+        ->whereUuid('escola')->whereUuid('matricula')->name('school.meals.orientations.create');
+    Route::post('/escolas/{escola}/alimentacao/orientacoes/nova/{matricula}', [OrientacoesAlimentaresEscolaController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('matricula')->name('school.meals.orientations.store');
+    Route::get('/escolas/{escola}/alimentacao/orientacoes/{orientacao}', [OrientacoesAlimentaresEscolaController::class, 'show'])
+        ->whereUuid('escola')->whereUuid('orientacao')->name('school.meals.orientations.show');
+    Route::post('/escolas/{escola}/alimentacao/orientacoes/{orientacao}/encerrar', [OrientacoesAlimentaresEscolaController::class, 'close'])
+        ->whereUuid('escola')->whereUuid('orientacao')->name('school.meals.orientations.close');
     Route::get('/escolas/{escola}/alimentacao/relatorio', [SchoolMealsController::class, 'schoolReport'])
         ->whereUuid('escola')->name('school.meals.report');
     // Tempo integral: rede pela gestao, escola propria pela direcao/secretaria.

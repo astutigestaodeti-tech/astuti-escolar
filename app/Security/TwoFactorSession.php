@@ -94,11 +94,11 @@ class TwoFactorSession
             $session->put(self::REASON_KEY, $reason);
         }
 
-        // N02f/N02g: inclusive quando RequireLoginTwoFactor interrompe antes
+        // Formulários protegidos: inclusive quando RequireLoginTwoFactor interrompe antes
         // do controlador. Nunca guardar formulário, query ou Referer.
-        if (null !== ($retorno = RotasFormularioProtegido::retorno($request))) {
+        if (null !== ($retorno = RotasFormularioProtegido::urlRetorno($request))) {
             $session->forget([self::PENDING_INPUT_KEY, '_old_input']);
-            $session->put('url.intended', route($retorno, ['municipio' => $request->route('municipio')], absolute: false));
+            $session->put('url.intended', $retorno);
 
             return;
         }

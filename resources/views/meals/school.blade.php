@@ -30,6 +30,7 @@
 @endcan
 @can('viewMealAllergyNames', [$school, $municipality])
 <a class="botao secundario" href="{{ route('school.meals.allergies', $params) }}">Consulta nominal restrita</a>
+<a class="botao secundario" href="{{ route('school.meals.orientations.index', $params) }}">Orientações alimentares individuais</a>
 @endcan
 </div></div></section>
 @if($validDate)
