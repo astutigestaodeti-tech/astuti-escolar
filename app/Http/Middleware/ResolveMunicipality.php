@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Academics\PedagogicalAccess;
+use App\AlimentacaoEscolar\AutoridadeTecnicaPnae;
 use App\AlimentacaoEscolar\CozinhaAccess;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
@@ -50,12 +51,19 @@ class ResolveMunicipality
                 : is_string($schoolId) && in_array($schoolId, $ids, true);
         }
 
+        $nutritionist = $user !== null && app(AutoridadeTecnicaPnae::class)->hasIdentity($user, $municipality);
+        $nutritionAccess = $nutritionist && $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish');
+
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas
         // fichas escolares, nos módulos de gestão ou nas demais rotas.
         if ($user === null || (! $this->access->hasMunicipalAccess($user, $municipality)
             && ! $gradeAccess
             && ! $kitchenAccess
+            && ! $nutritionAccess
             && ! ($request->routeIs('team.*') && app(TeamAccess::class)->isTeam($user, $municipality)))) {
+            // Para o perfil profissional exclusivo, toda rota municipal
+            // fora da lista acima é recusada antes de consultar o tenant.
+            abort_if($nutritionist, 403);
             if ($consultaAcervo && ($user === null || ! app(CozinhaAccess::class)->hasKitchenMembership($user, $municipality))) {
                 return $this->acervoNaoEncontrado();
             }
