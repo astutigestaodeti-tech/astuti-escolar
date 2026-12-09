@@ -433,6 +433,161 @@ class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
         }
     }
 
+    public function test_rubricas_e_observacoes_restritas_apos_reprovisionamento(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\A[a-z0-9_]+_test\z/D', $name)
+            || ! preg_match('/\A[a-z0-9_]+_test\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $this->assertGreaterThanOrEqual(170000, (int) $db->selectOne("SELECT current_setting('server_version_num') AS version")->version);
+            foreach ([
+                'literacy_rubric_versions' => [
+                    'columns' => ['id', 'version', 'status', 'created_by', 'created_at', 'published_by', 'published_at'],
+                    'insert' => ['id', 'version', 'created_by'],
+                    'update' => ['status', 'published_by'],
+                ],
+                'literacy_rubric_levels' => [
+                    'columns' => ['rubric_version_id', 'domain_code', 'level_code', 'label', 'description'],
+                    'insert' => ['rubric_version_id', 'domain_code', 'level_code', 'label', 'description'],
+                    'update' => [],
+                ],
+                'literacy_observation_versions' => [
+                    'columns' => ['id', 'observation_id', 'revision', 'previous_version_id', 'enrollment_id', 'school_id',
+                        'school_year_id', 'school_class_id', 'academic_period_id', 'term', 'period_kind', 'rubric_version_id',
+                        'observed_on', 'writing_level_code', 'reading_level_code', 'writing_domain_code', 'reading_domain_code',
+                        'revision_reason_code', 'recorded_by', 'recorded_at'],
+                    'insert' => ['id', 'observation_id', 'revision', 'previous_version_id', 'enrollment_id', 'school_id',
+                        'school_year_id', 'school_class_id', 'academic_period_id', 'term', 'rubric_version_id',
+                        'observed_on', 'writing_level_code', 'reading_level_code', 'revision_reason_code', 'recorded_by'],
+                    'update' => [],
+                ],
+            ] as $table => $permissions) {
+                $rights = $db->selectOne(<<<'SQL'
+                    SELECT CAST(has_table_privilege(current_user, ?, 'SELECT') AS integer) AS reading,
+                        CAST(has_table_privilege(current_user, ?, 'INSERT') AS integer) AS inserting,
+                        CAST(has_table_privilege(current_user, ?, 'UPDATE') AS integer) AS updating,
+                        CAST(has_table_privilege(current_user, ?, 'DELETE') AS integer) AS deleting,
+                        CAST(has_table_privilege(current_user, ?, 'TRUNCATE') AS integer) AS truncating
+                    SQL, array_fill(0, 5, $table));
+                $this->assertSame([1, 0, 0, 0, 0], [
+                    (int) $rights->reading, (int) $rights->inserting, (int) $rights->updating,
+                    (int) $rights->deleting, (int) $rights->truncating,
+                ]);
+                foreach ($permissions['columns'] as $column) {
+                    foreach (['insert', 'update'] as $privilege) {
+                        $allowed = (int) $db->selectOne(
+                            'SELECT CAST(has_column_privilege(current_user, ?, ?, ?) AS integer) AS allowed',
+                            [$table, $column, strtoupper($privilege)],
+                        )->allowed;
+                        $this->assertSame(in_array($column, $permissions[$privilege], true) ? 1 : 0, $allowed);
+                    }
+                }
+                foreach ([
+                    "DELETE FROM {$table} WHERE false",
+                    "TRUNCATE TABLE {$table}",
+                    "ALTER TABLE {$table} DISABLE TRIGGER ALL",
+                ] as $sql) {
+                    $this->denied(fn () => $db->statement($sql), '42501');
+                }
+            }
+            $db->beginTransaction();
+            try {
+                $actor = (string) Str::uuid();
+                $rubric = (string) Str::uuid();
+                $versions = $db->table('literacy_rubric_versions');
+                $levels = $db->table('literacy_rubric_levels');
+                $this->assertTrue($versions->insert(['id' => $rubric, 'version' => 2147483647, 'created_by' => $actor]));
+                $this->denied(fn () => $db->transaction(fn () => $versions->where('id', $rubric)->update(['published_at' => now()])), '42501');
+                foreach ([1, 2] as $domain) {
+                    foreach ([0, 1] as $code) {
+                        $this->assertTrue($levels->insert([
+                            'rubric_version_id' => $rubric, 'domain_code' => $domain, 'level_code' => $code,
+                            'label' => $code === 0 ? 'Não observado' : 'Nível fictício', 'description' => 'Critério fictício',
+                        ]));
+                    }
+                }
+                $this->denied(fn () => $db->transaction(fn () => $levels->where('rubric_version_id', $rubric)->update(['label' => 'Outro nível'])), '42501');
+                $this->assertSame(1, $versions->where('id', $rubric)->update(['status' => 'published', 'published_by' => $actor]));
+                $this->denied(fn () => $db->transaction(fn () => $versions->where('id', $rubric)->update(['status' => 'draft'])), '23514');
+                $this->denied(fn () => $db->transaction(fn () => $levels->insert([
+                    'rubric_version_id' => $rubric, 'domain_code' => 1, 'level_code' => 2,
+                    'label' => 'Outro nível', 'description' => 'Critério fictício',
+                ])), '23514');
+
+                $school = (string) Str::uuid();
+                $year = (string) Str::uuid();
+                $class = (string) Str::uuid();
+                $student = (string) Str::uuid();
+                $entry = (string) Str::uuid();
+                $id = (string) Str::uuid();
+                $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                $db->table('school_years')->insert([
+                    'id' => $year, 'year' => 2003, 'start_date' => '2003-02-01', 'end_date' => '2003-12-15', 'status' => 'active',
+                ]);
+                $period = $db->table('academic_periods')->where('school_year_id', $year)->where('kind', 'bimestre')->where('number', 1)->sole()->id;
+                $db->table('school_classes')->insert([
+                    'id' => $class, 'school_id' => $school, 'school_year_id' => $year, 'name' => 'Turma fictícia',
+                    'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
+                ]);
+                $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno fictício']);
+                $db->table('student_enrollments')->insert([
+                    'id' => $entry, 'student_id' => $student, 'school_id' => $school, 'school_year_id' => $year,
+                    'school_class_id' => $class, 'status' => 'active', 'started_at' => '2003-02-01',
+                ]);
+                $db->table('enrollment_class_allocations')->insert([
+                    'id' => (string) Str::uuid(), 'enrollment_id' => $entry, 'school_id' => $school,
+                    'school_year_id' => $year, 'school_class_id' => $class, 'class_type' => 6,
+                    'class_inep_stage_code' => 14, 'valid_from' => '2003-02-01', 'recorded_by' => $actor,
+                    'recorded_at' => now(), 'source' => 'ingresso', 'reason' => 'Fixture fictícia',
+                ]);
+                $row = [
+                    'id' => $id, 'observation_id' => $id, 'revision' => 1, 'enrollment_id' => $entry,
+                    'school_id' => $school, 'school_year_id' => $year, 'school_class_id' => $class,
+                    'academic_period_id' => $period, 'term' => 1, 'rubric_version_id' => $rubric,
+                    'observed_on' => '2003-02-15', 'writing_level_code' => 1, 'reading_level_code' => 0,
+                    'recorded_by' => $actor,
+                ];
+                $observations = $db->table('literacy_observation_versions');
+                $this->denied(fn () => $db->transaction(fn () => $observations->insert([...$row, 'recorded_at' => now()])), '42501');
+                $this->assertTrue($observations->insert($row));
+                $revision = [...$row, 'id' => (string) Str::uuid(), 'revision' => 2,
+                    'previous_version_id' => $id, 'reading_level_code' => 1, 'revision_reason_code' => 1];
+                $this->assertTrue($observations->insert($revision));
+                $this->denied(fn () => $db->transaction(fn () => $observations->insert([...$revision, 'id' => (string) Str::uuid()])), '23505');
+                $this->denied(fn () => $db->transaction(fn () => $db->table('literacy_observation_versions')->where('id', $id)->update(['writing_level_code' => 0])), '42501');
+                $this->assertSame(2, $observations->count());
+                $this->assertSame(0, (int) $db->table('literacy_observation_versions')->where('id', $id)->value('reading_level_code'));
+            } finally {
+                $db->rollBack();
+            }
+        } finally {
+            config()->set('database.connections.tenant', $migration);
+            DB::purge('tenant');
+        }
+    }
+
     public function test_catalogo_versionado_restrito_apos_reprovisionamento(): void
     {
         if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
