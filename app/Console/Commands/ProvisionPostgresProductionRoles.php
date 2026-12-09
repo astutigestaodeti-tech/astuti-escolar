@@ -304,6 +304,40 @@ class ProvisionPostgresProductionRoles extends Command
             }
 
             if ($auditTable === 'audit_logs') {
+                $literacyTables = [
+                    'literacy_rubric_versions' => [
+                        'columns' => 'id, version, status, created_by, created_at, published_by, published_at',
+                        'insert' => 'id, version, created_by',
+                        'update' => 'status, published_by',
+                    ],
+                    'literacy_rubric_levels' => [
+                        'columns' => 'rubric_version_id, domain_code, level_code, label, description',
+                        'insert' => 'rubric_version_id, domain_code, level_code, label, description',
+                        'update' => null,
+                    ],
+                    'literacy_observation_versions' => [
+                        'columns' => 'id, observation_id, revision, previous_version_id, enrollment_id, school_id, school_year_id, school_class_id, academic_period_id, term, period_kind, rubric_version_id, observed_on, writing_level_code, reading_level_code, writing_domain_code, reading_domain_code, revision_reason_code, recorded_by, recorded_at',
+                        'insert' => 'id, observation_id, revision, previous_version_id, enrollment_id, school_id, school_year_id, school_class_id, academic_period_id, term, rubric_version_id, observed_on, writing_level_code, reading_level_code, revision_reason_code, recorded_by',
+                        'update' => null,
+                    ],
+                ];
+                foreach ($literacyTables as $table => $permissions) {
+                    $check->execute(['public.'.$table]);
+                    if ($check->fetchColumn() === null) {
+                        continue;
+                    }
+                    $object = $this->ident($table);
+                    $columns = $permissions['columns'];
+                    $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT, INSERT ({$permissions['insert']}) ON TABLE public.{$object} TO {$application}");
+                    if ($permissions['update'] !== null) {
+                        $db->exec("GRANT UPDATE ({$permissions['update']}) ON TABLE public.{$object} TO {$application}");
+                    }
+                }
+            }
+
+            if ($auditTable === 'audit_logs') {
                 $archiveTables = [
                     'archive_documents' => 'id, school_id, student_id, custody_enrollment_id, school_year_id, series, source_type, status, recorded_by, recorded_at, origin_year_from, origin_year_until',
                     'archive_originals' => 'id, document_id, school_id, student_id, storage_key, mime_type, size_bytes, sha256, received_at, status',
