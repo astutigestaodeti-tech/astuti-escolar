@@ -44,3 +44,9 @@
     .pagina-cardapio .alimentacao-tabela thead{display:table-header-group}
     .pagina-cardapio .alimentacao-tabela tr{break-inside:avoid;page-break-inside:avoid}
 }
+
+/* Orientações individuais: não há relatório nominal para impressão. */
+@media print{
+    .pagina-orientacoes-individuais .app{display:none!important}
+    .pagina-orientacoes-individuais::before{content:"Consulta individual restrita. Impressão não disponibilizada.";display:block}
+}
