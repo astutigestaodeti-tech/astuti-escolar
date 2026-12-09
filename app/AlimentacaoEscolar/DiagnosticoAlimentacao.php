@@ -2,7 +2,10 @@
 
 namespace App\AlimentacaoEscolar;
 
+use App\Academics\AdditionalParticipationService;
 use App\Academics\EnrollmentAllocationHistory;
+use App\Attendance\CoberturaMensalPresenca;
+use App\Attendance\ProjecaoTemporalPresenca;
 use App\Census\CensusReadiness;
 use App\Meals\SchoolMeals;
 use App\Models\Tenant\School;
@@ -73,30 +76,159 @@ final class DiagnosticoAlimentacao
             || $corte > today('America/Sao_Paulo')->toDateString()) {
             return $resultado;
         }
-        $pessoas = [];
-        $curriculares = 0;
-        foreach ($this->vinculos([$escola], $ano, $corte) as $v) {
+        $fonte = $this->curricularesComprovados($this->vinculos([$escola], $ano, $corte));
+        if ($fonte['motivo'] !== null) {
+            return [...$resultado, 'motivo' => $fonte['motivo']];
+        }
+        $pessoas = $fonte['linhas']->where('etapa_pnae', $etapa)->pluck('pessoa')->unique();
+
+        return [...$resultado, 'quantidade' => $pessoas->count(), 'motivo' => null];
+    }
+
+    /**
+     * Mesma fonte do #505, para reutilizar a classificação e a decisão de
+     * indisponibilidade sem inferir nome, turma atual ou frequência.
+     */
+    private function curricularesComprovados(Collection $linhas): array
+    {
+        $curriculares = collect();
+        foreach ($linhas as $v) {
             if (! $this->janelaComprovada($v) || $v->turma_comprovada === null) {
-                return [...$resultado, 'motivo' => 'titularidade_indeterminada'];
+                return ['linhas' => collect(), 'motivo' => 'titularidade_indeterminada'];
             }
             $tipo = (int) $v->class_type;
             if (in_array($tipo, [4, 5], true)) {
                 continue;
             }
             if (! in_array($tipo, [6, 9], true) || (int) $v->conflito === 1) {
-                return [...$resultado, 'motivo' => 'titularidade_indeterminada'];
+                return ['linhas' => collect(), 'motivo' => 'titularidade_indeterminada'];
             }
-            [$classificacao, $motivo] = $this->etapa($v);
+            [$etapa, $motivo] = $this->etapa($v);
             if ($motivo !== null) {
-                return [...$resultado, 'motivo' => 'etapa_indeterminada'];
+                return ['linhas' => collect(), 'motivo' => 'etapa_indeterminada'];
             }
-            $curriculares++;
-            if ($classificacao === $etapa) {
-                $pessoas[$v->pessoa] = true;
+            $curriculares->push((object) [...(array) $v, 'etapa_pnae' => $etapa]);
+        }
+
+        return ['linhas' => $curriculares, 'motivo' => $curriculares->isEmpty() ? 'fonte_indisponivel' : null];
+    }
+
+    /**
+     * N04: fotografia interna, numérica, em REPEATABLE READ READ ONLY.
+     * A autorização e a proteção de divulgação são do chamador.
+     * Não retornar IDs de aluno, vínculo ou turma, nem porções sugeridas.
+     */
+    public function alunosJornadaNoRetrato(array $escolas, SchoolYear $ano, string $corte): array
+    {
+        $db = DB::connection('tenant');
+        $modo = $db->selectOne("SELECT current_setting('transaction_isolation') AS isolamento, current_setting('transaction_read_only') AS leitura");
+        if ($db->transactionLevel() !== 1 || $modo->isolamento !== 'repeatable read' || $modo->leitura !== 'on') {
+            throw new LogicException('N04 exige fotografia somente leitura.');
+        }
+        $vazio = ['total' => null, 'parcial' => null, 'integral' => null, 'indeterminada' => null, 'com_marca' => null, 'sem_marca' => null];
+        $r = array_fill_keys($escolas, array_fill_keys(array_keys(CardapioVersionadoService::CATEGORIAS), $vazio));
+        if ($escolas === [] || $ano->status === 'planned' || $ano->start_date === null || $ano->end_date === null
+            || $corte < $ano->start_date->toDateString() || $corte > $ano->end_date->toDateString()
+            || $corte > today('America/Sao_Paulo')->toDateString()) {
+            return $r;
+        }
+        $etapas = [1 => 'creche', 2 => 'pre_escola', 3 => 'fundamental_iniciais', 4 => 'fundamental_finais', 5 => 'eja'];
+        $linhas = $this->vinculos($escolas, $ano, $corte)->groupBy('escola');
+        $bases = [];
+        $todos = collect();
+        foreach ($escolas as $escola) {
+            $fonte = $this->curricularesComprovados($linhas->get($escola, collect()));
+            if ($fonte['motivo'] === null) {
+                $bases[$escola] = $fonte['linhas'];
+                $todos = $todos->concat($fonte['linhas']);
             }
         }
 
-        return $curriculares === 0 ? $resultado : [...$resultado, 'quantidade' => count($pessoas), 'motivo' => null];
+        // T04/S04: só participações AEE formalmente registradas, no
+        // estabelecimento ofertante, sem duplicar matrícula curricular.
+        // A matrícula curricular de origem precisa estar comprovada no corte.
+        $participacoes = $db->table(AdditionalParticipationService::TABLE.' as a')
+            ->join('student_enrollments as e', 'e.id', '=', 'a.enrollment_id')
+            ->join('students as p', 'p.id', '=', 'e.student_id')
+            ->join('school_classes as t', 't.id', '=', 'a.school_class_id')
+            ->where('a.school_year_id', $ano->id)->whereIn('a.offering_school_id', $escolas)
+            ->where('a.class_type', 5)->where('a.valid_from', '<=', $corte)
+            ->where(fn (Builder $q) => $q->whereNull('a.valid_until')->orWhere('a.valid_until', '>', $corte))
+            ->whereNull('e.deleted_at')->whereNull('p.deleted_at')
+            ->where(fn (Builder $q) => $q->whereNull('e.started_at')->orWhere('e.started_at', '<=', $corte))
+            ->where(fn (Builder $q) => $q->whereNull('e.ended_at')->orWhere('e.ended_at', '>', $corte)->orWhereColumn('e.ended_at', '<', 'e.started_at'))
+            ->leftJoinSub(EnrollmentAllocationHistory::atDate($corte), 'h', function (JoinClause $join): void {
+                $join->on('h.enrollment_id', '=', 'e.id')->on('h.school_id', '=', 'e.school_id')
+                    ->on('h.school_year_id', '=', 'e.school_year_id');
+            })->leftJoin('school_classes as c', function (JoinClause $join): void {
+                $join->on('c.id', '=', 'h.school_class_id')->on('c.school_id', '=', 'e.school_id')
+                    ->on('c.school_year_id', '=', 'e.school_year_id')->whereNull('c.deleted_at');
+            })
+            ->get(['a.offering_school_id as oferta', 'e.id as matricula', 'e.student_id as pessoa',
+                'e.school_id as escola', 'e.started_at', 'e.ended_at', 'e.status', 'h.class_type',
+                'h.inep_stage_code', 'h.class_inep_stage_code', 'c.id as turma_comprovada', 't.deleted_at as oferta_excluida'])
+            ->groupBy('oferta');
+        $aee = [];
+        foreach ($escolas as $escola) {
+            $adicionais = $participacoes->get($escola, collect());
+            // Uma linha legada não comprova ausência nem universo completo.
+            if ($adicionais->isEmpty() || $linhas->get($escola, collect())->contains(fn (object $v): bool => (int) $v->class_type === 5)) {
+                continue;
+            }
+            if ($adicionais->contains(fn (object $v): bool => ! $this->janelaComprovada($v)
+                || $v->turma_comprovada === null || $v->oferta_excluida !== null || ! in_array((int) $v->class_type, [6, 9], true)
+                || $this->etapa($v)[1] !== null)) {
+                continue;
+            }
+            $aee[$escola] = $adicionais->unique('matricula')->values();
+            $todos = $todos->concat($aee[$escola]);
+        }
+
+        $evidencia = app(ProjecaoTemporalPresenca::class)->evidenciaNoCorte($ano, $todos, $corte);
+        $jornadas = $this->jornada->noRetrato($ano, $todos->pluck('turma_comprovada')->unique()->values()->all(), $corte);
+        $letivos = app(CoberturaMensalPresenca::class)->diasLetivosNoCorte($escolas, $ano, $corte, $jornadas);
+        foreach ($bases as $escola => $base) {
+            if ($base->contains(fn (object $v): bool => ! ($evidencia[$v->matricula]['titularidade'] ?? false))) {
+                continue;
+            }
+            foreach ($etapas as $codigo => $etapa) {
+                $grupo = $base->where('etapa_pnae', $etapa)->unique('pessoa')->values();
+                $r[$escola][$codigo] = $this->resumirAlunosJornada($grupo, $jornadas, $evidencia, $letivos, false);
+            }
+        }
+        foreach ($aee as $escola => $base) {
+            if ($base->contains(fn (object $v): bool => ! ($evidencia[$v->matricula]['titularidade'] ?? false))) {
+                continue;
+            }
+            // Jornada curricular da origem, não duração do atendimento AEE.
+            // Não transportar presença curricular para a oferta adicional.
+            $r[$escola][6] = $this->resumirAlunosJornada($base->unique('pessoa')->values(), $jornadas, $evidencia, [], true);
+        }
+
+        return $r;
+    }
+
+    private function resumirAlunosJornada(Collection $grupo, array $jornadas, array $evidencia, array $letivos, bool $adicional): array
+    {
+        $r = ['total' => $grupo->count(), 'parcial' => 0, 'integral' => 0, 'indeterminada' => 0, 'com_marca' => null, 'sem_marca' => null];
+        $cobertura = ! $adicional && $grupo->isNotEmpty();
+        $marcas = 0;
+        foreach ($grupo as $v) {
+            $j = $jornadas[$v->turma_comprovada] ?? null;
+            if ($j === null || $j['escola'] !== $v->escola) {
+                throw new LogicException('Escopo da jornada divergente.');
+            }
+            $estado = $j['estado'] !== 'comprovado' ? 'indeterminada' : ($j['integral_comprovado'] ? 'integral' : 'parcial');
+            $r[$estado]++;
+            $cobertura = $cobertura && ($letivos[$v->turma_comprovada] ?? null) === true;
+            $marcas += ($evidencia[$v->matricula]['marca'] ?? false) ? 1 : 0;
+        }
+        if ($cobertura && $marcas > 0) {
+            $r['com_marca'] = $marcas;
+            $r['sem_marca'] = $r['total'] - $marcas;
+        }
+
+        return $r;
     }
 
     private function coletar(array $escolas, SchoolYear $ano, string $corte): array
@@ -508,7 +640,7 @@ final class DiagnosticoAlimentacao
                             ->orWhere('e.ended_at', '>', $corte)->orWhereColumn('e.ended_at', '<', 'e.started_at'));
                 });
             })
-            ->select('e.school_id as escola', 'e.student_id as pessoa', 'e.started_at', 'e.ended_at', 'e.status',
+            ->select('e.id as matricula', 'e.school_id as escola', 'e.student_id as pessoa', 'e.started_at', 'e.ended_at', 'e.status',
                 't.id as turma_comprovada', 'a.inep_stage_code', 'a.class_inep_stage_code', 'a.class_type')
             // Fora do escopo só o booleano de concorrência; nunca carregar
             // matrícula, escola ou atributos externos. Tipo adicional

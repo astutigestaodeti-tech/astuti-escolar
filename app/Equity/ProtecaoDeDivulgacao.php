@@ -1708,6 +1708,50 @@ final class ProtecaoDeDivulgacao
         return $saida;
     }
 
+    /**
+     * N04: somente células permitidas. Aplicar a partição curricular
+     * completa antes de filtrar a etapa autorizada, inclusive quando
+     * apenas uma etapa é solicitada. Não publicar soma entre escolas nem
+     * somar AEE aos curriculares. Não devolver faixa de célula suprimida.
+     */
+    public function paraAlunosJornadaAlimentacao(array $dados): array
+    {
+        $r = [];
+        foreach ($dados as $escola => $categorias) {
+            $valores = [];
+            foreach ([1, 2, 3, 4, 5] as $codigo) {
+                $valores[$codigo] = $this->contagem($categorias[$codigo]['total'] ?? null);
+            }
+            $total = in_array(null, $valores, true) ? null : array_sum($valores);
+            // A mesma categoria residual do diagnóstico de alimentação.
+            $valores['sem_etapa'] = $total === null ? null : 0;
+            $pais = $this->buscaAtivaParticao($valores, array_keys($valores), $total, $this->celula($total, $this->motivo($total)));
+            $pais[6] = $this->celula($this->contagem($categorias[6]['total'] ?? null),
+                $this->motivo($this->contagem($categorias[6]['total'] ?? null)));
+            foreach ([1, 2, 3, 4, 5, 6] as $codigo) {
+                $bruto = $categorias[$codigo] ?? [];
+                $n = $this->contagem($bruto['total'] ?? null);
+                $pai = $pais[$codigo];
+                $jornada = $n !== null && $n > 0 && ($bruto['indeterminada'] ?? null) === $n
+                    ? array_fill_keys(['parcial', 'integral', 'indeterminada'], $this->celula(null, 'base_nao_comprovada'))
+                    : $this->buscaAtivaParticao($bruto, ['parcial', 'integral', 'indeterminada'], $n, $pai);
+                $cobertura = $this->buscaAtivaParticao($bruto, ['com_marca', 'sem_marca'], $n, $pai);
+                // Máscara uniforme: não distinguir uma célula primária da
+                // complementar, nem deixar a categoria/total revelar a faixa.
+                $celulas = ['total' => $pai, ...$jornada, ...$cobertura];
+                foreach ($celulas as &$celula) {
+                    if (in_array($celula['motivo'], ['grupo_pequeno', 'supressao_complementar'], true)) {
+                        $celula = $this->celula(null, 'protegido');
+                    }
+                }
+                unset($celula);
+                $r[$escola][$codigo] = $celulas;
+            }
+        }
+
+        return $r;
+    }
+
     private const ALIMENTACAO_CAMPOS = [
         'calendario' => ['dias_letivos', 'dias_letivos_com_registro', 'dias_letivos_sem_registro', 'dias_nao_letivos_com_registro'],
         'sugestao' => [

@@ -125,6 +125,40 @@ final class CoberturaMensalPresenca
         return collect($resultado);
     }
 
+    /**
+     * Calendário conhecido no mês, como em para(), mas apenas o dia
+     * selecionado e os horários comprovados no corte (T03), nunca o
+     * horário atual atribuído retroativamente. Uso interno de N04.
+     */
+    public function diasLetivosNoCorte(array $escolas, SchoolYear $ano, string $dia, array $jornadas): array
+    {
+        $date = Carbon::parse($dia);
+        $inicio = max($date->copy()->startOfMonth()->toDateString(), $ano->start_date->toDateString());
+        $fim = min($date->copy()->endOfMonth()->toDateString(), $ano->end_date->toDateString());
+        $calendario = SchoolCalendarDay::query()->where('school_year_id', $ano->id)
+            ->where(fn ($q) => $q->whereNull('school_id')->orWhereIn('school_id', $escolas))
+            ->whereBetween('date', [$inicio, $fim])->get(['school_id', 'date', 'kind'])
+            ->groupBy(fn ($d) => $d->school_id ?? 'rede');
+        $periodo = new AcademicPeriod(['starts_on' => $date, 'ends_on' => $date]);
+        $resultado = [];
+        foreach ($jornadas as $turma => $jornada) {
+            $dias = $calendario->get('rede', collect())->concat($calendario->get($jornada['escola'], collect()));
+            if ($dias->isEmpty() || $jornada['estado'] !== 'comprovado') {
+                $resultado[$turma] = null;
+
+                continue;
+            }
+            $censo = new SchoolClassCensus;
+            foreach ($jornada['dias_informados'] as $weekday) {
+                // AulasDoPeriodo usa apenas a existência do horário.
+                $censo->setAttribute('schedule_'.$weekday, 'comprovado');
+            }
+            $resultado[$turma] = in_array($dia, $this->aulas->datas($ano, $periodo, $dias, $censo), true);
+        }
+
+        return $resultado;
+    }
+
     private function vinculo(array $projecao, Collection $historico, array $previstas, Collection $chamadas, Collection $marcas, bool $conhecido): array
     {
         $pendencias = collect($projecao['pendencias'])->groupBy('dia');

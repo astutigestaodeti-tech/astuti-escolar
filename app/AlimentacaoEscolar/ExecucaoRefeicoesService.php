@@ -143,9 +143,9 @@ final class ExecucaoRefeicoesService
     }
 
     /** Leitura operacional própria, não é relatório de divulgação. */
-    public function consultarDia(Request $request, string $escola, string $ano, int $categoria, string $dia): array
+    public function consultarDia(Request $request, string $escola, string $ano, int $categoria, string $dia, bool $referenciaInterna = true): array
     {
-        return $this->operacao($request, $escola, function (Connection $db, User $actor, callable $check) use ($escola, $ano, $categoria, $dia): array {
+        return $this->operacao($request, $escola, function (Connection $db, User $actor, callable $check) use ($escola, $ano, $categoria, $dia, $referenciaInterna): array {
             $this->data($dia);
             $year = $this->ano($db, $ano, $dia);
             if (! isset(CardapioVersionadoService::CATEGORIAS[$categoria])) {
@@ -170,7 +170,8 @@ final class ExecucaoRefeicoesService
                     'confirmacao_tecnica_sem_execucao_servida' => $technical !== null && ($head['status'] ?? null) !== 'served',
                 ];
             }
-            $esperados = app(DiagnosticoAlimentacao::class)->alunosEsperadosNoCorte($escola, $year, $categoria, $dia);
+            // Compatibilidade interna N03; a tela N04 recebe somente a projeção protegida.
+            $esperados = $referenciaInterna ? app(DiagnosticoAlimentacao::class)->alunosEsperadosNoCorte($escola, $year, $categoria, $dia) : null;
             $check();
             $this->auditar($actor, 'day_viewed', $menu?->id, [
                 'school_id' => $escola, 'school_year_id' => $ano, 'category_code' => $categoria,
@@ -218,7 +219,7 @@ final class ExecucaoRefeicoesService
                 if ($escola !== null && $school->id !== $escola) {
                     continue;
                 }
-                $row = ['escola' => $school->name, 'categorias' => $scope[$school->id], 'ofertas' => 0, 'registradas' => 0, 'zero' => 0, 'canceladas' => 0];
+                $row = ['escola_id' => $school->id, 'escola' => $school->name, 'categorias' => $scope[$school->id], 'ofertas' => 0, 'registradas' => 0, 'zero' => 0, 'canceladas' => 0];
                 foreach ($fields as $field) {
                     $row[$field] = ['total' => null, 'informadas' => 0];
                 }
