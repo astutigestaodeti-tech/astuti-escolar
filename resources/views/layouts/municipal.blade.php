@@ -123,6 +123,9 @@
             @if ($areaNutricionista ?? false)
                 <span class="menu-titulo">Alimentação escolar</span>
                 <a class="menu-item {{ request()->routeIs('meals.nutritionist.index') ? 'ativo' : '' }}" href="{{ route('meals.nutritionist.index', $parametrosMunicipio) }}"><x-icon name="turmas" /><span>Área da nutricionista</span></a>
+                @if ($canConfirmOrientations ?? false)
+                    <a class="menu-item {{ request()->routeIs('meals.confirmation.*') ? 'ativo' : '' }}" href="{{ route('meals.confirmation.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Confirmação técnica</span></a>
+                @endif
                 @if ($canManageCatalog ?? false)
                     <a class="menu-item {{ request()->routeIs('meals.catalog.*') ? 'ativo' : '' }}" href="{{ route('meals.catalog.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Catálogo de orientações</span></a>
                 @endif

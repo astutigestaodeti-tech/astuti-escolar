@@ -31,6 +31,9 @@ final class RotasFormularioProtegido
         'school.meals.orientations.store' => 'school.meals.orientations.index',
         'school.meals.orientations.show' => 'school.meals.orientations.index',
         'school.meals.orientations.close' => 'school.meals.orientations.index',
+        'meals.confirmation.index' => 'meals.nutritionist.index',
+        'meals.confirmation.show' => 'meals.nutritionist.index',
+        'meals.confirmation.store' => 'meals.nutritionist.index',
     ];
 
     public static function protegida(Request $request): bool

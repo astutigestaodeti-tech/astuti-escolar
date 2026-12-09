@@ -50,3 +50,9 @@
     .pagina-orientacoes-individuais .app{display:none!important}
     .pagina-orientacoes-individuais::before{content:"Consulta individual restrita. Impressão não disponibilizada.";display:block}
 }
+
+/* Fila técnica individual: sem impressão nominal. */
+@media print{
+    .pagina-confirmacao-pnae .app{display:none!important}
+    .pagina-confirmacao-pnae::before{content:"Consulta técnica restrita. Impressão não disponibilizada.";display:block}
+}
