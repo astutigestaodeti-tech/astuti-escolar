@@ -20,10 +20,10 @@ trait ExecucaoRefeicoesTelasFixtures
         return '/m/municipio-a/alimentacao/execucao-refeicoes';
     }
 
-    protected function prepararExecucaoTela(User $rt, ?User $qt = null): array
+    protected function prepararExecucaoTela(User $rt, ?User $qt = null, array $qtSchools = []): array
     {
         $this->tenantCardapio(fn (Connection $db) => $this->assertSame(0, $db->table(Execucao::TABLE)->count()));
-        $year = $this->prepararCardapio($rt, $qt);
+        $year = $this->prepararCardapio($rt, $qt, $qtSchools);
         $this->entrarCardapio($rt);
         $this->post($this->urlCardapio().'/generos', ['nome' => 'Gênero fictício'])->assertStatus(303)->assertSessionHasNoErrors();
         $recipe = $this->criarFichaCardapio('Preparação fictícia', $this->ultimoCardapio(Cardapio::GENRES)->id);

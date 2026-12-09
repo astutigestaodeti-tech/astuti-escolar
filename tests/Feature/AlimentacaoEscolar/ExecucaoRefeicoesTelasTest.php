@@ -95,18 +95,19 @@ final class ExecucaoRefeicoesTelasTest extends TwoMunicipalityTestCase
         $url = $this->urlExecucaoEscola();
         $network = $this->urlExecucaoRede();
         try {
-            [, $menu] = $this->prepararExecucaoTela($rt, $qt);
-            $names = $this->tenantCardapio(function (Connection $db) use ($qt, $infant): array {
-                $id = $db->table(AtribuicaoNutricionistaService::TABLE)->where('user_id', $qt->id)->sole()->id;
-                $db->table(AtribuicaoNutricionistaService::SCHOOLS)->insert(['assignment_id' => $id, 'school_id' => self::ESCOLA_A1]);
+            // Escolas da QT só podem ser incluídas na criação da atribuição.
+            [, $menu] = $this->prepararExecucaoTela($rt, $qt, [self::ESCOLA_A1]);
+            $names = $this->tenantCardapio(function (Connection $db) use ($infant): array {
                 $infantId = Str::uuid()->toString();
-                $db->table(AtribuicaoNutricionistaService::TABLE)->insert([
-                    'id' => $infantId, 'user_id' => $infant->id, 'assignment_type' => 3,
-                    'crn_region' => 8, 'crn_number' => 'FICTICIO-INFANTIL', 'credential_number' => 'DOC-FICTICIO-INFANTIL',
-                    'credential_valid_until' => '2027-12-31', 'designation_reference' => 'Designação fictícia',
-                    'direct_individual_employment' => false, 'valid_from' => '2027-03-01', 'recorded_by' => $this->auditFixtureUser->id,
-                ]);
-                $db->table(AtribuicaoNutricionistaService::SCHOOLS)->insert(['assignment_id' => $infantId, 'school_id' => self::ESCOLA_A1]);
+                $db->transaction(function () use ($db, $infant, $infantId): void {
+                    $db->table(AtribuicaoNutricionistaService::TABLE)->insert([
+                        'id' => $infantId, 'user_id' => $infant->id, 'assignment_type' => 3,
+                        'crn_region' => 8, 'crn_number' => 'FICTICIO-INFANTIL', 'credential_number' => 'DOC-FICTICIO-INFANTIL',
+                        'credential_valid_until' => '2027-12-31', 'designation_reference' => 'Designação fictícia',
+                        'direct_individual_employment' => false, 'valid_from' => '2027-03-01', 'recorded_by' => $this->auditFixtureUser->id,
+                    ]);
+                    $db->table(AtribuicaoNutricionistaService::SCHOOLS)->insert(['assignment_id' => $infantId, 'school_id' => self::ESCOLA_A1]);
+                });
 
                 return $db->table('schools')->whereIn('id', [self::ESCOLA_A1, self::ESCOLA_A2])->pluck('name', 'id')->all();
             });
