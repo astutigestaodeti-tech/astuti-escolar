@@ -240,6 +240,9 @@
                             <a href="{{ route('school.students.edit', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id]) }}">Editar turma desta matrícula</a>
                             <a href="{{ route('school.active-search.detail', ['municipio' => $municipality->slug, 'escola' => $school->id, 'matricula' => $enrollment->id]) }}">Ficha de busca ativa</a>
                         @endif
+                        @if ($canManage && app(\App\Attendance\AttendanceCommunication::class)->roles(auth()->user(), $municipality, $school) !== [])
+                            <div class="vinculo-datas so-tela"><a href="{{ route('school.students.episodes.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id]) }}">Episódios de busca ativa</a></div>
+                        @endif
                         @can('manageHealth', [$school, $municipality])
                             <div class="vinculo-datas so-tela" role="group" aria-label="Planejamento pedagógico deste vínculo">
                                 <small><strong>Planejamento pedagógico - PAEE</strong></small>

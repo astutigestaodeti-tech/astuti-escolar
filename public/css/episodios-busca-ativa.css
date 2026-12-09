@@ -1,0 +1,2 @@
+.episodio-prazo-vencido{color:#9a3412;background:#fff7ed;border:1px solid #c2410c;border-radius:4px;padding:2px 5px;display:inline-block;overflow-wrap:anywhere}
+@media print{.episodio-prazo-vencido{color:#161616;background:white;border-color:#777}}

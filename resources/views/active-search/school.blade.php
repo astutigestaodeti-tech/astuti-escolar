@@ -3,6 +3,8 @@
 @section('body-class', 'pagina-busca-ativa')
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/busca-ativa.css') }}?v={{ filemtime(public_path('css/busca-ativa.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/apoio-escolar.css') }}?v={{ filemtime(public_path('css/apoio-escolar.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/episodios-busca-ativa.css') }}?v={{ filemtime(public_path('css/episodios-busca-ativa.css')) }}">
 @endpush
 @php
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id];
@@ -34,6 +36,23 @@
             @if($settings)<p class="texto-ajuda">Alerta pedagógico: parâmetros por modalidade, com padrão anterior de {{ $settings['days'] }} faltas não justificadas consecutivas ou frequência mensal abaixo de {{ $settings['percentage'] }}%. Dias sem chamada não contam. O gatilho legal não depende de contato ou caso.</p>@endif
         </div>
     </section>
+    @if ($year && $canManageCases && \Illuminate\Support\Facades\Gate::allows('manageStudents', [$school, $municipality]))
+        <section class="folha">
+            <div class="folha-cabecalho"><div><h2>Episódios de busca ativa em andamento</h2><p>Acompanhamento operacional separado dos casos legados.</p></div></div>
+            <div class="folha-corpo apoio-corpo">
+                @include('active-search.episodes-notice')
+                @if ($episodePage === null)
+                    <p>Confirme o segundo fator recente para consultar os episódios nominais.</p>
+                @else
+                    @include('active-search.episodes-rows', ['rows' => $episodePage['rows'], 'total' => $episodePage['total'], 'currentPage' => 1, 'lastPage' => $episodePage['lastPage']])
+                @endif
+                <div class="acoes-linha">
+                    <a class="botao secundario" href="{{ route('school.active-search.episodes.index', [...$params, 'ano' => $year->year]) }}">Consultar lista de episódios</a>
+                    @if ($episodePage !== null)<a class="botao secundario" href="{{ route('school.active-search.episodes.print', [...$params, 'ano' => $year->year]) }}">Imprimir lista A4</a>@endif
+                </div>
+            </div>
+        </section>
+    @endif
     @if($year)
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>Alertas automáticos</h2><p>Confira a frequência antes de iniciar contato ou encaminhamento.</p></div></div>

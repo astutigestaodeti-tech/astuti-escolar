@@ -147,7 +147,16 @@ class ActiveSearchController extends Controller
         $caseEnrollments = StudentEnrollment::query()->where('school_id', $school->id)
             ->whereIn('id', $cases->keys())->with(['student', 'schoolClass'])->get()->keyBy('id');
 
-        return response()->view('active-search.school', compact('municipality', 'school', 'years', 'year', 'reference', 'settings', 'summaries', 'alerted', 'cases', 'caseEnrollments', 'withoutContact', 'canManageCases'))
+        $episodePage = null;
+        $episodeActor = $request->user()->fresh();
+        if ($year !== null && $canManageCases && $episodeActor !== null
+            && Gate::forUser($episodeActor)->allows('manageStudents', [$school, $municipality])
+            && app(AttendanceCommunication::class)->roles($episodeActor, $municipality, $school) !== []
+            && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $episodeActor)) {
+            $episodePage = app(BuscaAtivaEpisodiosController::class)->schoolPage($request, $school->id, $year->id, 1);
+        }
+
+        return response()->view('active-search.school', compact('episodePage', 'municipality', 'school', 'years', 'year', 'reference', 'settings', 'summaries', 'alerted', 'cases', 'caseEnrollments', 'withoutContact', 'canManageCases'))
             ->header('Cache-Control', 'no-store, private');
     }
 
