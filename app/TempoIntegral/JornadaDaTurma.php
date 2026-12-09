@@ -4,7 +4,6 @@ namespace App\TempoIntegral;
 
 use App\Census\CensusReadiness;
 use App\Models\Tenant\SchoolClass;
-use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\WeeklyLessonSchedule;
 use DateTimeImmutable;
@@ -93,9 +92,35 @@ final class JornadaDaTurma
             throw new InvalidArgumentException('Turma indisponível no ano letivo informado.');
         }
 
-        $censos = SchoolClassCensus::query()->whereIn('school_class_id', $turmas)
-            ->get(['school_class_id', 'mediation', 'alternance', ...array_map(fn (string $dia): string => 'schedule_'.$dia, self::DIAS)])
-            ->keyBy('school_class_id');
+        $dentroDoAno = $ano->start_date !== null && $ano->end_date !== null
+            && $corte >= $ano->start_date->toDateString() && $corte <= $ano->end_date->toDateString();
+        // Uma única consulta para Censo e versão vigente, inclusive quando
+        // o Censo não existe. Agrega os intervalos por versão no PostgreSQL,
+        // sem N+1, sem alterar o número fixo de consultas da leitura legada.
+        $censos = DB::connection('tenant')->table('school_classes as t')
+            ->where('t.school_year_id', $ano->id)->whereIn('t.id', $turmas)
+            ->leftJoin('school_class_census as c', 'c.school_class_id', '=', 't.id')
+            ->leftJoin(HistoricoJornadaService::VERSIONS.' as v', function ($join) use ($corte, $dentroDoAno): void {
+                $join->on('v.school_class_id', '=', 't.id')->on('v.school_id', '=', 't.school_id')
+                    ->on('v.school_year_id', '=', 't.school_year_id')
+                    ->where('v.valid_from', '<=', $corte)
+                    ->where(fn ($q) => $q->whereNull('v.valid_until')->orWhere('v.valid_until', '>', $corte));
+                if (! $dentroDoAno) {
+                    $join->whereRaw('1 = 0');
+                }
+            })
+            ->select(['t.id as school_class_id', 'c.mediation', 'c.alternance', 'v.id as history_id',
+                'v.mediation as history_mediation', 'v.alternance as history_alternance',
+                ...array_map(fn (string $dia): string => 'c.schedule_'.$dia, self::DIAS)])
+            ->selectRaw(<<<'SQL'
+                CASE WHEN v.id IS NOT NULL THEN (
+                    SELECT COALESCE(jsonb_agg(jsonb_build_array(i.weekday, i.start_minute, i.end_minute)
+                        ORDER BY i.weekday, i.start_minute), '[]'::jsonb)
+                    FROM school_class_schedule_intervals i
+                    WHERE i.version_id = v.id AND i.school_class_id = t.id
+                ) END AS history_intervals
+                SQL)
+            ->get()->keyBy('school_class_id');
 
         // Mesmo critério de LessonForecast: a versão mais recente por
         // início substitui a anterior; não retornar à anterior se vencida.
@@ -116,26 +141,41 @@ final class JornadaDaTurma
                 'lesson_minutes' => $versao->lesson_minutes,
                 'weekly_counts' => $versao->weekly_counts,
             ];
+            $fonte = 'cadastro_atual';
             $horarios = [];
-            if ($atual && $censo !== null) {
-                foreach (self::DIAS as $dia) {
-                    $valor = $censo->{'schedule_'.$dia};
-                    if ($valor !== null) {
-                        $horarios[$dia] = [$valor];
+            if ($censo?->history_id !== null) {
+                $fonte = 'historico_versionado';
+                foreach (json_decode($censo->history_intervals, true, flags: JSON_THROW_ON_ERROR) as [$dia, $inicio, $fim]) {
+                    $horarios[self::DIAS[$dia - 1]][] = sprintf('%02d:%02d-%02d:%02d',
+                        intdiv($inicio, 60), $inicio % 60, intdiv($fim, 60), $fim % 60);
+                }
+                // Nunca misturar turno, daily_hours ou mediação atuais
+                // com a versão; somente a grade já vigente no corte.
+                $leitura = $this->avaliar($horarios, $grade,
+                    mediacao: $censo->history_mediation === null ? null : (int) $censo->history_mediation,
+                    alternancia: $censo->history_alternance === null ? null : (bool) $censo->history_alternance,
+                    fimDoDia: true);
+            } else {
+                if ($atual && $censo !== null) {
+                    foreach (self::DIAS as $dia) {
+                        $valor = $censo->{'schedule_'.$dia};
+                        if ($valor !== null) {
+                            $horarios[$dia] = [$valor];
+                        }
                     }
                 }
-            }
-            $leitura = $this->avaliar(
-                $horarios, $grade, $atual ? $turma->daily_hours : null,
-                $atual ? $turma->shift : null, $atual ? $censo?->mediation : null,
-                $atual && $censo?->alternance === true,
-            );
-            if (! $atual) {
-                // A grade tem versão; a permanência e a indicação
-                // legada não. Não atribuir o cadastro atual a outro corte.
-                $leitura['estado'] = 'desconhecido';
-                $leitura['integral_comprovado'] = null;
-                $leitura['pendencias'][] = ['codigo' => 'jornada_sem_vigencia_no_corte', 'dia' => null];
+                $leitura = $this->avaliar(
+                    $horarios, $grade, $atual ? $turma->daily_hours : null,
+                    $atual ? $turma->shift : null, $atual && $censo?->mediation !== null ? (int) $censo->mediation : null,
+                    $atual && $censo?->alternance === true,
+                );
+                if (! $atual) {
+                    // A grade tem versão; a permanência e a indicação
+                    // legada não. Não atribuir o cadastro atual a outro corte.
+                    $leitura['estado'] = 'desconhecido';
+                    $leitura['integral_comprovado'] = null;
+                    $leitura['pendencias'][] = ['codigo' => 'jornada_sem_vigencia_no_corte', 'dia' => null];
+                }
             }
             $resultado[$turma->id] = [
                 'escola' => $turma->school_id,
@@ -143,6 +183,7 @@ final class JornadaDaTurma
                 'corte' => $corte,
                 'atributos_na_emissao' => today()->toDateString(),
                 'versao_grade' => $versao?->version,
+                'fonte' => $fonte,
                 ...$leitura,
             ];
         }
@@ -157,7 +198,7 @@ final class JornadaDaTurma
      * Grade não é intervalo de relógio nem entra na soma de permanência.
      */
     public function avaliar(array $horarios, ?array $grade = null, ?string $horasDeclaradas = null,
-        ?string $turno = null, ?int $mediacao = null, bool $alternancia = false): array
+        ?string $turno = null, ?int $mediacao = null, ?bool $alternancia = false, bool $fimDoDia = false): array
     {
         $divergencias = $pendencias = [];
         $dias = array_fill_keys(self::DIAS, null);
@@ -169,7 +210,7 @@ final class JornadaDaTurma
             }
             if ($intervalos !== []) {
                 $informados[$dia] = true;
-                $dias[$dia] = $this->minutosDoDia($intervalos, $dia, $divergencias);
+                $dias[$dia] = $this->minutosDoDia($intervalos, $dia, $divergencias, $fimDoDia);
             }
         }
         foreach (self::DIAS as $dia) {
@@ -220,6 +261,8 @@ final class JornadaDaTurma
         }
         if ($alternancia) {
             $pendencias[] = ['codigo' => 'alternancia_sem_regra_de_jornada', 'dia' => null];
+        } elseif ($alternancia === null) {
+            $pendencias[] = ['codigo' => 'alternancia_nao_informada', 'dia' => null];
         }
         if ($validos === []) {
             $pendencias[] = ['codigo' => 'sem_horario_de_permanencia', 'dia' => null];
@@ -227,7 +270,7 @@ final class JornadaDaTurma
 
         $estado = match (true) {
             $divergencias !== [] => 'divergente',
-            $completo && $mediacao === 1 && ! $alternancia => 'comprovado',
+            $completo && $mediacao === 1 && $alternancia === false => 'comprovado',
             $validos === [] && ($indicacao !== null || array_sum($minutosGrade ?? []) > 0) => 'inferido',
             default => 'desconhecido',
         };
@@ -239,7 +282,7 @@ final class JornadaDaTurma
             'minutos_declarados_legado' => $declarada,
             'minutos_por_dia' => $dias,
             'minutos_dias_informados' => $minutos,
-            'minutos_semana' => $completo && ! $alternancia ? $minutos : null,
+            'minutos_semana' => $completo && $alternancia === false ? $minutos : null,
             'dias_informados' => array_values(array_filter(self::DIAS, fn (string $dia): bool => isset($informados[$dia]))),
             'minutos_grade_por_dia' => $minutosGrade,
             'minutos_grade_semana' => $minutosGrade === null ? null : array_sum($minutosGrade),
@@ -250,12 +293,17 @@ final class JornadaDaTurma
         ];
     }
 
-    private function minutosDoDia(array $intervalos, string $dia, array &$divergencias): ?int
+    private function minutosDoDia(array $intervalos, string $dia, array &$divergencias, bool $fimDoDia): ?int
     {
         $pares = [];
         foreach ($intervalos as $intervalo) {
-            if (! is_string($intervalo)
-                || preg_match('/\A([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])\z/', $intervalo, $p) !== 1) {
+            // Só o histórico de minutos da 000082 admite 1440 como fim;
+            // o contrato HH:MM do cadastro legado permanece inalterado.
+            $formato = $fimDoDia
+                ? '/\A([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-4]):([0-5][0-9])\z/'
+                : '/\A([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])\z/';
+            if (! is_string($intervalo) || preg_match($formato, $intervalo, $p) !== 1
+                || ((int) $p[3] === 24 && (int) $p[4] !== 0)) {
                 $divergencias[] = ['codigo' => 'horario_invalido', 'dia' => $dia];
 
                 return null;
