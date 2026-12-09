@@ -13,6 +13,7 @@
 @endphp
 @section('content')
     <div class="folha-titulo"><div><span class="contexto">Acesso restrito - {{ $school->name }}</span><h1>Ficha de busca ativa</h1><p>{{ $entry->student->full_name }} | {{ $entry->schoolYear->year }} | {{ $entry->schoolClass?->name }}</p></div></div>
+    <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.episodes.show', [...$params, 'aluno' => $entry->student_id]) }}">Episódios de busca ativa</a></div>
     @if(session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="erro" role="alert">{{ $errors->first() }}</div>@endif
     <section class="folha">

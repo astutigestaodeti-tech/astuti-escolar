@@ -14,6 +14,7 @@ use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\AttendanceConsolidatedController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\BuscaAtivaEpisodiosController;
 use App\Http\Controllers\BuscaAtivaIndicadoresController;
 use App\Http\Controllers\CatalogoAlimentarController;
 use App\Http\Controllers\CensusReadinessController;
@@ -268,6 +269,22 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->name('school.active-search.index');
     Route::get('/escolas/{escola}/turmas/{turma}/busca-ativa', [ActiveSearchController::class, 'classAlerts'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.active-search.class');
+    Route::get('/escolas/{escola}/busca-ativa/episodios', [BuscaAtivaEpisodiosController::class, 'index'])
+        ->whereUuid('escola')->name('school.active-search.episodes.index');
+    Route::get('/escolas/{escola}/busca-ativa/episodios/imprimir', [BuscaAtivaEpisodiosController::class, 'print'])
+        ->whereUuid('escola')->name('school.active-search.episodes.print');
+    Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/episodios-busca-ativa', [BuscaAtivaEpisodiosController::class, 'show'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->name('school.students.episodes.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/episodios-busca-ativa/abrir', [BuscaAtivaEpisodiosController::class, 'open'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.episodes.open');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/episodios-busca-ativa/transicao', [BuscaAtivaEpisodiosController::class, 'transition'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.episodes.transition');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/episodios-busca-ativa/responsavel', [BuscaAtivaEpisodiosController::class, 'replaceResponsible'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.episodes.replaceResponsible');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/episodios-busca-ativa/acao', [BuscaAtivaEpisodiosController::class, 'reviseAction'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.episodes.reviseAction');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/episodios-busca-ativa/encerrar', [BuscaAtivaEpisodiosController::class, 'close'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.episodes.close');
     Route::get('/escolas/{escola}/busca-ativa/{matricula}', [ActiveSearchController::class, 'detail'])
         ->whereUuid('escola')->whereUuid('matricula')->name('school.active-search.detail');
     Route::post('/escolas/{escola}/busca-ativa/{matricula}', [ActiveSearchController::class, 'saveCase'])
