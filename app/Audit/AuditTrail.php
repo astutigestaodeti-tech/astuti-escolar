@@ -78,6 +78,7 @@ class AuditTrail
 
     /** Nada fora desta lista chega ao JSON de auditoria. */
     private const ALLOWED_FIELDS = [
+        'student_meal_orientation' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'status', 'valid_from', 'valid_until', 'item_count'],
         'enrollment_additional_participation' => ['id', 'enrollment_id', 'school_id', 'offering_school_id', 'school_year_id', 'school_class_id', 'class_type', 'valid_from', 'valid_until', 'reason_code'],
         'demo_enrollment_start_repair' => ['regra', 'previstos', 'aplicados', 'pulados', 'inconsistencia', 'frequencia_fora_do_ano', 'fronteira_pendente', 'frequencia_sem_vinculo'],
         LiteracyAssessment::class => ['school_class_id', 'student_enrollment_id', 'term', 'writing', 'reading', 'updated_by', 'change_reason'],
