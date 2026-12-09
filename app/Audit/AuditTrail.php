@@ -85,6 +85,7 @@ class AuditTrail
         'school_support_fact' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'function_code', 'need_id', 'revision', 'previous_version_id', 'decision_id', 'assignment_id', 'absence_id', 'valid_from', 'valid_until', 'effective_on', 'day'],
         'student_special_education_state_version' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'domain_code', 'valid_from', 'valid_until'],
         'pnae_nutritionist_assignment' => ['id', 'user_id', 'municipality_id', 'assignment_type', 'crn_region', 'credential_valid_until', 'valid_from', 'valid_until', 'school_count'],
+        'pnae_meal_execution' => ['school_id', 'school_year_id', 'category_code', 'menu_version_id', 'service_on', 'meal_code', 'revision', 'previous_version_id', 'status', 'item_count'],
         'pnae_versioned_menu' => ['id', 'series_id', 'revision', 'status', 'school_year_id', 'category_code', 'valid_from', 'valid_until', 'school_id', 'menu_version_id', 'service_on', 'meal_code', 'item_count'],
         'meal_orientation_catalog_version' => ['catalog_version', 'item_count'],
         'meal_orientation_operational' => ['school_id', 'data', 'quantidade'],

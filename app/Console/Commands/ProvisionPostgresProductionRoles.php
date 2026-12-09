@@ -358,6 +358,7 @@ class ProvisionPostgresProductionRoles extends Command
                     'pnae_menu_versions' => 'id, series_id, revision, previous_version_id, status, school_year_id, category_code, valid_from, valid_until, slots, recorded_by',
                     'pnae_menu_exceptions' => 'id, school_id, menu_version_id, service_on, meal_code, position, replacement_recipe_id, reason_code, recorded_by',
                     'pnae_menu_served_versions' => 'id, school_id, menu_version_id, service_on, meal_code, recorded_by',
+                    'pnae_meal_execution_versions' => 'id, school_id, menu_version_id, service_on, meal_code, revision, previous_version_id, status, planned_portions, produced_portions, served_portions, leftover_portions, served_version_id, reason_code, revision_reason_code, recorded_by',
                 ];
                 foreach ($menuTables as $table => $insert) {
                     $check->execute(['public.'.$table]);
