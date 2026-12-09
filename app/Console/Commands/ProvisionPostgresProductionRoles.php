@@ -250,6 +250,27 @@ class ProvisionPostgresProductionRoles extends Command
                 $db->exec("GRANT SELECT, INSERT ON TABLE public.school_class_schedule_intervals TO {$application}");
             }
 
+            $check->execute(['public.meal_orientation_catalog']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.meal_orientation_catalog FROM {$application}, PUBLIC");
+                $db->exec("REVOKE INSERT (catalog_version, code, action_kind), UPDATE (catalog_version, code, action_kind) ON TABLE public.meal_orientation_catalog FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT ON TABLE public.meal_orientation_catalog TO {$application}");
+            }
+
+            $check->execute(['public.student_meal_orientations']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.student_meal_orientations FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (id, enrollment_id, school_id, school_year_id, status, valid_from, valid_until, recorded_by, recorded_at, reason_code, confirmed_by, confirmed_at, creation_xact, creation_transaction_at) ON TABLE public.student_meal_orientations FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT, UPDATE (status, valid_until, confirmed_by, confirmed_at) ON TABLE public.student_meal_orientations TO {$application}");
+            }
+
+            $check->execute(['public.student_meal_orientation_items']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.student_meal_orientation_items FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (orientation_id, enrollment_id, school_id, school_year_id, catalog_version, code) ON TABLE public.student_meal_orientation_items FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT ON TABLE public.student_meal_orientation_items TO {$application}");
+            }
+
             if ($auditTable === 'audit_logs') {
                 $archiveTables = [
                     'archive_documents' => 'id, school_id, student_id, custody_enrollment_id, school_year_id, series, source_type, status, recorded_by, recorded_at, origin_year_from, origin_year_until',

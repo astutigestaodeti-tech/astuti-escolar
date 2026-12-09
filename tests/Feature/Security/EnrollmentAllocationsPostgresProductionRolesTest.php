@@ -339,6 +339,119 @@ class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
         }
     }
 
+    public function test_orientacao_alimentar_restrita_apos_reprovisionamento(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\A[a-z0-9_]+_test\z/D', $name)
+            || ! preg_match('/\A[a-z0-9_]+_test\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $this->assertGreaterThanOrEqual(170000, (int) $db->selectOne("SELECT current_setting('server_version_num') AS version")->version);
+            foreach ([
+                'meal_orientation_catalog' => ['catalog_version', 'code', 'action_kind'],
+                'student_meal_orientations' => [
+                    'id', 'enrollment_id', 'school_id', 'school_year_id', 'valid_from', 'recorded_by',
+                    'recorded_at', 'reason_code', 'creation_xact', 'creation_transaction_at',
+                ],
+                'student_meal_orientation_items' => ['orientation_id', 'enrollment_id', 'school_id', 'school_year_id', 'catalog_version', 'code'],
+            ] as $table => $columns) {
+                $rights = $db->selectOne(<<<'SQL'
+                    SELECT CAST(has_table_privilege(current_user, ?, 'SELECT') AS integer) AS reading,
+                        CAST(has_table_privilege(current_user, ?, 'INSERT') AS integer) AS inserting,
+                        CAST(has_table_privilege(current_user, ?, 'UPDATE') AS integer) AS updating,
+                        CAST(has_table_privilege(current_user, ?, 'DELETE') AS integer) AS deleting,
+                        CAST(has_table_privilege(current_user, ?, 'TRUNCATE') AS integer) AS truncating
+                    SQL, array_fill(0, 5, $table));
+                $this->assertSame([1, $table === 'meal_orientation_catalog' ? 0 : 1, 0, 0, 0], [
+                    (int) $rights->reading, (int) $rights->inserting, (int) $rights->updating,
+                    (int) $rights->deleting, (int) $rights->truncating,
+                ]);
+                foreach ($columns as $column) {
+                    $this->denied(fn () => $db->statement("UPDATE {$table} SET {$column} = NULL WHERE false"), '42501');
+                    if ($table === 'meal_orientation_catalog') {
+                        $this->denied(fn () => $db->statement("INSERT INTO {$table} ({$column}) SELECT 1 WHERE false"), '42501');
+                    }
+                }
+                foreach ([
+                    "DELETE FROM {$table} WHERE false",
+                    "TRUNCATE TABLE {$table}",
+                    "ALTER TABLE {$table} DISABLE TRIGGER ALL",
+                ] as $sql) {
+                    $this->denied(fn () => $db->statement($sql), '42501');
+                }
+            }
+            foreach (['status', 'valid_until', 'confirmed_by', 'confirmed_at'] as $column) {
+                $this->assertTrue($db->statement("UPDATE student_meal_orientations SET {$column} = NULL WHERE false"));
+            }
+            $this->denied(fn () => $db->table('meal_orientation_catalog')->insert([
+                'catalog_version' => 1, 'code' => 900001, 'action_kind' => 1,
+            ]), '42501');
+            $this->assertSame(0, $db->table('meal_orientation_catalog')->count());
+
+            $db->beginTransaction();
+            try {
+                $year = (string) Str::uuid();
+                $school = (string) Str::uuid();
+                $student = (string) Str::uuid();
+                $entry = (string) Str::uuid();
+                $id = (string) Str::uuid();
+                $db->table('school_years')->insertOrIgnore([
+                    'id' => $year, 'year' => 2096, 'start_date' => '2096-02-01', 'end_date' => '2096-12-17', 'status' => 'planned',
+                ]);
+                $year = $db->table('school_years')->where('year', 2096)->value('id');
+                $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno fictício orientação']);
+                $db->table('student_enrollments')->insert([
+                    'id' => $entry, 'student_id' => $student, 'school_id' => $school,
+                    'school_year_id' => $year, 'status' => 'active', 'started_at' => '2096-02-01',
+                ]);
+                $this->assertTrue($db->table('student_meal_orientations')->insert([
+                    'id' => $id, 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
+                    'valid_from' => '2096-04-01', 'recorded_by' => (string) Str::uuid(), 'reason_code' => 1,
+                ]));
+                $this->denied(fn () => $db->transaction(fn () => $db->table('student_meal_orientation_items')->insert([
+                    'orientation_id' => $id, 'enrollment_id' => $entry, 'school_id' => $school,
+                    'school_year_id' => $year, 'catalog_version' => 1, 'code' => 900001,
+                ])), '23503');
+                $this->denied(fn () => $db->transaction(fn () => $db->table('student_meal_orientations')->where('id', $id)->update([
+                    'status' => 'confirmed', 'confirmed_by' => (string) Str::uuid(), 'confirmed_at' => $db->raw('clock_timestamp()'),
+                ])), '23514');
+                $this->assertSame(1, $db->table('student_meal_orientations')->where('id', $id)->update([
+                    'status' => 'closed', 'valid_until' => '2096-05-01',
+                ]));
+                $this->denied(fn () => $db->transaction(fn () => $db->table('student_meal_orientations')->where('id', $id)->update([
+                    'status' => 'pending', 'valid_until' => null,
+                ])), '23514');
+            } finally {
+                $db->rollBack();
+            }
+        } finally {
+            config()->set('database.connections.tenant', $migration);
+            DB::purge('tenant');
+        }
+    }
+
     private function denied(callable $operation, string $state): void
     {
         try {

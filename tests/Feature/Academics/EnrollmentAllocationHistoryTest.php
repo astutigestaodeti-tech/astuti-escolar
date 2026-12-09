@@ -46,10 +46,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
             // na ordem inversa, como o migrate:rollback faria.
             $participacoes = require database_path('migrations/tenant/2026_12_08_000081_create_enrollment_additional_participations.php');
             $jornada = require database_path('migrations/tenant/2026_12_08_000082_create_school_class_schedule_history.php');
-            // A 000083 pertence ao #472, ainda não integrado na base deste PR.
-            // Quando presente, integra a mesma cadeia de reversão da 000079.
-            $orientacoesPath = database_path('migrations/tenant/2026_12_08_000083_create_meal_orientations.php');
-            $orientacoes = is_file($orientacoesPath) ? require $orientacoesPath : null;
+            $orientacoes = require database_path('migrations/tenant/2026_12_08_000083_create_meal_orientations.php');
             $estados = require database_path('migrations/tenant/2026_12_08_000084_create_special_education_state_versions.php');
             $db = DB::connection('tenant');
             // A tabela está vazia nesta base descartável, antes da simulação
@@ -57,7 +54,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
             $this->assertSame(0, $db->table(EnrollmentAllocationHistory::TABLE)->count());
             $db->transaction(function () use ($migration, $participacoes, $jornada, $orientacoes, $estados): void {
                 $estados->down();
-                $orientacoes?->down();
+                $orientacoes->down();
                 $jornada->down();
                 $participacoes->down();
                 $migration->down();
@@ -65,7 +62,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
                 $migration->up();
                 $participacoes->up();
                 $jornada->up();
-                $orientacoes?->up();
+                $orientacoes->up();
                 $estados->up();
             });
             $row = $this->allocations($entry)->sole();
@@ -78,7 +75,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
             $this->assertEquals($before, $db->table('student_enrollments')->orderBy('id')->get()->all());
             $db->transaction(function () use ($migration, $participacoes, $jornada, $orientacoes, $estados, $before, $db): void {
                 $estados->down();
-                $orientacoes?->down();
+                $orientacoes->down();
                 $jornada->down();
                 $participacoes->down();
                 $migration->down();
@@ -88,7 +85,7 @@ class EnrollmentAllocationHistoryTest extends TwoMunicipalityTestCase
                 $migration->up();
                 $participacoes->up();
                 $jornada->up();
-                $orientacoes?->up();
+                $orientacoes->up();
                 $estados->up();
             });
         });
