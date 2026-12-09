@@ -338,7 +338,7 @@ final class OrientacaoAlimentarServiceTest extends TwoMunicipalityTestCase
                 // Exclusivamente bases descartáveis validadas pelo setUp.
                 $db->table(self::ITEMS)->delete();
                 $db->table(self::ORIENTATIONS)->delete();
-                $db->table(self::CATALOG)->delete();
+                $db->statement('TRUNCATE TABLE student_meal_orientation_items, meal_orientation_catalog, meal_orientation_catalog_versions');
                 $this->limparBaseTenantDescartavel();
             }
         });
@@ -397,11 +397,20 @@ final class OrientacaoAlimentarServiceTest extends TwoMunicipalityTestCase
     {
         // Conexão descartável de migração do TwoMunicipalityTestCase.
         // Códigos sintéticos, sem significado clínico ou alimentar.
+        foreach ([1, 2] as $version) {
+            if (! $db->table('meal_orientation_catalog_versions')->where('catalog_version', $version)->exists()) {
+                $db->table('meal_orientation_catalog_versions')->insert([
+                    'catalog_version' => $version, 'created_by' => $this->auditFixtureUser->id,
+                ]);
+            }
+        }
         $db->table(self::CATALOG)->insert([
-            ['catalog_version' => 1, 'code' => 900001, 'action_kind' => 1],
-            ['catalog_version' => 1, 'code' => 900002, 'action_kind' => 2],
-            ['catalog_version' => 2, 'code' => 900001, 'action_kind' => 1],
+            ['catalog_version' => 1, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício A'],
+            ['catalog_version' => 1, 'code' => 900002, 'action_kind' => 2, 'operational_label' => 'Item fictício B'],
+            ['catalog_version' => 2, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício C'],
         ]);
+        $db->table('meal_orientation_catalog_versions')->whereIn('catalog_version', [1, 2])
+            ->update(['status' => 'published', 'published_by' => $this->auditFixtureUser->id]);
     }
 
     private function items(): array

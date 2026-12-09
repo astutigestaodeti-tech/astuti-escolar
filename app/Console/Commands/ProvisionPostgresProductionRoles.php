@@ -269,6 +269,18 @@ class ProvisionPostgresProductionRoles extends Command
                 $db->exec("REVOKE ALL ON TABLE public.meal_orientation_catalog FROM {$application}, PUBLIC");
                 $db->exec("REVOKE INSERT (catalog_version, code, action_kind), UPDATE (catalog_version, code, action_kind) ON TABLE public.meal_orientation_catalog FROM {$application}, PUBLIC");
                 $db->exec("GRANT SELECT ON TABLE public.meal_orientation_catalog TO {$application}");
+                $columns = $db->query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'meal_orientation_catalog' AND column_name = 'operational_label'");
+                if ((int) $columns->fetchColumn() === 1) {
+                    $db->exec("REVOKE INSERT (operational_label), UPDATE (operational_label) ON TABLE public.meal_orientation_catalog FROM {$application}, PUBLIC");
+                    $db->exec("GRANT INSERT (catalog_version, code, action_kind, operational_label) ON TABLE public.meal_orientation_catalog TO {$application}");
+                }
+            }
+
+            $check->execute(['public.meal_orientation_catalog_versions']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.meal_orientation_catalog_versions FROM {$application}, PUBLIC");
+                $db->exec("REVOKE INSERT (catalog_version, status, created_by, created_at, published_by, published_at), UPDATE (catalog_version, status, created_by, created_at, published_by, published_at) ON TABLE public.meal_orientation_catalog_versions FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT (catalog_version, created_by), UPDATE (status, published_by) ON TABLE public.meal_orientation_catalog_versions TO {$application}");
             }
 
             $check->execute(['public.student_meal_orientations']);

@@ -417,7 +417,7 @@ final class ConfirmacaoOrientacaoAlimentarServiceTest extends TwoMunicipalityTes
                 // sem CASCADE e sem desativar triggers das tabelas novas.
                 $db->table(self::ITEMS)->delete();
                 $db->table(self::ORIENTATIONS)->delete();
-                $db->table(OrientacaoAlimentarService::CATALOG)->delete();
+                $db->statement('TRUNCATE TABLE student_meal_orientation_items, meal_orientation_catalog, meal_orientation_catalog_versions');
                 $db->statement('TRUNCATE TABLE pnae_nutritionist_assignment_schools, pnae_nutritionist_assignments');
                 $this->limparBaseTenantDescartavel();
             }
@@ -487,7 +487,7 @@ final class ConfirmacaoOrientacaoAlimentarServiceTest extends TwoMunicipalityTes
                 }
                 $db->table(self::ITEMS)->delete();
                 $db->table(self::ORIENTATIONS)->delete();
-                $db->table(OrientacaoAlimentarService::CATALOG)->delete();
+                $db->statement('TRUNCATE TABLE student_meal_orientation_items, meal_orientation_catalog, meal_orientation_catalog_versions');
                 $db->statement('TRUNCATE TABLE pnae_nutritionist_assignment_schools, pnae_nutritionist_assignments');
                 $this->limparBaseTenantDescartavel();
             }
@@ -639,10 +639,15 @@ final class ConfirmacaoOrientacaoAlimentarServiceTest extends TwoMunicipalityTes
             'school_year_id' => $year, 'status' => 'active', 'started_at' => $this->yearStart(),
         ]);
         if (! $db->table(OrientacaoAlimentarService::CATALOG)->exists()) {
-            $db->table(OrientacaoAlimentarService::CATALOG)->insert([
-                ['catalog_version' => 1, 'code' => 900001, 'action_kind' => 1],
-                ['catalog_version' => 1, 'code' => 900002, 'action_kind' => 2],
+            $db->table('meal_orientation_catalog_versions')->insert([
+                'catalog_version' => 1, 'created_by' => $this->auditFixtureUser->id,
             ]);
+            $db->table(OrientacaoAlimentarService::CATALOG)->insert([
+                ['catalog_version' => 1, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício A'],
+                ['catalog_version' => 1, 'code' => 900002, 'action_kind' => 2, 'operational_label' => 'Item fictício B'],
+            ]);
+            $db->table('meal_orientation_catalog_versions')->where('catalog_version', 1)
+                ->update(['status' => 'published', 'published_by' => $this->auditFixtureUser->id]);
         }
         $id = app(OrientacaoAlimentarService::class)->registrar($director, $entry, $this->today(), [
             ['catalog_version' => 1, 'code' => 900001],

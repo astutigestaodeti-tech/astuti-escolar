@@ -119,6 +119,9 @@ final class LeituraOperacionalCozinhaTest extends TwoMunicipalityTestCase
 
     public function test_falha_da_auditoria_nao_entrega_a_lista(): void
     {
+        // Produção roda sem página de depuração; com APP_DEBUG ligado o
+        // painel de erro listaria consultas e bindings da requisição.
+        config(['app.debug' => false]);
         $this->prepararCozinha();
         try {
             $user = $this->criarUsuario('cozinha-auditoria@example.invalid');
