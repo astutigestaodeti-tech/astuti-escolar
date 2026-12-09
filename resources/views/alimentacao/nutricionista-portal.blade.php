@@ -25,6 +25,7 @@
             <p>O catálogo é restrito à responsável técnica vigente.</p>
         @endif
         @if($canConfirmOrientations ?? false)
+            <div class="alimentacao-links"><a class="botao" href="{{ route('meals.execution.index', $params) }}">Execução das refeições - rede</a></div>
             <div class="alimentacao-links"><a class="botao" href="{{ route('meals.confirmation.index', $params) }}">Fila de confirmação técnica</a></div>
         @else
             <p>Nenhuma autoridade técnica vigente para confirmação individual.</p>

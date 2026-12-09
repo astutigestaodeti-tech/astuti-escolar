@@ -59,6 +59,34 @@ final class AutoridadeTecnicaPnae
         return false;
     }
 
+    /** Escopo técnico de porções coletivas, sem consultar vínculos nominais. */
+    public function escopoExecucao(Connection $db, Municipality $municipality, User $actor, string $today): array
+    {
+        if (! $this->hasIdentity($actor, $municipality)) {
+            return [];
+        }
+        $assignments = $this->confirmationAssignments($db, $municipality, $actor, $today);
+        $scope = [];
+        foreach ($assignments as $assignment) {
+            $type = (int) $assignment->assignment_type;
+            if (! in_array($type, [1, 2, 3], true)) {
+                continue;
+            }
+            $schools = $db->table(AtribuicaoNutricionistaService::SCHOOLS)->where('assignment_id', $assignment->id)->pluck('school_id')->all();
+            $active = School::query()->where('status', 'active')
+                ->when($type !== 1 && $schools !== [], fn ($query) => $query->whereIn('id', $schools))
+                ->orderBy('id')->pluck('id')->all();
+            $categories = $type === 3 ? [1, 2] : array_keys(CardapioVersionadoService::CATEGORIAS);
+            foreach ($active as $id) {
+                $scope[$id] = array_values(array_unique([...($scope[$id] ?? []), ...$categories]));
+                sort($scope[$id]);
+            }
+        }
+        ksort($scope);
+
+        return $scope;
+    }
+
     private function confirmationAssignments(Connection $db, Municipality $municipality, User $actor, string $today): Collection
     {
         $assignments = $db->table(AtribuicaoNutricionistaService::TABLE)

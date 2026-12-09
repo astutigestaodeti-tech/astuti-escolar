@@ -27,6 +27,7 @@
             </form>
             <div class="cozinha-acoes">
                 @if ($year)<a href="{{ route($route, [...$params, 'ano' => $year->year, 'data' => $day, 'categoria' => $category, 'imprimir' => 1]) }}">Versão A4 para o mural</a>@endif
+                @if ($canExecution && $year)<a href="{{ route('school.meals.execution.index', [...$params, 'ano' => $year->year, 'data' => $day, 'categoria' => $category]) }}">Execução das refeições</a>@endif
                 @if ($rt)<a href="{{ route('meals.versioned.index', ['municipio' => $municipality->slug]) }}">Cardápio central</a>
                 @elseif ($school && app(\App\AlimentacaoEscolar\CozinhaAccess::class)->mayRead(auth()->user(), $municipality, $school->id))<a href="{{ route('school.meals.operational', $params) }}">Área da cozinha</a>
                 @elseif ($school)<a href="{{ route('school.meals.menu', $params) }}">Cardápio legado</a>
