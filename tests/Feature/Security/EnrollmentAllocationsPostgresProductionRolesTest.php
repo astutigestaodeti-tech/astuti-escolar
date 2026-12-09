@@ -12,6 +12,101 @@ use Tests\TestCase;
 
 class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
 {
+    public function test_estados_educacao_especial_restritos_apos_reprovisionamento(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\A[a-z0-9_]+_test\z/D', $name)
+            || ! preg_match('/\A[a-z0-9_]+_test\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $this->assertGreaterThanOrEqual(170000, (int) $db->selectOne("SELECT current_setting('server_version_num') AS version")->version);
+            $rights = $db->selectOne(<<<'SQL'
+                SELECT CAST(has_table_privilege(current_user, 'student_special_education_state_versions', 'SELECT') AS integer) AS reading,
+                    CAST(has_table_privilege(current_user, 'student_special_education_state_versions', 'INSERT') AS integer) AS inserting,
+                    CAST(has_table_privilege(current_user, 'student_special_education_state_versions', 'UPDATE') AS integer) AS updating,
+                    CAST(has_table_privilege(current_user, 'student_special_education_state_versions', 'DELETE') AS integer) AS deleting,
+                    CAST(has_table_privilege(current_user, 'student_special_education_state_versions', 'TRUNCATE') AS integer) AS truncating,
+                    CAST(has_column_privilege(current_user, 'student_special_education_state_versions', 'valid_until', 'UPDATE') AS integer) AS closing
+                SQL);
+            $this->assertSame([1, 1, 0, 0, 0, 1], [
+                (int) $rights->reading, (int) $rights->inserting, (int) $rights->updating,
+                (int) $rights->deleting, (int) $rights->truncating, (int) $rights->closing,
+            ]);
+            foreach ([
+                'id', 'enrollment_id', 'school_id', 'school_year_id', 'domain_code', 'state_code',
+                'source_code', 'valid_from', 'recorded_by', 'recorded_at',
+            ] as $column) {
+                $this->denied(fn () => $db->statement("UPDATE student_special_education_state_versions SET {$column} = NULL WHERE false"), '42501');
+            }
+            foreach ([
+                'DELETE FROM student_special_education_state_versions WHERE false',
+                'TRUNCATE TABLE student_special_education_state_versions',
+                'ALTER TABLE student_special_education_state_versions DISABLE TRIGGER ALL',
+            ] as $sql) {
+                $this->denied(fn () => $db->statement($sql), '42501');
+            }
+            $db->beginTransaction();
+            try {
+                $year = (string) Str::uuid();
+                $school = (string) Str::uuid();
+                $student = (string) Str::uuid();
+                $entry = (string) Str::uuid();
+                $id = (string) Str::uuid();
+                $db->table('school_years')->insertOrIgnore([
+                    'id' => $year, 'year' => 2096, 'start_date' => '2096-02-01', 'end_date' => '2096-12-17', 'status' => 'planned',
+                ]);
+                $year = $db->table('school_years')->where('year', 2096)->value('id');
+                $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                $db->table('students')->insert(['id' => $student, 'full_name' => 'Aluno fictício estado']);
+                $db->table('student_enrollments')->insert([
+                    'id' => $entry, 'student_id' => $student, 'school_id' => $school,
+                    'school_year_id' => $year, 'status' => 'active', 'started_at' => '2096-02-01',
+                ]);
+                $row = [
+                    'id' => $id, 'enrollment_id' => $entry, 'school_id' => $school, 'school_year_id' => $year,
+                    'domain_code' => 1, 'state_code' => 1, 'source_code' => 1,
+                    'valid_from' => '2096-04-01', 'recorded_by' => (string) Str::uuid(),
+                ];
+                $this->assertTrue($db->table('student_special_education_state_versions')->insert($row));
+                $this->assertSame(1, $db->table('student_special_education_state_versions')->where('id', $id)->update([
+                    'valid_until' => '2096-05-01',
+                ]));
+                $this->denied(fn () => $db->transaction(fn () => $db->table('student_special_education_state_versions')->where('id', $id)->update([
+                    'valid_until' => null,
+                ])), '23514');
+                $this->assertTrue($db->table('student_special_education_state_versions')->insert([
+                    ...$row, 'id' => (string) Str::uuid(), 'state_code' => 5, 'source_code' => 4, 'valid_from' => '2096-05-01',
+                ]));
+            } finally {
+                $db->rollBack();
+            }
+        } finally {
+            config()->set('database.connections.tenant', $migration);
+            DB::purge('tenant');
+        }
+    }
+
     public function test_papel_web_fecha_somente_valid_until_mesmo_apos_reprovisionamento(): void
     {
         if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {

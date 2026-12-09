@@ -215,6 +215,13 @@ class ProvisionPostgresProductionRoles extends Command
                 $db->exec("GRANT SELECT, INSERT ON TABLE public.{$audit} TO {$application}");
             }
 
+            $check->execute(['public.student_special_education_state_versions']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.student_special_education_state_versions FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (id, enrollment_id, school_id, school_year_id, domain_code, state_code, source_code, valid_from, valid_until, recorded_by, recorded_at) ON TABLE public.student_special_education_state_versions FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT, UPDATE (valid_until) ON TABLE public.student_special_education_state_versions TO {$application}");
+            }
+
             $check->execute(['public.enrollment_class_allocations']);
             if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
                 $db->exec("REVOKE ALL ON TABLE public.enrollment_class_allocations FROM {$application}, PUBLIC");
