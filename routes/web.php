@@ -81,6 +81,7 @@ use App\Http\Controllers\SchoolStudentController;
 use App\Http\Controllers\SchoolTranscriptController;
 use App\Http\Controllers\SchoolTransportRoutesController;
 use App\Http\Controllers\SchoolYearLifecycleController;
+use App\Http\Controllers\SessoesAeeController;
 use App\Http\Controllers\SistemaPresencaController;
 use App\Http\Controllers\SondagemVersionadaController;
 use App\Http\Controllers\StaffCensusController;
@@ -587,6 +588,23 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/alunos', [SchoolStudentController::class, 'index'])->whereUuid('escola')->name('school.students.index');
     Route::get('/escolas/{escola}/alunos/cep/{cep}', [PostalCodeLookupController::class, 'show'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:20,1'])->name('school.students.postal.lookup');
     Route::get('/escolas/{escola}/alunos/{aluno}', [SchoolStudentController::class, 'show'])->whereUuid('escola')->whereUuid('aluno')->name('school.students.show');
+    // S08: agenda e sessões do AEE, independentes do diário curricular.
+    Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/aee', [SessoesAeeController::class, 'show'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->name('school.students.aee.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/aee/oferta', [SessoesAeeController::class, 'offer'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.aee.offer');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/aee/encerrar', [SessoesAeeController::class, 'close'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.aee.close');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/aee/sessao', [SessoesAeeController::class, 'session'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.aee.session');
+    Route::get('/escolas/{escola}/sessoes-aee', [SessoesAeeController::class, 'daily'])
+        ->whereUuid('escola')->name('school.aee.daily');
+    Route::get('/escolas/{escola}/sessoes-aee/imprimir', [SessoesAeeController::class, 'print'])
+        ->whereUuid('escola')->name('school.aee.print');
+
     // S07: apoio funcional e cobertura diária, sem inferir atendimento.
     Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/apoio', [ApoioEscolarController::class, 'show'])
         ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->name('school.students.support.show');

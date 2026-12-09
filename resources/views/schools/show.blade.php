@@ -19,6 +19,7 @@
             <span class="etiqueta ok">Ativa</span>
             @can('manageHealth', [$school, $municipality])
                 <a class="botao secundario" href="{{ route('school.support.daily', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Cobertura diária de apoio PAE/AVE</a>
+                <a class="botao secundario" href="{{ route('school.aee.daily', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Sessões diárias do AEE</a>
             @endcan
         </div>
     </div>
