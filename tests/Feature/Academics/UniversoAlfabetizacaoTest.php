@@ -271,7 +271,7 @@ final class UniversoAlfabetizacaoTest extends TwoMunicipalityTestCase
                     self::assertSame($n, $r['rede']['etapas'][14]['bimestres'][1]['avaliadas']);
                     $consultas = $db->getQueryLog();
                     self::assertSame('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY', $consultas[0]['query']);
-                    self::assertCount(7, $consultas);
+                    self::assertCount(9, $consultas);
 
                     return count($consultas);
                 } finally {

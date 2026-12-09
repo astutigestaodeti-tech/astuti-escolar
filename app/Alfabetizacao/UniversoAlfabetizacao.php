@@ -74,6 +74,7 @@ final class UniversoAlfabetizacao
             'periodos' => [],
             'escolas' => [],
             'rede' => null,
+            'versionadas' => UniversoVersionadoAlfabetizacao::indisponivel(),
         ];
         if (! $disponivel || $escolas === []) {
             return $r;
@@ -151,6 +152,7 @@ final class UniversoAlfabetizacao
             $r['escolas'][$id] = $this->finalizar($unidade);
         }
         $r['rede'] = $this->finalizar($rede);
+        $r['versionadas'] = (new UniversoVersionadoAlfabetizacao)->coletar($escolas, $ano, $corte, $r['periodos'], $elegiveis);
 
         return $r;
     }
