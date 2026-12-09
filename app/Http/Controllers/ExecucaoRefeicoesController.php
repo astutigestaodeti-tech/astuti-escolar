@@ -99,6 +99,7 @@ final class ExecucaoRefeicoesController extends Controller
                 $request, $data['year']->id, $data['day'], $schoolId, $data['selected'] ?? null, $scope,
             );
         }
+
         // Renderizar dentro da guarda existente, após nova validação.
         return $this->guard($request, $schoolId, function (Connection $db, Municipality $municipality, ?School $school) use ($request, $data): Response {
             abort_unless($municipality->id === $data['municipality']->id && $municipality->db_key === $data['municipality']->db_key, 403);

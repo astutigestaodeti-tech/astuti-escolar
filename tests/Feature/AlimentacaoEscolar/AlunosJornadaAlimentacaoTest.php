@@ -37,18 +37,16 @@ final class AlunosJornadaAlimentacaoTest extends TwoMunicipalityTestCase
         $director = $this->contaConfirmacao('school_director', [self::ESCOLA_A1]);
         $kitchen = $this->contaConfirmacao(Membership::SCHOOL_KITCHEN, [self::ESCOLA_A1]);
         try {
-            [$year] = $this->prepararExecucaoTela($rt, $qt);
-            [$first, $name] = $this->tenantCardapio(function (Connection $db) use ($year, $qt, $infant): array {
-                $assignment = $db->table(AtribuicaoNutricionistaService::TABLE)->where('user_id', $qt->id)->sole();
-                $db->table(AtribuicaoNutricionistaService::SCHOOLS)->insert(['assignment_id' => $assignment->id, 'school_id' => self::ESCOLA_A1]);
+            // Escolas da QT só podem ser incluídas na criação da atribuição (000085).
+            [$year] = $this->prepararExecucaoTela($rt, $qt, [self::ESCOLA_A1]);
+            [$first, $name] = $this->tenantCardapio(function (Connection $db) use ($year, $infant): array {
                 $infantId = Str::uuid()->toString();
-                $db->table(AtribuicaoNutricionistaService::TABLE)->insert([
+                $db->transaction(fn () => $db->table(AtribuicaoNutricionistaService::TABLE)->insert([
                     'id' => $infantId, 'user_id' => $infant->id, 'assignment_type' => 3,
                     'crn_region' => 8, 'crn_number' => 'FICTICIO-INFANTIL', 'credential_number' => 'DOC-FICTICIO-INFANTIL',
                     'credential_valid_until' => '2027-12-31', 'designation_reference' => 'Designação fictícia',
                     'direct_individual_employment' => false, 'valid_from' => '2027-03-01', 'recorded_by' => $this->auditFixtureUser->id,
-                ]);
-                $db->table(AtribuicaoNutricionistaService::SCHOOLS)->insert(['assignment_id' => $infantId, 'school_id' => self::ESCOLA_A1]);
+                ]) && $db->table(AtribuicaoNutricionistaService::SCHOOLS)->insert(['assignment_id' => $infantId, 'school_id' => self::ESCOLA_A1]));
                 foreach ([1 => 2, 2 => 8, 69 => 10] as $stage => $count) {
                     $this->grupo($db, $year, self::ESCOLA_A1, $stage, $count, 240);
                 }

@@ -52,6 +52,7 @@ final class LeituraAlunosJornadaAlimentacao
 
             return $result;
         });
+
         // Revalidar em fotografia nova após a leitura: uma revogação
         // concorrente não pode ser ocultada pelo snapshot anterior.
         return $db->transaction(function () use ($db, $request, $ano, $dia, $escola, $filtro, $before, $projecao): array {
