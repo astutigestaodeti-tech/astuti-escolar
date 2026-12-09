@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Security\RotasFormularioProtegido;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,11 +26,11 @@ class SecurityHeaders
         $response = $next($request);
 
         $acervo = $request->routeIs('school.students.archive.original');
-        $catalogo = $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish');
-        if ($catalogo) {
+        $protegida = RotasFormularioProtegido::protegida($request);
+        if ($protegida) {
             $response->headers->set('Pragma', 'no-cache');
         }
-        if ($acervo || $catalogo || $request->routeIs('school.students.archive.index')) {
+        if ($acervo || $protegida || $request->routeIs('school.students.archive.index')) {
             $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
         }
         $response->headers->set('Content-Security-Policy', $acervo
@@ -37,7 +38,7 @@ class SecurityHeaders
             : self::csp());
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Referrer-Policy', ($acervo || $catalogo) ? 'no-referrer' : 'strict-origin-when-cross-origin');
+        $response->headers->set('Referrer-Policy', ($acervo || $protegida) ? 'no-referrer' : 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
         // HTTPS fora do próprio computador: produção e também a VPS de desenvolvimento publicada.

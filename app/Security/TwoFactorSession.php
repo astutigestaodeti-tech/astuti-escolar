@@ -94,11 +94,11 @@ class TwoFactorSession
             $session->put(self::REASON_KEY, $reason);
         }
 
-        // N02g: descartar o formulário inteiro antes de qualquer desafio,
-        // inclusive o de login. Não guardar campos extras ou Referer.
-        if ($request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish')) {
+        // N02f/N02g: inclusive quando RequireLoginTwoFactor interrompe antes
+        // do controlador. Nunca guardar formulário, query ou Referer.
+        if (null !== ($retorno = RotasFormularioProtegido::retorno($request))) {
             $session->forget([self::PENDING_INPUT_KEY, '_old_input']);
-            $session->put('url.intended', route('meals.nutritionist.index', ['municipio' => $request->route('municipio')], absolute: false));
+            $session->put('url.intended', route($retorno, ['municipio' => $request->route('municipio')], absolute: false));
 
             return;
         }

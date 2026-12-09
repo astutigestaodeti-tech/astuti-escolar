@@ -25,6 +25,11 @@
 <div class="folha-titulo"><div><span class="contexto">{{ $school ? $school->name : 'Gestão municipal' }}</span>
 <h1>Cardápio escolar</h1><p>Planejamento semanal por etapa, disponível para todas as escolas da rede.@if($year) Ano letivo {{ $year->year }}.@endif</p></div>
 @if ($week)<span class="marcador">{{ $week->format('d/m') }} a {{ $week->addDays(6)->format('d/m/Y') }}</span>@endif</div>
+@if($canEdit && !$imprimir)
+<section class="folha"><div class="folha-corpo">
+    <a class="botao secundario" href="{{ route('meals.nutritionists.index', $params) }}">Gestão de nutricionistas</a>
+</div></section>
+@endif
 @if(session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
 @if($errors->any())<div class="erro" role="alert"><strong>Confira os dados.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 @if($imprimir)
