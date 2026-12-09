@@ -21,7 +21,12 @@ final class LeituraProtegidaAlfabetizacao
 
     public function para(array $universo): array
     {
-        return $this->protecao->paraAlfabetizacao($universo);
+        $saida = $this->protecao->paraAlfabetizacao($universo);
+        if (array_key_exists('versionadas', $universo)) {
+            $saida['versionadas'] = $this->protecao->paraAlfabetizacaoVersionada($universo, $saida);
+        }
+
+        return $saida;
     }
 
     /** Escola vem da rota; nenhum filtro de escola da query é aceito. */
@@ -80,6 +85,23 @@ final class LeituraProtegidaAlfabetizacao
             if (isset($porEscola[$id])) {
                 $projetada['escolas'][] = ['nome_escola' => $nome, ...$porEscola[$id]];
             }
+        }
+        if (isset($projetada['versionadas'])) {
+            $versoes = &$projetada['versionadas'];
+            if (count($versoes['escolas']) !== count($chaves)) {
+                throw new LogicException('Escopo da projeção versionada divergente.');
+            }
+            $porEscolaVersionada = array_combine($chaves, $versoes['escolas']);
+            $versoes['escolas'] = [];
+            foreach ($nomes as $id => $nome) {
+                if (isset($porEscolaVersionada[$id])) {
+                    $versoes['escolas'][] = ['nome_escola' => $nome, ...$porEscolaVersionada[$id]];
+                }
+            }
+            if ($escola !== null) {
+                unset($versoes['rede']);
+            }
+            unset($versoes);
         }
         if ($escola !== null) {
             unset($projetada['rede']);
