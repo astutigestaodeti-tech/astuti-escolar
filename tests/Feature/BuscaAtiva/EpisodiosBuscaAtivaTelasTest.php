@@ -62,7 +62,7 @@ final class EpisodiosBuscaAtivaTelasTest extends TwoMunicipalityTestCase
             $this->avancarEpisodio($secretary, '2027-03-04');
             $this->get($list)->assertOk()->assertSee('Prazo vencido')->assertSee('Secretária Fictícia Episódios')->assertSee('Acompanhar encaminhamento')
                 ->assertDontSee('Responsável Externo Fictício')->assertDontSee('Outro Aluno Fictício');
-            $print = $this->get($list.'/imprimir?ano=2027')->assertOk()->assertViewIs('active-search.episodes-print')
+            $print = $this->get($list.'/imprimir?ano=2027')->assertOk()->assertViewIs('active-search.episodes-print')->assertSee('class="doc-timbre"', false)
                 ->assertSee('Prazo vencido')->assertSee('Secretária Fictícia Episódios')->assertDontSee($head)->assertDontSee($f['entry'])
                 ->assertDontSee('Outro Aluno Fictício')->assertDontSee('Registrar transição');
             $this->assertStringContainsString('no-store', (string) $print->headers->get('Cache-Control'));

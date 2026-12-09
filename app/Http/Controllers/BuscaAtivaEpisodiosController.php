@@ -307,7 +307,7 @@ final class BuscaAtivaEpisodiosController extends Controller
             && $municipality->db_key === $context->db_key
             && $request->attributes->get('astuti.municipality')?->id === $municipality->id
             && $actor instanceof User, 403);
-        $school = School::query()->where('status', 'active')->findOrFail($schoolId, ['id', 'name', 'status']);
+        $school = School::query()->where('status', 'active')->findOrFail($schoolId, ['id', 'name', 'status', 'inep_code']);
         Gate::forUser($actor)->authorize('manageStudents', [$school, $municipality]);
         abort_unless(app(AttendanceCommunication::class)->roles($actor, $municipality, $school) !== [], 403);
 

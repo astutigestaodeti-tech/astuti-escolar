@@ -46,7 +46,7 @@ final class PlanoPedagogicoServiceTest extends TwoMunicipalityTestCase
         $this->tenant(function (Connection $db) use ($gestor, $diretor): void {
             [$entry, $year] = $this->fixture($db);
             $s = app(PlanoPedagogicoService::class);
-            $this->assertSame(['cabeca' => null, 'vigente' => null], $s->consultar($diretor, $entry, 2));
+            $this->assertSame(['cabeca' => null, 'vigente' => null, 'agendada' => null], $s->consultar($diretor, $entry, 2));
             $this->assertSame(0, $db->table(EstadoEducacaoEspecialService::TABLE)->count());
             $estudo = $s->salvarRascunho($diretor, $entry, 1, null, '2027-03-01', 30, $this->content());
             $estudoVigente = $s->tornarVigente($diretor, $entry, 1, $estudo);
@@ -125,8 +125,6 @@ final class PlanoPedagogicoServiceTest extends TwoMunicipalityTestCase
             $this->assertSame(0, $db->table(self::TABLE)->count());
             $draft = $s->salvarRascunho($secretaria, $entry, 2, null, '2027-03-01', 30, [...$this->content(), 'coordination_participated' => false]);
             $this->refused(fn () => $s->tornarVigente($diretor, $entry, 2, $draft), 'participacao_pedagogica_nao_registrada');
-            $draft = $s->salvarRascunho($diretor, $entry, 2, $draft, '2027-03-02', 30, $this->content());
-            $this->refused(fn () => $s->tornarVigente($diretor, $entry, 2, $draft), 'vigencia_exige_inicio_hoje');
             // Texto comum com números ("a 10") não é código CID e passa no serviço e no CHECK.
             $draft = $s->salvarRascunho($diretor, $entry, 2, $draft, '2027-03-01', 30, [...$this->content(), 'objectives' => 'Ler de 5 a 10 palavras e de 2 em 2 semanas comunicar escolhas']);
             $this->forbidden(fn () => $s->tornarVigente($expired, $entry, 2, $draft));
@@ -138,6 +136,40 @@ final class PlanoPedagogicoServiceTest extends TwoMunicipalityTestCase
             $this->forbidden(fn () => $s->encerrar($fora, $entry, 2, $active, '2027-03-01'));
             $closed = $s->encerrar($diretor, $entry, 2, $active, '2027-03-01');
             $this->assertSame('closed', $db->table(self::TABLE)->where('id', $closed)->value('status'));
+        });
+    }
+
+    public function test_publicacao_futura_preserva_vigencia_atual_e_monotonicidade(): void
+    {
+        $diretor = $this->requestFor('school_director', [self::ESCOLA_A1]);
+        $this->tenant(function (Connection $db) use ($diretor): void {
+            [$entry] = $this->fixture($db);
+            $s = app(PlanoPedagogicoService::class);
+            $draft = $s->salvarRascunho($diretor, $entry, 2, null, '2027-03-01', 30, $this->content());
+            $current = $s->tornarVigente($diretor, $entry, 2, $draft);
+            $draft = $s->salvarRascunho($diretor, $entry, 2, $current, '2027-03-02', 30, $this->content());
+            $scheduled = $s->tornarVigente($diretor, $entry, 2, $draft);
+            $this->assertSame($scheduled, $s->tornarVigente($diretor, $entry, 2, $draft));
+            $r = $s->consultar($diretor, $entry, 2);
+            $this->assertSame($current, $r['vigente']['id']);
+            $this->assertSame($scheduled, $r['agendada']['id']);
+            $this->refused(fn () => $s->salvarRascunho($diretor, $entry, 2, $scheduled, '2027-03-01', 30, $this->content()), 'inicio_ou_revisao_fora_da_vigencia');
+            $draft = $s->salvarRascunho($diretor, $entry, 2, $scheduled, '2027-03-02', 30, [...$this->content(), 'objectives' => 'Objetivo fictício revisado']);
+            $replacement = $s->tornarVigente($diretor, $entry, 2, $draft);
+            $draft = $s->salvarRascunho($diretor, $entry, 2, $replacement, '2027-03-03', 30, $this->content());
+            $later = $s->tornarVigente($diretor, $entry, 2, $draft);
+            $this->assertSame($replacement, $s->consultar($diretor, $entry, 2)['agendada']['id']);
+            $this->travel(1)->days();
+            $diretor->session()->put('astuti.two_factor.verified_at', now()->getTimestamp());
+            $r = $s->consultar($diretor, $entry, 2);
+            $this->assertSame($replacement, $r['vigente']['id']);
+            $this->assertSame($later, $r['agendada']['id']);
+            $this->travel(1)->days();
+            $diretor->session()->put('astuti.two_factor.verified_at', now()->getTimestamp());
+            $r = $s->consultar($diretor, $entry, 2);
+            $this->assertSame($later, $r['vigente']['id']);
+            $this->assertNull($r['agendada']);
+            $this->assertSame(8, $db->table(self::TABLE)->count());
         });
     }
 

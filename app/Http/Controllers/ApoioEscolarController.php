@@ -353,7 +353,7 @@ final class ApoioEscolarController extends Controller
             && $municipality->db_key === $context->db_key
             && $request->attributes->get('astuti.municipality')?->id === $municipality->id
             && $actor instanceof User, 403);
-        $school = School::query()->where('status', 'active')->findOrFail($schoolId, ['id', 'name', 'status']);
+        $school = School::query()->where('status', 'active')->findOrFail($schoolId, ['id', 'name', 'status', 'inep_code']);
         Gate::forUser($actor)->authorize('manageHealth', [$school, $municipality]);
 
         return [$municipality, $school, $actor];

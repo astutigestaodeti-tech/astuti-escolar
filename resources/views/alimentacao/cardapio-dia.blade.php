@@ -6,11 +6,15 @@
     <link rel="stylesheet" href="{{ asset('css/cozinha-operacional.css') }}?v={{ filemtime(public_path('css/cozinha-operacional.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/alimentacao.css') }}?v={{ filemtime(public_path('css/alimentacao.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/cardapio-versionado.css') }}?v={{ filemtime(public_path('css/cardapio-versionado.css')) }}">
+    @include('components.documento.estilos-avulso')
     @if ($print)<script src="{{ asset('js/cardapio-impressao.js') }}" defer></script>@endif
 </head>
-<body class="cozinha-operacional pagina-alimentacao pagina-cardapio cardapio-versionado-dia">
+<body class="documento-avulso cozinha-operacional pagina-alimentacao pagina-cardapio cardapio-versionado-dia">
 <main class="cozinha-pagina">
-    <header><p>{{ $municipality->legal_name }} | {{ $school?->name ?? 'Rede municipal' }}</p><h1>Cardápio versionado {{ $weekly ? 'da semana' : 'do dia' }}</h1><p>{{ $categories[$category] }} | Ano letivo {{ $year?->year ?? 'não selecionado' }}</p>
+    <div @class(['so-impressao' => ! $print])>
+        <x-documento.timbre :municipality="$municipality" :school-name="$school?->name" :school-inep="$school?->inep_code" />
+    </div>
+    <header>@if (! $print)<p class="so-tela">{{ $municipality->legal_name }} | {{ $school?->name ?? 'Rede municipal' }}</p>@endif<h1>Cardápio versionado {{ $weekly ? 'da semana' : 'do dia' }}</h1><p>{{ $categories[$category] }} | Ano letivo {{ $year?->year ?? 'não selecionado' }}</p>
     <p>Planejamento e confirmação da versão servida são distintos. Sem confirmação não significa ausência de refeição. Nenhuma informação individual de estudante integra este cardápio.</p></header>
     @include('alimentacao.cardapio-mensagens')
     <section class="folha cardapio-controles"><div class="folha-corpo">
