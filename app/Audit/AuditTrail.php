@@ -161,6 +161,8 @@ class AuditTrail
         'equity_indicators' => ['escopo', 'ano', 'referencia', 'mes', 'indicador', 'celulas_suprimidas'],
         'fundeb_ponderadas' => ['escopo', 'ano', 'referencia', 'estado', 'formato', 'revisao'],
         'integral_jornada' => ['escopo', 'ano', 'referencia', 'formato'],
+        'literacy_rubric_version' => ['version', 'writing_level_count', 'reading_level_count'],
+        'literacy_observation_version' => ['id', 'observation_id', 'revision', 'previous_version_id', 'enrollment_id', 'school_id', 'school_year_id', 'school_class_id', 'academic_period_id', 'term', 'rubric_version_id', 'writing_level_code', 'reading_level_code', 'revision_reason_code'],
         'literacy_indicators' => ['ano', 'corte', 'quantidade_escolas', 'escopo'],
         'active_search_indicators' => ['ano', 'corte', 'quantidade_escolas', 'escopo'],
         'special_education_indicators' => ['ano', 'corte', 'quantidade_escolas', 'escopo'],

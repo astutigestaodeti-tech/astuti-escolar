@@ -92,7 +92,7 @@ final class AtribuicoesNutricionistasController extends Controller
     public function store(Request $request, string $municipio, AtribuicaoNutricionistaService $service): RedirectResponse
     {
         $this->authorize($request);
-        abort_unless([] === $request->query(), 422);
+        abort_unless($request->query() === [], 422);
         if (null !== ($challenge = $this->challenge($request))) {
             return $challenge;
         }
@@ -131,14 +131,14 @@ final class AtribuicoesNutricionistasController extends Controller
     public function closeForm(Request $request, string $municipio, string $atribuicao): Response|RedirectResponse
     {
         $municipality = $this->authorize($request);
-        abort_unless([] === $request->query(), 422);
+        abort_unless($request->query() === [], 422);
         if (null !== ($challenge = $this->challenge($request))) {
             return $challenge;
         }
         $db = DB::connection('tenant');
         $assignment = $db->table(AtribuicaoNutricionistaService::TABLE)->where('id', $atribuicao)
             ->first(['id', 'user_id', 'assignment_type', 'crn_region', 'valid_from', 'valid_until']);
-        abort_if(null === $assignment, 404);
+        abort_if($assignment === null, 404);
         // Identidade apenas na confirmação individual, para evitar encerrar
         // a atribuição da pessoa errada. Nenhum dado documental.
         $professional = User::query()->where('id', $assignment->user_id)->value('name');
@@ -159,7 +159,7 @@ final class AtribuicoesNutricionistasController extends Controller
     public function close(Request $request, string $municipio, string $atribuicao, AtribuicaoNutricionistaService $service): RedirectResponse
     {
         $this->authorize($request);
-        abort_unless([] === $request->query(), 422);
+        abort_unless($request->query() === [], 422);
         if (null !== ($challenge = $this->challenge($request))) {
             return $challenge;
         }
@@ -184,10 +184,10 @@ final class AtribuicoesNutricionistasController extends Controller
         $context = app(TenantContext::class)->current();
         $municipality = $context?->fresh();
         $actor = $request->user()?->fresh();
-        abort_unless($municipality instanceof Municipality && 'active' === $municipality->status
+        abort_unless($municipality instanceof Municipality && $municipality->status === 'active'
             && $municipality->db_key === $context->db_key
             && $request->attributes->get('astuti.municipality')?->id === $municipality->id
-            && $actor instanceof User && 'active' === $actor->status, 403);
+            && $actor instanceof User && $actor->status === 'active', 403);
         Gate::forUser($actor)->authorize('designatePnaeNutritionist', [School::class, $municipality]);
 
         return $municipality;
@@ -208,7 +208,7 @@ final class AtribuicoesNutricionistasController extends Controller
     private function filters(Request $request): array
     {
         $query = $request->query();
-        abort_unless([] === array_diff(array_keys($query), ['estado', 'tipo', 'page']), 422);
+        abort_unless(array_diff(array_keys($query), ['estado', 'tipo', 'page']) === [], 422);
         $validator = Validator::make($query, [
             'estado' => ['sometimes', 'nullable', 'string', 'in:vigente,futura,encerrada'],
             'tipo' => ['sometimes', 'nullable', 'string', 'in:1,2,3'],
@@ -216,7 +216,7 @@ final class AtribuicoesNutricionistasController extends Controller
         ]);
         abort_if($validator->fails(), 422);
 
-        return array_filter($validator->validated(), fn ($value): bool => null !== $value && '' !== $value);
+        return array_filter($validator->validated(), fn ($value): bool => $value !== null && $value !== '');
     }
 
     private function destination(string $municipio): RedirectResponse
