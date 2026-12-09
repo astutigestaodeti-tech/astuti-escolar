@@ -163,6 +163,7 @@ final class EpisodiosBuscaAtivaService
                 || ($entry->ended_at !== null && $this->today() < $entry->ended_at)) {
                 $this->reject('encerramento_sem_suporte_cadastral');
             }
+
             // Na regularização administrativa não exigir que o antigo
             // responsável ainda esteja ativo; a autoria é do operador atual.
             return $this->append($db, $request, $entry, $head, self::ENCERRAMENTO, $head->responsible_user_id, null, null, $motivo);

@@ -157,6 +157,8 @@ final class EpisodiosBuscaAtivaServiceTest extends TwoMunicipalityTestCase
             $this->assertTrue($history['episodios'][0]['encerrado']);
             $this->assertFalse($history['episodios'][0]['resolucao_registrada']);
             $this->assertSame($closed, $history['episodios'][0]['cabeca_id']);
+            // A viagem no tempo venceu o 2FA desta requisição; renovar antes de consultar.
+            app(TwoFactorSession::class)->markVerified($outside, $outside->user());
             $this->assertSame([], $s->consultar($outside, $otherEntry)['episodios']);
             $this->refused(fn () => $s->abrir($secretary, $entry, $secretary->user()->id, 1, '2027-03-04'), 'vinculo_inativo_ou_encerrado');
         });
@@ -209,6 +211,11 @@ final class EpisodiosBuscaAtivaServiceTest extends TwoMunicipalityTestCase
                 $this->assertSame('Falha fictícia de auditoria', $e->getMessage());
             }
             $this->assertSame(0, $db->table(EpisodiosBuscaAtivaService::TABLE)->count());
+            // A trava de um savepoint desfeito é liberada; conferir a trava de uma
+            // gravação bem-sucedida, mantida até o fim da transação externa do teste.
+            $this->app->forgetInstance(AuditTrail::class);
+            $s = app(EpisodiosBuscaAtivaService::class);
+            $s->abrir($request, $entry, $request->user()->id, 1, '2027-03-02');
             config()->set('database.connections.episodio_concurrent', $db->getConfig());
             DB::purge('episodio_concurrent');
             $second = DB::connection('episodio_concurrent');
