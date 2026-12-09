@@ -1,0 +1,181 @@
+<?php
+
+namespace Tests\Feature\Navigation;
+
+use App\Models\Platform\Membership;
+use Illuminate\Database\Connection;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\CardapioVersionadoTelasFixtures;
+use Tests\Support\ConfirmacaoPnaeFixtures;
+use Tests\Support\EpisodiosBuscaAtivaTelasFixtures;
+use Tests\Support\ExecucaoRefeicoesTelasFixtures;
+use Tests\Support\PlanoPedagogicoTelasFixtures;
+use Tests\Support\SessoesAeeTelasFixtures;
+use Tests\Support\TwoMunicipalityTestCase;
+
+final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
+{
+    use CardapioVersionadoTelasFixtures;
+    use ConfirmacaoPnaeFixtures;
+    use EpisodiosBuscaAtivaTelasFixtures;
+    use ExecucaoRefeicoesTelasFixtures;
+    use PlanoPedagogicoTelasFixtures;
+    use SessoesAeeTelasFixtures;
+
+    private function url(string $name, ?string $school = null): string
+    {
+        return route($name, $school === null ? ['municipio' => 'municipio-a'] : ['municipio' => 'municipio-a', 'escola' => $school]);
+    }
+
+    private function rotas(TestResponse $response, bool $search = true): array
+    {
+        $attribute = $search ? 'data-nav-search-route' : 'data-nav-route';
+        preg_match_all('/'.$attribute.'="([^"]+)"/', $response->getContent(), $matches);
+
+        return array_values(array_unique($matches[1]));
+    }
+
+    private function conferir(TestResponse $response, array $permitidas, array $proibidas): void
+    {
+        $response->assertOk();
+        $busca = $this->rotas($response);
+        $menu = $this->rotas($response, false);
+        foreach ($permitidas as $route) {
+            $this->assertContains($route, $busca, 'Busca: '.$route);
+        }
+        foreach ($proibidas as $route) {
+            $this->assertNotContains($route, $busca, 'Busca: '.$route);
+            $this->assertNotContains($route, $menu, 'Menu: '.$route);
+        }
+        $this->assertSame([], array_diff($menu, $busca));
+    }
+
+    public function test_contextos_e_perfis_usam_o_mesmo_catalogo_sem_ampliar_acesso(): void
+    {
+        $manager = $this->contaConfirmacao('municipal_manager');
+        $director = $this->contaConfirmacao('school_director', [self::ESCOLA_A1]);
+        $secretary = $this->contaConfirmacao('school_secretary', [self::ESCOLA_A1]);
+        $coordinator = $this->contaConfirmacao('school_coordinator', [self::ESCOLA_A1]);
+        $teacher = $this->contaConfirmacao('teacher', [self::ESCOLA_A1]);
+        $kitchen = $this->contaConfirmacao(Membership::SCHOOL_KITCHEN, [self::ESCOLA_A1]);
+        $rt = $this->contaConfirmacao();
+        $qt = $this->contaConfirmacao();
+        $team = $this->contaConfirmacao('psicologo');
+        try {
+            $this->prepararCardapio($rt, $qt, [self::ESCOLA_A1]);
+            $this->entrarConfirmacao($manager);
+            $rede = $this->get($this->url('schools.index'));
+            $this->conferir($rede, ['network.panel.index', 'census.readiness.index', 'meals.nutritionists.index', 'school.enrollments.index'], ['meals.confirmation.index', 'team.index', 'school.active-search.episodes.index']);
+            $rede->assertSee('Escolher escola primeiro')->assertSee('data-nav-toggle', false);
+            $this->assertNotContains('school.enrollments.index', $this->rotas($rede, false));
+            $this->conferir($this->get($this->url('schools.show', self::ESCOLA_A1)), ['school.students.index', 'school.census.school.edit', 'school.aee.daily'], ['school.active-search.episodes.index', 'school.meals.execution.index']);
+            $this->entrarConfirmacao($director);
+            $direcao = $this->get($this->url('schools.show', self::ESCOLA_A1));
+            $this->conferir($direcao, ['school.active-search.episodes.index', 'school.meals.execution.index', 'school.aee.daily', 'school.enrollments.corrections.index'], ['meals.confirmation.index', 'meals.catalog.index', 'network.panel.index']);
+            $this->assertContains('school.active-search.episodes.index', $this->rotas($direcao, false));
+            $this->get($this->url('schools.show', self::ESCOLA_A2))->assertForbidden();
+            $this->entrarConfirmacao($secretary);
+            $this->conferir($this->get($this->url('schools.show', self::ESCOLA_A1)), ['school.active-search.episodes.index', 'school.students.create', 'school.aee.daily'], ['school.meals.execution.index', 'school.enrollments.corrections.index', 'meals.catalog.index']);
+            $this->entrarConfirmacao($coordinator);
+            $this->conferir($this->get($this->url('school.attendance-conference.index', self::ESCOLA_A1)), ['school.attendance-conference.index', 'school.active-search.index'], ['school.students.create', 'school.aee.daily', 'school.active-search.episodes.index']);
+            $this->get($this->url('school.attendance-conference.index', self::ESCOLA_A2))->assertForbidden();
+            $this->entrarConfirmacao($teacher);
+            $professor = $this->get($this->url('diary.home'));
+            $this->conferir($professor, ['diary.home', 'diary.devices.index'], ['school.students.create', 'school.aee.daily', 'school.active-search.episodes.index', 'meals.confirmation.index']);
+            $this->assertLessThanOrEqual(5, count($this->rotas($professor, false)));
+            $this->entrarConfirmacao($kitchen);
+            $this->conferir($this->get($this->url('school.meals.operational', self::ESCOLA_A1)), ['school.meals.operational', 'school.meals.versioned.index', 'school.meals.execution.index'], ['school.students.index', 'school.meals.orientations.index', 'meals.confirmation.index']);
+            $this->get($this->url('school.meals.operational', self::ESCOLA_A2))->assertForbidden();
+            $this->entrarConfirmacao($rt);
+            $this->conferir($this->get($this->url('meals.nutritionist.index')), ['meals.catalog.index', 'meals.confirmation.index', 'meals.execution.index'], ['schools.index', 'school.students.index', 'meals.nutritionists.index']);
+            $this->entrarConfirmacao($qt);
+            $this->conferir($this->get($this->url('meals.nutritionist.index')), ['meals.confirmation.index', 'meals.execution.index'], ['meals.catalog.index', 'schools.index', 'school.students.index']);
+            $this->entrarConfirmacao($team);
+            $equipe = $this->get($this->url('team.index'));
+            $this->conferir($equipe, ['team.index', 'two-factor.settings'], ['schools.index', 'network.panel.index', 'meals.catalog.index']);
+            $this->assertLessThanOrEqual(3, count($this->rotas($equipe, false)));
+        } finally {
+            $this->limparCardapio();
+        }
+    }
+
+    public function test_prazos_e_sessoes_agregados_no_escopo(): void
+    {
+        $director = $this->contaConfirmacao('school_director', [self::ESCOLA_A1]);
+        $other = $this->contaConfirmacao('school_director', [self::ESCOLA_A2]);
+        try {
+            [$fixture, , $teachers] = $this->prepararAee();
+            $this->entrarConfirmacao($director);
+            $this->abrirEpisodio($fixture, $director);
+            $offer = $this->ofertaAee($fixture, $teachers[0]);
+            $this->avancarEpisodio($director, '2027-03-08');
+            $url = $this->url('schools.show', self::ESCOLA_A1);
+            $response = $this->get($url)->assertOk()
+                ->assertSee('Prazos vencidos de episódios da busca ativa: 1')
+                ->assertSee('Sessões AEE de hoje sem registro: 1');
+            preg_match('/<dialog\b.*?<\/dialog>/s', $response->getContent(), $dialog);
+            $this->assertNotEmpty($dialog);
+            $this->assertStringNotContainsString($fixture['student'], $dialog[0]);
+            $this->assertStringNotContainsString($fixture['entry'], $dialog[0]);
+            $this->post($this->urlAee($fixture).'/sessao', $this->dadosSessaoAee($offer, ['dia' => '2027-03-08']))->assertStatus(303)->assertSessionHasNoErrors();
+            $this->get($url)->assertOk()->assertSee('Sessões AEE de hoje sem registro: 0');
+            $this->entrarConfirmacao($other);
+            $this->get($this->url('schools.show', self::ESCOLA_A2))->assertOk()
+                ->assertSee('Prazos vencidos de episódios da busca ativa: 0')
+                ->assertSee('Sessões AEE de hoje sem registro: 0');
+        } finally {
+            $this->tenantPei(function (Connection $db): void {
+                $this->assertMatchesRegularExpression('/_test$/D', $db->getDatabaseName());
+                $db->statement('TRUNCATE TABLE active_search_episode_events, aee_session_versions, aee_offer_versions');
+            });
+            $this->limparPei();
+            $this->travelBack();
+        }
+    }
+
+    public function test_refeicoes_sem_registro_por_unidade_e_autoridade_tecnica(): void
+    {
+        $rt = $this->contaConfirmacao();
+        $qt = $this->contaConfirmacao();
+        $director = $this->contaConfirmacao('school_director', [self::ESCOLA_A1]);
+        try {
+            [, $menu] = $this->prepararExecucaoTela($rt, $qt, [self::ESCOLA_A1]);
+            $label = 'Ofertas centrais de hoje sem registro de execução: ';
+            $this->entrarConfirmacao($rt);
+            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'2');
+            $this->entrarConfirmacao($qt);
+            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'1');
+            $this->entrarConfirmacao($director);
+            $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()->assertSee($label.'1');
+            $this->post($this->urlExecucaoEscola(), $this->dadosExecucao($menu->id))->assertStatus(303)->assertSessionHasNoErrors();
+            $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()->assertSee($label.'0');
+            $this->entrarConfirmacao($rt);
+            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'1');
+            $this->entrarConfirmacao($qt);
+            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'0');
+        } finally {
+            $this->limparExecucaoTela();
+        }
+    }
+
+    public function test_orientacoes_pendentes_sem_nomes_e_com_escopo_tecnico(): void
+    {
+        $manager = $this->contaConfirmacao('municipal_manager');
+        $rt = $this->contaConfirmacao();
+        $qt = $this->contaConfirmacao();
+        try {
+            $this->prepararFilaConfirmacao();
+            $this->entrarConfirmacao($manager);
+            $this->designarPelaTela($rt);
+            $this->designarPelaTela($qt, 2, [self::ESCOLA_A1]);
+            $this->entrarConfirmacao($rt);
+            $this->get($this->url('meals.nutritionist.index'))->assertOk()
+                ->assertSee('Orientações alimentares a confirmar: 7')->assertDontSee('Infantil Fictício Silva');
+            $this->entrarConfirmacao($qt);
+            $this->get($this->url('meals.nutritionist.index'))->assertOk()
+                ->assertSee('Orientações alimentares a confirmar: 5')->assertDontSee('Externo Fictício Lima');
+        } finally {
+            $this->limparFilaConfirmacao();
+        }
+    }
+}

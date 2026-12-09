@@ -8,10 +8,12 @@
     <link rel="stylesheet" href="{{ asset('css/cardapio-versionado.css') }}?v={{ filemtime(public_path('css/cardapio-versionado.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/execucao-refeicoes.css') }}?v={{ filemtime(public_path('css/execucao-refeicoes.css')) }}">
     @include('components.documento.estilos-avulso')
+    @if (! $print) @include('navigation.assets') @endif
     @if ($print)<script src="{{ asset('js/cardapio-impressao.js') }}" defer></script>@endif
 </head>
 <body class="documento-avulso cozinha-operacional cardapio-versionado-dia execucao-refeicoes">
 <main class="cozinha-pagina">
+    @if (! $print) @include('navigation.compact') @endif
     <div @class(['so-impressao' => ! $print])>
         <x-documento.timbre :municipality="$municipality" :school-name="$school?->name" :school-inep="$school?->inep_code" />
     </div>

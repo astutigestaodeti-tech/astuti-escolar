@@ -1,0 +1,391 @@
+<?php
+
+namespace App\Navigation;
+
+use App\Academics\LessonReconciliationAccess;
+use App\Academics\PedagogicalAccess;
+use App\AlimentacaoEscolar\AutoridadeTecnicaPnae;
+use App\AlimentacaoEscolar\CardapioVersionadoService;
+use App\AlimentacaoEscolar\CozinhaAccess;
+use App\Attendance\AttendanceCommunication;
+use App\Attendance\AttendanceConferenceAccess;
+use App\Auth\SchoolAccess;
+use App\Developer\AgentAccess;
+use App\Models\Platform\Membership;
+use App\Models\Platform\Municipality;
+use App\Models\Tenant\School;
+use App\Models\User;
+use App\Multiprofessional\TeamAccess;
+use App\Security\TwoFactorSession;
+use App\Tenancy\TenantContext;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+
+/** Catálogo de funções, não concessão de autorização. A rota continua soberana. */
+final class CatalogoNavegacao
+{
+    // Grupo, rota, título, contexto, condição, sinônimos e contador opcional.
+    public const ITENS = [
+        ['Início', 'network.panel.index', 'Painel da rede', 'ambos', 'rede', 'inicio visão geral painel'],
+        ['Escolas', 'schools.index', 'Escolas', 'ambos', 'escolas', 'unidades escolher escola trocar'],
+        ['Secretaria da rede', 'academic.school-years.index', 'Anos letivos', 'rede', 'rede', 'ano calendário exercício'],
+        ['Secretaria da rede', 'waitlist.index', 'Lista de espera', 'ambos', 'espera', 'creche fila vagas'],
+        ['Secretaria da rede', 'secretariat.monthly.index', 'Relatório mensal', 'rede', 'rede', 'secretaria relatório'],
+        ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
+        ['Secretaria da rede', 'enrollments.diagnostics.network', 'Diagnóstico de matrículas da rede', 'rede', 'rede', 'distorção idade série'],
+        ['Pedagógico', 'pedagogical.network', 'Gestão pedagógica', 'rede', 'rede', 'indicadores pedagógicos'],
+        ['Pedagógico', 'literacy.network', 'Alfabetização', 'rede', 'rede', 'leitura escrita'],
+        ['Pedagógico', 'literacy.indicators', 'Indicadores de alfabetização', 'rede', 'rede', 'sondagem leitura'],
+        ['Pedagógico', 'literacy.rubrics.index', 'Rubricas de alfabetização', 'rede', 'rubrica', 'níveis avaliação'],
+        ['Pedagógico', 'academic.components.index', 'Componentes curriculares', 'rede', 'rede', 'disciplinas'],
+        ['Pedagógico', 'diary.management.index', 'Diário offline', 'ambos', 'diarioGestao', 'aparelhos sincronização'],
+        ['Pedagógico', 'diary.home', 'Astuti Diário', 'ambos', 'professor', 'chamada frequência aula notas'],
+        ['Pedagógico', 'diary.devices.index', 'Meus aparelhos', 'ambos', 'professor', 'diário dispositivo'],
+        ['Pedagógico', 'attendance-conference.network', 'Conferência de chamadas', 'rede', 'rede', 'frequência'],
+        ['Pedagógico', 'attendance-conference.consolidated', 'Frequência consolidada', 'rede', 'rede', 'faltas'],
+        ['Pedagógico', 'justifications.network', 'Justificativas de faltas', 'rede', 'rede', 'ausência'],
+        ['Programas e obrigações', 'census.readiness.index', 'Conferência do Censo', 'rede', 'rede', 'educacenso inep'],
+        ['Programas e obrigações', 'census.export.create', 'Gerar arquivo Educacenso', 'ambos', 'exportarRede', 'exportar censo'],
+        ['Programas e obrigações', 'census.return.create', 'Retorno do Educacenso', 'rede', 'rede', 'importar retorno inep'],
+        ['Programas e obrigações', 'presence.network', 'Sistema Presença', 'rede', 'rede', 'bolsa família'],
+        ['Programas e obrigações', 'presence.conference', 'Conferência do Presença', 'ambos', 'presencaConferencia', 'bolsa família digitação'],
+        ['Programas e obrigações', 'equity.vaar.index', 'Equidade e VAAR', 'rede', 'rede', 'fundeb financiamento'],
+        ['Programas e obrigações', 'integral.index', 'Tempo integral', 'rede', 'rede', 'jornada'],
+        ['Programas e obrigações', 'integral.jornada', 'Jornada comprovada da rede', 'rede', 'rede', 'tempo integral horários'],
+        ['Programas e obrigações', 'active-search.network', 'Busca ativa', 'rede', 'rede', 'evasão faltas episódios', 'episodios'],
+        ['Programas e obrigações', 'active-search.indicators', 'Indicadores de busca ativa', 'rede', 'rede', 'evasão'],
+        ['Programas e obrigações', 'special-education.indicators', 'Educação especial e AEE', 'rede', 'rede', 'inclusão indicadores', 'aee'],
+        ['Programas e obrigações', 'meals.menu', 'Alimentação escolar', 'rede', 'rede', 'merenda cardápio'],
+        ['Programas e obrigações', 'meals.report', 'Relatório de alimentação', 'rede', 'rede', 'porções'],
+        ['Programas e obrigações', 'meals.indicators', 'Indicadores de alimentação', 'rede', 'rede', 'pnae'],
+        ['Programas e obrigações', 'meals.nutritionists.index', 'Designação de nutricionistas', 'rede', 'designar', 'rt qt pnae'],
+        ['Programas e obrigações', 'team.indicators', 'Equipe multiprofissional', 'rede', 'rede', 'psicologia assistência social'],
+        ['Programas e obrigações', 'tce.indicators', 'Indicadores TCE-SP', 'rede', 'rede', 'tribunal contas'],
+        ['Equipe multiprofissional', 'team.index', 'Equipe multiprofissional', 'ambos', 'equipe', 'atendimentos encaminhamentos'],
+        ['Alimentação escolar', 'meals.nutritionist.index', 'Área da nutricionista', 'ambos', 'nutri', 'pnae rt qt'],
+        ['Alimentação escolar', 'meals.confirmation.index', 'Confirmação técnica', 'ambos', 'tecnica', 'orientações alimentares a confirmar', 'orientacoes'],
+        ['Alimentação escolar', 'meals.versioned.index', 'Cardápio versionado', 'ambos', 'tecnica', 'fichas técnicas preparações'],
+        ['Alimentação escolar', 'meals.versioned.week', 'Cardápio da semana', 'ambos', 'tecnicaOuRede', 'mural refeições'],
+        ['Alimentação escolar', 'meals.catalog.index', 'Catálogo de orientações', 'ambos', 'rt', 'restrições catálogo'],
+        ['Alimentação escolar', 'meals.execution.index', 'Execução das refeições - rede', 'ambos', 'tecnica', 'porções produção refeições', 'refeicoes'],
+        ['Alimentação escolar', 'meals.operational.units', 'Unidades da cozinha escolar', 'ambos', 'cozinha', 'escolher escola trocar unidade'],
+        ['Console técnico', 'developer.agent.index', 'Agente', 'rede', 'agente', 'console técnico'],
+        ['Visão e pendências', 'schools.show', 'Visão da escola', 'escola', 'ver', 'painel unidade'],
+        ['Visão e pendências', 'school.pendencies.index', 'Pendências', 'escola', 'gerir', 'cadastro incompleto'],
+        ['Alunos e matrículas', 'school.students.index', 'Alunos', 'escola', 'ver', 'ficha estudante consultar aluno declaração histórico'],
+        ['Alunos e matrículas', 'school.students.create', 'Novo aluno', 'escola', 'gerir', 'cadastro matrícula'],
+        ['Alunos e matrículas', 'school.enrollments.index', 'Matrículas', 'escola', 'ver', 'transferências encerrar remanejar'],
+        ['Alunos e matrículas', 'school.enrollments.ingress.index', 'Ingresso de aluno existente', 'escola', 'gerir', 'matricular'],
+        ['Alunos e matrículas', 'school.enrollments.corrections.index', 'Correções administrativas', 'escola', 'excluir', 'matrícula arquivada'],
+        ['Alunos e matrículas', 'school.enrollments.diagnostics', 'Diagnóstico de matrículas', 'escola', 'diagnostico', 'distorção idade série'],
+        ['Alunos e matrículas', 'school.exits.index', 'Saída de alunos', 'escola', 'ver', 'retirada autorização'],
+        ['Alunos e matrículas', 'school.imports.students.index', 'Importar alunos', 'escola', 'gerir', 'planilha importação'],
+        ['Turmas e diário', 'school.classes.index', 'Turmas', 'escola', 'ver', 'chamada diário notas boletim conselho grade semanal aulas ministradas frequência mensal'],
+        ['Turmas e diário', 'school.classes.create', 'Nova turma', 'escola', 'gerir', 'cadastro'],
+        ['Turmas e diário', 'school.calendar.index', 'Calendário', 'escola', 'ver', 'dias letivos feriados'],
+        ['Turmas e diário', 'school.absences.index', 'Alertas de faltas', 'escola', 'gerir', 'frequência ausência'],
+        ['Turmas e diário', 'school.attendance-conference.index', 'Conferência de chamadas', 'escola', 'chamadas', 'frequência'],
+        ['Turmas e diário', 'school.attendance-conference.consolidated', 'Frequência consolidada', 'escola', 'chamadas', 'faltas'],
+        ['Turmas e diário', 'school.lesson-reconciliation.index', 'Apuração de aulas', 'escola', 'aulas', 'previstas ministradas'],
+        ['Turmas e diário', 'school.lesson-reconciliation.report', 'Relatório de apuração de aulas', 'escola', 'aulas', 'aulas previstas ministradas impressão'],
+        ['Turmas e diário', 'diary.management.school', 'Diário offline da escola', 'escola', 'diretor', 'sincronização aparelhos'],
+        ['Acompanhamento', 'school.active-search.index', 'Busca ativa', 'escola', 'busca', 'alertas evasão'],
+        ['Acompanhamento', 'school.active-search.episodes.index', 'Episódios da busca ativa', 'escola', 'episodios', 'prazos acompanhamento contatos', 'episodios'],
+        ['Acompanhamento', 'school.students.index', 'PEI e estudo de caso (escolher aluno)', 'escola', 'saude', 'plano educacional individualizado inclusão', null, true],
+        ['Acompanhamento', 'school.support.daily', 'Cobertura de apoio PAE/AVE', 'escola', 'saude', 'profissional apoio inclusão'],
+        ['Acompanhamento', 'school.aee.daily', 'Sessões diárias do AEE', 'escola', 'saude', 'agenda atendimento especializado', 'aee'],
+        ['Acompanhamento', 'school.presence.index', 'Sistema Presença da escola', 'escola', 'gerir', 'bolsa família'],
+        ['Serviços', 'school.meals.index', 'Alimentação escolar', 'escola', 'gerir', 'merenda refeições'],
+        ['Serviços', 'school.meals.menu', 'Cardápio da semana (legado)', 'escola', 'gerir', 'merenda'],
+        ['Serviços', 'school.meals.versioned.index', 'Cardápio versionado do dia', 'escola', 'cardapio', 'semana mural refeições'],
+        ['Serviços', 'school.meals.execution.index', 'Execução das refeições', 'escola', 'execucao', 'porções refeições produzidas servidas', 'refeicoes'],
+        ['Serviços', 'school.meals.operational', 'Orientações da cozinha', 'escola', 'operacional', 'alimentação restrições confirmadas'],
+        ['Serviços', 'school.meals.kitchen', 'Cozinha (registro anterior)', 'escola', 'gerir', 'refeições'],
+        ['Serviços', 'school.meals.allergies', 'Restrições alimentares', 'escola', 'alergias', 'alergia'],
+        ['Serviços', 'school.meals.orientations.index', 'Orientações alimentares', 'escola', 'alergias', 'nutrição'],
+        ['Serviços', 'school.meals.orientations.select', 'Registrar orientação alimentar', 'escola', 'alergias', 'nova orientação'],
+        ['Serviços', 'school.meals.report', 'Relatório de alimentação', 'escola', 'gerir', 'porções'],
+        ['Serviços', 'school.transport.routes.index', 'Transporte por rota', 'escola', 'gerir', 'ônibus escolar'],
+        ['Serviços', 'school.imports.transport.index', 'Importar transporte', 'escola', 'gerir', 'planilha'],
+        ['Serviços', 'school.staff.index', 'Servidores', 'escola', 'ver', 'funcionários professores'],
+        ['Serviços', 'school.staff.create', 'Novo servidor', 'escola', 'gerir', 'cadastro'],
+        ['Serviços', 'schools.geo.edit', 'Localização da escola', 'escola', 'gerir', 'endereço mapa'],
+        ['Censo da escola', 'school.census.school.edit', 'Escola no Censo', 'escola', 'gerir', 'educacenso dados escola'],
+        ['Censo da escola', 'school.census.infrastructure.edit', 'Infraestrutura no Censo', 'escola', 'gerir', 'estrutura'],
+        ['Censo da escola', 'school.census.classes.index', 'Turmas no Censo', 'escola', 'gerir', 'educacenso'],
+        ['Censo da escola', 'school.census.students.index', 'Alunos no Censo', 'escola', 'gerir', 'educacenso'],
+        ['Censo da escola', 'school.census.staff.index', 'Servidores no Censo', 'escola', 'gerir', 'docentes'],
+        ['Censo da escola', 'school.census.transport.edit', 'Transporte no Censo', 'escola', 'gerir', 'educacenso'],
+        ['Censo da escola', 'census.educacenso.school', 'Leiaute Educacenso', 'escola', 'rede', 'censo escola'],
+        ['Censo da escola', 'census.export.conference', 'Conferência do arquivo', 'escola', 'exportar', 'educacenso exportação'],
+        ['Indicadores', 'school.literacy.panel', 'Alfabetização', 'escola', 'gerir', 'leitura escrita'],
+        ['Indicadores', 'school.literacy.indicators', 'Indicadores de alfabetização', 'escola', 'gerir', 'sondagem'],
+        ['Indicadores', 'integral.school', 'Tempo integral', 'escola', 'gerir', 'jornada'],
+        ['Indicadores', 'integral.jornada.school', 'Jornada comprovada', 'escola', 'gerir', 'horários'],
+        ['Indicadores', 'equity.vaar.school', 'Equidade e VAAR', 'escola', 'equidade', 'fundeb'],
+        ['Indicadores', 'pedagogical.school', 'Gestão pedagógica', 'escola', 'pedagogico', 'indicadores'],
+        ['Indicadores', 'school.active-search.indicators', 'Indicadores de busca ativa', 'escola', 'gerir', 'evasão'],
+        ['Indicadores', 'school.special-education.indicators', 'Indicadores de educação especial', 'escola', 'saude', 'aee inclusão'],
+        ['Indicadores', 'school.meals.indicators', 'Indicadores de alimentação', 'escola', 'gerir', 'pnae'],
+        ['Conta', 'two-factor.settings', 'Segurança da conta', 'ambos', 'conta', '2fa senha segundo fator'],
+        ['Conta', 'logout', 'Sair', 'ambos', 'conta', 'encerrar sessão'],
+    ];
+
+    // Rotas que não podem ser abertas sem registro selecionado ou que
+    // são saídas auxiliares, com o item pai para a trilha.
+    public const EXCECOES = [
+        'school.literacy.classroom' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.active-search.class' => ['school.active-search.index', 'Exige registro selecionado'],
+        'school.active-search.episodes.print' => ['school.active-search.episodes.index', 'Impressão vinculada'],
+        'school.students.episodes.show' => ['school.active-search.episodes.index', 'Exige registro selecionado'],
+        'school.active-search.detail' => ['school.active-search.index', 'Exige registro selecionado'],
+        'school.active-search.document' => ['school.active-search.index', 'Exige registro selecionado'],
+        'school.meals.orientations.create' => ['school.meals.orientations.index', 'Exige registro selecionado'],
+        'school.meals.orientations.show' => ['school.meals.orientations.index', 'Exige registro selecionado'],
+        'pedagogical.council.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'pedagogical.council.minutes' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.staff.edit' => ['school.staff.index', 'Exige registro selecionado'],
+        'school.classes.teachers.census.edit' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.staff.census.edit' => ['school.staff.index', 'Exige registro selecionado'],
+        'school.staff.remove.form' => ['school.staff.index', 'Exige registro selecionado'],
+        'school.classes.show' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.edit' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.census.classes.edit' => ['school.census.classes.index', 'Exige registro selecionado'],
+        'school.classes.grades.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.supplemental.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.renewal.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.report-publications.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.year-end.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.year-end.minutes' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.lesson-reconciliation.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.lesson-reconciliation.report' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.weekly-schedule.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.diary.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.diary.report' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.lessons.report' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.attendance.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.students.justifications.index' => ['school.students.index', 'Exige registro selecionado'],
+        'school.classes.attendance-conference.consolidated' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.attendance-conference.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.attendance.monthly' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.attendance.roster' => ['school.classes.index', 'Exige registro selecionado'],
+        'diary.management.review' => ['diary.management.school', 'Exige registro selecionado'],
+        'school.students.postal.lookup' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.show' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.aee.show' => ['school.aee.daily', 'Exige registro selecionado'],
+        'school.aee.print' => ['school.aee.daily', 'Impressão vinculada'],
+        'school.students.support.show' => ['school.support.daily', 'Exige registro selecionado'],
+        'school.support.print' => ['school.support.daily', 'Impressão vinculada'],
+        'school.students.plans.show' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.plans.print' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.print.configure' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.declarations.create' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.declarations.show' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.archive.index' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.archive.original' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.archive.create' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.transcripts.index' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.transcripts.show' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.guardians.create' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.guardians.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.guardians.unlink.form' => ['school.students.index', 'Exige registro selecionado'],
+        'schools.geo.reverse' => ['schools.geo.edit', 'Resposta auxiliar'],
+        'school.students.geo.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.assessment-records.index' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.report-card.show' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.census.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.special-education.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.health.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.photos.show' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.pickup-restrictions.index' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.pickups.create' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.pickups.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.pickups.remove.form' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.enrollments.transfer.form' => ['school.enrollments.index', 'Exige registro selecionado'],
+        'school.enrollments.end.form' => ['school.enrollments.index', 'Exige registro selecionado'],
+        'school.enrollments.delete-registration.form' => ['school.enrollments.index', 'Exige registro selecionado'],
+    ];
+
+    public static function normalizar(string $texto): string
+    {
+        return Str::lower(Str::ascii($texto, 'pt'));
+    }
+
+    public function para(Request $request, Municipality $municipality): array
+    {
+        $vazio = ['menu' => [], 'busca' => [], 'escola' => null, 'ativo' => null, 'grupo' => null];
+        $actor = $request->user();
+        if (! $actor instanceof User || $actor->status !== 'active' || $municipality->status !== 'active'
+            || app(TenantContext::class)->current()?->id !== $municipality->id) {
+            return $vazio;
+        }
+        $db = DB::connection('tenant');
+        $gate = Gate::forUser($actor);
+        $roles = Membership::query()->where('user_id', $actor->id)->where('municipality_id', $municipality->id)
+            ->where('status', 'active')->pluck('role')->all();
+        $has = fn (string $role): bool => in_array($role, $roles, true);
+        $access = app(SchoolAccess::class);
+        $network = $gate->allows('viewNetworkPanel', [School::class, $municipality]);
+        $visible = $access->visibleSchoolIds($actor, $municipality);
+        $exportIds = $access->educacensoExportSchoolIds($actor, $municipality);
+        $kitchen = app(CozinhaAccess::class)->kitchenSchoolIds($actor, $municipality);
+        $authority = app(AutoridadeTecnicaPnae::class);
+        $today = today('America/Sao_Paulo')->toDateString();
+        $nutrition = $authority->hasIdentity($actor, $municipality);
+        $rt = $nutrition && $authority->canManageCatalog($db, $actor, $today);
+        $technical = $nutrition && $authority->canConfirm($db, $municipality, $actor, $today);
+        $recent = app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $actor);
+        $id = $request->route('escola');
+        $school = is_string($id) && Str::isUuid($id) ? School::query()->where('status', 'active')->find($id) : null;
+        $coord = $school !== null && app(PedagogicalAccess::class)->directs($actor, $municipality, $school);
+        $schoolContext = $school !== null && ($access->maySeeSchool($actor, $municipality, $school->id)
+            || $coord || in_array($school->id, $kitchen, true) || $rt);
+        if ($id !== null && ! $schoolContext) {
+            return $vazio;
+        }
+        $base = [
+            'rede' => $network, 'escolas' => $gate->allows('viewAny', [School::class, $municipality]),
+            'espera' => $gate->allows('viewWaitlist', [School::class, $municipality]),
+            'rubrica' => $gate->allows('publishLiteracyRubric', [School::class, $municipality]),
+            'diarioGestao' => $network || ($has('school_director') && $exportIds !== []),
+            'professor' => $has('teacher'), 'presencaConferencia' => $access->manageableSchoolIds($actor, $municipality) !== [],
+            'exportarRede' => $exportIds !== [],
+            'designar' => $gate->allows('designatePnaeNutritionist', [School::class, $municipality]),
+            'equipe' => app(TeamAccess::class)->isTeam($actor, $municipality),
+            'nutri' => $nutrition, 'tecnica' => $technical, 'tecnicaOuRede' => $technical || $network,
+            'rt' => $rt, 'cozinha' => $kitchen !== [], 'agente' => app(AgentAccess::class)->allows($actor), 'conta' => true,
+        ];
+        $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network): array {
+            $ver = $gate->allows('view', [$s, $municipality]);
+            $gerir = $gate->allows('manageStudents', [$s, $municipality]);
+            $operacional = $gate->allows('viewMealOrientationOperational', [$s, $municipality]);
+            $chamadas = app(AttendanceConferenceAccess::class)->school($actor, $municipality, $s);
+            $diretor = in_array($s->id, $exportIds ?? [], true);
+            if ($network && $exportIds === null) {
+                $diretor = DB::connection('platform')->table('school_scopes as s')->join('memberships as m', 'm.id', '=', 's.membership_id')
+                    ->where('m.user_id', $actor->id)->where('m.municipality_id', $municipality->id)->where('m.status', 'active')
+                    ->where('m.role', 'school_director')->where('s.school_id', $s->id)->exists();
+            }
+
+            return [
+                'rede' => $network, 'ver' => $ver, 'gerir' => $gerir, 'saude' => $gate->allows('manageHealth', [$s, $municipality]),
+                'excluir' => $gate->allows('deleteEnrollment', [$s, $municipality]),
+                'diagnostico' => $gate->allows('viewEnrollmentDiagnostics', [$s, $municipality]),
+                'equidade' => $gate->allows('viewEquity', [$s, $municipality]),
+                'exportar' => $gate->allows('exportEducacenso', [$s, $municipality]),
+                'diretor' => $diretor, 'chamadas' => $chamadas,
+                'aulas' => app(LessonReconciliationAccess::class)->school($actor, $municipality, $s),
+                'busca' => $gerir || $chamadas, 'episodios' => $gerir && app(AttendanceCommunication::class)->roles($actor, $municipality, $s) !== [],
+                'cardapio' => $rt || $gerir || $operacional, 'operacional' => $operacional,
+                'execucao' => app(CardapioVersionadoService::class)->canManageLocalException($municipality, $actor, $s->id) || in_array($s->id, $kitchen, true),
+                'alergias' => $gate->allows('viewMealAllergyNames', [$s, $municipality]),
+                'pedagogico' => $ver && ($network || app(PedagogicalAccess::class)->directs($actor, $municipality, $s)),
+            ];
+        };
+        $local = $school === null ? [] : $flags($school);
+        // Para a busca sem escola, usar somente unidades que o seletor
+        // existente pode abrir. Gestão da rede tem regras uniformes;
+        // somar às candidatas as escolas explicitamente vinculadas.
+        $fallback = [];
+        if ($school === null && ($base['escolas'] || $base['cozinha'])) {
+            $candidates = School::query()->where('status', 'active')
+                ->when($visible !== null, fn ($q) => $q->whereIn('id', array_unique([...$visible, ...$kitchen])));
+            if ($network) {
+                $scoped = DB::connection('platform')->table('school_scopes as s')->join('memberships as m', 'm.id', '=', 's.membership_id')
+                    ->where('m.user_id', $actor->id)->where('m.municipality_id', $municipality->id)->where('m.status', 'active')->pluck('s.school_id');
+                $first = (clone $candidates)->orderBy('id')->value('id');
+                $candidates->whereIn('id', [...$scoped->all(), $first]);
+            }
+            foreach ($candidates->get() as $candidate) {
+                foreach ($flags($candidate) as $permission => $allowed) {
+                    $fallback[$permission] = ($fallback[$permission] ?? false) || $allowed;
+                }
+            }
+        }
+        $restricted = ! $network && ! $has('school_director') && ! $has('school_secretary') && ! $coord;
+        $current = $request->route()?->getName();
+        $activeRoute = self::EXCECOES[$current][0] ?? match ($current) {
+            'waitlist.create', 'waitlist.show', 'waitlist.enroll.form' => 'waitlist.index',
+            'meals.catalog.show' => 'meals.catalog.index',
+            'meals.confirmation.show' => 'meals.confirmation.index',
+            'meals.versioned.recipe', 'meals.versioned.menu' => 'meals.versioned.index',
+            'literacy.rubrics.show' => 'literacy.rubrics.index',
+            'team.show', 'team.document' => 'team.index',
+            default => $current,
+        };
+        $params = ['municipio' => $municipality->slug];
+        $menu = $search = [];
+        $active = $activeGroup = null;
+        $counter = app(ContadoresNavegacao::class);
+        foreach (self::ITENS as $definition) {
+            [$group, $route, $label, $context, $permission, $synonyms] = $definition;
+            if ($school !== null && ! $restricted && $context === 'ambos') {
+                $group = match ($route) {
+                    'network.panel.index', 'schools.index' => 'Visão e pendências',
+                    'waitlist.index' => 'Alunos e matrículas',
+                    'diary.management.index', 'diary.home', 'diary.devices.index' => 'Turmas e diário',
+                    'presence.conference', 'team.index' => 'Acompanhamento',
+                    'census.export.create' => 'Censo da escola',
+                    'two-factor.settings', 'logout' => 'Conta',
+                    default => 'Serviços',
+                };
+            } elseif ($school === null && $network && $group === 'Alimentação escolar') {
+                $group = 'Programas e obrigações';
+            }
+            $schoolItem = $context === 'escola';
+            $choose = $schoolItem && $school === null;
+            $allowed = $schoolItem ? ($choose ? ($fallback[$permission] ?? false) : ($local[$permission] ?? false)) : ($base[$permission] ?? false);
+            if ($context === 'rede' && $school !== null) {
+                continue;
+            }
+            if ($choose && ! $base['escolas'] && ! ($base['cozinha'] && in_array($permission, ['cardapio', 'operacional', 'execucao'], true))) {
+                continue;
+            }
+            if (! $allowed) {
+                continue;
+            }
+            if ($school !== null && in_array($route, ['presence.conference', 'census.export.create'], true)
+                && ! ($local[$route === 'presence.conference' ? 'gerir' : 'exportar'] ?? false)) {
+                continue;
+            }
+            $destination = $choose ? ($base['escolas'] ? 'schools.index' : 'meals.operational.units') : $route;
+            $url = route($destination, in_array($route, ['two-factor.settings', 'logout'], true) ? []
+                : (($schoolItem && ! $choose) || ($school !== null && in_array($route, ['presence.conference', 'census.export.create'], true))
+                    ? [...$params, 'escola' => $school->id] : $params));
+            $onlySearch = $definition[7] ?? false;
+            $item = ['rota' => $route, 'titulo' => $label, 'grupo' => $group, 'url' => $url,
+                'busca' => self::normalizar($label.' '.$synonyms), 'escolher' => $choose, 'ativo' => ! $choose && ! $onlySearch && $activeRoute === $route,
+                'contador' => null, 'contadorRotulo' => null, 'post' => $route === 'logout'];
+            if ($route !== 'logout') {
+                $search[] = $item;
+            }
+            if ($onlySearch || $choose || ($restricted && $schoolItem && ! $item['ativo'] && ! in_array($route, [
+                'schools.show', 'school.classes.index', 'school.meals.versioned.index', 'school.meals.execution.index', 'school.meals.operational',
+            ], true))) {
+                continue;
+            }
+            if (isset($definition[6]) && $recent) {
+                $item['contador'] = $counter->para($definition[6], $db, $municipality, $actor, $schoolItem ? $school : null, $today);
+                $item['contadorRotulo'] = ContadoresNavegacao::ROTULOS[$definition[6]];
+            }
+            if ($item['ativo']) {
+                $active = $label;
+                $activeGroup = $group;
+            }
+            $menu[$group][] = $item;
+        }
+        $ordem = $school === null ? ['Início', 'Escolas', 'Secretaria da rede', 'Pedagógico', 'Programas e obrigações', 'Equipe multiprofissional', 'Alimentação escolar', 'Console técnico', 'Conta']
+            : ['Visão e pendências', 'Escolas', 'Alunos e matrículas', 'Turmas e diário', 'Pedagógico', 'Acompanhamento', 'Serviços', 'Alimentação escolar', 'Censo da escola', 'Indicadores', 'Conta'];
+        $menu = array_replace(array_intersect_key(array_fill_keys($ordem, []), $menu), $menu);
+        $conta = $menu['Conta'] ?? null;
+        unset($menu['Conta']);
+        if ($conta !== null) {
+            $menu['Conta'] = $conta;
+        }
+
+        return ['menu' => $menu, 'busca' => $search, 'escola' => $school?->name, 'ativo' => $active, 'grupo' => $activeGroup];
+    }
+}

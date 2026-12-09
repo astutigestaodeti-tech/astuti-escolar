@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Unidades da cozinha escolar</title>
     <link rel="stylesheet" href="{{ asset('css/cozinha-operacional.css') }}?v={{ filemtime(public_path('css/cozinha-operacional.css')) }}">
+    @include('navigation.assets')
 </head>
 <body class="cozinha-operacional">
 <main class="cozinha-pagina">
+    @include('navigation.compact')
     <h1>Unidades da cozinha escolar</h1>
     <section class="folha"><div class="folha-corpo">
         <p>Escolha a unidade em que vai trabalhar.</p>

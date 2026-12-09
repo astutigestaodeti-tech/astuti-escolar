@@ -7,9 +7,11 @@
     <title>Orientações alimentares do dia</title>
     <link rel="stylesheet" href="{{ asset('css/cozinha-operacional.css') }}?v={{ filemtime(public_path('css/cozinha-operacional.css')) }}">
     <script src="{{ asset('js/cozinha-operacional.js') }}?v={{ filemtime(public_path('js/cozinha-operacional.js')) }}" defer></script>
+    @if (! $imprimir) @include('navigation.assets') @endif
 </head>
 <body class="cozinha-operacional {{ $imprimir ? 'cozinha-impressao' : 'cozinha-consulta' }}">
 <main class="cozinha-pagina" data-cozinha-expira="{{ $seconds }}">
+    @if (! $imprimir) @include('navigation.compact') @endif
     <nav class="cozinha-acoes" aria-label="Ações da consulta">
         <a href="{{ $url }}">Atualizar consulta</a>
         @if ($imprimir === false)<a href="{{ route('school.meals.versioned.index', ['municipio' => request()->route('municipio'), 'escola' => request()->route('escola')]) }}">Cardápio do dia</a>@endif
