@@ -31,6 +31,12 @@ class SchoolPolicy
             && $this->access->mayManageSchool($user, $municipality, $escopo->id);
     }
 
+    /** N02b: designação administrativa pela Entidade Executora, sem autoridade técnica. */
+    public function designatePnaeNutritionist(User $user, Municipality $municipality): bool
+    {
+        return $this->access->managesMunicipality($user, $municipality);
+    }
+
     public function viewNetworkPanel(User $user, Municipality $municipality): bool
     {
         return $this->access->managesMunicipality($user, $municipality);
