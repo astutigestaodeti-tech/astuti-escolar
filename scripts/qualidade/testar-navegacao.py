@@ -21,7 +21,42 @@ with sync_playwright() as p:
                 toggle.click()
                 expect(toggle).to_have_attribute("aria-expanded", "true")
                 expect(page.locator("#menu-principal")).to_be_visible()
+            compact = page.locator(".nav-compacta-grupo")
+            if compact.count():
+                compact.locator("summary").first.click()
+            menu = page.locator("#menu-principal")
+            expect(menu).to_be_visible()
+            for group in menu.locator("details.nav-grupo").all():
+                assert group.locator(":scope > a.menu-item, :scope > form > button.menu-item").count() > 1
+                count = group.locator("[data-nav-group-count]")
+                numbers = group.locator("[data-nav-item-count]").all_text_contents()
+                if numbers:
+                    expect(count).to_have_text(str(sum(int(n) for n in numbers)))
+                    if group.get_attribute("open") is not None:
+                        group.locator("summary").click()
+                    expect(count).to_be_visible()
+                    group.locator("summary").click()
+                    expect(count).to_be_hidden()
+                    group.locator("summary").click()
+                    expect(count).to_be_visible()
+                else:
+                    expect(count).to_have_count(0)
+            if nome == "navegacao_rede":
+                expect(menu.locator('a[data-nav-direct="Início"][data-nav-route="network.panel.index"]')).to_be_visible()
+                expect(menu.locator('a[data-nav-direct="Escolas"][data-nav-route="schools.index"]')).to_be_visible()
+                expect(menu.locator("[data-nav-school-switch]")).to_have_count(0)
+            if nome in ("navegacao_escola", "navegacao_cozinha"):
+                expect(menu.locator("#nav-contexto-titulo")).to_have_text("Unidade A")
+                switch = menu.locator(".nav-contexto > a[data-nav-school-switch]")
+                expect(switch).to_have_text("Trocar de escola")
+                route = "schools.index" if nome == "navegacao_escola" else "meals.operational.units"
+                expect(switch).to_have_attribute("data-nav-route", route)
+                expect(menu.locator(f'a[data-nav-route="{route}"]')).to_have_count(1)
+                if nome == "navegacao_cozinha":
+                    expect(menu.locator('a[data-nav-route="schools.index"]')).to_have_count(0)
+            if width == 390 and toggle.count():
                 toggle.click()
+                expect(menu).to_be_hidden()
             opener.focus()
             page.keyboard.press("Control+k")
             dialog = page.locator("[data-nav-search]")
@@ -35,6 +70,18 @@ with sync_playwright() as p:
                 assert com_acento
                 query.fill("matriculas")
                 assert com_acento == links.evaluate_all("(links) => links.map(a => a.href)")
+                enrollment = dialog.locator('[data-nav-result]:has(a[data-nav-search-route="school.enrollments.index"])')
+                expect(enrollment.locator("[data-nav-match]")).to_be_hidden()
+                for term in ("transferência", "transferencia", "matriculas transferencia"):
+                    query.fill(term)
+                    expect(enrollment).to_be_visible()
+                    expect(enrollment.locator("[data-nav-match]")).to_have_text("Sinônimo: transferência")
+                query.fill("matrículas")
+                expect(enrollment.locator("[data-nav-match]")).to_be_hidden()
+                query.fill("transferência")
+                expect(enrollment.locator("[data-nav-match]")).to_be_visible()
+                query.fill("")
+                expect(enrollment.locator("[data-nav-match]")).to_be_hidden()
             query.fill("funcao_inexistente_xyz")
             expect(page.locator("[data-nav-status]")).to_have_text("Nenhuma função encontrada.")
             query.fill("")

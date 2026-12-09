@@ -1,6 +1,6 @@
 @php
     $navMunicipio = request()->attributes->get('astuti.municipality');
-    $navegacao = $navMunicipio ? app(\App\Navigation\CatalogoNavegacao::class)->para(request(), $navMunicipio) : ['menu' => [], 'busca' => [], 'escola' => null, 'grupo' => null, 'ativo' => null];
+    $navegacao = $navMunicipio ? app(\App\Navigation\CatalogoNavegacao::class)->para(request(), $navMunicipio) : ['menu' => [], 'busca' => [], 'escola' => null, 'trocarEscola' => null, 'grupo' => null, 'ativo' => null];
 @endphp
 @if ($navegacao['menu'] !== [])
     <div class="nav-compacta">

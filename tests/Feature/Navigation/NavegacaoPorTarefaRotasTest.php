@@ -51,4 +51,28 @@ final class NavegacaoPorTarefaRotasTest extends TestCase
         $this->assertSame('matriculas frequencia educacao', CatalogoNavegacao::normalizar('MATRÍCULAS Frequência Educação'));
         $this->assertSame(CatalogoNavegacao::normalizar('episódios'), CatalogoNavegacao::normalizar('episodios'));
     }
+
+    public function test_menu_soma_somente_contadores_disponiveis_e_renderiza_item_unico_direto(): void
+    {
+        $item = fn (string $rota, ?int $contador): array => [
+            'rota' => $rota, 'titulo' => $rota, 'url' => '/teste', 'ativo' => false,
+            'contador' => $contador, 'contadorRotulo' => 'Contador fictício', 'post' => false,
+        ];
+        $html = view('navigation.menu', ['navegacao' => [
+            'escola' => null,
+            'menu' => [
+                'Único' => [$item('funcao.unica', 4)],
+                'Disponíveis' => [$item('funcao.a', 2), $item('funcao.b', 1), $item('funcao.c', null)],
+                'Zero' => [$item('funcao.d', 0), $item('funcao.e', null)],
+                'Indisponíveis' => [$item('funcao.f', null), $item('funcao.g', null)],
+            ],
+        ]])->render();
+
+        $this->assertStringContainsString('data-nav-direct="Único"', $html);
+        $this->assertStringNotContainsString('data-nav-group="Único"', $html);
+        $this->assertStringContainsString('Contador fictício: 4', $html);
+        $this->assertStringContainsString('aria-label="3 pendências">3</span>', $html);
+        $this->assertStringContainsString('aria-label="0 pendências">0</span>', $html);
+        $this->assertSame(2, substr_count($html, 'data-nav-group-count'));
+    }
 }

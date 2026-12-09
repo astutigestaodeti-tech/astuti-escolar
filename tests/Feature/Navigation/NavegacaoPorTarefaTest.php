@@ -66,13 +66,24 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $this->entrarConfirmacao($manager);
             $rede = $this->get($this->url('schools.index'));
             $this->conferir($rede, ['network.panel.index', 'census.readiness.index', 'meals.nutritionists.index', 'school.enrollments.index'], ['meals.confirmation.index', 'team.index', 'school.active-search.episodes.index']);
-            $rede->assertSee('Escolher escola primeiro')->assertSee('data-nav-toggle', false);
+            $rede->assertSee('Escolher escola primeiro')->assertSee('data-nav-toggle', false)
+                ->assertSee('data-nav-direct="Início"', false)->assertSee('data-nav-direct="Escolas"', false)
+                ->assertDontSee('data-nav-school-switch', false);
             $this->assertNotContains('school.enrollments.index', $this->rotas($rede, false));
             $this->conferir($this->get($this->url('schools.show', self::ESCOLA_A1)), ['school.students.index', 'school.census.school.edit', 'school.aee.daily'], ['school.active-search.episodes.index', 'school.meals.execution.index']);
             $this->entrarConfirmacao($director);
             $direcao = $this->get($this->url('schools.show', self::ESCOLA_A1));
             $this->conferir($direcao, ['school.active-search.episodes.index', 'school.meals.execution.index', 'school.aee.daily', 'school.enrollments.corrections.index'], ['meals.confirmation.index', 'meals.catalog.index', 'network.panel.index']);
             $this->assertContains('school.active-search.episodes.index', $this->rotas($direcao, false));
+            $direcao->assertSee('data-nav-school-switch', false)->assertSee('Trocar de escola')
+                ->assertSee('data-nav-synonyms="transferência transferências encerrar remanejar"', false);
+            $this->assertContains('schools.index', $this->rotas($direcao, false));
+            $this->assertContains('schools.index', $this->rotas($direcao));
+            preg_match('/<div class="nav-contexto">.*?<\/div>/s', $direcao->getContent(), $contexto);
+            $this->assertNotEmpty($contexto);
+            $this->assertStringContainsString('Unidade A', $contexto[0]);
+            $this->assertStringContainsString('href="'.$this->url('schools.index').'"', $contexto[0]);
+            $this->assertSame(1, substr_count($direcao->getContent(), 'data-nav-route="schools.index"'));
             $this->get($this->url('schools.show', self::ESCOLA_A2))->assertForbidden();
             $this->entrarConfirmacao($secretary);
             $this->conferir($this->get($this->url('schools.show', self::ESCOLA_A1)), ['school.active-search.episodes.index', 'school.students.create', 'school.aee.daily'], ['school.meals.execution.index', 'school.enrollments.corrections.index', 'meals.catalog.index']);
@@ -85,6 +96,9 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $this->assertLessThanOrEqual(5, count($this->rotas($professor, false)));
             $this->entrarConfirmacao($kitchen);
             $this->conferir($this->get($this->url('school.meals.operational', self::ESCOLA_A1)), ['school.meals.operational', 'school.meals.versioned.index', 'school.meals.execution.index'], ['school.students.index', 'school.meals.orientations.index', 'meals.confirmation.index']);
+            $this->get($this->url('school.meals.operational', self::ESCOLA_A1))
+                ->assertOk()->assertSee('data-nav-route="meals.operational.units"', false)->assertSee('data-nav-school-switch', false)
+                ->assertDontSee('data-nav-route="schools.index"', false);
             $this->get($this->url('school.meals.operational', self::ESCOLA_A2))->assertForbidden();
             $this->entrarConfirmacao($rt);
             $this->conferir($this->get($this->url('meals.nutritionist.index')), ['meals.catalog.index', 'meals.confirmation.index', 'meals.execution.index'], ['schools.index', 'school.students.index', 'meals.nutritionists.index']);
@@ -112,17 +126,20 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $url = $this->url('schools.show', self::ESCOLA_A1);
             $response = $this->get($url)->assertOk()
                 ->assertSee('Prazos vencidos de episódios da busca ativa: 1')
-                ->assertSee('Sessões AEE de hoje sem registro: 1');
+                ->assertSee('Sessões AEE de hoje sem registro: 1')
+                ->assertSee('data-nav-group-count role="img" aria-label="2 pendências">2</span>', false);
             preg_match('/<dialog\b.*?<\/dialog>/s', $response->getContent(), $dialog);
             $this->assertNotEmpty($dialog);
             $this->assertStringNotContainsString($fixture['student'], $dialog[0]);
             $this->assertStringNotContainsString($fixture['entry'], $dialog[0]);
             $this->post($this->urlAee($fixture).'/sessao', $this->dadosSessaoAee($offer, ['dia' => '2027-03-08']))->assertStatus(303)->assertSessionHasNoErrors();
-            $this->get($url)->assertOk()->assertSee('Sessões AEE de hoje sem registro: 0');
+            $this->get($url)->assertOk()->assertSee('Sessões AEE de hoje sem registro: 0')
+                ->assertSee('data-nav-group-count role="img" aria-label="1 pendência">1</span>', false);
             $this->entrarConfirmacao($other);
             $this->get($this->url('schools.show', self::ESCOLA_A2))->assertOk()
                 ->assertSee('Prazos vencidos de episódios da busca ativa: 0')
-                ->assertSee('Sessões AEE de hoje sem registro: 0');
+                ->assertSee('Sessões AEE de hoje sem registro: 0')
+                ->assertSee('data-nav-group-count role="img" aria-label="0 pendências">0</span>', false);
         } finally {
             $this->tenantPei(function (Connection $db): void {
                 $this->assertMatchesRegularExpression('/_test$/D', $db->getDatabaseName());

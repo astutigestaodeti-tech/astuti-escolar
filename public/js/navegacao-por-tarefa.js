@@ -26,6 +26,21 @@
         const words = normalize(input.value).split(/\s+/).filter(Boolean);
         for (const entry of entries) {
             entry.hidden = !words.every((word) => normalize(entry.dataset.navTerms).includes(word));
+            const explanation = entry.querySelector('[data-nav-match]');
+            const title = normalize(entry.dataset.navTitle);
+            const synonyms = entry.dataset.navSynonyms.split(/\s+/).filter(Boolean);
+            const matched = new Set();
+            if (!entry.hidden) {
+                for (const word of words) {
+                    if (title.includes(word)) continue;
+                    const candidates = synonyms.filter((synonym) => normalize(synonym).includes(word));
+                    const exact = candidates.find((synonym) => normalize(synonym) === word);
+                    for (const synonym of exact ? [exact] : candidates) matched.add(synonym);
+                }
+            }
+            const terms = Array.from(matched);
+            explanation.textContent = terms.length ? (terms.length === 1 ? 'Sinônimo: ' : 'Sinônimos: ') + terms.join(', ') : '';
+            explanation.hidden = terms.length === 0;
         }
         const count = visible().length;
         status.textContent = count === 0 ? 'Nenhuma função encontrada.' : count === 1 ? '1 função encontrada.' : count + ' funções encontradas.';

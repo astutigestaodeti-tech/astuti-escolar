@@ -76,7 +76,7 @@ final class CatalogoNavegacao
         ['Visão e pendências', 'school.pendencies.index', 'Pendências', 'escola', 'gerir', 'cadastro incompleto'],
         ['Alunos e matrículas', 'school.students.index', 'Alunos', 'escola', 'ver', 'ficha estudante consultar aluno declaração histórico'],
         ['Alunos e matrículas', 'school.students.create', 'Novo aluno', 'escola', 'gerir', 'cadastro matrícula'],
-        ['Alunos e matrículas', 'school.enrollments.index', 'Matrículas', 'escola', 'ver', 'transferências encerrar remanejar'],
+        ['Alunos e matrículas', 'school.enrollments.index', 'Matrículas', 'escola', 'ver', 'transferência transferências encerrar remanejar'],
         ['Alunos e matrículas', 'school.enrollments.ingress.index', 'Ingresso de aluno existente', 'escola', 'gerir', 'matricular'],
         ['Alunos e matrículas', 'school.enrollments.corrections.index', 'Correções administrativas', 'escola', 'excluir', 'matrícula arquivada'],
         ['Alunos e matrículas', 'school.enrollments.diagnostics', 'Diagnóstico de matrículas', 'escola', 'diagnostico', 'distorção idade série'],
@@ -216,7 +216,7 @@ final class CatalogoNavegacao
 
     public function para(Request $request, Municipality $municipality): array
     {
-        $vazio = ['menu' => [], 'busca' => [], 'escola' => null, 'ativo' => null, 'grupo' => null];
+        $vazio = ['menu' => [], 'busca' => [], 'escola' => null, 'trocarEscola' => null, 'ativo' => null, 'grupo' => null];
         $actor = $request->user();
         if (! $actor instanceof User || $actor->status !== 'active' || $municipality->status !== 'active'
             || app(TenantContext::class)->current()?->id !== $municipality->id) {
@@ -318,13 +318,20 @@ final class CatalogoNavegacao
         };
         $params = ['municipio' => $municipality->slug];
         $menu = $search = [];
-        $active = $activeGroup = null;
+        $active = $activeGroup = $trocarEscola = null;
         $counter = app(ContadoresNavegacao::class);
         foreach (self::ITENS as $definition) {
             [$group, $route, $label, $context, $permission, $synonyms] = $definition;
-            if ($school !== null && ! $restricted && $context === 'ambos') {
+            $troca = $school !== null && ($route === 'schools.index'
+                || ($route === 'meals.operational.units' && ! $base['escolas']));
+            if ($troca) {
+                // Reutilizar o seletor autorizado, inclusive para a cozinha.
+                $synonyms = $label.' '.$synonyms;
+                $label = 'Trocar de escola';
+                $group = 'Escolas';
+            } elseif ($school !== null && ! $restricted && $context === 'ambos') {
                 $group = match ($route) {
-                    'network.panel.index', 'schools.index' => 'Visão e pendências',
+                    'network.panel.index' => 'Visão e pendências',
                     'waitlist.index' => 'Alunos e matrículas',
                     'diary.management.index', 'diary.home', 'diary.devices.index' => 'Turmas e diário',
                     'presence.conference', 'team.index' => 'Acompanhamento',
@@ -357,10 +364,15 @@ final class CatalogoNavegacao
                     ? [...$params, 'escola' => $school->id] : $params));
             $onlySearch = $definition[7] ?? false;
             $item = ['rota' => $route, 'titulo' => $label, 'grupo' => $group, 'url' => $url,
-                'busca' => self::normalizar($label.' '.$synonyms), 'escolher' => $choose, 'ativo' => ! $choose && ! $onlySearch && $activeRoute === $route,
+                'busca' => self::normalizar($label.' '.$synonyms), 'sinonimos' => $synonyms, 'escolher' => $choose, 'ativo' => ! $choose && ! $onlySearch && $activeRoute === $route,
                 'contador' => null, 'contadorRotulo' => null, 'post' => $route === 'logout'];
             if ($route !== 'logout') {
                 $search[] = $item;
+            }
+            if ($troca) {
+                $trocarEscola = $item;
+
+                continue;
             }
             if ($onlySearch || $choose || ($restricted && $schoolItem && ! $item['ativo'] && ! in_array($route, [
                 'schools.show', 'school.classes.index', 'school.meals.versioned.index', 'school.meals.execution.index', 'school.meals.operational',
@@ -386,6 +398,6 @@ final class CatalogoNavegacao
             $menu['Conta'] = $conta;
         }
 
-        return ['menu' => $menu, 'busca' => $search, 'escola' => $school?->name, 'ativo' => $active, 'grupo' => $activeGroup];
+        return ['menu' => $menu, 'busca' => $search, 'escola' => $school?->name, 'trocarEscola' => $trocarEscola, 'ativo' => $active, 'grupo' => $activeGroup];
     }
 }

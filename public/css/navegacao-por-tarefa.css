@@ -1,6 +1,15 @@
 /* Navegação por tarefa: sem alterar recuos de cartões ou @page. */
 .nav-tarefas{display:flex;flex-direction:column;gap:4px;min-width:0}
-.nav-contexto{font-weight:700;padding:8px 12px;overflow-wrap:anywhere;margin:0}
+.nav-contexto{padding:8px 12px 10px;min-width:0;border-bottom:1px solid currentColor;margin-bottom:4px}
+.nav-contexto h2{font:inherit;font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;margin:0}
+.nav-contexto .nav-trocar-escola{padding:6px 0;min-height:40px;text-decoration:underline;text-underline-offset:3px}
+.nav-item-direto{font-weight:700}
+.nav-tarefas .menu-item{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.nav-tarefas .menu-item>span:first-child{min-width:0}
+.nav-grupo-titulo{display:inline-flex;align-items:center;gap:8px;vertical-align:middle;width:calc(100% - 1.5em)}
+.nav-grupo-titulo>span:first-child{min-width:0;overflow-wrap:anywhere}
+.nav-grupo .nav-contador-grupo{flex:none;margin-left:auto;min-width:24px;text-align:center;border-radius:999px;padding:1px 7px;font-size:12.5px;font-weight:700;background:#f6c85f;color:#13243b}
+.nav-grupo[open]>summary .nav-contador-grupo{display:none}
 .nav-grupo{min-width:0}
 .nav-grupo>summary,.nav-compacta-grupo>summary{cursor:pointer;font-weight:700;padding:10px 12px;line-height:1.4}
 .nav-grupo .menu-item{white-space:normal;overflow-wrap:anywhere;min-height:40px}
@@ -24,11 +33,14 @@
 .nav-resultados a{display:block;text-decoration:none;color:#173b65;border:1px solid #cbd5e1;border-radius:6px;padding:10px;overflow-wrap:anywhere}
 .nav-resultados a:hover,.nav-resultados a:focus-visible{background:#eff6ff;outline:2px solid #24558a;outline-offset:-2px}
 .nav-resultados small{display:block;font-size:13px;margin-top:3px}
+.nav-resultados .nav-sinonimo{color:#435b78}
+.nav-resultados .nav-sinonimo[hidden]{display:none}
 .nav-compacta{margin:0 0 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .nav-compacta-grupo{flex:1 0 100%;border:1px solid #cbd5e1;border-radius:6px}
-.nav-compacta .nav-grupo .menu-item{display:flex;color:#173b65;padding:8px 12px;align-items:center;gap:8px;text-decoration:none}
-.nav-compacta .nav-grupo .menu-item.ativo{font-weight:700;background:#eff6ff}
+.nav-compacta .nav-tarefas .menu-item{display:flex;color:#173b65;padding:8px 12px;align-items:center;gap:8px;text-decoration:none}
+.nav-compacta .nav-tarefas .menu-item.ativo{font-weight:700;background:#eff6ff}
 .nav-compacta .contador{margin-left:auto;font-weight:700}
+.nav-compacta .nav-contexto .nav-trocar-escola{padding-inline:0;text-decoration:underline}
 .nav-trilha-compacta{flex:1;display:flex;gap:6px;flex-wrap:wrap;font-size:14px;overflow-wrap:anywhere}
 .nav-trilha-compacta span+span::before{content:"/ ";color:#526e91}
 .nav-trilha-compacta [aria-current]{font-weight:700}

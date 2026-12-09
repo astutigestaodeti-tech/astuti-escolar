@@ -13,10 +13,11 @@
         <p role="status" aria-live="polite" data-nav-status></p>
         <ul class="nav-resultados" aria-label="Resultados da busca">
             @foreach ($navegacao['busca'] as $item)
-                <li data-nav-result data-nav-terms="{{ $item['busca'] }}">
+                <li data-nav-result data-nav-terms="{{ $item['busca'] }}" data-nav-title="{{ $item['titulo'] }}" data-nav-synonyms="{{ $item['sinonimos'] }}">
                     <a href="{{ $item['url'] }}" data-nav-search-route="{{ $item['rota'] }}">
                         <strong>{{ $item['titulo'] }}</strong>
                         <small>{{ $item['grupo'] }}@if ($item['escolher']) · Escolher escola primeiro @endif</small>
+                        <small class="nav-sinonimo" data-nav-match hidden></small>
                     </a>
                 </li>
             @endforeach
