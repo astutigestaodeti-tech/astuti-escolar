@@ -94,7 +94,7 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
             $this->catalogFixture($db);
             $db->table(self::ORIENTATIONS)->insert($row);
             $update = fn (array $change) => $db->table(self::ORIENTATIONS)->where('id', $row['id'])->update($change);
-            $confirm = ['status' => 'confirmed', 'confirmed_by' => (string) Str::uuid(), 'confirmed_at' => $db->raw('clock_timestamp()')];
+            $confirm = ['status' => 'confirmed', 'confirmed_by' => (string) Str::uuid(), 'confirmed_at' => $db->raw('clock_timestamp()'), 'confirmation_basis' => 1, 'confirmation_document_date' => '2000-01-01'];
             $this->denied($db, fn () => $update($confirm), '23514');
             $db->table(self::ITEMS)->insert($this->item($row));
             foreach ([
@@ -163,6 +163,7 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
                 $this->assertSame(1, $db->table(self::ORIENTATIONS)->where('id', $row['id'])->update([
                     'status' => 'confirmed', 'confirmed_by' => $this->auditFixtureUser->id,
                     'confirmed_at' => $db->raw('clock_timestamp()'),
+                    'confirmation_basis' => 1, 'confirmation_document_date' => '2000-01-01',
                 ]));
             } finally {
                 // Apenas dados sintéticos da base descartável já validada.
@@ -179,6 +180,8 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
         $this->tenantTransaction(function (Connection $db): void {
             $migration = require database_path('migrations/tenant/2026_12_08_000083_create_meal_orientations.php');
             $schema = $db->getSchemaBuilder();
+            $nutricionista = require database_path('migrations/tenant/2026_12_09_000085_create_pnae_nutritionist_assignments.php');
+            $nutricionista->down();
             $migration->down();
             foreach ([self::ITEMS, self::ORIENTATIONS, self::CATALOG] as $table) {
                 $this->assertFalse($schema->hasTable($table));
@@ -187,6 +190,7 @@ class OrientacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
                 $this->assertTrue($schema->hasTable($table));
             }
             $migration->up();
+            $nutricionista->up();
             foreach ([self::ITEMS, self::ORIENTATIONS, self::CATALOG] as $table) {
                 $this->assertTrue($schema->hasTable($table));
             }

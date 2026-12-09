@@ -233,6 +233,7 @@ final class OrientacaoAlimentarServiceTest extends TwoMunicipalityTestCase
             $db->table(self::ORIENTATIONS)->where('id', $id)->update([
                 'status' => 'confirmed', 'confirmed_by' => $this->auditFixtureUser->id,
                 'confirmed_at' => $db->raw('clock_timestamp()'),
+                'confirmation_basis' => 1, 'confirmation_document_date' => '2000-01-01',
             ]);
             $before = $db->table(self::ORIENTATIONS)->where('id', $id)->sole();
             $this->refused(fn () => $service->confirmar($request, $id), 'confirmacao_sem_autoridade_tecnica_configurada');
