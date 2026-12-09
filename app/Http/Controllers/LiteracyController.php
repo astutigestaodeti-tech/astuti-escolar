@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\GradeAccess;
 use App\Academics\Literacy;
 use App\Alfabetizacao\LeituraProtegidaAlfabetizacao;
+use App\Alfabetizacao\RubricaAlfabetizacaoService;
 use App\Audit\AuditTrail;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\AcademicPeriod;
@@ -123,8 +124,11 @@ class LiteracyController extends Controller
         })->filter()->sortBy(fn (array $row): string => Str::lower(Str::ascii($row['enrollment']->student->full_name)))->values();
     }
 
-    public function classroom(Request $request, string $municipio, string $escola, string $turma): Response
+    public function classroom(Request $request, string $municipio, string $escola, string $turma): Response|RedirectResponse
     {
+        if (DB::connection('tenant')->table(RubricaAlfabetizacaoService::VERSIONS)->where('status', 'published')->exists()) {
+            return app(SondagemVersionadaController::class)->show($request, $municipio, $escola, $turma);
+        }
         [$municipality, $school, $class] = $this->authorizedClass($request, $escola, $turma);
         $input = $request->validate(['bimestre' => ['nullable', 'integer', 'between:1,4']]);
         $term = (int) ($input['bimestre'] ?? 1);
@@ -145,6 +149,25 @@ class LiteracyController extends Controller
     }
 
     public function save(Request $request, string $municipio, string $escola, string $turma): RedirectResponse
+    {
+        // O formulário antigo nunca ganha acesso ao lançamento versionado.
+        // Serializar a decisão com a publicação, inclusive quando ainda
+        // não existe rubrica. A transação legada mantém sua ordem interna.
+        return DB::connection('tenant')->transaction(function () use ($request, $municipio, $escola, $turma): RedirectResponse {
+            $this->authorizedClass($request, $escola, $turma);
+            $db = DB::connection('tenant');
+            $db->selectOne('SELECT pg_advisory_xact_lock(CAST(? AS bigint))', [RubricaAlfabetizacaoService::LOCK_KEY]);
+            if ($db->table(RubricaAlfabetizacaoService::VERSIONS)->where('status', 'published')->exists()) {
+                return redirect()->route('school.literacy.classroom', [
+                    'municipio' => $municipio, 'escola' => $escola, 'turma' => $turma,
+                ], 303)->withErrors(['sondagem' => 'Uma rubrica foi publicada. Reabra a sondagem e informe a data da observação e os níveis vigentes.']);
+            }
+
+            return $this->saveLegacy($request, $municipio, $escola, $turma);
+        }, 3);
+    }
+
+    private function saveLegacy(Request $request, string $municipio, string $escola, string $turma): RedirectResponse
     {
         [$municipality, $school, $class] = $this->authorizedClass($request, $escola, $turma);
         abort_unless($this->access->canWrite($request->user(), $municipality, $school, $class), 403);
