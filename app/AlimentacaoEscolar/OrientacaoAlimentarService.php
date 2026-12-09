@@ -380,13 +380,14 @@ final class OrientacaoAlimentarService
             $porCodigo[$item['code']] = ['catalog_version' => $item['catalog_version'], 'code' => $item['code']];
             $porVersao[$item['catalog_version']][] = $item['code'];
         }
-        // O papel web tem somente SELECT no catálogo. A FK composta
-        // impede referência a código removido entre leitura e INSERT.
-        $found = $db->table(self::CATALOG)->where(function ($query) use ($porVersao): void {
-            foreach ($porVersao as $version => $codes) {
-                $query->orWhere(fn ($pair) => $pair->where('catalog_version', $version)->whereIn('code', $codes));
-            }
-        })->count();
+        // Versões publicadas são imutáveis, inclusive após nova publicação.
+        $found = $db->table(self::CATALOG.' as item')
+            ->join(CatalogoOrientacaoAlimentarService::VERSIONS.' as version', 'version.catalog_version', '=', 'item.catalog_version')
+            ->where('version.status', 'published')->where(function ($query) use ($porVersao): void {
+                foreach ($porVersao as $version => $codes) {
+                    $query->orWhere(fn ($pair) => $pair->where('item.catalog_version', $version)->whereIn('item.code', $codes));
+                }
+            })->count();
         if ($found !== count($porCodigo)) {
             $this->reject('catalogo_indisponivel_ou_codigo_invalido');
         }

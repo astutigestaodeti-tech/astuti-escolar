@@ -433,6 +433,100 @@ class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
         }
     }
 
+    public function test_catalogo_versionado_restrito_apos_reprovisionamento(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\A[a-z0-9_]+_test\z/D', $name)
+            || ! preg_match('/\A[a-z0-9_]+_test\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $this->assertGreaterThanOrEqual(170000, (int) $db->selectOne("SELECT current_setting('server_version_num') AS version")->version);
+            foreach ([
+                'meal_orientation_catalog_versions' => [
+                    'insert' => ['catalog_version', 'created_by'],
+                    'update' => ['status', 'published_by'],
+                    'columns' => ['catalog_version', 'status', 'created_by', 'created_at', 'published_by', 'published_at'],
+                ],
+                'meal_orientation_catalog' => [
+                    'insert' => ['catalog_version', 'code', 'action_kind', 'operational_label'],
+                    'update' => [],
+                    'columns' => ['catalog_version', 'code', 'action_kind', 'operational_label'],
+                ],
+            ] as $table => $permissions) {
+                $rights = $db->selectOne(<<<'SQL'
+                    SELECT CAST(has_table_privilege(current_user, ?, 'SELECT') AS integer) AS reading,
+                        CAST(has_table_privilege(current_user, ?, 'INSERT') AS integer) AS inserting,
+                        CAST(has_table_privilege(current_user, ?, 'UPDATE') AS integer) AS updating,
+                        CAST(has_table_privilege(current_user, ?, 'DELETE') AS integer) AS deleting,
+                        CAST(has_table_privilege(current_user, ?, 'TRUNCATE') AS integer) AS truncating
+                    SQL, array_fill(0, 5, $table));
+                $this->assertSame([1, 0, 0, 0, 0], [
+                    (int) $rights->reading, (int) $rights->inserting, (int) $rights->updating,
+                    (int) $rights->deleting, (int) $rights->truncating,
+                ]);
+                foreach ($permissions['columns'] as $column) {
+                    foreach (['insert', 'update'] as $privilege) {
+                        $allowed = (int) $db->selectOne(
+                            'SELECT CAST(has_column_privilege(current_user, ?, ?, ?) AS integer) AS allowed',
+                            [$table, $column, strtoupper($privilege)],
+                        )->allowed;
+                        $this->assertSame(in_array($column, $permissions[$privilege], true) ? 1 : 0, $allowed);
+                    }
+                }
+                foreach ([
+                    "DELETE FROM {$table} WHERE false",
+                    "TRUNCATE TABLE {$table}",
+                    "ALTER TABLE {$table} DISABLE TRIGGER ALL",
+                ] as $sql) {
+                    $this->denied(fn () => $db->statement($sql), '42501');
+                }
+            }
+            $db->beginTransaction();
+            try {
+                $version = 2147483647;
+                $actor = (string) Str::uuid();
+                $versions = $db->table('meal_orientation_catalog_versions');
+                $items = $db->table('meal_orientation_catalog');
+                $this->assertTrue($versions->insert(['catalog_version' => $version, 'created_by' => $actor]));
+                $item = ['catalog_version' => $version, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício A'];
+                $this->assertTrue($items->insert($item));
+                $this->denied(fn () => $db->transaction(fn () => $items->where('catalog_version', $version)->update(['operational_label' => 'Outro item'])), '42501');
+                $this->assertSame(1, $versions->where('catalog_version', $version)->update(['status' => 'published', 'published_by' => $actor]));
+                $this->denied(fn () => $db->transaction(fn () => $items->insert([...$item, 'code' => 900002])), '23514');
+                $this->denied(fn () => $db->transaction(fn () => $versions->where('catalog_version', $version)->update(['status' => 'draft'])), '23514');
+                $this->denied(fn () => $db->transaction(fn () => $versions->where('catalog_version', $version)->update(['published_at' => now()])), '42501');
+                $this->assertSame(1, $items->where('catalog_version', $version)->count());
+                $this->assertSame('published', $versions->where('catalog_version', $version)->value('status'));
+            } finally {
+                $db->rollBack();
+            }
+        } finally {
+            config()->set('database.connections.tenant', $migration);
+            DB::purge('tenant');
+        }
+    }
+
     public function test_orientacao_alimentar_restrita_apos_reprovisionamento(): void
     {
         if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
@@ -484,7 +578,7 @@ class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
                 foreach ($columns as $column) {
                     $this->denied(fn () => $db->statement("UPDATE {$table} SET {$column} = NULL WHERE false"), '42501');
                     if ($table === 'meal_orientation_catalog') {
-                        $this->denied(fn () => $db->statement("INSERT INTO {$table} ({$column}) SELECT 1 WHERE false"), '42501');
+                        $this->assertTrue($db->statement("INSERT INTO {$table} ({$column}) SELECT 1 WHERE false"));
                     }
                 }
                 foreach ([
@@ -499,8 +593,8 @@ class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
                 $this->assertTrue($db->statement("UPDATE student_meal_orientations SET {$column} = NULL WHERE false"));
             }
             $this->denied(fn () => $db->table('meal_orientation_catalog')->insert([
-                'catalog_version' => 1, 'code' => 900001, 'action_kind' => 1,
-            ]), '42501');
+                'catalog_version' => 1, 'code' => 900001, 'action_kind' => 1, 'operational_label' => 'Item fictício A',
+            ]), '23503');
             $this->assertSame(0, $db->table('meal_orientation_catalog')->count());
 
             $db->beginTransaction();
