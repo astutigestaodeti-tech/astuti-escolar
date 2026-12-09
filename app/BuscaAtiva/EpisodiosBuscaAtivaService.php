@@ -80,7 +80,7 @@ final class EpisodiosBuscaAtivaService
     {
         $this->authenticate($request);
         $this->uuid($enrollmentId, $anterior);
-        if (! in_array($evento, [self::CONTATO_TENTADO, self::CONTATO_REALIZADO, self::ENCAMINHAMENTO, self::RETORNO_COMPROVADO], true)) {
+        if (in_array($evento, [self::CONTATO_TENTADO, self::CONTATO_REALIZADO, self::ENCAMINHAMENTO, self::RETORNO_COMPROVADO], true) === false) {
             $this->reject('transicao_invalida');
         }
         $this->validatePlan($acao, $prazo);
@@ -142,7 +142,7 @@ final class EpisodiosBuscaAtivaService
     {
         $this->authenticate($request);
         $this->uuid($enrollmentId, $anterior);
-        if (! isset(self::ENCERRAMENTOS[$motivo])) {
+        if (isset(self::ENCERRAMENTOS[$motivo]) === false) {
             $this->reject('encerramento_invalido');
         }
 
@@ -158,7 +158,7 @@ final class EpisodiosBuscaAtivaService
                     $this->reject('retorno_deve_ser_registrado');
                 }
                 $this->assertEvidence($db, $entry, $head);
-            } elseif (($motivo === 2 && ! $transferred)
+            } elseif (($motivo === 2 && $transferred === false)
                 || ($motivo === 3 && ($transferred || $entry->ended_at === null || $entry->status === 'active'))
                 || ($entry->ended_at !== null && $this->today() < $entry->ended_at)) {
                 $this->reject('encerramento_sem_suporte_cadastral');
@@ -190,7 +190,7 @@ final class EpisodiosBuscaAtivaService
                     'id' => $id, 'cabeca_id' => $head->id, 'estado' => $state, 'encerrado' => $closed,
                     'resolucao_registrada' => $closed && (int) $head->closure_code === 1,
                     'responsavel_disponivel' => $closed ? null : $this->responsibleAvailable($request, $entry->school_id, $head->responsible_user_id),
-                    'prazo_vencido' => ! $closed && $head->due_on < $this->today(),
+                    'prazo_vencido' => $closed === false && $head->due_on < $this->today(),
                     'eventos' => $chain->map(function (object $row): array {
                         // Evidência observada no ato, não uma afirmação de
                         // frequência imutável. Não devolver IDs das marcas.
@@ -269,7 +269,7 @@ final class EpisodiosBuscaAtivaService
 
     private function assertResponsible(Request $request, string $schoolId, string $id): void
     {
-        if (! $this->responsibleAvailable($request, $schoolId, $id)) {
+        if ($this->responsibleAvailable($request, $schoolId, $id) === false) {
             $this->reject('responsavel_indisponivel_na_escola');
         }
     }
@@ -277,7 +277,7 @@ final class EpisodiosBuscaAtivaService
     private function validatePlan(int $action, string $due): void
     {
         $this->date($due);
-        if (! isset(self::ACOES[$action])) {
+        if (isset(self::ACOES[$action]) === false) {
             $this->reject('acao_invalida');
         }
         if ($due < $this->nextDay($this->today()) || $due > CarbonImmutable::parse($this->today())->addDays(30)->toDateString()) {
@@ -400,8 +400,8 @@ final class EpisodiosBuscaAtivaService
     private function date(string ...$dates): void
     {
         foreach ($dates as $value) {
-            if (! preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/D', $value, $parts)
-                || ! checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            if (preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/D', $value, $parts) !== 1
+                || checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) === false) {
                 $this->reject('data_invalida');
             }
         }
