@@ -28,7 +28,7 @@
         <div class="status-erro" role="alert">{{ $errors->first('plano_pedagogico') }}</div>
     @endif
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Versão vigente</h2><p>Um rascunho de revisão não interrompe a vigência anterior.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Versão vigente</h2><p>Um rascunho ou uma publicação futura não interrompe a vigência anterior antes da data de início.</p></div></div>
         <div class="folha-corpo pei-corpo">
             @if ($vigente === null)
                 <p role="status">Não há versão vigente para este vínculo.</p>
@@ -41,14 +41,26 @@
             @endif
         </div>
     </section>
+    @if ($agendada !== null)
+        <section class="folha">
+            <div class="folha-cabecalho"><div><h2>Vigência agendada</h2></div></div>
+            <div class="folha-corpo pei-corpo">
+                <p role="status">Vigência a partir de {{ \Illuminate\Support\Carbon::parse($agendada['valid_from'])->format('d/m/Y') }}. Ainda não está vigente.</p>
+                @include('educacao-especial.plano-dados', ['versao' => $agendada])
+                @if ($vigente === null)
+                    <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.plans.print', $params) }}">Imprimir versão agendada em A4</a></div>
+                @endif
+            </div>
+        </section>
+    @endif
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>Última versão registrada</h2><p>Cada gravação cria uma versão imutável.</p></div></div>
         <div class="folha-corpo pei-corpo">
             @if ($cabeca === null)
                 <p>Nenhum planejamento registrado.</p>
             @else
-                <p><strong>Versão {{ $cabeca['revision'] }}:</strong> {{ ['draft' => 'Rascunho', 'active' => 'Tornada vigente', 'closed' => 'Encerrada'][$cabeca['status']] }}</p>
-                @if ($cabeca['id'] !== ($vigente['id'] ?? null))
+                <p><strong>Versão {{ $cabeca['revision'] }}:</strong> {{ ['draft' => 'Rascunho', 'active' => ($cabeca['valid_from'] > $today ? 'Publicada com vigência agendada' : 'Tornada vigente'), 'closed' => 'Encerrada'][$cabeca['status']] }}</p>
+                @if ($cabeca['id'] !== ($vigente['id'] ?? null) && $cabeca['id'] !== ($agendada['id'] ?? null))
                     @include('educacao-especial.plano-dados', ['versao' => $cabeca])
                 @endif
             @endif
@@ -65,7 +77,7 @@
                         <label>Início previsto <input class="entrada" name="inicio" type="date" min="{{ $startDate }}" value="{{ max($startDate, $cabeca['valid_from'] ?? $startDate) }}" required></label>
                         <label>Periodicidade de revisão (dias) <input class="entrada" name="periodicidade" type="number" min="1" max="365" step="1" value="{{ $cabeca['review_interval_days'] ?? 30 }}" required></label>
                     </div>
-                    <p class="pei-nota">A data de revisão prevista será calculada a partir do início. Para tornar vigente, o início deve ser hoje, dentro do vínculo e do ano letivo.</p>
+                    <p class="pei-nota">A data de revisão prevista será calculada a partir do início. Para tornar vigente, escolha hoje ou data futura dentro do vínculo e do ano letivo. A publicação futura passa a valer somente na data prevista.</p>
                     @foreach ($texts as $field => $label)
                         <label>{{ $label }} <input class="entrada" name="{{ $field }}" type="text" minlength="3" maxlength="500" value="{{ $cabeca[$field] ?? '' }}" required></label>
                     @endforeach
@@ -95,7 +107,7 @@
     @endif
     @if ($canDraft && ($cabeca['status'] ?? null) === 'draft')
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>Tornar vigente</h2><p>Uma nova versão substitui o plano vigente, sem apagar os anteriores.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Tornar vigente</h2><p>Uma nova versão substitui o plano vigente na data de início, sem apagar os anteriores.</p></div></div>
             <div class="folha-corpo pei-corpo">
                 <form method="POST" action="{{ route('school.students.plans.activate', $params) }}" class="pei-form">
                     @csrf

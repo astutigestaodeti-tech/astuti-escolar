@@ -44,7 +44,7 @@ final class ApoioEscolarTelasTest extends TwoMunicipalityTestCase
             $this->post($url.'/substituicao', $this->ausenciaApoio($f, $need, $assignment, $staff[1]))->assertStatus(303)->assertSessionHasNoErrors();
             $sub = $this->tenantPei(fn (Connection $db): string => $db->table(ApoioEscolarService::SUBSTITUTIONS)->where('assignment_id', $assignment)->value('id'));
             $this->get($daily.$day)->assertOk()->assertSee('Substituição registrada')->assertSee('Substituto Fictício Apoio');
-            $print = $this->get($daily.'/imprimir'.$day)->assertOk()->assertViewIs('educacao-especial.apoio-print')
+            $print = $this->get($daily.'/imprimir'.$day)->assertOk()->assertViewIs('educacao-especial.apoio-print')->assertSee('class="doc-timbre"', false)
                 ->assertSee('Substituição registrada')->assertSee('Substituto Fictício Apoio')->assertDontSee('Registrar ausência')->assertDontSee('Servidor Externo Fictício')
                 ->assertDontSee($assignment)->assertDontSee($sub);
             $this->assertStringContainsString('no-store', (string) $print->headers->get('Cache-Control'));

@@ -7,11 +7,15 @@
     <link rel="stylesheet" href="{{ asset('css/cozinha-operacional.css') }}?v={{ filemtime(public_path('css/cozinha-operacional.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/cardapio-versionado.css') }}?v={{ filemtime(public_path('css/cardapio-versionado.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/execucao-refeicoes.css') }}?v={{ filemtime(public_path('css/execucao-refeicoes.css')) }}">
+    @include('components.documento.estilos-avulso')
     @if ($print)<script src="{{ asset('js/cardapio-impressao.js') }}" defer></script>@endif
 </head>
-<body class="cozinha-operacional cardapio-versionado-dia execucao-refeicoes">
+<body class="documento-avulso cozinha-operacional cardapio-versionado-dia execucao-refeicoes">
 <main class="cozinha-pagina">
-    <header><p>{{ $municipality->legal_name }} | {{ $school?->name ?? 'Rede municipal' }}</p><h1>@yield('titulo')</h1><p>{{ \Illuminate\Support\Carbon::parse($day)->format('d/m/Y') }} | Ano letivo {{ $year?->year ?? 'não selecionado' }}</p></header>
+    <div @class(['so-impressao' => ! $print])>
+        <x-documento.timbre :municipality="$municipality" :school-name="$school?->name" :school-inep="$school?->inep_code" />
+    </div>
+    <header>@if (! $print)<p class="so-tela">{{ $municipality->legal_name }} | {{ $school?->name ?? 'Rede municipal' }}</p>@endif<h1>@yield('titulo')</h1><p>{{ \Illuminate\Support\Carbon::parse($day)->format('d/m/Y') }} | Ano letivo {{ $year?->year ?? 'não selecionado' }}</p></header>
     @if (session('status'))<p class="status-sucesso execucao-controles" role="status">{{ session('status') }}</p>@endif
     @if ($errors->has('execucao_refeicoes'))<p class="erro execucao-controles" role="alert">{{ $errors->first('execucao_refeicoes') }}</p>@endif
     <section class="folha execucao-controles"><div class="folha-corpo">

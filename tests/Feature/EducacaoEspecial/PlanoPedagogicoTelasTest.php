@@ -5,6 +5,7 @@ namespace Tests\Feature\EducacaoEspecial;
 use App\EducacaoEspecial\EstadoEducacaoEspecialService;
 use App\EducacaoEspecial\PlanoPedagogicoService;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\Support\PlanoPedagogicoTelasFixtures;
 use Tests\Support\TwoMunicipalityTestCase;
@@ -40,7 +41,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
             $active = $this->cabecaPei($f);
             $this->assertNotSame($draft, $active);
             $print = $this->get($url.'/imprimir')->assertOk()->assertViewIs('educacao-especial.plano-print')
-                ->assertSee('Versão vigente na emissão')->assertSee('Ler de 5 a 10 palavras e de 2 em 2 semanas comunicar escolhas')
+                ->assertSee('class="doc-timbre"', false)->assertSee('Versão vigente na emissão')->assertSee('Ler de 5 a 10 palavras e de 2 em 2 semanas comunicar escolhas')
                 ->assertDontSee('Salvar rascunho')->assertDontSee($director->id);
             $this->assertStringContainsString('no-store', (string) $print->headers->get('Cache-Control'));
             $this->assertArrayNotHasKey('cabeca', $print->original->getData());
@@ -86,6 +87,51 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
                     $this->assertStringNotContainsString('rascunho reservado', $log->after);
                 }
             });
+        } finally {
+            $this->limparPei();
+        }
+    }
+
+    public function test_planejamento_antes_do_ano_letivo_publicacao_agendada_e_recusa_retroativa(): void
+    {
+        try {
+            [$f] = $this->prepararPei();
+            $this->travelTo(Carbon::parse('2027-01-15 10:00:00', 'America/Sao_Paulo'));
+            $director = $this->contaPei('school_director', [self::ESCOLA_A1]);
+            $this->entrarPei($director);
+            foreach ([1 => 'estudo-de-caso', 2 => 'pei'] as $kind => $tipo) {
+                $url = $this->urlPei($f, $tipo);
+                $this->get($url)->assertOk()->assertSee('min="2027-02-15"', false);
+                $this->followingRedirects()->post($url.'/rascunho', $this->dadosPei(['inicio' => '2027-02-01']))
+                    ->assertOk()->assertSee('O início e a revisão prevista devem respeitar a vigência do vínculo');
+                $this->post($url.'/rascunho', $this->dadosPei(['inicio' => '2027-02-15']))->assertStatus(303)->assertSessionHasNoErrors();
+                $draft = $this->cabecaPei($f, $kind);
+                $this->post($url.'/vigente', ['anterior' => $draft, 'confirmacao' => '1'])->assertStatus(303)->assertSessionHasNoErrors();
+                $this->get($url)->assertOk()->assertSee('Não há versão vigente')->assertSee('Vigência a partir de 15/02/2027')
+                    ->assertSee('Imprimir versão agendada em A4')->assertDontSee('Imprimir versão vigente em A4');
+                $this->get($url.'/imprimir')->assertOk()->assertSee('class="doc-timbre"', false)
+                    ->assertSee('Vigência a partir de 15/02/2027')->assertDontSee('Versão vigente na emissão');
+            }
+            $this->travelTo(Carbon::parse('2027-02-15 10:00:00', 'America/Sao_Paulo'));
+            $this->entrarPei($director);
+            $url = $this->urlPei($f);
+            $this->get($url)->assertOk()->assertSee('Imprimir versão vigente em A4')->assertDontSee('Vigência agendada');
+            $this->post($url.'/rascunho', $this->dadosPei([
+                'anterior' => $this->cabecaPei($f), 'inicio' => '2027-02-16', 'objectives' => 'Objetivo futuro fictício',
+            ]))->assertStatus(303)->assertSessionHasNoErrors();
+            $draft = $this->cabecaPei($f);
+            $this->post($url.'/vigente', ['anterior' => $draft, 'confirmacao' => '1'])->assertStatus(303)->assertSessionHasNoErrors();
+            $this->get($url)->assertOk()->assertSee('Imprimir versão vigente em A4')->assertSee('Vigência a partir de 16/02/2027');
+            $this->get($url.'/imprimir')->assertOk()->assertSee('Versão vigente na emissão')->assertDontSee('Objetivo futuro fictício');
+            $this->post($url.'/rascunho', $this->dadosPei(['anterior' => $this->cabecaPei($f), 'inicio' => '2027-02-17']))
+                ->assertStatus(303)->assertSessionHasNoErrors();
+            $late = $this->cabecaPei($f);
+            $this->travelTo(Carbon::parse('2027-02-18 10:00:00', 'America/Sao_Paulo'));
+            $this->entrarPei($director);
+            $this->followingRedirects()->post($url.'/vigente', ['anterior' => $late, 'confirmacao' => '1'])->assertOk()
+                ->assertSee('Não é permitido iniciar uma nova versão em data anterior à de hoje.')->assertSee('Objetivo futuro fictício');
+            $this->get($url.'/imprimir')->assertOk()->assertSee('Objetivo futuro fictício')->assertDontSee('Ler de 5 a 10 palavras');
+            $this->assertSame($late, $this->cabecaPei($f));
         } finally {
             $this->limparPei();
         }
@@ -160,7 +206,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
                 ->assertSessionHasErrors('plano_pedagogico')->assertSessionMissing('_old_input');
             $this->get($url)->assertOk();
             $this->post($url.'/rascunho', $this->dadosPei(['inicio' => '2027-02-28']))->assertStatus(303)
-                ->assertSessionHasErrors(['plano_pedagogico' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje.']);
+                ->assertSessionHasErrors(['plano_pedagogico' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje. Salve um rascunho com início hoje ou futuro, dentro do vínculo e do ano letivo.']);
             $this->get($url)->assertOk();
             $this->tenantPei(fn (Connection $db) => $this->assertSame(0, $db->table(PlanoPedagogicoService::TABLE)->count()));
             $this->post($url.'/rascunho', $this->dadosPei(['coordination_participated' => '0']))->assertStatus(303)->assertSessionHasNoErrors();

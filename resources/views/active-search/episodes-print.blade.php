@@ -6,17 +6,18 @@
     <title>Lista de episódios de busca ativa - A4</title>
     <link rel="stylesheet" href="{{ asset('css/apoio-escolar.css') }}?v={{ filemtime(public_path('css/apoio-escolar.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/episodios-busca-ativa.css') }}?v={{ filemtime(public_path('css/episodios-busca-ativa.css')) }}">
+    @include('components.documento.estilos-avulso')
     <script src="{{ asset('js/equidade-indicadores-print.js') }}" defer></script>
 </head>
-<body class="apoio-impressao">
+<body class="documento-avulso apoio-impressao">
     <main>
         <nav class="apoio-imprimir-acoes">
             <button type="button" data-action="print-equidade-indicadores">Imprimir / salvar PDF A4</button>
             <a href="{{ route('school.active-search.episodes.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $year?->year, 'page' => $currentPage]) }}">Voltar à lista</a>
             <p>Selecione A4, paisagem, escala 100% e desative cabeçalhos e rodapés do navegador.</p>
         </nav>
+        <x-documento.timbre :municipality="$municipality" :school-name="$school->name" :school-inep="$school->inep_code" />
         <header>
-            <p>{{ $municipality->legal_name }} | {{ $school->name }}</p>
             <h1>Lista de episódios de busca ativa em andamento</h1>
             <p>Ano letivo: {{ $year?->year ?? 'Não selecionado' }}. Página {{ $currentPage }} de {{ $lastPage }}. {{ $total }} episódio(s) selecionado(s).</p>
             <p>Uso institucional restrito. Emitido em {{ now('America/Sao_Paulo')->format('d/m/Y H:i') }}. Ordem alfabética.</p>

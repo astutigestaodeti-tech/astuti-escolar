@@ -68,7 +68,7 @@ final class CardapioVersionadoTelasTest extends TwoMunicipalityTestCase
                 ->assertDontSee('Registrar exceção local')->assertDontSee('Confirmar versão servida')->assertDontSee('Nome do estudante');
             $preview = $this->get($school.'?ano=2027&data=2027-03-01&categoria=3&imprimir=1')->assertOk()
                 ->assertSee('Versão servida confirmada:')->assertSee('Arroz publicado fictício')->assertSee('Preparação substituta fictícia')
-                ->assertSee('data-cardapio-imprimir', false)->assertDontSee('Registrar exceção local');
+                ->assertSee('data-cardapio-imprimir', false)->assertSee('class="doc-timbre"', false)->assertDontSee('Registrar exceção local');
             $this->assertStringContainsString('no-store', (string) $preview->headers->get('Cache-Control'));
             $this->get($this->urlCardapioEscola(self::ESCOLA_A2))->assertForbidden();
             $this->get($url)->assertForbidden();

@@ -40,14 +40,13 @@ final class PlanoPedagogicoController extends Controller
     private const REASONS = [
         'periodicidade_invalida' => 'Informe uma periodicidade de revisão de 1 a 365 dias.',
         'rascunho_exigido' => 'Somente o rascunho atual pode ser tornado vigente.',
-        'vigencia_exige_inicio_hoje' => 'A vigência deve começar hoje. Salve um novo rascunho com a data atual.',
         'participacao_pedagogica_nao_registrada' => 'Registre a participação da coordenação e de pelo menos um professor antes de tornar vigente.',
         'cadeia_ja_encerrada' => 'O planejamento já está encerrado.',
         'fim_fora_da_vigencia' => 'Informe um encerramento compatível com a vigência do planejamento, do vínculo e do ano letivo.',
         'escopo_alterado_refaca_consulta' => 'O vínculo mudou. Confira a ficha do aluno e refaça a consulta.',
         'vinculo_inativo_ou_encerrado' => 'O vínculo está inativo ou encerrado. Não é possível criar ou tornar vigente um plano.',
         'ano_letivo_indisponivel' => 'O ano letivo não está disponível para esta operação.',
-        'inicio_retroativo_nao_permitido' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje.',
+        'inicio_retroativo_nao_permitido' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje. Salve um rascunho com início hoje ou futuro, dentro do vínculo e do ano letivo.',
         'inicio_ou_revisao_fora_da_vigencia' => 'O início e a revisão prevista devem respeitar a vigência do vínculo, do ano letivo e da versão anterior.',
         'versao_desatualizada_refaca_consulta' => 'Há uma versão mais recente. Confira o planejamento atual antes de tentar novamente.',
         'limite_revisoes_plano' => 'O limite de revisões do planejamento foi atingido.',
@@ -100,7 +99,7 @@ final class PlanoPedagogicoController extends Controller
             $data = $this->validateForm($request, ['anterior' => ['required', 'uuid'], 'confirmacao' => ['accepted']]);
             $service->tornarVigente($request, $matricula, $kind, $data['anterior']);
 
-            return 'Nova versão vigente registrada.';
+            return 'Nova versão publicada. A vigência começa na data prevista.';
         });
     }
 
@@ -127,8 +126,8 @@ final class PlanoPedagogicoController extends Controller
         return $this->scoped($request, $escola, $aluno, $matricula, function (Connection $db, Municipality $municipality, School $school, object $entry) use ($request, $tipo, $print): Response {
             $plan = app(PlanoPedagogicoService::class)->consultar($request, $entry->id, self::TYPES[$tipo]);
             // Não enviar nem mesmo a cabeça do rascunho à view de impressão.
-            if ($print && $plan['vigente'] === null) {
-                return response('Não há versão vigente para impressão.', 404);
+            if ($print && $plan['vigente'] === null && $plan['agendada'] === null) {
+                return response('Não há versão publicada para impressão.', 404);
             }
             $student = $db->table('students')->where('id', $entry->student_id)->whereNull('deleted_at')->first(['id', 'full_name']);
             abort_if($student === null, 404);
@@ -141,7 +140,10 @@ final class PlanoPedagogicoController extends Controller
                 'vigente' => $plan['vigente'],
             ];
             if ($print) {
-                return response()->view('educacao-especial.plano-print', $data);
+                return response()->view('educacao-especial.plano-print', $data + [
+                    'versaoImpressa' => $plan['vigente'] ?? $plan['agendada'],
+                    'impressaoAgendada' => $plan['vigente'] === null,
+                ]);
             }
             $today = today('America/Sao_Paulo')->toDateString();
             $canDraft = $entry->status === 'active' && $entry->ended_at === null && $entry->started_at !== null
@@ -150,7 +152,7 @@ final class PlanoPedagogicoController extends Controller
                 && ! $db->table('enrollment_transfer_links')->where('source_enrollment_id', $entry->id)->exists();
 
             return response()->view('educacao-especial.plano', [
-                ...$data, 'cabeca' => $plan['cabeca'], 'canDraft' => $canDraft, 'today' => $today,
+                ...$data, 'cabeca' => $plan['cabeca'], 'agendada' => $plan['agendada'], 'canDraft' => $canDraft, 'today' => $today,
                 'startDate' => max($today, $entry->started_at ?? $today, $year->start_date ?? $today),
                 'closeDate' => min($today, $entry->ended_at ?? $today, $year->end_date ?? $today),
             ]);
@@ -202,7 +204,7 @@ final class PlanoPedagogicoController extends Controller
             && $municipality->db_key === $context->db_key
             && $request->attributes->get('astuti.municipality')?->id === $municipality->id
             && $actor instanceof User, 403);
-        $school = School::query()->where('status', 'active')->findOrFail($schoolId, ['id', 'name', 'status']);
+        $school = School::query()->where('status', 'active')->findOrFail($schoolId, ['id', 'name', 'status', 'inep_code']);
         Gate::forUser($actor)->authorize('manageHealth', [$school, $municipality]);
 
         return [$municipality, $school, $actor];

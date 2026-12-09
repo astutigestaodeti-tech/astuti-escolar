@@ -88,11 +88,6 @@ final class PlanoPedagogicoService
             }
             $data = $this->copyContent($head);
             $this->assertAvailable($db, $entry, $year, $student, $data, $effective);
-            // Não programar vigências futuras nem backfill neste contrato:
-            // se mudou o dia, registrar novo rascunho com a data correta.
-            if ($data['valid_from'] !== $this->today()) {
-                $this->reject('vigencia_exige_inicio_hoje');
-            }
             if (! $data['coordination_participated'] || (! $data['aee_teacher_participated'] && ! $data['regular_teacher_participated'])) {
                 $this->reject('participacao_pedagogica_nao_registrada');
             }
@@ -131,7 +126,8 @@ final class PlanoPedagogicoService
     /**
      * Leitura nominal restrita para a futura tela. A cabeça pode ser
      * rascunho; vigente é o último fato não rascunho aplicável hoje,
-     * recortado pela vigência atual do vínculo. Não inventa atendimento.
+     * recortado pela vigência atual do vínculo. Agendada é a próxima
+     * publicação futura aplicável, sem interromper a anterior antes do início.
      * Não expõe autores; consulta auditada inclusive quando vazia.
      */
     public function consultar(Request $request, string $enrollmentId, int $tipo): array
@@ -140,21 +136,36 @@ final class PlanoPedagogicoService
         $this->uuid($enrollmentId);
         $this->kind($tipo);
 
-        return $this->transaction($request, $enrollmentId, $tipo, function (Connection $db, object $entry, object $year, object $student, ?object $head, ?object $effective) use ($request, $tipo): array {
+        return $this->transaction($request, $enrollmentId, $tipo, function (Connection $db, object $entry, object $year, object $student, ?object $head) use ($request, $tipo): array {
             $hoje = $this->today();
-            $vigente = $effective !== null && $effective->status === 'active'
-                && $effective->valid_from <= $hoje && $year->start_date !== null && $year->end_date !== null
-                && $hoje >= $year->start_date && $hoje <= $year->end_date
+            // A cabeça publicada pode começar no futuro. Recortar pela
+            // data efetiva de cada transição, não pela última gravação.
+            $chain = $db->table(self::TABLE)->where('enrollment_id', $entry->id)
+                ->where('school_id', $entry->school_id)->where('school_year_id', $entry->school_year_id)->where('kind', $tipo);
+            $applicable = (clone $chain)->where('status', '<>', 'draft')
+                ->whereRaw("(CASE WHEN status = 'closed' THEN closed_on ELSE valid_from END) <= ?", [$hoje])
+                ->orderByDesc('revision')->first();
+            $available = $year->start_date !== null && $year->end_date !== null
                 && $year->deleted_at === null && $year->status !== 'completed'
                 && $entry->deleted_at === null && $student->deleted_at === null
-                && $entry->status === 'active' && $entry->started_at !== null && $entry->started_at <= $hoje
+                && $entry->status === 'active' && $entry->started_at !== null
                 && ($entry->ended_at === null || $entry->ended_at > $hoje)
-                && ! $db->table('enrollment_transfer_links')->where('source_enrollment_id', $entry->id)->exists()
-                ? $effective : null;
+                && ! $db->table('enrollment_transfer_links')->where('source_enrollment_id', $entry->id)->exists();
+            $vigente = $available && $applicable?->status === 'active'
+                && $hoje >= $year->start_date && $hoje <= $year->end_date && $entry->started_at <= $hoje
+                ? $applicable : null;
+            // Próxima vigência cronológica, com desempate pela revisão
+            // mais recente da mesma data. Encerramentos preservam o corte.
+            $agendada = $available ? (clone $chain)->where('status', 'active')->where('valid_from', '>', $hoje)
+                ->where('valid_from', '>=', max($year->start_date, $entry->started_at))
+                ->where('valid_from', '<=', $year->end_date)
+                ->when($entry->ended_at !== null, fn ($query) => $query->where('valid_from', '<', $entry->ended_at))
+                ->when($applicable?->status === 'closed', fn ($query) => $query->where('revision', '>', $applicable->revision))
+                ->orderBy('valid_from')->orderByDesc('revision')->first() : null;
             $actor = $this->authorize($request, $entry->school_id);
             $this->audit('viewed', $entry, $tipo, $head, $actor);
 
-            return ['cabeca' => $this->view($head), 'vigente' => $this->view($vigente)];
+            return ['cabeca' => $this->view($head), 'vigente' => $this->view($vigente), 'agendada' => $this->view($agendada)];
         });
     }
 

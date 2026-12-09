@@ -5,17 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Agenda diária do AEE - A4</title>
     <link rel="stylesheet" href="{{ asset('css/apoio-escolar.css') }}?v={{ filemtime(public_path('css/apoio-escolar.css')) }}">
+    @include('components.documento.estilos-avulso')
     <script src="{{ asset('js/equidade-indicadores-print.js') }}" defer></script>
 </head>
-<body class="apoio-impressao">
+<body class="documento-avulso apoio-impressao">
     <main>
         <nav class="apoio-imprimir-acoes">
             <button type="button" data-action="print-equidade-indicadores">Imprimir / salvar PDF A4</button>
             <a href="{{ route('school.aee.daily', ['municipio' => $municipality->slug, 'escola' => $school->id, 'dia' => $day, 'page' => $currentPage]) }}">Voltar à agenda</a>
             <p>Selecione A4, paisagem, escala 100% e desative cabeçalhos e rodapés do navegador.</p>
         </nav>
+        <x-documento.timbre :municipality="$municipality" :school-name="$school->name" :school-inep="$school->inep_code" />
         <header>
-            <p>{{ $municipality->legal_name }} | {{ $school->name }}</p>
             <h1>Agenda diária do AEE</h1>
             <p>Data: {{ \Illuminate\Support\Carbon::parse($day)->format('d/m/Y') }}. Página {{ $currentPage }} de {{ $lastPage }}. {{ $total }} vínculo(s) selecionado(s).</p>
             <p>Uso institucional restrito. Emitido em {{ now('America/Sao_Paulo')->format('d/m/Y H:i') }}. Agenda não comprova atendimento realizado.</p>

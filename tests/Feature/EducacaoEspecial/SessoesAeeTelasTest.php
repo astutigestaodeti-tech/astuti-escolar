@@ -44,7 +44,7 @@ final class SessoesAeeTelasTest extends TwoMunicipalityTestCase
             ])->assertStatus(303)->assertSessionHasNoErrors();
             $this->get($daily.$day)->assertOk()->assertSee('Realizada')->assertSee('Presente')->assertSee('Cancelada')->assertSee('Ausência do professor AEE')
                 ->assertSee('Leu de 5 a 10 palavras.');
-            $print = $this->get($daily.'/imprimir'.$day)->assertOk()->assertViewIs('educacao-especial.aee-print')
+            $print = $this->get($daily.'/imprimir'.$day)->assertOk()->assertViewIs('educacao-especial.aee-print')->assertSee('class="doc-timbre"', false)
                 ->assertSee('Agenda diária do AEE')->assertSee('Realizada')->assertSee('Cancelada')->assertSee('Ausência do professor AEE')
                 ->assertDontSee('Leu de 5 a 10 palavras.')->assertDontSee($offer)->assertDontSee($original->id)->assertDontSee('Registrar realização');
             $this->assertStringContainsString('no-store', (string) $print->headers->get('Cache-Control'));

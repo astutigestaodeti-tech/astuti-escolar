@@ -1,0 +1,12 @@
+/* Páginas autônomas: mesmos tokens do timbre institucional, sem importar
+   o layout municipal e suas regras de impressão. Não define @page. */
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 900;font-display:swap;src:url("../fonts/source-serif-4-latin-wght-normal.woff2") format("woff2")}
+.documento-avulso{
+    --noite:#13243b;
+    --ouro-vivo:#d7a743;
+    --tinta-2:#3f4f66;
+    --tinta-3:#5a687c;
+    --linha:#dde3e9;
+    --serifa:"Source Serif 4",Georgia,"Times New Roman",serif;
+}
+.documento-avulso .doc-timbre{break-inside:avoid;overflow-wrap:anywhere}
