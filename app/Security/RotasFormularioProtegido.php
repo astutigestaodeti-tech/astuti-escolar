@@ -37,6 +37,11 @@ final class RotasFormularioProtegido
         'school.literacy.classroom' => 'school.literacy.classroom',
         'school.literacy.versioned.store' => 'school.literacy.classroom',
         'school.literacy.versioned.revise' => 'school.literacy.classroom',
+        'school.students.plans.show' => 'school.students.plans.show',
+        'school.students.plans.draft' => 'school.students.plans.show',
+        'school.students.plans.activate' => 'school.students.plans.show',
+        'school.students.plans.close' => 'school.students.plans.show',
+        'school.students.plans.print' => 'school.students.plans.show',
     ];
 
     public static function protegida(Request $request): bool
@@ -67,6 +72,14 @@ final class RotasFormularioProtegido
 
         if (is_string($request->route('turma'))) {
             $params['turma'] = $request->route('turma');
+        }
+
+        // S06 retorna ao vínculo e tipo da própria rota, nunca a query,
+        // Referer ou conteúdo do formulário. Não alterar os retornos antigos.
+        if ($name === 'school.students.plans.show') {
+            foreach (['aluno', 'matricula', 'tipo'] as $key) {
+                $params[$key] = $request->route($key);
+            }
         }
 
         return route($name, $params, absolute: false);

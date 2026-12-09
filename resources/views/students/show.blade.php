@@ -240,6 +240,15 @@
                             <a href="{{ route('school.students.edit', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id]) }}">Editar turma desta matrícula</a>
                             <a href="{{ route('school.active-search.detail', ['municipio' => $municipality->slug, 'escola' => $school->id, 'matricula' => $enrollment->id]) }}">Ficha de busca ativa</a>
                         @endif
+                        @can('manageHealth', [$school, $municipality])
+                            <div class="vinculo-datas so-tela" role="group" aria-label="Planejamento pedagógico deste vínculo">
+                                <small><strong>Planejamento pedagógico - PAEE</strong></small>
+                                <div class="formulario-acoes">
+                                    <a class="botao secundario" href="{{ route('school.students.plans.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id, 'tipo' => 'estudo-de-caso']) }}">Estudo de caso pedagógico</a>
+                                    <a class="botao secundario" href="{{ route('school.students.plans.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id, 'tipo' => 'pei']) }}">Plano educacional individualizado (PEI)</a>
+                                </div>
+                            </div>
+                        @endcan
                         @if ($enrollment->started_at || $enrollment->ended_at)
                             <div class="vinculo-datas">
                                 @if ($enrollment->started_at)

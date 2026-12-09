@@ -88,6 +88,7 @@ use App\Http\Controllers\StudentHealthController;
 use App\Http\Controllers\StudentPickupAuthorizationController;
 use App\Http\Controllers\StudentPickupRestrictionController;
 use App\Http\Controllers\StudentRecordController;
+use App\Http\Controllers\PlanoPedagogicoController;
 use App\Http\Controllers\StudentRegistrationPrintController;
 use App\Http\Controllers\StudentReportCardController;
 use App\Http\Controllers\StudentsCensusController;
@@ -576,6 +577,17 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/alunos', [SchoolStudentController::class, 'index'])->whereUuid('escola')->name('school.students.index');
     Route::get('/escolas/{escola}/alunos/cep/{cep}', [PostalCodeLookupController::class, 'show'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:20,1'])->name('school.students.postal.lookup');
     Route::get('/escolas/{escola}/alunos/{aluno}', [SchoolStudentController::class, 'show'])->whereUuid('escola')->whereUuid('aluno')->name('school.students.show');
+    // S06: planejamento pedagógico nominal, isolado da ficha de saúde.
+    Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}', [PlanoPedagogicoController::class, 'show'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/rascunho', [PlanoPedagogicoController::class, 'draft'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.draft');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/vigente', [PlanoPedagogicoController::class, 'activate'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.activate');
+    Route::post('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/encerrar', [PlanoPedagogicoController::class, 'close'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.close');
+    Route::get('/escolas/{escola}/alunos/{aluno}/matriculas/{matricula}/planejamento/{tipo}/imprimir', [PlanoPedagogicoController::class, 'print'])
+        ->whereUuid('escola')->whereUuid('aluno')->whereUuid('matricula')->whereIn('tipo', ['estudo-de-caso', 'pei'])->name('school.students.plans.print');
     Route::get('/escolas/{escola}/alunos/{aluno}/imprimir', [StudentRegistrationPrintController::class, 'configure'])
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.print.configure');
     Route::post('/escolas/{escola}/alunos/{aluno}/imprimir', [StudentRegistrationPrintController::class, 'preview'])
