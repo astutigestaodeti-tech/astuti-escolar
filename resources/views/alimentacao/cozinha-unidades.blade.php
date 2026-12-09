@@ -13,7 +13,7 @@
         <p>Escolha a unidade em que vai trabalhar.</p>
         <ul>
             @forelse ($schools as $school)
-                <li><a href="{{ route('school.meals.operational', ['municipio' => $municipio, 'escola' => $school->id]) }}">{{ $school->name }}</a></li>
+                <li><a href="{{ route('school.meals.operational', ['municipio' => $municipio, 'escola' => $school->id]) }}">{{ $school->name }}</a> | <a href="{{ route('school.meals.versioned.index', ['municipio' => $municipio, 'escola' => $school->id]) }}">Cardápio do dia</a></li>
             @empty
                 <li>Nenhuma unidade ativa disponível.</li>
             @endforelse

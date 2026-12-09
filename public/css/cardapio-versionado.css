@@ -1,0 +1,21 @@
+.cardapio-form,.cardapio-items{display:grid;gap:12px;min-width:0}
+.cardapio-form{margin:12px 0;align-items:start}
+.cardapio-form label{display:grid;gap:7px;min-width:0;font-weight:600}
+.cardapio-form label.cardapio-check{display:flex;align-items:flex-start;gap:8px;font-weight:400}
+.cardapio-form .entrada{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.cardapio-form textarea{min-height:90px}
+.cardapio-row{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:8px 0;min-width:0;overflow-wrap:anywhere;display:grid;gap:10px}
+.cardapio-row h3,.cardapio-row p,.cardapio-row ul{margin:0}
+.cardapio-preparacao{display:grid;gap:8px}
+.cardapio-versionado-dia .entrada{font:inherit;padding:8px;border:1px solid #8dabc5;border-radius:5px;background:white}
+.cardapio-versionado-dia .cozinha-acoes{margin:4px 0 0}
+.cardapio-versionado-dia .cozinha-acoes form{margin:0}
+.cardapio-versionado-dia .cozinha-pagina{width:min(100%,1100px)}
+.cardapio-versionado-dia .status-sucesso,.cardapio-versionado-dia .erro{padding:10px;border:1px solid currentColor;border-radius:5px}
+@media print{
+    @page cardapio-versionado{size:A4 landscape;margin:20mm 20mm 20mm 30mm}
+    .cardapio-versionado-dia{page:cardapio-versionado}
+    .cardapio-versionado-dia .cardapio-controles{display:none!important}
+    .cardapio-versionado-dia .cozinha-pagina{width:auto;padding:0;margin:0}
+    .cardapio-versionado-dia .cardapio-row{break-inside:avoid}
+}

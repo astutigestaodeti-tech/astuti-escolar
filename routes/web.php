@@ -16,6 +16,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\BuscaAtivaEpisodiosController;
 use App\Http\Controllers\BuscaAtivaIndicadoresController;
+use App\Http\Controllers\CardapioVersionadoController;
 use App\Http\Controllers\CatalogoAlimentarController;
 use App\Http\Controllers\CensusReadinessController;
 use App\Http\Controllers\ClassCensusController;
@@ -343,6 +344,30 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('orientacao')->name('meals.confirmation.show');
     Route::post('/alimentacao/confirmacoes/{orientacao}', [ConfirmacaoAlimentarController::class, 'store'])
         ->whereUuid('orientacao')->name('meals.confirmation.store');
+    Route::get('/alimentacao/cardapio-versionado', [CardapioVersionadoController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.index');
+    Route::get('/alimentacao/cardapio-versionado/semana', [CardapioVersionadoController::class, 'week'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.week');
+    Route::post('/alimentacao/cardapio-versionado/generos', [CardapioVersionadoController::class, 'genre'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.genre');
+    Route::get('/alimentacao/cardapio-versionado/fichas/{serie}', [CardapioVersionadoController::class, 'recipe'])
+        ->whereUuid('serie')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.recipe');
+    Route::post('/alimentacao/cardapio-versionado/fichas', [CardapioVersionadoController::class, 'saveRecipe'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.recipe.save');
+    Route::post('/alimentacao/cardapio-versionado/fichas/publicar', [CardapioVersionadoController::class, 'publishRecipe'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.recipe.publish');
+    Route::get('/alimentacao/cardapio-versionado/series/{serie}', [CardapioVersionadoController::class, 'menu'])
+        ->whereUuid('serie')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.menu');
+    Route::post('/alimentacao/cardapio-versionado/series', [CardapioVersionadoController::class, 'saveMenu'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.menu.save');
+    Route::post('/alimentacao/cardapio-versionado/series/publicar', [CardapioVersionadoController::class, 'publishMenu'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('meals.versioned.menu.publish');
+    Route::get('/escolas/{escola}/alimentacao/cardapio-versionado', [CardapioVersionadoController::class, 'school'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.versioned.index');
+    Route::post('/escolas/{escola}/alimentacao/cardapio-versionado/excecao', [CardapioVersionadoController::class, 'exception'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.versioned.exception');
+    Route::post('/escolas/{escola}/alimentacao/cardapio-versionado/confirmar', [CardapioVersionadoController::class, 'confirm'])
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.meals.versioned.confirm');
     Route::get('/alimentacao/cardapio', [SchoolMealsController::class, 'menu'])->name('meals.menu');
     Route::post('/alimentacao/cardapio', [SchoolMealsController::class, 'saveMenu'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('meals.menu.save');

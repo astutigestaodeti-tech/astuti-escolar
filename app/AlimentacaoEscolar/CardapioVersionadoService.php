@@ -222,7 +222,7 @@ final class CardapioVersionadoService
             }
 
             return $this->insert($db, self::EXCEPTIONS, [...$scope, 'position' => $posicao, 'replacement_recipe_id' => $ficha, 'reason_code' => $motivo], $actor, $check, 'exception_recorded');
-        });
+        }, true, $escola, true);
     }
 
     /** Confirmação humana das preparações efetivamente servidas, não de quantidade. */
@@ -423,31 +423,39 @@ final class CardapioVersionadoService
         return $row['id'];
     }
 
-    private function operation(Request $request, callable $callback, bool $technical = true, ?string $schoolId = null): mixed
+    private function operation(Request $request, callable $callback, bool $technical = true, ?string $schoolId = null, bool $localException = false): mixed
     {
         [$municipality, $actor] = $this->identity($request);
         $db = DB::connection('tenant');
         try {
-            return $db->transaction(function () use ($db, $request, $municipality, $actor, $callback, $technical, $schoolId): mixed {
+            return $db->transaction(function () use ($db, $request, $municipality, $actor, $callback, $technical, $schoolId, $localException): mixed {
                 $db->selectOne('SELECT pg_advisory_xact_lock(CAST(? AS bigint))', [AtribuicaoNutricionistaService::LOCK_KEY]);
                 $db->selectOne('SELECT pg_advisory_xact_lock(CAST(? AS bigint))', [self::LOCK_KEY]);
                 $db->table(AtribuicaoNutricionistaService::TABLE)->where('assignment_type', 1)->orderBy('id')->sharedLock()->get(['id']);
-                $check = function () use ($db, $request, $municipality, $actor, $technical, $schoolId): void {
+                $check = function () use ($db, $request, $municipality, $actor, $technical, $schoolId, $localException): void {
                     [$fresh, $user] = $this->identity($request);
                     abort_unless($fresh->id === $municipality->id && $fresh->db_key === $municipality->db_key && $user->id === $actor->id, 403);
                     if (Gate::forUser($user)->allows('managePnaeMealCatalog', [School::class, $fresh])
                         && app(AutoridadeTecnicaPnae::class)->canManageCatalog($db, $user, $this->today())) {
                         return;
                     }
+                    if ($localException && $schoolId !== null && $this->canManageLocalException($fresh, $user, $schoolId)) {
+                        return;
+                    }
                     if ($technical) {
                         $this->reject('cardapio_sem_autoridade_tecnica');
                     }
                     if ($schoolId === null) {
+                        if (app(AutoridadeTecnicaPnae::class)->hasIdentity($user, $fresh)
+                            && app(AutoridadeTecnicaPnae::class)->canConfirm($db, $fresh, $user, $this->today())) {
+                            return;
+                        }
                         Gate::forUser($user)->authorize('viewNetworkPanel', [School::class, $fresh]);
                     } else {
                         $this->uuid($schoolId);
                         $school = School::query()->where('status', 'active')->findOrFail($schoolId);
-                        Gate::forUser($user)->authorize('manageStudents', [$school, $fresh]);
+                        abort_unless(Gate::forUser($user)->allows('manageStudents', [$school, $fresh])
+                            || app(CozinhaAccess::class)->mayRead($user, $fresh, $schoolId), 403);
                     }
                 };
                 $check();
@@ -463,6 +471,22 @@ final class CardapioVersionadoService
             }
             throw $exception;
         }
+    }
+
+    /** Direção da própria escola, sem delegar publicação ou validação técnica. */
+    public function canManageLocalException(Municipality $municipality, User $actor, string $schoolId): bool
+    {
+        if ($actor->status !== 'active' || $municipality->status !== 'active' || Str::isUuid($schoolId) === false) {
+            return false;
+        }
+        $school = School::query()->where('status', 'active')->find($schoolId);
+        if ($school === null || Gate::forUser($actor)->allows('manageStudents', [$school, $municipality]) === false) {
+            return false;
+        }
+
+        return DB::connection('platform')->table('memberships as m')->join('school_scopes as s', 's.membership_id', '=', 'm.id')
+            ->where('m.user_id', $actor->id)->where('m.municipality_id', $municipality->id)
+            ->where('m.status', 'active')->where('m.role', 'school_director')->where('s.school_id', $schoolId)->exists();
     }
 
     private function identity(Request $request): array
