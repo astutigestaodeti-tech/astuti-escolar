@@ -518,5 +518,4 @@ final class CatalogoOrientacaoAlimentarServiceTest extends TwoMunicipalityTestCa
             $this->assertSame('Falha fictícia de auditoria', $exception->getMessage());
         }
     }
-
 }
