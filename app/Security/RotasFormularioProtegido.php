@@ -34,6 +34,11 @@ final class RotasFormularioProtegido
         'meals.confirmation.index' => 'meals.nutritionist.index',
         'meals.confirmation.show' => 'meals.nutritionist.index',
         'meals.confirmation.store' => 'meals.nutritionist.index',
+        'literacy.rubrics.index' => 'literacy.rubrics.index',
+        'literacy.rubrics.create' => 'literacy.rubrics.index',
+        'literacy.rubrics.show' => 'literacy.rubrics.index',
+        'literacy.rubrics.level' => 'literacy.rubrics.index',
+        'literacy.rubrics.publish' => 'literacy.rubrics.index',
     ];
 
     public static function protegida(Request $request): bool

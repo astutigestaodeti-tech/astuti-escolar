@@ -17,3 +17,7 @@
 .pagina-alfabetizacao .alfabetizacao-lancamento .entrada { width: 100%; }
 .pagina-alfabetizacao .alfabetizacao-tabela.alfabetizacao-lancamento th, .pagina-alfabetizacao .alfabetizacao-tabela.alfabetizacao-lancamento td { vertical-align: middle; }
 .pagina-alfabetizacao .alfabetizacao-rolagem + .alfabetizacao-form { margin-top: 18px; }
+
+.pagina-alfabetizacao .alfabetizacao-publicar { display: grid; gap: 12px; }
+.pagina-alfabetizacao .alfabetizacao-confirmacao { display: flex; align-items: flex-start; gap: 8px; }
+.pagina-alfabetizacao .alfabetizacao-confirmacao input { flex: 0 0 auto; margin-top: 4px; }
