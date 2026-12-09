@@ -215,6 +215,20 @@ class ProvisionPostgresProductionRoles extends Command
                 $db->exec("GRANT SELECT, INSERT ON TABLE public.{$audit} TO {$application}");
             }
 
+            $check->execute(['public.pnae_nutritionist_assignments']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.pnae_nutritionist_assignments FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (id, user_id, assignment_type, crn_region, crn_number, credential_number, credential_valid_until, designation_reference, direct_individual_employment, valid_from, valid_until, recorded_by, recorded_at, creation_xact, creation_transaction_at) ON TABLE public.pnae_nutritionist_assignments FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT, UPDATE (valid_until) ON TABLE public.pnae_nutritionist_assignments TO {$application}");
+            }
+
+            $check->execute(['public.pnae_nutritionist_assignment_schools']);
+            if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
+                $db->exec("REVOKE ALL ON TABLE public.pnae_nutritionist_assignment_schools FROM {$application}, PUBLIC");
+                $db->exec("REVOKE UPDATE (assignment_id, school_id) ON TABLE public.pnae_nutritionist_assignment_schools FROM {$application}, PUBLIC");
+                $db->exec("GRANT SELECT, INSERT ON TABLE public.pnae_nutritionist_assignment_schools TO {$application}");
+            }
+
             $check->execute(['public.student_special_education_state_versions']);
             if ($auditTable === 'audit_logs' && $check->fetchColumn() !== null) {
                 $db->exec("REVOKE ALL ON TABLE public.student_special_education_state_versions FROM {$application}, PUBLIC");
@@ -262,6 +276,12 @@ class ProvisionPostgresProductionRoles extends Command
                 $db->exec("REVOKE ALL ON TABLE public.student_meal_orientations FROM {$application}, PUBLIC");
                 $db->exec("REVOKE UPDATE (id, enrollment_id, school_id, school_year_id, status, valid_from, valid_until, recorded_by, recorded_at, reason_code, confirmed_by, confirmed_at, creation_xact, creation_transaction_at) ON TABLE public.student_meal_orientations FROM {$application}, PUBLIC");
                 $db->exec("GRANT SELECT, INSERT, UPDATE (status, valid_until, confirmed_by, confirmed_at) ON TABLE public.student_meal_orientations TO {$application}");
+                // O comando também precisa funcionar antes da 000085.
+                $columns = $db->query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'student_meal_orientations' AND column_name IN ('confirmation_basis', 'confirmation_document_date')");
+                if ((int) $columns->fetchColumn() === 2) {
+                    $db->exec("REVOKE UPDATE (confirmation_basis, confirmation_document_date) ON TABLE public.student_meal_orientations FROM {$application}, PUBLIC");
+                    $db->exec("GRANT UPDATE (confirmation_basis, confirmation_document_date) ON TABLE public.student_meal_orientations TO {$application}");
+                }
             }
 
             $check->execute(['public.student_meal_orientation_items']);

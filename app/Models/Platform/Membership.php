@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Membership extends Model
 {
+    public const PNAE_NUTRITIONIST = 'pnae_nutritionist';
+
     protected $connection = 'platform';
 
     protected $keyType = 'string';

@@ -12,6 +12,100 @@ use Tests\TestCase;
 
 class EnrollmentAllocationsPostgresProductionRolesTest extends TestCase
 {
+    public function test_atribuicao_nutricionista_e_base_documental_restritas_apos_reprovisionamento(): void
+    {
+        if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {
+            $this->markTestSkipped('Exige PostgreSQL descartável com papel web real.');
+        }
+        $name = (string) getenv('TENANT_DB_DATABASE');
+        $platform = config('database.connections.platform');
+        if (! preg_match('/\A[a-z0-9_]+_test\z/D', $name)
+            || ! preg_match('/\A[a-z0-9_]+_test\z/D', $platform['database']) || $name === $platform['database']) {
+            throw new RuntimeException('Bancos de testes devem ser distintos e descartáveis.');
+        }
+        $migration = array_replace(config('database.connections.pgsql'), [
+            'driver' => 'pgsql', 'url' => null, 'host' => $platform['host'], 'port' => $platform['port'],
+            'database' => $name, 'username' => 'astuti_migracao',
+            'password' => (string) getenv('ASTUTI_PG_TEST_MIGRATION_PASSWORD'),
+        ]);
+        config()->set('database.connections.tenant', $migration);
+        DB::purge('tenant');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        $this->assertSame(0, Artisan::call('astuti:permissoes-pg', ['--confirmar' => 'PERMISSOES-PG']));
+        config()->set('database.connections.tenant', array_replace($migration, [
+            'username' => 'astuti_aplicacao', 'password' => (string) getenv('ASTUTI_PG_TEST_APPLICATION_PASSWORD'),
+        ]));
+        DB::purge('tenant');
+        try {
+            $db = DB::connection('tenant');
+            $this->assertSame('astuti_aplicacao', $db->selectOne('SELECT current_user AS role')->role);
+            $this->assertGreaterThanOrEqual(170000, (int) $db->selectOne("SELECT current_setting('server_version_num') AS version")->version);
+            foreach ([
+                'pnae_nutritionist_assignments' => [
+                    'id', 'user_id', 'assignment_type', 'crn_region', 'crn_number', 'credential_number',
+                    'credential_valid_until', 'designation_reference', 'direct_individual_employment',
+                    'valid_from', 'recorded_by', 'recorded_at', 'creation_xact', 'creation_transaction_at',
+                ],
+                'pnae_nutritionist_assignment_schools' => ['assignment_id', 'school_id'],
+            ] as $table => $columns) {
+                $rights = $db->selectOne(<<<'SQL'
+                    SELECT CAST(has_table_privilege(current_user, ?, 'SELECT') AS integer) AS reading,
+                        CAST(has_table_privilege(current_user, ?, 'INSERT') AS integer) AS inserting,
+                        CAST(has_table_privilege(current_user, ?, 'UPDATE') AS integer) AS updating,
+                        CAST(has_table_privilege(current_user, ?, 'DELETE') AS integer) AS deleting,
+                        CAST(has_table_privilege(current_user, ?, 'TRUNCATE') AS integer) AS truncating
+                    SQL, array_fill(0, 5, $table));
+                $this->assertSame([1, 1, 0, 0, 0], [
+                    (int) $rights->reading, (int) $rights->inserting, (int) $rights->updating,
+                    (int) $rights->deleting, (int) $rights->truncating,
+                ]);
+                foreach ($columns as $column) {
+                    $this->denied(fn () => $db->statement("UPDATE {$table} SET {$column} = NULL WHERE false"), '42501');
+                }
+                foreach ([
+                    "DELETE FROM {$table} WHERE false",
+                    "TRUNCATE TABLE {$table}",
+                    "ALTER TABLE {$table} DISABLE TRIGGER ALL",
+                ] as $sql) {
+                    $this->denied(fn () => $db->statement($sql), '42501');
+                }
+            }
+            $this->assertTrue($db->statement('UPDATE pnae_nutritionist_assignments SET valid_until = NULL WHERE false'));
+            foreach (['status', 'valid_until', 'confirmed_by', 'confirmed_at', 'confirmation_basis', 'confirmation_document_date'] as $column) {
+                $this->assertTrue($db->statement("UPDATE student_meal_orientations SET {$column} = NULL WHERE false"));
+            }
+            foreach (['enrollment_id', 'reason_code', 'recorded_by', 'creation_xact'] as $column) {
+                $this->denied(fn () => $db->statement("UPDATE student_meal_orientations SET {$column} = NULL WHERE false"), '42501');
+            }
+
+            $db->beginTransaction();
+            try {
+                $school = (string) Str::uuid();
+                $id = (string) Str::uuid();
+                $db->table('schools')->insert(['id' => $school, 'name' => 'Escola fictícia '.Str::random(8), 'status' => 'active']);
+                $row = [
+                    'id' => $id, 'user_id' => (string) Str::uuid(), 'assignment_type' => 2,
+                    'crn_region' => 8, 'crn_number' => '900001', 'credential_number' => 'DQT-900001',
+                    'credential_valid_until' => '2096-12-31', 'designation_reference' => 'Portaria fictícia 001',
+                    'direct_individual_employment' => false, 'valid_from' => '2096-04-01',
+                    'recorded_by' => (string) Str::uuid(),
+                ];
+                $this->assertTrue($db->table('pnae_nutritionist_assignments')->insert($row));
+                $this->assertTrue($db->table('pnae_nutritionist_assignment_schools')->insert(['assignment_id' => $id, 'school_id' => $school]));
+                $this->assertSame(1, $db->table('pnae_nutritionist_assignments')->where('id', $id)->update(['valid_until' => '2096-05-01']));
+                $this->denied(fn () => $db->transaction(fn () => $db->table('pnae_nutritionist_assignments')->where('id', $id)->update(['valid_until' => null])), '23514');
+                $this->denied(fn () => $db->transaction(fn () => $db->table('pnae_nutritionist_assignment_schools')->insert(['assignment_id' => $id, 'school_id' => $school])), '23514');
+                $this->assertSame(1, $db->table('pnae_nutritionist_assignment_schools')->where('assignment_id', $id)->count());
+            } finally {
+                $db->rollBack();
+            }
+        } finally {
+            config()->set('database.connections.tenant', $migration);
+            DB::purge('tenant');
+        }
+    }
+
     public function test_estados_educacao_especial_restritos_apos_reprovisionamento(): void
     {
         if (getenv('ASTUTI_PG_ROLE_INTEGRATION') !== '1') {

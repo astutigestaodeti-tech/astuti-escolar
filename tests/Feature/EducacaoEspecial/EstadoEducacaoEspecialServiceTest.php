@@ -178,7 +178,7 @@ final class EstadoEducacaoEspecialServiceTest extends TwoMunicipalityTestCase
             // Sessão real invalidada após a primeira autorização, antes
             // da revalidação sob as travas. Nenhuma repetição burla 2FA.
             Gate::before(function (User $user, string $ability) use ($secretary): ?bool {
-                if ($user->id === $secretary->user()->id && 'manageHealth' === $ability) {
+                if ($user->id === $secretary->user()->id && $ability === 'manageHealth') {
                     $secretary->session()->forget('astuti.two_factor');
                 }
 
@@ -201,7 +201,7 @@ final class EstadoEducacaoEspecialServiceTest extends TwoMunicipalityTestCase
             [$entry] = $this->fixture($db);
             $service = app(EstadoEducacaoEspecialService::class);
             Gate::before(function (User $user, string $ability) use ($userRequest, $contextRequest): ?bool {
-                if ('manageHealth' === $ability) {
+                if ($ability === 'manageHealth') {
                     if ($user->id === $userRequest->user()->id) {
                         User::query()->findOrFail($user->id)->forceFill(['status' => 'inactive'])->save();
                     }
