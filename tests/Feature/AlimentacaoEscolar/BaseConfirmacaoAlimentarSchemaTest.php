@@ -32,6 +32,8 @@ final class BaseConfirmacaoAlimentarSchemaTest extends TwoMunicipalityTestCase
                 [...$confirmation, 'confirmation_document_date' => '2000-01-01'],
                 [...$confirmation, ...$evidence, 'confirmation_basis' => 0],
                 [...$confirmation, ...$evidence, 'confirmation_basis' => 4],
+                // Documento com data futura em relação à confirmação.
+                [...$confirmation, ...$evidence, 'confirmation_document_date' => '2999-01-01'],
             ] as $invalid) {
                 $this->denied($db, fn () => $update($invalid));
             }

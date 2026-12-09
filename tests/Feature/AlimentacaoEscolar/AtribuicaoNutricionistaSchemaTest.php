@@ -26,6 +26,7 @@ final class AtribuicaoNutricionistaSchemaTest extends TwoMunicipalityTestCase
                 ['crn_region' => 0], ['crn_region' => 21],
                 ['direct_individual_employment' => false],
                 ['valid_until' => '2027-05-01'],
+                ['credential_valid_until' => '2027-03-31'],
             ] as $changes) {
                 $this->denied($db, fn () => $db->table(self::ASSIGNMENTS)->insert([...$row, ...$changes]), '23514');
             }
@@ -48,9 +49,9 @@ final class AtribuicaoNutricionistaSchemaTest extends TwoMunicipalityTestCase
                 SQL, [$row['id']]);
             $this->assertSame(1, (int) $marker->own_transaction);
 
-            // Tipos QT não exigem a declaração verdadeira; a validade
-            // profissional na data de confirmação é verificada em N02c.
-            $qt = $this->row(['assignment_type' => 2, 'direct_individual_employment' => false, 'crn_region' => 20, 'credential_valid_until' => '2027-01-01']);
+            // Tipos QT não exigem a declaração verdadeira. O documento deve
+            // valer no início; a validade em cada confirmação é do N02c.
+            $qt = $this->row(['assignment_type' => 2, 'direct_individual_employment' => false, 'crn_region' => 20, 'credential_valid_until' => '2027-04-01']);
             $db->table(self::ASSIGNMENTS)->insert($qt);
             $this->assertSame(2, $db->table(self::ASSIGNMENTS)->count());
         });
@@ -156,7 +157,7 @@ final class AtribuicaoNutricionistaSchemaTest extends TwoMunicipalityTestCase
                 $second->statement("SET lock_timeout = '150ms'");
                 foreach ([1, 2] as $type) {
                     $row = $this->row(['assignment_type' => $type]);
-                    $other = $this->row(['assignment_type' => $type, 'user_id' => 1 === $type ? (string) Str::uuid() : $row['user_id']]);
+                    $other = $this->row(['assignment_type' => $type, 'user_id' => $type === 1 ? (string) Str::uuid() : $row['user_id']]);
                     $db->beginTransaction();
                     $db->table(self::ASSIGNMENTS)->insert($row);
                     $this->denied($second, fn () => $second->table(self::ASSIGNMENTS)->insert($other), '55P03');

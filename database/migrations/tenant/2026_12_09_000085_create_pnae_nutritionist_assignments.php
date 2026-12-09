@@ -53,6 +53,10 @@ CREATE TABLE pnae_nutritionist_assignments (
     ),
     CONSTRAINT pnae_assignment_rt_direct_check CHECK (assignment_type <> 1 OR direct_individual_employment),
     CONSTRAINT pnae_assignment_dates_check CHECK (valid_until IS NULL OR valid_until >= valid_from),
+    -- Designação só com ART/DQT válida no início. Renovação do documento
+    -- encerra a atribuição e abre outra; a validade na data de cada
+    -- confirmação continua verificada pelo serviço do N02c.
+    CONSTRAINT pnae_assignment_credential_dates_check CHECK (credential_valid_until >= valid_from),
     CONSTRAINT pnae_assignment_rt_no_overlap EXCLUDE USING gist (
         daterange(valid_from, valid_until, '[)') WITH &&
     ) WHERE (assignment_type = 1),
@@ -158,7 +162,8 @@ BEGIN
         AND NEW.valid_until IS NULL AND NEW.confirmed_by IS NOT NULL
         AND NEW.confirmed_at IS NOT NULL AND NEW.confirmed_at >= OLD.recorded_at
         AND NEW.confirmed_at <= clock_timestamp()
-        AND NEW.confirmation_basis IN (1, 2, 3) AND NEW.confirmation_document_date IS NOT NULL THEN
+        AND NEW.confirmation_basis IN (1, 2, 3) AND NEW.confirmation_document_date IS NOT NULL
+        AND NEW.confirmation_document_date <= (NEW.confirmed_at AT TIME ZONE 'America/Sao_Paulo')::date THEN
         -- Sem itens não há orientação operacional a confirmar. Ausência
         -- de registro não comprova inexistência de restrições.
         IF NOT EXISTS (SELECT 1 FROM student_meal_orientation_items WHERE orientation_id = OLD.id) THEN
