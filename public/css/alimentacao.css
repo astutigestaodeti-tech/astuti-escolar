@@ -44,3 +44,9 @@
     .pagina-cardapio .alimentacao-tabela thead{display:table-header-group}
     .pagina-cardapio .alimentacao-tabela tr{break-inside:avoid;page-break-inside:avoid}
 }
+
+/* Fila técnica individual: sem impressão nominal. */
+@media print{
+    .pagina-confirmacao-pnae .app{display:none!important}
+    .pagina-confirmacao-pnae::before{content:"Consulta técnica restrita. Impressão não disponibilizada.";display:block}
+}

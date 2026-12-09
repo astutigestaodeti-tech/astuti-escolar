@@ -52,7 +52,7 @@ class ResolveMunicipality
         }
 
         $nutritionist = $user !== null && app(AutoridadeTecnicaPnae::class)->hasIdentity($user, $municipality);
-        $nutritionAccess = $nutritionist && $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish');
+        $nutritionAccess = $nutritionist && $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish', 'meals.confirmation.index', 'meals.confirmation.show', 'meals.confirmation.store');
 
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas
         // fichas escolares, nos módulos de gestão ou nas demais rotas.

@@ -50,7 +50,9 @@ final class CatalogoAlimentarController extends Controller
         }
 
         return $this->read($request, false, fn (Connection $db, Municipality $municipality, bool $canManage): Response => response()->view(
-            'alimentacao.nutricionista-portal', $this->viewData($municipality, $canManage),
+            'alimentacao.nutricionista-portal', $this->viewData($municipality, $canManage) + [
+                'canConfirmOrientations' => app(AutoridadeTecnicaPnae::class)->canConfirm($db, $municipality, $request->user()->fresh(), today('America/Sao_Paulo')->toDateString()),
+            ],
         ));
     }
 

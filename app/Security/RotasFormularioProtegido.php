@@ -24,6 +24,9 @@ final class RotasFormularioProtegido
         'meals.catalog.create' => 'meals.nutritionist.index',
         'meals.catalog.item' => 'meals.nutritionist.index',
         'meals.catalog.publish' => 'meals.nutritionist.index',
+        'meals.confirmation.index' => 'meals.nutritionist.index',
+        'meals.confirmation.show' => 'meals.nutritionist.index',
+        'meals.confirmation.store' => 'meals.nutritionist.index',
     ];
 
     public static function protegida(Request $request): bool

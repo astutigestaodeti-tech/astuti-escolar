@@ -15,6 +15,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\BuscaAtivaIndicadoresController;
 use App\Http\Controllers\CatalogoAlimentarController;
+use App\Http\Controllers\ConfirmacaoAlimentarController;
 use App\Http\Controllers\CensusReadinessController;
 use App\Http\Controllers\ClassCensusController;
 use App\Http\Controllers\ClassCouncilController;
@@ -302,6 +303,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereNumber('versao')->name('meals.catalog.item');
     Route::post('/alimentacao/catalogo-orientacoes/{versao}/publicar', [CatalogoAlimentarController::class, 'publish'])
         ->whereNumber('versao')->name('meals.catalog.publish');
+    Route::get('/alimentacao/confirmacoes', [ConfirmacaoAlimentarController::class, 'index'])->name('meals.confirmation.index');
+    Route::get('/alimentacao/confirmacoes/{orientacao}', [ConfirmacaoAlimentarController::class, 'show'])
+        ->whereUuid('orientacao')->name('meals.confirmation.show');
+    Route::post('/alimentacao/confirmacoes/{orientacao}', [ConfirmacaoAlimentarController::class, 'store'])
+        ->whereUuid('orientacao')->name('meals.confirmation.store');
     Route::get('/alimentacao/cardapio', [SchoolMealsController::class, 'menu'])->name('meals.menu');
     Route::post('/alimentacao/cardapio', [SchoolMealsController::class, 'saveMenu'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('meals.menu.save');

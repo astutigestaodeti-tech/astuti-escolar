@@ -27,6 +27,7 @@ final class TelaCatalogoAlimentarTest extends TwoMunicipalityTestCase
     private const ROUTES = [
         'meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show',
         'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish',
+        'meals.confirmation.index', 'meals.confirmation.show', 'meals.confirmation.store',
     ];
 
     public function test_fluxo_da_rt_preserva_publicadas_e_traduz_recusas(): void

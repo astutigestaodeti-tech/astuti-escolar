@@ -19,7 +19,12 @@
             <p>Você pode administrar o catálogo de orientações como responsável técnica vigente.</p>
             <div class="alimentacao-links"><a class="botao" href="{{ route('meals.catalog.index', $params) }}">Catálogo de orientações</a></div>
         @else
-            <p>O catálogo é restrito à responsável técnica vigente. Nenhuma função de confirmação individual está disponível nesta etapa.</p>
+            <p>O catálogo é restrito à responsável técnica vigente.</p>
+        @endif
+        @if($canConfirmOrientations ?? false)
+            <div class="alimentacao-links"><a class="botao" href="{{ route('meals.confirmation.index', $params) }}">Fila de confirmação técnica</a></div>
+        @else
+            <p>Nenhuma autoridade técnica vigente para confirmação individual.</p>
         @endif
     </div>
 </section>
