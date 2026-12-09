@@ -72,7 +72,8 @@ final class NavegacaoPorTarefaRotasTest extends TestCase
         $this->assertStringNotContainsString('data-nav-group="Único"', $html);
         $this->assertStringContainsString('Contador fictício: 4', $html);
         $this->assertStringContainsString('aria-label="3 pendências">3</span>', $html);
-        $this->assertStringContainsString('aria-label="0 pendências">0</span>', $html);
-        $this->assertSame(2, substr_count($html, 'data-nav-group-count'));
+        // Zero pendência não vira selo: o menu fica calmo e o painel da escola mostra "Tudo em dia".
+        $this->assertStringNotContainsString('aria-label="0 pendências"', $html);
+        $this->assertSame(1, substr_count($html, 'data-nav-group-count'));
     }
 }

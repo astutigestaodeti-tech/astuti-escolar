@@ -19,7 +19,7 @@
                 <summary>
                     <span class="nav-grupo-titulo">
                         <span>{{ $grupo }}</span>
-                        @if ($contadores->isNotEmpty())
+                        @if ($total > 0)
                             <span class="contador nav-contador-grupo" data-nav-group-count role="img" aria-label="{{ $total }} {{ $total === 1 ? 'pendência' : 'pendências' }}">{{ $total }}</span>
                         @endif
                     </span>

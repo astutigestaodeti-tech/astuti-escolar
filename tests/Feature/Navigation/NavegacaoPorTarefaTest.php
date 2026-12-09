@@ -133,13 +133,13 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $this->assertStringNotContainsString($fixture['student'], $dialog[0]);
             $this->assertStringNotContainsString($fixture['entry'], $dialog[0]);
             $this->post($this->urlAee($fixture).'/sessao', $this->dadosSessaoAee($offer, ['dia' => '2027-03-08']))->assertStatus(303)->assertSessionHasNoErrors();
-            $this->get($url)->assertOk()->assertSee('Sessões AEE de hoje sem registro: 0')
+            $this->get($url)->assertOk()->assertDontSee('Sessões AEE de hoje sem registro: 0')
                 ->assertSee('data-nav-group-count role="img" aria-label="1 pendência">1</span>', false);
             $this->entrarConfirmacao($other);
             $this->get($this->url('schools.show', self::ESCOLA_A2))->assertOk()
-                ->assertSee('Prazos vencidos de episódios da busca ativa: 0')
-                ->assertSee('Sessões AEE de hoje sem registro: 0')
-                ->assertSee('data-nav-group-count role="img" aria-label="0 pendências">0</span>', false);
+                ->assertDontSee('Prazos vencidos de episódios da busca ativa: 0')
+                ->assertDontSee('Sessões AEE de hoje sem registro: 0')
+                ->assertDontSee('data-nav-group-count', false);
         } finally {
             $this->tenantPei(function (Connection $db): void {
                 $this->assertMatchesRegularExpression('/_test$/D', $db->getDatabaseName());
@@ -165,11 +165,11 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $this->entrarConfirmacao($director);
             $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()->assertSee($label.'1');
             $this->post($this->urlExecucaoEscola(), $this->dadosExecucao($menu->id))->assertStatus(303)->assertSessionHasNoErrors();
-            $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()->assertSee($label.'0');
+            $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()->assertDontSee($label.'0');
             $this->entrarConfirmacao($rt);
             $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'1');
             $this->entrarConfirmacao($qt);
-            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'0');
+            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertDontSee($label.'0');
         } finally {
             $this->limparExecucaoTela();
         }
