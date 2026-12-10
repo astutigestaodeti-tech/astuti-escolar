@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceTwoFactorResetSession;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PORT,
         );
         $middleware->append(SecurityHeaders::class);
+        $middleware->web(append: [EnforceTwoFactorResetSession::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

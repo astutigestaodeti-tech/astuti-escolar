@@ -27,10 +27,11 @@ class SecurityHeaders
 
         $acervo = $request->routeIs('school.students.archive.original');
         $protegida = RotasFormularioProtegido::protegida($request);
-        if ($protegida) {
+        $segurancaConta = $request->routeIs('two-factor.*');
+        if ($protegida || $segurancaConta) {
             $response->headers->set('Pragma', 'no-cache');
         }
-        if ($acervo || $protegida || $request->routeIs('school.students.archive.index')) {
+        if ($acervo || $protegida || $segurancaConta || $request->routeIs('school.students.archive.index')) {
             $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
         }
         $response->headers->set('Content-Security-Policy', $acervo
@@ -38,7 +39,7 @@ class SecurityHeaders
             : self::csp());
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Referrer-Policy', ($acervo || $protegida) ? 'no-referrer' : 'strict-origin-when-cross-origin');
+        $response->headers->set('Referrer-Policy', ($acervo || $protegida || $segurancaConta) ? 'no-referrer' : 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
         // HTTPS fora do próprio computador: produção e também a VPS de desenvolvimento publicada.
