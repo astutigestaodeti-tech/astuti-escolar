@@ -160,6 +160,7 @@
                 <div class="so-impressao timbre-impressao"><x-documento.timbre :municipality="$municipality" /></div>
             @endunless
 
+            <x-retomada-formulario />
             @yield('content')
 
             @unless (View::hasSection('timbre-proprio'))
