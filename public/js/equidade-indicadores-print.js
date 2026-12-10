@@ -1,2 +1,1 @@
-/* Compatibilidade até a conversão do relatório para layouts.documento. */
-void import('./documento-imprimir.js');
+document.querySelector('[data-action="print-equidade-indicadores"]')?.addEventListener('click', () => window.print());
