@@ -1,5 +1,7 @@
 @extends('layouts.documento')
 @section('title', $document->legal_trigger_key ? 'Ofício ao Conselho Tutelar' : 'Encaminhamento ao Conselho Tutelar')
+@section('documento-classe', 'pagina-busca-ativa')
+
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/busca-ativa.css') }}?v={{ filemtime(public_path('css/busca-ativa.css')) }}">
 @endpush

@@ -288,7 +288,7 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             ->assertSee('Ana Fictícia da Silva')->assertSee('Escola Externa Fictícia')
             ->assertDontSee('Nome Atualizado Posteriormente')->assertDontSee('Escola Nova Alterada')
             ->assertSee($issued['verification_code'])->assertSee('<svg', false)
-            ->assertSee('declaracao-imprimir.js');
+            ->assertSee('documento-imprimir.js'); // padrão único (#516)
 
         $this->tenant(function () use ($issued): void {
             try {
