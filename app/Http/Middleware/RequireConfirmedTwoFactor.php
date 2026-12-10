@@ -58,7 +58,8 @@ class RequireConfirmedTwoFactor
                 return response()->json(['message' => 'Esta ação exige confirmar o segundo fator novamente.'], 403);
             }
 
-            if ($request->isMethod('POST') && ($retorno = app(RetomadaFormulario::class)->recusar($request)) !== null) {
+            if ($request->isMethod('POST') && RetomadaFormulario::autorizada($request)
+                && ($retorno = app(RetomadaFormulario::class)->recusar($request)) !== null) {
                 return $retorno;
             }
 

@@ -23,6 +23,12 @@ final class RetomadaFormulario
         'school.classes.opinions.store' => ['matricula', 'periodo', 'action', 'policy_version', 'revision', 'opinion', 'reason', 'sem_parecer'],
     ];
 
+    /** Formulários com reenvio expresso; os demais seguem o desafio homologado. */
+    public static function autorizada(Request $request): bool
+    {
+        return isset(self::CAMPOS[$request->route()?->getName()]);
+    }
+
     public function recusar(Request $request): ?RedirectResponse
     {
         $name = $request->route()?->getName();
