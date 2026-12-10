@@ -106,3 +106,24 @@ tesseract --list-langs | grep -x por
 ```
 
 A leitura é feita só na própria VPS; nenhum documento é enviado para serviço externo.
+
+
+## Recuperação administrativa do segundo fator
+
+Quando a pessoa perder o aplicativo e todos os códigos, confirme sua identidade por canal institucional independente antes de agir. Não peça senha, código TOTP, chave ou código de recuperação. Operação exclusiva de administrador autorizado no terminal do servidor, na instalação correta e com a configuração de banco da aplicação. Não há rota web administrativa de redefinição.
+
+Conferir sem gravar (e-mail completo ou usuário curto):
+
+```bash
+php artisan astuti:segundo-fator-redefinir conta-ficticia@example.invalid
+```
+
+Confirme o nome, os papéis e a situação informados. Somente após autorização registrada:
+
+```bash
+php artisan astuti:segundo-fator-redefinir conta-ficticia@example.invalid --motivo="Perda do autenticador verificada pelo atendimento" --confirmar=REDEFINIR-SEGUNDO-FATOR
+```
+
+Motivo administrativo de 10 a 500 caracteres, sem segredos ou dados de alunos. Não inclua senha, código ou chave no histórico do terminal. A operação não troca a senha ou os papéis. Limpa os fatores, revoga sessões anteriores e token de lembrança, registra auditoria de plataforma com conta afetada, motivo, executor efetivo do sistema operacional e horário. A coluna de geração da migração de plataforma 000095 preserva a revogação mesmo em armazenamentos não relacionais de sessão. O próximo login exige a senha usual e apresenta diretamente o QR Code novo; a conta não consulta a rede antes de ativar o fator novamente. Guarde os oito códigos exibidos uma única vez, imprimindo ou baixando em texto para local seguro. Na segurança da conta, novos códigos exigem senha e TOTP ainda não utilizado e substituem todos os antigos.
+
+Aplique a migration de plataforma antes de disponibilizar esta versão; não reverta a coluna de revogação com contas redefinidas. Não execute o comando como parte de implantação automática ou com alvo real sem autorização específica.

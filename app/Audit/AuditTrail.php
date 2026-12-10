@@ -204,7 +204,7 @@ class AuditTrail
 
         // Uma tentativa de senha incorreta pertence à conta informada,
         // nunca à sessão anterior ou ao contexto de um job em andamento.
-        $actor = $action === 'auth.failed'
+        $actor = in_array($action, ['auth.failed', 'auth.two_factor_reset_by_operator'], true)
             ? $userId
             : ($userId ?? Auth::id() ?? app(AuditActor::class)->current());
         if ($connection === 'tenant' && $actor === null) {
@@ -251,7 +251,9 @@ class AuditTrail
 
         $allow = $action === 'school_transcript.viewed' && $entity === IssuedDocument::class
             ? self::TRANSCRIPT_VIEW_FIELDS
-            : (self::ALLOWED_FIELDS[$entity] ?? []);
+            : ($action === 'auth.two_factor_reset_by_operator' && $entity === User::class
+                ? ['two_factor_enabled', 'reason', 'os_operator', 'sessions_revoked']
+                : (self::ALLOWED_FIELDS[$entity] ?? []));
         $values = array_intersect_key($values, array_flip($allow));
 
         foreach ($values as $key => $value) {
