@@ -1,7 +1,7 @@
 /* Página isolada: nenhum menu ou link de ficha escolar. */
 .cozinha-operacional { margin: 0; color: #172435; background: #f3f5f7; font: 16px/1.5 system-ui, sans-serif; }
 .cozinha-operacional * { box-sizing: border-box; }
-.cozinha-operacional [hidden] { display: none !important; }
+.cozinha-operacional [hidden], .documento-padrao [data-cozinha-dados][hidden], .documento-padrao [data-cozinha-aviso][hidden] { display: none !important; }
 .cozinha-pagina { width: min(100%, 880px); margin: 0 auto; padding: 20px; overflow-wrap: anywhere; }
 .cozinha-pagina h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 12px; }
 .cozinha-pagina h2 { font-size: 1.25rem; margin: 0 0 6px; }
@@ -28,6 +28,7 @@
     .cozinha-pagina .folha { border-radius: 0; margin: 8pt 0; }
     .cozinha-pagina .folha-corpo { padding: 12pt; }
     .cozinha-aluno { break-inside: avoid; }
+    .documento-padrao .cozinha-aluno { break-inside: avoid !important; }
     .cozinha-consulta [data-cozinha-dados] { display: none !important; }
     .cozinha-consulta .cozinha-so-impressao { display: block; }
 }

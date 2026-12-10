@@ -181,7 +181,8 @@ final class PainelAlfabetizacaoTest extends TwoMunicipalityTestCase
             ->assertDontSee('Aluno Fictício Sigiloso');
         self::assertSame($tela->viewData('consulta')['indicadores'], $impressao->viewData('consulta')['indicadores']);
         self::assertSame(2, $this->auditorias());
-        self::assertStringContainsString('@page equidade-indicadores{size:A4 landscape;margin:20mm 20mm 20mm 30mm}', file_get_contents(public_path('css/equidade-vaar.css')));
+        self::assertStringContainsString('margin:20mm 20mm 20mm 30mm;', file_get_contents(public_path('css/documento-padrao.css')));
+        self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
         $dump = getenv('ASTUTI_DUMP_TELAS') ?: null;
         if ($dump !== null) {
             foreach (['alfabetizacao_indicadores' => $tela, 'alfabetizacao_indicadores_impressao' => $impressao] as $nome => $response) {

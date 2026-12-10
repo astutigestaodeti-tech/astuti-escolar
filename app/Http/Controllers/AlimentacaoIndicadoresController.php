@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\AlimentacaoEscolar\LeituraProtegidaAlimentacao;
+use App\Models\Tenant\School;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -32,7 +33,9 @@ final class AlimentacaoIndicadoresController extends Controller
         ]);
         $view = $consulta['imprimir'] ? 'alimentacao.indicadores-print' : 'alimentacao.indicadores';
 
-        return response()->view($view, compact('municipality', 'consulta', 'url', 'retorno'))
+        $escolaDocumento = $consulta['imprimir'] && $escola !== null ? School::query()->where('status', 'active')->findOrFail($escola) : null;
+
+        return response()->view($view, compact('municipality', 'consulta', 'url', 'retorno', 'escolaDocumento'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

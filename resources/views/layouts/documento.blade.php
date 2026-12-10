@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
     <title>@yield('title', 'Documento') | Astuti Gestão Escolar</title>
     <link rel="stylesheet" href="{{ asset('css/astuti.css') }}?v={{ filemtime(public_path('css/astuti.css')) }}">
     @include('components.documento.estilos-avulso')
@@ -10,7 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/documento-padrao.css') }}?v={{ filemtime(public_path('css/documento-padrao.css')) }}">
     <script defer src="{{ asset('js/documento-imprimir.js') }}?v={{ filemtime(public_path('js/documento-imprimir.js')) }}"></script>
 </head>
-<body class="documento-avulso documento-padrao {{ ($orientacaoDocumento ?? 'portrait') === 'landscape' ? 'documento-paisagem' : 'documento-retrato' }}" data-documento-padrao>
+<body class="documento-avulso documento-padrao {{ ($orientacaoDocumento ?? 'portrait') === 'landscape' ? 'documento-paisagem' : 'documento-retrato' }}" data-documento-padrao @isset($documentoExpira) data-cozinha-expira="{{ $documentoExpira }}" @endisset>
 @php
     $perfilDocumento = $perfil ?? \App\Models\Tenant\InstitutionProfile::current();
     $escolaDocumento = $escolaDocumento ?? $school ?? null;
@@ -18,7 +19,7 @@
 @endphp
     <nav class="documento-acoes so-tela" aria-label="Ações do documento">
         <a class="botao secundario" href="{{ $voltarDocumento }}">Voltar</a>
-        <button type="button" class="botao" data-action="print-document">Imprimir / salvar PDF A4</button>
+        <button type="button" class="botao" data-action="print-document" @isset($documentoExpira) data-cozinha-print disabled @endisset>Imprimir / salvar PDF A4</button>
     </nav>
     <main class="documento-papel">
         <x-documento.timbre :municipality="$municipality" :school-name="$escolaDocumento?->name" :school-inep="$escolaDocumento?->inep_code" :perfil="$perfilDocumento" />

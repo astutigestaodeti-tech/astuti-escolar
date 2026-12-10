@@ -22,12 +22,18 @@
         }
         return true;
     }
-    if (check()) data.hidden = false;
+    if (check()) {
+        data.hidden = false;
+        if (printButton) printButton.disabled = false;
+    }
     window.setTimeout(expire, Math.max(0, deadline - Date.now()));
     document.addEventListener('visibilitychange', check);
     window.addEventListener('focus', check);
     window.addEventListener('pagehide', expire);
     window.addEventListener('pageshow', (event) => { if (event.persisted) expire(); else check(); });
     window.addEventListener('beforeprint', check);
-    if (printButton) printButton.addEventListener('click', () => { if (check()) window.print(); });
+    if (printButton) printButton.addEventListener('click', event => {
+        if (!check()) event.preventDefault();
+        else if (printButton.dataset.action !== 'print-document') window.print();
+    });
 })();

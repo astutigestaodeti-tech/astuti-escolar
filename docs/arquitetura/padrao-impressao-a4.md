@@ -35,3 +35,10 @@ python3 scripts/qualidade/testar-documentos-a4.py /tmp/telas
 ```
 
 O último comando precisa de Playwright, Chromium (preferencialmente >= 131), PyMuPDF e Pillow. Instale somente no ambiente descartável de qualidade. Exige os quatro dumps de prova (pareceres, Secretaria, frequência de turma e multipágina) e percorre novos dumps marcados data-documento-padrao; gera PDF em memória com dimensões CSS e fundo habilitado, inspeciona DOM, texto, vetores, imagens e tinta nas margens físicas (tolerância de rasterização 2 pt, pequena tolerância cromática). Verifica numeração suportada e excetua apenas imagem reconhecida do brasão. Ausência de dumps reprova. Não substitui revisão visual da legibilidade de cada lote.
+
+
+## Lote 1 de conversão (#209, inventário 7574048795)
+
+Os indicadores protegidos TCE-SP, alfabetização, alimentação escolar, busca ativa, educação especial, equidade e Fundeb, a rubrica publicada, a jornada comprovada e a conferência do Presença usam o mesmo layout, preservando seus partials de dados, recortes, máscaras e avisos. Paisagem para as tabelas de indicadores e rubrica; retrato para o Presença e a lista de orientações da cozinha. O retorno preserva os filtros efetivos do relatório (não aplica filtros legados que não participam da projeção). O timbre da unidade recebe somente metadados institucionais da escola já autorizada, quando aplicável.
+
+Na cozinha, a impressão permanece uma consulta auditada distinta da tela comum, sem dados nominais adicionais. O JS de segurança continua removendo os dados após a expiração ou saída da página, inclusive na impressão; o botão compartilhado inicia desabilitado, é liberado apenas pelo guard existente e respeita o cancelamento do clique por expiração. O teste de PDF também verifica essa remoção local. Os estilos comuns de consulta permanecem; as regras @page próprias das impressões migradas foram substituídas pelo padrão único. O roteiro de qualidade exige agora os quatro dumps da base e os 21 do lote 1 (incluindo Presença preenchido e 2027, equidade e jornada por escopo, cozinha dos dois perfis).

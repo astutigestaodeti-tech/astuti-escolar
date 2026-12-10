@@ -69,7 +69,9 @@ class LiteracyController extends Controller
         $retorno = route($escola === null ? 'literacy.network' : 'school.literacy.panel', $params);
         $view = $consulta['imprimir'] ? 'alfabetizacao.indicadores-print' : 'alfabetizacao.indicadores';
 
-        return response()->view($view, compact('municipality', 'consulta', 'url', 'retorno'))
+        $escolaDocumento = $consulta['imprimir'] && $escola !== null ? School::query()->where('status', 'active')->findOrFail($escola) : null;
+
+        return response()->view($view, compact('municipality', 'consulta', 'url', 'retorno', 'escolaDocumento'))
             ->header('Cache-Control', 'private, no-store');
     }
 

@@ -11,6 +11,8 @@
 .documento-padrao .documento-filtros dd{margin:0}
 .documento-padrao .documento-emissao{font-size:12px;color:#444;margin:8px 0 16px}
 .documento-padrao .documento-conteudo .folha{margin:14px 0;min-width:0}
+.documento-padrao .rolagem,.documento-padrao .integral-jornada-rolagem{max-width:100%;overflow-x:auto}
+.documento-padrao table caption{text-align:left;overflow-wrap:anywhere}
 .documento-padrao .parecer-corpo{white-space:pre-wrap;overflow-wrap:anywhere}
 .documento-padrao .parecer-pagina{margin:0 0 16px}
 @page documento-retrato{
@@ -46,7 +48,9 @@
     .documento-padrao .documento-emissao{font-size:9pt}
     .documento-padrao .documento-conteudo .folha{display:block!important;min-height:0!important;margin:4mm 0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:visible!important;break-inside:auto!important}
     .documento-padrao .folha-cabecalho,.documento-padrao .folha-corpo{padding:0 0 2mm!important;min-height:0!important}
-    .documento-padrao .rolagem{overflow:visible!important;max-width:none!important}
+    .documento-padrao .rolagem,.documento-padrao .integral-jornada-rolagem{overflow:visible!important;max-width:none!important}
+    .documento-padrao caption,.documento-padrao h4{break-after:avoid}
+    .documento-padrao .cozinha-aluno{break-inside:avoid!important}
     .documento-padrao table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse;font-size:9pt}
     .documento-padrao th,.documento-padrao td{position:static!important;min-width:0!important;max-width:none!important;width:auto!important;padding:2mm 1mm!important;border:.5pt solid #888!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:top}
     .documento-padrao thead{display:table-header-group!important}

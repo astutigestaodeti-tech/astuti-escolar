@@ -10,7 +10,7 @@
     ];
     document.addEventListener('click', event => {
         const button = event.target instanceof Element ? event.target.closest('[data-action]') : null;
-        if (!button || !actions.includes(button.dataset.action) || button.disabled) return;
+        if (event.defaultPrevented || !button || !actions.includes(button.dataset.action) || button.disabled) return;
         event.preventDefault();
         window.print();
     });

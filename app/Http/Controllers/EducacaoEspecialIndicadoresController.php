@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\EducacaoEspecial\LeituraProtegidaEducacaoEspecial;
+use App\Models\Tenant\School;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -30,7 +31,9 @@ final class EducacaoEspecialIndicadoresController extends Controller
         $retorno = route($escola === null ? 'schools.index' : 'schools.show', $params);
         $view = $consulta['imprimir'] ? 'educacao-especial.indicadores-print' : 'educacao-especial.indicadores';
 
-        return response()->view($view, compact('municipality', 'consulta', 'url', 'retorno'))
+        $escolaDocumento = $consulta['imprimir'] && $escola !== null ? School::query()->where('status', 'active')->findOrFail($escola) : null;
+
+        return response()->view($view, compact('municipality', 'consulta', 'url', 'retorno', 'escolaDocumento'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

@@ -264,8 +264,15 @@ class EquityVaarController extends Controller
             abort_if($anoIndicadores === null, 422);
 
             // A impressão não executa nem recebe a consulta nominal legada.
+            $escolaDocumento = $municipalManager ? null : $school;
+            $voltarIndicadores = route($school === null ? 'equity.vaar.index' : 'equity.vaar.school', [
+                'municipio' => $municipality->slug,
+                ...($school === null ? [] : ['escola' => $school->id]),
+                'indicadores' => 1, 'ano_indicadores' => $anoIndicadores->year,
+                'referencia_indicadores' => $referenciaIndicadores, 'mes_indicadores' => $mesIndicadores,
+            ]).'#indicadores-equidade';
             return response()->view('equity.indicators-print', compact(
-                'municipality', 'indicadores', 'anoIndicadores', 'referenciaIndicadores', 'mesIndicadores', 'municipalManager',
+                'municipality', 'indicadores', 'anoIndicadores', 'referenciaIndicadores', 'mesIndicadores', 'municipalManager', 'escolaDocumento', 'voltarIndicadores',
             ))->header('Cache-Control', 'private, no-store');
         }
 

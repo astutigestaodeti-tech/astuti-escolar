@@ -156,7 +156,8 @@ final class PainelTceTest extends TwoMunicipalityTestCase
             ->assertSee('Protegido - grupo pequeno')->assertDontSee('Aluno Fictício Sigiloso TCE');
         self::assertSame($tela->viewData('consulta')['indicadores'], $impressao->viewData('consulta')['indicadores']);
         self::assertSame(2, $this->auditorias());
-        self::assertStringContainsString('@page equidade-indicadores{size:A4 landscape;margin:20mm 20mm 20mm 30mm}', file_get_contents(public_path('css/equidade-vaar.css')));
+        self::assertStringContainsString('margin:20mm 20mm 20mm 30mm;', file_get_contents(public_path('css/documento-padrao.css')));
+        self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
         $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Indisponível - corte fora da referência');
     }
 }
