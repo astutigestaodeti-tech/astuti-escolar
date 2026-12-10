@@ -45,8 +45,9 @@
             </dl>
             <p class="texto-ajuda">Instrumentos com nota compõem a média ponderada. Sem nenhum lançamento de instrumento, vale a nota consolidada. Ausência não é zero. Recuperação não substitui uma nota original ausente. A última revisão de cada lançamento é vigente; as anteriores permanecem no histórico.</p>
             @if (! $enabled)<p class="texto-ajuda">A política da etapa não habilita lançamentos complementares.</p>@endif
+            @include('academics.partials.launch-window')
             @if (! $canWrite)<p class="texto-ajuda">Consulta somente. O lançamento exige atribuição vigente ou direção/coordenação e ano aberto.</p>@endif
-            @if ($period->closed_at && $canWrite)<p class="texto-ajuda">Correções exigem motivo e segundo fator recente. <a href="{{ route('two-factor.challenge') }}">Confirmar segundo fator</a>.</p>@endif
+            @if ($window['closed'] && $canWrite)<p class="texto-ajuda">Correções exigem motivo e segundo fator recente. <a href="{{ route('two-factor.challenge') }}">Confirmar segundo fator</a>.</p>@endif
         </div>
     </section>
 

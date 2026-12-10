@@ -118,6 +118,7 @@ class AuditTrail
         CurriculumMatrix::class => ['school_year_id', 'inep_stage_code', 'version'],
         WeeklyLessonSchedule::class => ['school_class_id', 'curriculum_matrix_id', 'version', 'starts_on', 'ends_on', 'lesson_minutes'],
         CurricularComponent::class => ['id', 'code', 'name', 'is_optional', 'active', 'display_order'],
+        'assessment_launch_windows' => ['school_year_id', 'academic_period_id', 'school_id', 'stage_group', 'revision', 'previous_version_id', 'opens_on', 'closes_on', 'recorded_by', 'reason_changed'],
         DescriptiveAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'assessment_policy_id', 'revision', 'author_id', 'created_at', 'reviewed_by', 'reviewed_at', 'reason_changed'],
         ExternalAssessment::class => ['id', 'student_enrollment_id', 'school_class_id', 'academic_period_id', 'curricular_component_id', 'recorded_by', 'created_at', 'reason_changed'],
         ExternalAssessmentEquivalence::class => ['id', 'external_assessment_id', 'assessment_policy_id', 'revision', 'equivalent_grade', 'decided_by', 'created_at', 'reason_changed'],

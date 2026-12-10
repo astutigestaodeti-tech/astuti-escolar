@@ -30,7 +30,7 @@
             </label>
         @endif
     </div>
-    @if ($period->closed_at)
+    @if ($window['closed'])
         <label class="rotulo" for="motivo-{{ $key }}">Motivo da correção
             <textarea class="entrada" id="motivo-{{ $key }}" name="motivo" minlength="10" maxlength="500" rows="2" required></textarea>
         </label>

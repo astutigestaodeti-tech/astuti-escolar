@@ -42,6 +42,7 @@
                 </label>
                 <button class="botao secundario" type="submit">Mostrar datas</button>
             </form>
+            <p><a href="{{ route('academic.launch-windows.index', ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">Configurar janelas de lançamento</a></p>
             <p><a href="{{ route('academic.curriculum-matrix.index', ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">Configurar matriz curricular anual</a></p>
             <p class="texto-ajuda">As datas não podem se sobrepor. Períodos fechados não permitem ajuste das datas. Não é possível mudar o formato depois de lançar notas.</p>
 

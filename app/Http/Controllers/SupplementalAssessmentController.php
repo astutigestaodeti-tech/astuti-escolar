@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\AssessmentCalculation;
+use App\Academics\AssessmentLaunchWindows;
 use App\Academics\AssessmentStage;
 use App\Academics\DiaryCalendar;
 use App\Academics\LessonAccess;
@@ -62,7 +63,9 @@ final class SupplementalAssessmentController extends Controller
         abort_if($period === null, 404);
         $component = CurricularComponent::query()->where('active', true)->findOrFail($selection['componente']);
         $enrollment = $this->enrollments($class)->with('student:id,full_name')->findOrFail($selection['matricula']);
-        $policy = $calculation->forEnrollment($calculation->policies($class->school_year_id), AssessmentStage::classCode($class), $enrollment);
+        $code = AssessmentStage::classCode($class);
+        $policy = $calculation->forEnrollment($calculation->policies($class->school_year_id), $code, $enrollment);
+        $window = app(AssessmentLaunchWindows::class)->resolve($period, $school->id, AssessmentStage::forEnrollment($code, $enrollment));
         $supplemental = $calculation->supplemental($class->id, collect([$enrollment->id]), $periods, true);
         $group = $policy['stage_group'] ?? null;
         $instruments = $supplemental['instruments']->where('stage_group', $group)->where('curricular_component_id', $component->id);
@@ -77,14 +80,14 @@ final class SupplementalAssessmentController extends Controller
         $permissions = app(LessonAccess::class)->forClass($request->user(), $municipality, $school, $class);
         $yearClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
         $canWrite = app(DiaryCalendar::class)->allowsWrite([
-            'dateAllowed' => today()->gte($period->starts_on), 'yearClosed' => $yearClosed, 'periodClosed' => $period->closed_at !== null,
+            'dateAllowed' => today()->gte($period->starts_on), 'yearClosed' => $yearClosed, 'periodClosed' => $window['closed'],
             'schoolYearStatus' => $class->schoolYear?->status,
         ], $permissions);
         $lastPeriod = $periods->last()?->id === $period->id;
         $numeric = AssessmentCalculation::numeric($policy);
 
         return response()->view('academics.supplemental-assessment', compact('municipality', 'school', 'class', 'period', 'component',
-            'enrollment', 'policy', 'instruments', 'attempts', 'latest', 'result', 'canWrite', 'lastPeriod', 'numeric'))
+            'enrollment', 'policy', 'instruments', 'attempts', 'latest', 'result', 'canWrite', 'lastPeriod', 'numeric', 'window'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -119,11 +122,14 @@ final class SupplementalAssessmentController extends Controller
             $state = $calendar->state($class, $date, true);
             $state['dateAllowed'] = $state['dateAllowed'] && $date->betweenIncluded($period->starts_on, $period->ends_on);
             $state['periodClosed'] = $period->closed_at !== null || $state['periodClosed'];
+            $enrollment = $this->enrollments($class)->lockForUpdate()->findOrFail($data['matricula']);
+            $code = AssessmentStage::classCode($class);
+            $policy = $calculation->forEnrollment($calculation->policies($year->id), $code, $enrollment);
+            $window = app(AssessmentLaunchWindows::class)->resolve($period, $school->id, AssessmentStage::forEnrollment($code, $enrollment));
+            $state['periodClosed'] = $state['periodClosed'] || $window['closed'];
             $reason = $calendar->authorize($state, $permissions['director'], false,
                 app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()),
                 $data['motivo'] ?? null, 'periodo');
-            $enrollment = $this->enrollments($class)->lockForUpdate()->findOrFail($data['matricula']);
-            $policy = $calculation->forEnrollment($calculation->policies($year->id), AssessmentStage::classCode($class), $enrollment);
             $group = $policy['stage_group'] ?? null;
             if ($policy['id'] !== $data['policy_id'] || ! AssessmentCalculation::numeric($policy) || $group === null) {
                 throw ValidationException::withMessages(['policy_id' => 'A política vigente mudou ou não admite este lançamento. Atualize a tela.']);
