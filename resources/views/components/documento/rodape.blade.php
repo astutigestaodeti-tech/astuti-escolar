@@ -1,4 +1,4 @@
-@props(['municipality', 'school' => null, 'perfil' => null, 'aviso' => true])
+@props(['municipality', 'school' => null, 'perfil' => null, 'aviso' => true, 'sempre' => false])
 @php
     // Rodapé institucional: endereço da unidade (quando o documento é de uma escola) e contatos da Secretaria.
     $perfil ??= rescue(fn () => \App\Models\Tenant\InstitutionProfile::current(),
@@ -14,8 +14,9 @@
     $faltam = $perfil->missing();
     $podeCompletar = $aviso && $faltam !== [] && auth()->user()?->can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality]);
 @endphp
-@if ($unidade || $secretaria || $contatos)
+@if ($sempre || $unidade || $secretaria || $contatos)
     <footer {{ $attributes->class('doc-rodape') }}>
+        @if (! $unidade && ! $secretaria && ! $contatos)<p>{{ $school?->name ?? $perfil->department_name }}</p>@endif
         @if ($unidade)<p><span class="doc-rodape-rotulo">{{ $school->name }}:</span> {{ $unidade }}</p>@endif
         @if ($secretaria)<p><span class="doc-rodape-rotulo">{{ $perfil->department_name }}:</span> {{ $secretaria }}</p>@endif
         @if ($contatos)<p class="doc-rodape-contatos">@foreach ($contatos as $contato)<span>{{ $contato }}</span>@endforeach</p>@endif

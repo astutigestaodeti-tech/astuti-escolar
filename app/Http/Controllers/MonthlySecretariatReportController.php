@@ -19,7 +19,7 @@ class MonthlySecretariatReportController extends Controller
     {
         $municipality = $request->attributes->get('astuti.municipality');
         Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
-        $input = $request->validate(['mes' => ['nullable', 'date_format:Y-m'], 'ano' => ['nullable', 'string', 'max:36']]);
+        $input = $request->validate(['mes' => ['nullable', 'date_format:Y-m'], 'ano' => ['nullable', 'string', 'max:36'], 'imprimir' => ['nullable', 'boolean']]);
         $month = Carbon::createFromFormat('!Y-m', $input['mes'] ?? today()->format('Y-m'));
         if ($month->gt(today())) {
             throw ValidationException::withMessages(['mes' => 'Selecione o mês atual ou um mês anterior.']);
@@ -45,7 +45,9 @@ class MonthlySecretariatReportController extends Controller
 
         app(AuditTrail::class)->record('tenant', 'secretariat.monthly_report.viewed');
 
-        return response()->view('reports.secretariat-monthly', compact('municipality', 'month', 'year', 'data', 'years', 'selected', 'reference', 'selectionWarning'))
+        $print = $request->boolean('imprimir') && $data !== null;
+
+        return response()->view($print ? 'reports.secretariat-monthly-print' : 'reports.secretariat-monthly', compact('municipality', 'month', 'year', 'data', 'years', 'selected', 'reference', 'selectionWarning', 'print'))
             ->header('Cache-Control', 'no-store, private');
     }
 }

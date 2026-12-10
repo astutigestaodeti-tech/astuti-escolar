@@ -12,8 +12,9 @@
     <link rel="stylesheet" href="{{ asset('css/documento-oficial.css') }}?v={{ filemtime(public_path('css/documento-oficial.css')) }}">
     @include('navigation.assets')
     @stack('head')
+    <link rel="stylesheet" href="{{ asset('css/impressao-municipal.css') }}?v={{ filemtime(public_path('css/impressao-municipal.css')) }}" media="print">
 </head>
-<body class="@yield('body-class')">
+<body class="@yield('body-class') @unless(View::hasSection('timbre-proprio')) impressao-municipal-comum @endunless">
 @php
     // Brasão próprio do município, quando existir em public/images/brasao-{slug}.webp.
     $brasao = 'images/brasao-'.$municipality->slug.'.webp';
@@ -157,14 +158,17 @@
             {{-- Qualquer tela impressa sai com o timbre oficial (brasão, Prefeitura e Secretaria).
                  Documentos com timbre próprio declaram @section('timbre-proprio'). --}}
             @unless (View::hasSection('timbre-proprio'))
-                <div class="so-impressao timbre-impressao"><x-documento.timbre :municipality="$municipality" /></div>
+                <div class="so-impressao timbre-impressao">
+                    <x-documento.timbre :municipality="$municipality" :school-name="isset($school) && $school instanceof \App\Models\Tenant\School ? $school->name : null" :school-inep="isset($school) && $school instanceof \App\Models\Tenant\School ? $school->inep_code : null" />
+                    <h1>@yield('title', 'Escolas')</h1>
+                </div>
             @endunless
 
             <x-retomada-formulario />
             @yield('content')
 
             @unless (View::hasSection('timbre-proprio'))
-                <div class="so-impressao timbre-impressao-rodape"><x-documento.rodape :municipality="$municipality" :aviso="false" /></div>
+                <div class="so-impressao timbre-impressao-rodape"><x-documento.rodape :municipality="$municipality" :aviso="false" :school="isset($school) && $school instanceof \App\Models\Tenant\School ? $school : null" /></div>
             @endunless
 
             <footer class="rodape"><span>© {{ date('Y') }} Astuti Gestão Escolar</span><span>As permissões são conferidas a cada acesso.</span></footer>
