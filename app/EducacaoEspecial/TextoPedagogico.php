@@ -5,9 +5,9 @@ namespace App\EducacaoEspecial;
 /** Mesma validação lexical do S06; não substitui revisão humana. */
 final class TextoPedagogico
 {
-    public static function motivo(mixed $value): ?string
+    public static function motivo(mixed $value, int $max = 500): ?string
     {
-        if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) < 3 || mb_strlen($value) > 500
+        if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) < 3 || mb_strlen($value) > $max
             || preg_match('/\A[\s\p{Z}]|[\s\p{Z}]\z|\p{Cc}|\p{Zl}|\p{Zp}/u', $value) !== 0) {
             return 'texto_pedagogico_invalido';
         }

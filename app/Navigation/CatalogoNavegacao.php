@@ -82,6 +82,7 @@ final class CatalogoNavegacao
         ['Alunos e matrículas', 'school.enrollments.diagnostics', 'Diagnóstico de matrículas', 'escola', 'diagnostico', 'distorção idade série'],
         ['Alunos e matrículas', 'school.exits.index', 'Saída de alunos', 'escola', 'ver', 'retirada autorização'],
         ['Alunos e matrículas', 'school.imports.students.index', 'Importar alunos', 'escola', 'gerir', 'planilha importação'],
+        ['Turmas e diário', 'school.opinions.index', 'Pareceres por turma', 'escola', 'pareceres', 'parecer relatório descritivo avaliação descritiva educação infantil'],
         ['Turmas e diário', 'school.classes.index', 'Turmas', 'escola', 'ver', 'chamada diário notas boletim conselho grade semanal aulas ministradas frequência mensal'],
         ['Turmas e diário', 'school.classes.create', 'Nova turma', 'escola', 'gerir', 'cadastro'],
         ['Turmas e diário', 'school.calendar.index', 'Calendário', 'escola', 'ver', 'dias letivos feriados'],
@@ -136,6 +137,7 @@ final class CatalogoNavegacao
     // Rotas que não podem ser abertas sem registro selecionado ou que
     // são saídas auxiliares, com o item pai para a trilha.
     public const EXCECOES = [
+        'school.classes.opinions.index' => ['school.opinions.index', 'Exige turma selecionada'],
         'school.navigation.counts' => ['schools.show', 'Resposta JSON agregada do menu, não é tela'],
         'school.literacy.classroom' => ['school.classes.index', 'Exige registro selecionado'],
         'school.active-search.class' => ['school.active-search.index', 'Exige registro selecionado'],
@@ -263,7 +265,7 @@ final class CatalogoNavegacao
             'nutri' => $nutrition, 'tecnica' => $technical, 'tecnicaOuRede' => $technical || $network,
             'rt' => $rt, 'cozinha' => $kitchen !== [], 'agente' => app(AgentAccess::class)->allows($actor), 'conta' => true,
         ];
-        $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network, $somenteContadores): array {
+        $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network, $somenteContadores, $has, $coord, $visible, $school): array {
             $gerir = $gate->allows('manageStudents', [$s, $municipality]);
             $counterFlags = [
                 'saude' => $gate->allows('manageHealth', [$s, $municipality]),
@@ -283,6 +285,8 @@ final class CatalogoNavegacao
                     ->where('m.role', 'school_director')->where('s.school_id', $s->id)->exists();
             }
 
+            $pedagogico = $ver && ($network || app(PedagogicalAccess::class)->directs($actor, $municipality, $s));
+
             return [
                 ...$counterFlags,
                 'rede' => $network, 'ver' => $ver, 'gerir' => $gerir,
@@ -295,7 +299,9 @@ final class CatalogoNavegacao
                 'busca' => $gerir || $chamadas,
                 'cardapio' => $rt || $gerir || $operacional, 'operacional' => $operacional,
                 'alergias' => $gate->allows('viewMealAllergyNames', [$s, $municipality]),
-                'pedagogico' => $ver && ($network || app(PedagogicalAccess::class)->directs($actor, $municipality, $s)),
+                'pedagogico' => $pedagogico,
+                'pareceres' => $network || $diretor || $pedagogico || ($coord && $school?->id === $s->id)
+                    || ($has('teacher') && in_array($s->id, $visible ?? [], true)),
             ];
         };
         $local = $school === null ? [] : $flags($school);
@@ -391,7 +397,7 @@ final class CatalogoNavegacao
                 continue;
             }
             if ($onlySearch || $choose || ($restricted && $schoolItem && ! $item['ativo'] && ! in_array($route, [
-                'schools.show', 'school.classes.index', 'school.meals.versioned.index', 'school.meals.execution.index', 'school.meals.operational',
+                'schools.show', 'school.classes.index', 'school.opinions.index', 'school.meals.versioned.index', 'school.meals.execution.index', 'school.meals.operational',
             ], true))) {
                 continue;
             }

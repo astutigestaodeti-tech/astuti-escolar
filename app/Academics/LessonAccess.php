@@ -34,6 +34,17 @@ final class LessonAccess
             && $this->forClass($user, $municipality, $school, $class)['view'];
     }
 
+    /** Parecer coletivo: somente gestão, direção/coordenação ou docente atribuído.
+     * A educação infantil também pode ter parecer, embora não tenha grade de notas.
+     */
+    public function canViewOpinions(User $user, Municipality $municipality, School $school, SchoolClass $class): bool
+    {
+        return $class->school_id === $school->id && $class->status === 'active'
+            && ($this->pedagogical->directs($user, $municipality, $school)
+                || $this->grades->isMunicipalManager($user, $municipality)
+                || $this->grades->isAssignedTeacher($user, $municipality, $school, $class));
+    }
+
     public function canViewReport(User $user, Municipality $municipality, School $school, StudentEnrollment $enrollment): bool
     {
         $class = $enrollment->schoolClass;

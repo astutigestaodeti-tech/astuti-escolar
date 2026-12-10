@@ -23,7 +23,12 @@
     <div class="folha-titulo">
         <div><span class="contexto">Avaliação escolar</span><h1>Parecer e transferências</h1>
             <p>{{ $enrollment->student->full_name }} · {{ $class->name }} · {{ $year->year }}</p></div>
-        <a class="botao secundario" href="{{ route('school.students.report-card.show', $params) }}">Voltar ao boletim</a>
+        <div class="acoes-titulo">
+            @if (app(\App\Academics\LessonAccess::class)->canViewOpinions(auth()->user(), $municipality, $school, $class))
+                <a class="botao secundario" href="{{ route('school.classes.opinions.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id, 'periodo' => $period->id]) }}#matricula-{{ $enrollment->id }}">Pareceres por turma</a>
+            @endif
+            <a class="botao secundario" href="{{ route('school.students.report-card.show', $params) }}">Voltar ao boletim</a>
+        </div>
     </div>
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="erro" role="alert"><ul>@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>@endif
