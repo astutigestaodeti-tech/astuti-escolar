@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Security\Totp;
 use App\Security\TotpQrCode;
 use App\Security\TwoFactorLockout;
+use App\Security\TwoFactorResetSession;
 use App\Security\TwoFactorSession;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -39,8 +40,9 @@ class TwoFactorController extends Controller
             throw ValidationException::withMessages(['password' => 'Senha incorreta. Use a mesma senha com que você entra no sistema (não o código do aplicativo).']);
         }
 
-        DB::connection('platform')->transaction(function () use ($user, $totp): void {
+        DB::connection('platform')->transaction(function () use ($request, $user, $totp): void {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless(app(TwoFactorResetSession::class)->matches($request, $locked), 403);
             if ($locked->two_factor_confirmed_at !== null) {
                 throw ValidationException::withMessages(['password' => 'O segundo fator já está ativado.']);
             }
@@ -60,8 +62,9 @@ class TwoFactorController extends Controller
         $user = $request->user();
         $recoveryCodes = [];
 
-        DB::connection('platform')->transaction(function () use ($user, $totp, $data, &$recoveryCodes): void {
+        DB::connection('platform')->transaction(function () use ($request, $user, $totp, $data, &$recoveryCodes): void {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless(app(TwoFactorResetSession::class)->matches($request, $locked), 403);
             $secret = $locked->two_factor_pending_secret;
             if (! is_string($secret) || $locked->two_factor_confirmed_at !== null) {
                 throw ValidationException::withMessages(['code' => 'Inicie a configuração novamente.']);
@@ -72,9 +75,7 @@ class TwoFactorController extends Controller
                 throw ValidationException::withMessages(['code' => 'Código inválido ou expirado.']);
             }
 
-            for ($i = 0; $i < 8; $i++) {
-                $recoveryCodes[] = strtoupper(bin2hex(random_bytes(8)));
-            }
+            $recoveryCodes = $this->newRecoveryCodes();
 
             $locked->forceFill([
                 'two_factor_secret' => $secret,
@@ -116,8 +117,9 @@ class TwoFactorController extends Controller
         $wrongCode = false;
 
         try {
-            DB::connection('platform')->transaction(function () use ($user, $totp, $data, $lockout, &$wrongCode): void {
+            DB::connection('platform')->transaction(function () use ($request, $user, $totp, $data, $lockout, &$wrongCode): void {
                 $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+                abort_unless(app(TwoFactorResetSession::class)->matches($request, $locked), 403);
                 if ($locked->two_factor_confirmed_at === null || ! is_string($locked->two_factor_secret)) {
                     throw ValidationException::withMessages(['code' => 'Configure primeiro o segundo fator.']);
                 }
@@ -151,7 +153,7 @@ class TwoFactorController extends Controller
             });
         } catch (ValidationException $exception) {
             if ($wrongCode) {
-                throw ValidationException::withMessages(['code' => $lockout->registerFailure($user->id)]);
+                throw ValidationException::withMessages(['code' => $lockout->registerFailure($user->id, $user->two_factor_reset_generation)]);
             }
 
             throw $exception;
@@ -165,6 +167,59 @@ class TwoFactorController extends Controller
         $response = redirect()->intended('/');
 
         return $pendingInput === [] ? $response : $response->withInput($pendingInput);
+    }
+
+    private function newRecoveryCodes(): array
+    {
+        $codes = [];
+        while (count($codes) < 8) {
+            $codes[] = strtoupper(bin2hex(random_bytes(8)));
+            $codes = array_values(array_unique($codes));
+        }
+
+        return $codes;
+    }
+
+    public function regenerateRecoveryCodes(Request $request, Totp $totp): RedirectResponse
+    {
+        $data = $request->validate(['password' => ['required', 'string'], 'code' => ['required', 'string', 'regex:/\A[0-9]{6}\z/D']]);
+        $user = $request->user();
+        $lockout = app(TwoFactorLockout::class);
+        $wrongCode = false;
+        try {
+            $codes = DB::connection('platform')->transaction(function () use ($request, $user, $totp, $lockout, $data, &$wrongCode): array {
+                $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+                abort_unless(app(TwoFactorResetSession::class)->matches($request, $locked)
+                    && app(TwoFactorSession::class)->isVerifiedWithoutBypass($request, $locked), 403);
+                if (! Hash::check($data['password'], $locked->password)) {
+                    throw ValidationException::withMessages(['password' => 'Senha incorreta.']);
+                }
+                $lockout->assertNotLocked($locked);
+                $step = $totp->matchingStep($locked->two_factor_secret, $data['code'], now()->getTimestamp());
+                if ($step === null || ($locked->two_factor_last_step !== null && $step <= $locked->two_factor_last_step)) {
+                    $wrongCode = true;
+                    throw ValidationException::withMessages(['code' => 'Código inválido, já utilizado ou expirado.']);
+                }
+                $codes = $this->newRecoveryCodes();
+                $locked->forceFill([
+                    'two_factor_recovery_codes' => array_map(fn (string $code): string => hash('sha256', $code), $codes),
+                    'two_factor_last_step' => $step,
+                ] + $lockout->resetValues())->save();
+                app(AuditTrail::class)->record('platform', 'auth.two_factor_recovery_codes_regenerated', User::class, $locked->id);
+
+                return $codes;
+            });
+        } catch (ValidationException $exception) {
+            if ($wrongCode) {
+                throw ValidationException::withMessages(['code' => $lockout->registerFailure($user->id, $user->two_factor_reset_generation)]);
+            }
+            throw $exception;
+        }
+
+        app(TwoFactorSession::class)->markVerified($request, $user->fresh());
+
+        return redirect()->route('two-factor.settings')->with('two_factor_recovery_codes', $codes)
+            ->with('status', 'Novos códigos gerados. Todos os anteriores foram invalidados.');
     }
 
     public function disable(Request $request): RedirectResponse
@@ -187,14 +242,17 @@ class TwoFactorController extends Controller
             return redirect()->route('two-factor.challenge');
         }
 
-        DB::connection('platform')->transaction(function () use ($user): void {
-            User::query()->whereKey($user->id)->update([
+        DB::connection('platform')->transaction(function () use ($request, $user, $twoFactor, $data): void {
+            $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless(app(TwoFactorResetSession::class)->matches($request, $locked)
+                && $twoFactor->isRecentlyVerified($request, $locked) && Hash::check($data['password'], $locked->password), 403);
+            $locked->forceFill([
                 'two_factor_pending_secret' => null,
                 'two_factor_secret' => null,
                 'two_factor_confirmed_at' => null,
                 'two_factor_recovery_codes' => null,
                 'two_factor_last_step' => null,
-            ]);
+            ])->save();
             app(AuditTrail::class)->record('platform', 'auth.two_factor_disabled', User::class, $user->id);
         });
 

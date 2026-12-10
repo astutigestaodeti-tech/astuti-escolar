@@ -32,6 +32,7 @@
                 <input class="entrada" id="code" name="code" type="text" inputmode="text" autocomplete="one-time-code" minlength="6" maxlength="16" required autofocus @disabled(! empty($lockedMessage))>
                 <button class="botao" type="submit" @disabled(! empty($lockedMessage))>Confirmar acesso</button>
             </form>
+            <p class="texto-ajuda">Perdeu o acesso ao aplicativo? Use um dos códigos de recuperação guardados na ativação. Sem eles, peça ao administrador do sistema que redefina o segundo fator da sua conta.</p>
             <form method="POST" action="{{ route('logout') }}" class="seguranca-form">
                 @csrf
                 <button type="submit" class="botao secundario">Sair da conta</button>

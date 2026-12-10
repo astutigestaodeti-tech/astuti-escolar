@@ -1,0 +1,9 @@
+[data-recovery-actions][hidden]{display:none!important}
+@page{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@media print{
+    body:has([data-recovery-codes]) *{visibility:hidden}
+    body:has([data-recovery-codes]) [data-recovery-codes],
+    body:has([data-recovery-codes]) [data-recovery-codes] *{visibility:visible}
+    [data-recovery-codes]{position:absolute;inset:0 auto auto 0;width:100%;box-sizing:border-box;background:#fff;color:#000}
+    [data-recovery-codes] [data-recovery-actions]{display:none!important}
+}
