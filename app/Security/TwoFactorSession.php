@@ -121,7 +121,7 @@ class TwoFactorSession
             }
         }
 
-        $input = $this->keepableInput($request->except(self::NEVER_KEEP));
+        $input = app(RetomadaFormulario::class)->sanitize($this->keepableInput($request->except(self::NEVER_KEEP)));
         if ($input !== [] && strlen(serialize($input)) <= self::PENDING_INPUT_MAX_BYTES) {
             $session->put(self::PENDING_INPUT_KEY, $input);
         } else {

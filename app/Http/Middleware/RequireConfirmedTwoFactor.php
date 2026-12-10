@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Security\RetomadaFormulario;
 use App\Security\TwoFactorSession;
 use Closure;
 use Illuminate\Http\Request;
@@ -38,6 +39,14 @@ class RequireConfirmedTwoFactor
             return redirect()->route('two-factor.challenge');
         }
 
+        // A sessão de entrada pode usar a exceção de desenvolvimento,
+        // mas uma escrita sem bypass continua exigindo código real.
+        if (! $verified && $level === self::RECENT && $request->isMethod('POST') && ! $request->expectsJson()
+            && $user !== null && $user->two_factor_confirmed_at !== null && $twoFactor->isVerified($request, $user)
+            && ($retorno = app(RetomadaFormulario::class)->recusar($request)) !== null) {
+            return $retorno;
+        }
+
         if (! $verified) {
             abort(403, 'Confirme o segundo fator de autenticação antes de alterar registros escolares.');
         }
@@ -47,6 +56,10 @@ class RequireConfirmedTwoFactor
             : $twoFactor->isRecentlyVerified($request, $user))) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Esta ação exige confirmar o segundo fator novamente.'], 403);
+            }
+
+            if ($request->isMethod('POST') && ($retorno = app(RetomadaFormulario::class)->recusar($request)) !== null) {
+                return $retorno;
             }
 
             $twoFactor->rememberDestination(

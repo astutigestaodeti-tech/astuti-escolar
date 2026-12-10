@@ -30,7 +30,7 @@ final class CatalogoNavegacao
     public const ITENS = [
         ['Início', 'network.panel.index', 'Painel da rede', 'ambos', 'rede', 'inicio visão geral painel'],
         ['Escolas', 'schools.index', 'Escolas', 'ambos', 'escolas', 'unidades escolher escola trocar'],
-        ['Secretaria da rede', 'academic.school-years.index', 'Anos letivos', 'rede', 'rede', 'ano calendário exercício'],
+        ['Secretaria da rede', 'academic.school-years.index', 'Anos letivos', 'rede', 'rede', 'ano calendário exercício ano letivo bimestre'],
         ['Secretaria da rede', 'waitlist.index', 'Lista de espera', 'ambos', 'espera', 'creche fila vagas'],
         ['Secretaria da rede', 'secretariat.monthly.index', 'Relatório mensal', 'rede', 'rede', 'secretaria relatório'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
@@ -39,7 +39,10 @@ final class CatalogoNavegacao
         ['Pedagógico', 'literacy.network', 'Alfabetização', 'rede', 'rede', 'leitura escrita'],
         ['Pedagógico', 'literacy.indicators', 'Indicadores de alfabetização', 'rede', 'rede', 'sondagem leitura'],
         ['Pedagógico', 'literacy.rubrics.index', 'Rubricas de alfabetização', 'rede', 'rubrica', 'níveis avaliação'],
-        ['Pedagógico', 'academic.components.index', 'Componentes curriculares', 'rede', 'rede', 'disciplinas'],
+        ['Pedagógico', 'academic.periods.choose', 'Períodos avaliativos', 'rede', 'rede', 'bimestre trimestre semestre fechamento nota'],
+        ['Pedagógico', 'academic.assessment-policy.choose', 'Política de avaliação', 'rede', 'rede', 'média nota mínima parecer conceito pesos'],
+        ['Pedagógico', 'academic.curriculum-matrix.choose', 'Matriz curricular', 'rede', 'rede', 'grade curricular disciplinas carga horária'],
+        ['Pedagógico', 'academic.components.index', 'Componentes curriculares', 'rede', 'rede', 'disciplinas grade curricular'],
         ['Pedagógico', 'diary.management.index', 'Diário offline', 'ambos', 'diarioGestao', 'aparelhos sincronização'],
         ['Pedagógico', 'diary.home', 'Astuti Diário', 'ambos', 'professor', 'chamada frequência aula notas'],
         ['Pedagógico', 'diary.devices.index', 'Meus aparelhos', 'ambos', 'professor', 'diário dispositivo'],
@@ -136,6 +139,15 @@ final class CatalogoNavegacao
 
     // Rotas que não podem ser abertas sem registro selecionado ou que
     // são saídas auxiliares, com o item pai para a trilha.
+    /** GETs da rede auxiliares, com justificativa individual. */
+    public const EXCECOES_REDE = [
+        'diary.manifest' => 'Manifesto público PWA, não é tela.',
+        'developer.agent.snapshot' => 'JSON auxiliar do console técnico, não é tela.',
+        'navigation.counts' => 'JSON de contadores do menu, não é tela.',
+        'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
+        'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
+    ];
+
     public const EXCECOES = [
         'school.classes.opinions.index' => ['school.opinions.index', 'Exige turma selecionada'],
         'school.navigation.counts' => ['schools.show', 'Resposta JSON agregada do menu, não é tela'],
@@ -327,6 +339,9 @@ final class CatalogoNavegacao
         $restricted = ! $network && ! $has('school_director') && ! $has('school_secretary') && ! $coord;
         $current = $request->route()?->getName();
         $activeRoute = self::EXCECOES[$current][0] ?? match ($current) {
+            'academic.periods.index' => 'academic.periods.choose',
+            'academic.assessment-policy.index' => 'academic.assessment-policy.choose',
+            'academic.curriculum-matrix.index' => 'academic.curriculum-matrix.choose',
             'waitlist.create', 'waitlist.show', 'waitlist.enroll.form' => 'waitlist.index',
             'meals.catalog.show' => 'meals.catalog.index',
             'meals.confirmation.show' => 'meals.confirmation.index',

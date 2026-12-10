@@ -10,6 +10,7 @@ use App\Security\TotpQrCode;
 use App\Security\TwoFactorLockout;
 use App\Security\TwoFactorSession;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +109,7 @@ class TwoFactorController extends Controller
         ]);
     }
 
-    public function challenge(Request $request, Totp $totp): RedirectResponse
+    public function challenge(Request $request, Totp $totp): RedirectResponse|JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'regex:/\A(?:[0-9]{6}|[0-9A-Fa-f]{16})\z/D']]);
         $user = $request->user();
@@ -161,6 +162,12 @@ class TwoFactorController extends Controller
         $twoFactor = app(TwoFactorSession::class);
         $pendingInput = $twoFactor->pullPendingInput($request);
         $twoFactor->markVerified($request, $user->fresh());
+
+        if ($request->expectsJson() && $request->boolean('retomada')) {
+            $request->session()->forget('url.intended');
+
+            return response()->json(['csrf' => $request->session()->token()])->header('Cache-Control', 'private, no-store');
+        }
 
         $response = redirect()->intended('/');
 

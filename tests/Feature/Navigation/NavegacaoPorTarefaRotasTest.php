@@ -46,6 +46,26 @@ final class NavegacaoPorTarefaRotasTest extends TestCase
         $this->assertSame([], $faltam, 'Cadastrar as novas telas ou justificar individualmente as exceções.');
     }
 
+    public function test_cobertura_das_rotas_get_da_rede_sem_registro(): void
+    {
+        $catalogo = array_column(CatalogoNavegacao::ITENS, 1);
+        $faltam = [];
+        foreach (Route::getRoutes() as $rota) {
+            if (! in_array('GET', $rota->methods(), true) || ! in_array('municipio', $rota->parameterNames(), true)
+                || array_diff($rota->parameterNames(), ['municipio']) !== []) {
+                continue;
+            }
+            if (! in_array($rota->getName(), $catalogo, true) && ! isset(CatalogoNavegacao::EXCECOES_REDE[$rota->getName()])) {
+                $faltam[] = $rota->getName() ?? $rota->uri();
+            }
+        }
+        $this->assertSame([], $faltam);
+        foreach (CatalogoNavegacao::EXCECOES_REDE as $name => $reason) {
+            $this->assertNotNull(Route::getRoutes()->getByName($name));
+            $this->assertNotEmpty($reason);
+        }
+    }
+
     public function test_busca_normaliza_acentos(): void
     {
         $this->assertSame('matriculas frequencia educacao', CatalogoNavegacao::normalizar('MATRÍCULAS Frequência Educação'));

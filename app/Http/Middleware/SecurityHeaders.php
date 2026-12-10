@@ -27,10 +27,12 @@ class SecurityHeaders
 
         $acervo = $request->routeIs('school.students.archive.original');
         $protegida = RotasFormularioProtegido::protegida($request);
-        if ($protegida) {
+        $retomada = $request->attributes->get(\App\Security\RetomadaFormulario::FLASH) === true
+            || ($request->hasSession() && $request->session()->has(\App\Security\RetomadaFormulario::FLASH));
+        if ($protegida || $retomada) {
             $response->headers->set('Pragma', 'no-cache');
         }
-        if ($acervo || $protegida || $request->routeIs('school.students.archive.index')) {
+        if ($acervo || $protegida || $retomada || $request->routeIs('school.students.archive.index')) {
             $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
         }
         $response->headers->set('Content-Security-Policy', $acervo
@@ -38,7 +40,7 @@ class SecurityHeaders
             : self::csp());
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Referrer-Policy', ($acervo || $protegida) ? 'no-referrer' : 'strict-origin-when-cross-origin');
+        $response->headers->set('Referrer-Policy', ($acervo || $protegida || $retomada) ? 'no-referrer' : 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
         // HTTPS fora do próprio computador: produção e também a VPS de desenvolvimento publicada.

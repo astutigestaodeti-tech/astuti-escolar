@@ -49,6 +49,9 @@
                     <p><strong>{{ $completed }} de {{ $total }} com parecer</strong>@if ($total > $completed) · faltam {{ $total - $completed }}@endif</p>
                     <progress max="{{ max($total, 1) }}" value="{{ $completed }}" aria-label="{{ $completed }} de {{ $total }} alunos com parecer"></progress>
                 </div>
+                @if (! $canAuthor && (! $canReview || ! $rows->contains(fn ($row) => $row['latest'] && ! $row['latest']->reviewed_at && $row['latest']->school_class_id === $class->id)))
+                    <p class="texto-ajuda">Consulta: o registro do parecer é feito pelo professor da turma.</p>
+                @endif
                 @if ($period->closed_at)<p class="texto-ajuda">Período fechado para autoria. A revisão da coordenação exige motivo e segundo fator recente.</p>@endif
             @endif
         </div>
@@ -73,7 +76,7 @@
                     @endif
                     <a href="{{ route('school.students.assessment-records.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $entry->student_id, 'matricula' => $entry->id, 'periodo' => $period->id]) }}">Registro individual e histórico</a>
                     @if ($canAuthor)
-                        @if ($latest)<details class="parecer-nova-versao" @if ($errors->any() && old('matricula') === $entry->id) open @endif><summary>Escrever nova versão</summary>@endif
+                        @if ($latest)<details class="parecer-nova-versao" @if (($errors->any() || session(\App\Security\RetomadaFormulario::FLASH)) && old('matricula') === $entry->id) open @endif><summary>Escrever nova versão</summary>@endif
                         <form class="politica-avaliacao-form" method="POST" action="{{ route('school.classes.opinions.store', $params) }}">
                             @csrf
                             @include('academics.partials.opinions-fields', ['operation' => 'author'])

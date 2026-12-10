@@ -17,8 +17,15 @@ final class EnrollmentAcademicPath
     {
         $table = $query->getModel()->getTable();
 
-        return $query->whereIn($table.'.student_enrollment_id', $enrollmentIds)
-            ->whereExists(function ($entry) use ($table): void {
+        return $this->provenance($query->whereIn($table.'.student_enrollment_id', $enrollmentIds));
+    }
+
+    /** Mesma prova de origem, reutilizável numa subconsulta correlacionada de agregação. */
+    public function provenance(Builder $query): Builder
+    {
+        $table = $query->getModel()->getTable();
+
+        return $query->whereExists(function ($entry) use ($table): void {
                 $entry->selectRaw('1')->from('student_enrollments as academic_entry')
                     ->join('school_classes as academic_class', function ($join) use ($table): void {
                         $join->on('academic_class.id', '=', $table.'.school_class_id')
