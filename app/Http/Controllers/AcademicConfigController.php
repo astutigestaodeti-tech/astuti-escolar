@@ -166,6 +166,9 @@ class AcademicConfigController extends Controller
                     || $period->ends_on->toDateString() !== $data['periods'][$period->number]['ends_on']))) {
                 throw ValidationException::withMessages(['periods' => 'Há avaliações vinculadas. Preserve as datas e a quantidade de períodos.']);
             }
+            if ($changeType && DB::connection('tenant')->table('assessment_launch_windows')->where('school_year_id', $year->id)->exists()) {
+                throw ValidationException::withMessages(['kind' => 'Há janelas de lançamento versionadas. Preserve os períodos deste ano.']);
+            }
             if ($changeType && AssessmentPolicy::query()->where('school_year_id', $year->id)->where('formula', 'weighted')->exists()) {
                 throw ValidationException::withMessages(['kind' => 'Há versões com pesos por período. Preserve a quantidade de períodos deste ano.']);
             }

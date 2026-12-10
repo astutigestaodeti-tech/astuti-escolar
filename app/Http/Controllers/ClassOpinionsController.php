@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\AssessmentCalculation;
+use App\Academics\AssessmentLaunchWindows;
 use App\Academics\AssessmentProvenance;
 use App\Academics\AssessmentRecordsService;
 use App\Academics\AssessmentStage;
@@ -79,6 +80,8 @@ final class ClassOpinionsController extends Controller
             ->where('academic_period_id', $period->id)->selectRaw('DISTINCT ON (student_enrollment_id) descriptive_assessments.*')
             ->orderBy('student_enrollment_id')->orderByDesc('revision')->get()->keyBy('student_enrollment_id');
         $roles = app(AssessmentRecordsService::class)->roles($request, $municipality->id, $school->id);
+        $stages = $eligible->mapWithKeys(fn (StudentEnrollment $entry): array => [$entry->id => AssessmentStage::forEnrollment($code, $entry)]);
+        $windows = $period === null ? [] : app(AssessmentLaunchWindows::class)->resolveMany($period, $school->id, $stages->values()->all());
         $canAuthor = $canReview = false;
         if ($period !== null) {
             $date = today()->min($period->ends_on);
@@ -94,6 +97,7 @@ final class ClassOpinionsController extends Controller
         $missingOnly = $request->boolean('sem_parecer');
         $rows = $eligible->map(fn (StudentEnrollment $entry): array => [
             'entry' => $entry, 'policy' => $calculation->forEnrollment($policies, $code, $entry), 'latest' => $latest->get($entry->id),
+            'window' => $windows[$stages[$entry->id] ?? ''] ?? ['closed' => false, 'label' => null, 'warning' => false],
         ]);
         if ($request->boolean('imprimir')) {
             $rows = $rows->filter(fn (array $row): bool => $row['latest'] !== null)->values();
@@ -106,7 +110,7 @@ final class ClassOpinionsController extends Controller
         }
 
         return response()->view('academics.opinions', compact('municipality', 'school', 'class', 'year', 'periods', 'period',
-            'rows', 'total', 'completed', 'hasOpinion', 'canAuthor', 'canReview', 'missingOnly'))
+            'rows', 'total', 'completed', 'hasOpinion', 'canAuthor', 'canReview', 'missingOnly', 'windows'))
             ->header('Cache-Control', 'private, no-store');
     }
 

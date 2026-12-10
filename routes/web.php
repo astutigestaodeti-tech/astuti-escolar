@@ -7,6 +7,7 @@ use App\Http\Controllers\AlimentacaoIndicadoresController;
 use App\Http\Controllers\ApoioEscolarController;
 use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
+use App\Http\Controllers\AssessmentLaunchWindowsController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
 use App\Http\Controllers\AtribuicoesNutricionistasController;
@@ -181,6 +182,13 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/lista-de-espera/{pedido}/arquivar', [WaitlistController::class, 'archive'])
         ->whereUuid('pedido')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('waitlist.archive');
     // Configuração municipal de notas e períodos, exclusiva da Secretaria.
+    Route::get('/avaliacoes/anos/{ano}/janelas', [AssessmentLaunchWindowsController::class, 'index'])
+        ->whereUuid('ano')->name('academic.launch-windows.index');
+    Route::post('/avaliacoes/anos/{ano}/janelas', [AssessmentLaunchWindowsController::class, 'store'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->name('academic.launch-windows.store');
+    Route::get('/escolas/{escola}/avaliacoes/anos/{ano}/janelas', [AssessmentLaunchWindowsController::class, 'school'])
+        ->whereUuid('escola')->whereUuid('ano')->name('school.launch-windows.index');
     Route::get('/avaliacoes/componentes', [AcademicConfigController::class, 'components'])->name('academic.components.index');
     Route::post('/avaliacoes/componentes', [AcademicConfigController::class, 'storeComponent'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('academic.components.store');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\AssessmentCalculation;
+use App\Academics\AssessmentLaunchWindows;
 use App\Academics\AssessmentStage;
 use App\Academics\DiaryCalendar;
 use App\Academics\GradeAccess;
@@ -17,6 +18,7 @@ use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
+use App\Security\TwoFactorSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -81,6 +83,10 @@ class ClassGradesController extends Controller
             $entry->id => $calculation->forEnrollment($policies, $classCode, $entry),
         ]);
 
+        $stages = $enrollments->mapWithKeys(fn (StudentEnrollment $entry): array => [$entry->id => AssessmentStage::forEnrollment($classCode, $entry)]);
+        $windows = $period === null ? [] : app(AssessmentLaunchWindows::class)->resolveMany($period, $school->id, $stages->values()->all());
+        $groups = $enrollments->groupBy(fn (StudentEnrollment $entry): string => ($windows[$stages[$entry->id] ?? '']['closed'] ?? false) ? 'closed' : 'open');
+
         $supplemental = $period === null || $component === null
             ? ['instruments' => collect(), 'attempts' => collect()]
             : $calculation->supplemental($class->id, $enrollments->pluck('id'), collect([$period]));
@@ -96,10 +102,12 @@ class ClassGradesController extends Controller
         $permissions = app(LessonAccess::class)->forGrades($request->user(), $municipality, $school, $class);
         $isManagement = $permissions['director'];
         $canWrite = $period !== null && $component !== null && app(DiaryCalendar::class)->allowsWrite([
-            'dateAllowed' => true, 'yearClosed' => $yearIsClosed, 'periodClosed' => $period->closed_at !== null,
+            'dateAllowed' => true, 'yearClosed' => $yearIsClosed, 'periodClosed' => false,
             'schoolYearStatus' => $class->schoolYear?->status,
         ], $permissions);
 
+        $baseCanWrite = $canWrite;
+        $canWrite = $baseCanWrite && ($groups->has('open') || $groups->isEmpty() || $permissions['director']);
         $readOnlyReason = null;
         if (! $canWrite) {
             $readOnlyReason = $yearIsClosed
@@ -108,7 +116,7 @@ class ClassGradesController extends Controller
                     ? ($class->schoolYear?->status === 'planned'
                         ? 'Ano letivo planejado. Os lançamentos de notas ficam disponíveis quando o ano estiver em andamento.'
                         : 'Ano letivo concluído. Solicite a reabertura à gestão municipal antes de alterar notas.')
-                    : ($period?->closed_at !== null
+                    : (($period?->closed_at !== null || ($groups->has('closed') && ! $groups->has('open')))
                     ? 'Período fechado: professores só consultam, assim como a secretaria escolar. A direção e a coordenação podem corrigir mediante motivo e segundo fator recente.'
                     : ($permissions['write']
                         ? 'Cadastre os períodos e componentes para iniciar os lançamentos.'
@@ -129,6 +137,11 @@ class ClassGradesController extends Controller
             'supplementalHistory' => $supplementalHistory,
             'isManagement' => $isManagement,
             'canWrite' => $canWrite,
+            'baseCanWrite' => $baseCanWrite,
+            'canCorrect' => $permissions['director'],
+            'groups' => $groups,
+            'windows' => $windows,
+            'stages' => $stages,
             'readOnlyReason' => $readOnlyReason,
             'isMunicipalManager' => $access->isMunicipalManager($request->user(), $municipality),
         ])->header('Cache-Control', 'private, no-store');
@@ -193,14 +206,6 @@ class ClassGradesController extends Controller
             }
             $component = CurricularComponent::query()->where('active', true)->findOrFail($data['componente']);
 
-            if ($override !== ($period->closed_at !== null)) {
-                throw ValidationException::withMessages([
-                    'periodo' => $override
-                        ? 'Este período ainda está aberto. Use o lançamento normal.'
-                        : 'O período foi fechado. A correção exige permissão de gestão, motivo e segundo fator recente.',
-                ]);
-            }
-
             $ids = array_keys($data['grades']);
             $enrollments = StudentEnrollment::query()
                 ->whereIn('id', $ids)
@@ -226,9 +231,24 @@ class ClassGradesController extends Controller
             $calculation = app(AssessmentCalculation::class);
             $policies = $calculation->policies($class->school_year_id);
             $classCode = AssessmentStage::classCode($class);
+            $windows = app(AssessmentLaunchWindows::class)->resolveMany($period, $school->id,
+                $enrollments->map(fn (StudentEnrollment $entry): ?string => AssessmentStage::forEnrollment($classCode, $entry))->all());
             $changed = 0;
             foreach ($data['grades'] as $enrollmentId => $value) {
                 $policy = $calculation->forEnrollment($policies, $classCode, $enrollments->get($enrollmentId));
+                $stage = AssessmentStage::forEnrollment($classCode, $enrollments->get($enrollmentId));
+                $closed = $windows[$stage ?? '']['closed'];
+                if ($override !== $closed) {
+                    throw ValidationException::withMessages(['periodo' => $override
+                        ? 'Este período ainda está aberto. Use o lançamento normal.'
+                        : 'O período foi fechado. A correção exige permissão de gestão, motivo e segundo fator recente.']);
+                }
+                if ($closed && $period->closed_at === null) {
+                    if (mb_strlen(trim($data['reason'] ?? '')) < 10) {
+                        throw ValidationException::withMessages(['reason' => 'Informe o motivo, de 10 a 500 caracteres.']);
+                    }
+                    abort_unless(app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), 403);
+                }
                 $rawGrade = $value['grade'] ?? null;
                 if (! $calculation->validGrade($rawGrade, $policy)) {
                     throw ValidationException::withMessages([

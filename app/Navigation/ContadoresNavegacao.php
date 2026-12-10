@@ -2,6 +2,8 @@
 
 namespace App\Navigation;
 
+use App\Academics\GradeAccess;
+use App\Academics\PedagogicalAccess;
 use App\AlimentacaoEscolar\AutoridadeTecnicaPnae;
 use App\AlimentacaoEscolar\CardapioVersionadoService;
 use App\AlimentacaoEscolar\ExecucaoRefeicoesService;
@@ -10,6 +12,7 @@ use App\BuscaAtiva\EpisodiosBuscaAtivaService;
 use App\EducacaoEspecial\SessoesAeeService;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
+use App\Models\Tenant\StudentEnrollment;
 use App\Models\User;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
@@ -19,6 +22,7 @@ use Illuminate\Support\Facades\Gate;
 final class ContadoresNavegacao
 {
     public const ROTULOS = [
+        'janelas' => 'Turmas com lançamento terminando em até 3 dias e notas ou pareceres pendentes',
         'episodios' => 'Prazos vencidos de episódios da busca ativa',
         'aee' => 'Sessões AEE de hoje sem registro',
         'orientacoes' => 'Orientações alimentares a confirmar',
@@ -35,6 +39,7 @@ final class ContadoresNavegacao
         $selected = [];
         foreach (array_unique($keys) as $key) {
             $count = match ($key) {
+                'janelas' => $this->janelas($db, $municipality, $actor, $schoolId, $dia),
                 'episodios' => $schoolId !== null || Gate::forUser($actor)->allows('viewNetworkPanel', [School::class, $municipality])
                     ? $this->episodios($db, $schoolId, $dia) : null,
                 'aee' => $schoolId !== null || Gate::forUser($actor)->allows('viewNetworkPanel', [School::class, $municipality])
@@ -63,6 +68,84 @@ final class ContadoresNavegacao
         }
 
         return $result;
+    }
+
+    private function janelas(Connection $db, Municipality $municipality, User $actor, ?string $schoolId, string $dia): ?Builder
+    {
+        $grades = app(GradeAccess::class);
+        $manager = $grades->isMunicipalManager($actor, $municipality);
+        $classes = null;
+        if (! $manager) {
+            if ($schoolId === null) {
+                return null;
+            }
+            $school = School::query()->where('status', 'active')->find($schoolId);
+            if ($school === null) {
+                return null;
+            }
+            if (! app(PedagogicalAccess::class)->directs($actor, $municipality, $school)) {
+                $classes = $grades->assignedClassIds($actor, $municipality, $school);
+                if ($classes === []) {
+                    return null;
+                }
+            }
+        }
+
+        // Mesmo código da etapa estruturada usado por AssessmentStage. A
+        // resolução de precedência é a função SQL da 000094, não uma cópia.
+        // Apenas componentes ativos obrigatórios da grade de notas; zero é nota.
+        return $db->query()->fromRaw("(
+            WITH authorized AS (
+                SELECT c.id, c.school_id, c.school_year_id, c.stage, x.inep_stage_code AS class_code
+                FROM school_classes c JOIN schools s ON s.id = c.school_id
+                JOIN school_years y ON y.id = c.school_year_id
+                JOIN class_year_closures cl ON cl.school_class_id = c.id
+                LEFT JOIN school_class_census x ON x.school_class_id = c.id
+                WHERE c.status = 'active' AND c.deleted_at IS NULL AND s.status = 'active' AND s.deleted_at IS NULL
+                  AND y.status = 'active' AND y.deleted_at IS NULL AND cl.closed_at IS NULL
+                  AND CAST(? AS date) BETWEEN y.start_date AND y.end_date
+                  AND (CAST(? AS uuid) IS NULL OR c.school_id = CAST(? AS uuid))
+                  AND (CAST(? AS jsonb) IS NULL OR c.id IN (SELECT value::uuid FROM jsonb_array_elements_text(CAST(? AS jsonb))))
+            ), entries AS (
+                SELECT c.id AS class_id, c.school_id, c.school_year_id, c.stage, e.id AS enrollment_id,
+                    CASE WHEN c.class_code IS NULL OR c.class_code IN (22,23,56) THEN e.inep_stage_code ELSE c.class_code END AS code
+                FROM authorized c JOIN student_enrollments e ON e.school_class_id = c.id
+                    AND e.school_id = c.school_id AND e.school_year_id = c.school_year_id
+                JOIN students s ON s.id = e.student_id AND s.deleted_at IS NULL
+                WHERE e.status = 'active' AND e.deleted_at IS NULL
+            ), stages AS (
+                SELECT e.*, CASE WHEN code IN (1,2,3) THEN 'infant' WHEN code IN (14,15,16,17,18) THEN 'early'
+                    WHEN code IN (19,20,21,41) THEN 'late' WHEN code IN (67,69,70,71,72,73,74) THEN 'eja' END AS stage_group
+                FROM entries e
+            )
+            SELECT count(DISTINCT e.class_id) AS total FROM stages e
+            JOIN academic_periods p ON p.school_year_id = e.school_year_id AND p.closed_at IS NULL
+            JOIN LATERAL assessment_launch_window_for(e.school_year_id, p.id, e.school_id, e.stage_group::varchar) w ON true
+            LEFT JOIN LATERAL (SELECT form FROM assessment_policies a WHERE a.school_year_id = e.school_year_id
+                AND a.stage_group = e.stage_group ORDER BY version DESC LIMIT 1) policy ON true
+            CROSS JOIN LATERAL (SELECT COALESCE(policy.form, CASE WHEN e.stage_group = 'infant' THEN 'opinion' ELSE 'numeric' END) AS form) f
+            WHERE CAST(? AS date) BETWEEN w.opens_on AND w.closes_on
+              AND w.closes_on <= CAST(? AS date) + 3
+              AND (
+                (f.form IN ('numeric','numeric_opinion') AND (e.stage_group IN ('early','late','eja') OR lower(e.stage) LIKE '%fundamental%')
+                    AND EXISTS (SELECT 1 FROM curricular_components cc WHERE cc.active AND NOT cc.is_optional
+                        AND NOT EXISTS (SELECT 1 FROM grade_entries g WHERE g.student_enrollment_id = e.enrollment_id
+                            AND g.academic_period_id = p.id AND g.curricular_component_id = cc.id AND g.grade IS NOT NULL)))
+                OR (f.form IN ('opinion','numeric_opinion') AND NOT EXISTS (
+                    SELECT 1 FROM descriptive_assessments d JOIN school_classes origin ON origin.id = d.school_class_id
+                        AND origin.school_id = e.school_id AND origin.school_year_id = e.school_year_id
+                    WHERE d.student_enrollment_id = e.enrollment_id AND d.academic_period_id = p.id
+                    AND (origin.id = e.class_id OR EXISTS (SELECT 1 FROM audit_logs m
+                        WHERE m.auditable_type = ? AND m.action = 'updated' AND m.auditable_id = e.enrollment_id::text
+                        AND m.before->>'school_class_id' = origin.id::text
+                        AND jsonb_exists(CAST(m.after AS jsonb), 'school_class_id')
+                        AND m.before->>'school_class_id' IS DISTINCT FROM m.after->>'school_class_id'))))
+              )
+            ) AS launch_pending", [
+            $dia, $schoolId, $schoolId, $classes === null ? null : json_encode($classes, JSON_THROW_ON_ERROR),
+            $classes === null ? null : json_encode($classes, JSON_THROW_ON_ERROR),
+            $dia, $dia, StudentEnrollment::class,
+        ])->select('total');
     }
 
     private function episodios(Connection $db, ?string $school, string $dia): Builder

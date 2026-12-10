@@ -61,13 +61,17 @@ final class AssessmentRecordsService
             $state = $calendar->state($class, $date, true);
             $state['dateAllowed'] = $state['dateAllowed'] && $date->gte($period->starts_on);
             $state['periodClosed'] = $period->closed_at !== null;
-            $reason = $calendar->authorize($state, $data['action'] !== 'author', $data['action'] === 'equivalence',
-                app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), $data['reason'] ?? null, 'periodo');
             $entry = StudentEnrollment::query()->where('school_class_id', $class->id)->where('school_year_id', $year->id)
                 ->where('school_id', $school->id)->where('student_id', $enrollment->student_id)->where('status', 'active')
                 ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))->lockForUpdate()->findOrFail($enrollment->id);
             abort_unless(app(LessonAccess::class)->canViewReport($request->user(), $municipality, $school, $entry), 403);
-            $policy = $calculation->forEnrollment($calculation->policies($year->id), AssessmentStage::classCode($class), $entry);
+            $code = AssessmentStage::classCode($class);
+            $policy = $calculation->forEnrollment($calculation->policies($year->id), $code, $entry);
+            if (in_array($data['action'], ['author', 'review'], true)) {
+                $state['periodClosed'] = app(AssessmentLaunchWindows::class)->resolve($period, $school->id, AssessmentStage::forEnrollment($code, $entry))['closed'];
+            }
+            $reason = $calendar->authorize($state, $data['action'] !== 'author', $data['action'] === 'equivalence',
+                app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), $data['reason'] ?? null, 'periodo');
             if ($policy['version'] !== (int) $data['policy_version']) {
                 throw ValidationException::withMessages(['policy_version' => 'A política mudou. Atualize a página.']);
             }
