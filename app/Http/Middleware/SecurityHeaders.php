@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Security\RetomadaFormulario;
 use App\Security\RotasFormularioProtegido;
 use Closure;
 use Illuminate\Http\Request;
@@ -27,11 +28,13 @@ class SecurityHeaders
 
         $acervo = $request->routeIs('school.students.archive.original');
         $protegida = RotasFormularioProtegido::protegida($request);
+        $retomada = $request->attributes->get(RetomadaFormulario::FLASH) === true
+            || ($request->hasSession() && $request->session()->has(RetomadaFormulario::FLASH));
         $segurancaConta = $request->routeIs('two-factor.*');
-        if ($protegida || $segurancaConta) {
+        if ($protegida || $retomada || $segurancaConta) {
             $response->headers->set('Pragma', 'no-cache');
         }
-        if ($acervo || $protegida || $segurancaConta || $request->routeIs('school.students.archive.index')) {
+        if ($acervo || $protegida || $retomada || $segurancaConta || $request->routeIs('school.students.archive.index')) {
             $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
         }
         $response->headers->set('Content-Security-Policy', $acervo
@@ -39,7 +42,7 @@ class SecurityHeaders
             : self::csp());
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Referrer-Policy', ($acervo || $protegida || $segurancaConta) ? 'no-referrer' : 'strict-origin-when-cross-origin');
+        $response->headers->set('Referrer-Policy', ($acervo || $protegida || $retomada || $segurancaConta) ? 'no-referrer' : 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
         // HTTPS fora do próprio computador: produção e também a VPS de desenvolvimento publicada.

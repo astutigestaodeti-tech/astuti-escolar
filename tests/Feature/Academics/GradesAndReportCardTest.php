@@ -1019,8 +1019,9 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame($before, $this->diarySnapshot());
         $this->travelTo(now()->addMinutes(20));
         $change = $this->payload() + ['reason' => 'Correção com justificativa após fechamento.'];
-        $this->post($this->gradeUrl().'/corrigir', $change)
-            ->assertRedirect(route('two-factor.challenge'));
+        // Retomada (#513, autorizada pelo programador-chefe): volta à tela de notas com o código na própria página.
+        $retomada = $this->post($this->gradeUrl().'/corrigir', $change)->assertStatus(303);
+        $this->assertStringContainsString($this->gradeUrl().'?periodo=', $retomada->headers->get('Location'));
 
         $this->actingAs($manager)->post('/seguranca/segundo-fator/desafio', [
             'code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp()),

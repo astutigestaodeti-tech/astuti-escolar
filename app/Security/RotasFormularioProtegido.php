@@ -3,6 +3,7 @@
 namespace App\Security;
 
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 
 /**
  * Telas cujos formulários nunca podem ficar na sessão nem em cache:
@@ -93,6 +94,15 @@ final class RotasFormularioProtegido
         'literacy.rubrics.publish' => 'literacy.rubrics.index',
     ];
 
+    private const RETORNOS = [
+        'academic.assessment-policy.store' => 'academic.assessment-policy.index',
+        'school.classes.grades.store' => 'school.classes.grades.index',
+        'school.classes.grades.correct' => 'school.classes.grades.index',
+        'academic.curriculum-matrix.store' => 'academic.curriculum-matrix.index',
+        'academic.periods.close' => 'academic.periods.index',
+        'academic.grade-parameters.update' => 'academic.periods.index',
+    ];
+
     public static function protegida(Request $request): bool
     {
         return self::retorno($request) !== null;
@@ -104,6 +114,19 @@ final class RotasFormularioProtegido
         $name = $request->route()?->getName();
 
         return is_string($name) ? (self::ROTAS[$name] ?? null) : null;
+    }
+
+    /** Retorno de confirmação recente, sem alterar a política LGPD do mapa antigo. */
+    public static function urlRetomada(Request $request): ?string
+    {
+        $target = self::RETORNOS[$request->route()?->getName()] ?? null;
+        if ($target === null) {
+            return self::urlRetorno($request);
+        }
+        $params = array_intersect_key($request->route()->parameters(),
+            array_flip(app(Router::class)->getRoutes()->getByName($target)->parameterNames()));
+
+        return route($target, $params, absolute: false);
     }
 
     /** Destino GET fixo, sem query, matrícula ou orientação no retorno. */

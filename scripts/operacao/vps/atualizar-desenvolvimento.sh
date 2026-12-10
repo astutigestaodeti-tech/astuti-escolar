@@ -95,6 +95,13 @@ main() {
     [[ "$codigo" == 200 ]] || erro "a tela de login respondeu ${codigo:-sem resposta}. Veja as ultimas linhas de storage/logs/laravel.log e mande para o Claude."
     printf 'Tela de login respondendo (200).\n'
 
+    # Identificacao publicada somente depois de todas as verificacoes.
+    local versao_tmp
+    versao_tmp="$(mktemp storage/app/.versao.XXXXXX)"
+    printf '%s\n' "$depois" > "$versao_tmp"
+    chmod 644 "$versao_tmp"
+    mv -f -- "$versao_tmp" storage/app/versao.txt
+
     printf '\nPronto. Versao %s publicada na VPS de desenvolvimento.\n' "$(git rev-parse --short HEAD)"
     printf 'Endereco: %s\n' "$(grep -E '^APP_URL=' .env | tail -1 | cut -d= -f2- | tr -d '"'"'"' \r')"
 }
