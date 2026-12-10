@@ -80,6 +80,12 @@
                     @endif
                 </p>
             @endif
+            @if ($canCorrect || $isMunicipalManager || app(\App\Academics\LessonAccess::class)->canViewOpinions(auth()->user(), $municipality, $school, $class))
+                <p><a href="{{ route('school.launch-windows.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $class->school_year_id]) }}">Consultar janelas de lançamento</a></p>
+            @endif
+            @foreach ($windows as $stage => $window)
+                @include('academics.partials.launch-window', ['window' => $window, 'stageLabel' => \App\Academics\AssessmentStage::GROUPS[$stage] ?? 'Todas as etapas'])
+            @endforeach
             @if ($readOnlyReason)
                 <div class="nota notas-aviso" role="note"><x-icon name="info" :size="18" /><p>{{ $readOnlyReason }}</p></div>
             @endif
@@ -93,7 +99,15 @@
         @elseif ($enrollments->isEmpty())
             <div class="folha-corpo"><p>Nenhuma matrícula ativa nesta turma.</p></div>
         @else
-            <form method="POST" action="{{ route($period->closed_at ? 'school.classes.grades.correct' : 'school.classes.grades.store', $params) }}">
+            @foreach ($groups as $launchState => $groupEntries)
+            @php
+                $closed = $launchState === 'closed';
+                $canWrite = $baseCanWrite && (! $closed || $canCorrect);
+            @endphp
+            @if ($groups->count() > 1)
+                <div class="folha-corpo"><h3>{{ $closed ? 'Lançamento fechado para autoria' : 'Lançamento aberto' }}</h3></div>
+            @endif
+            <form method="POST" action="{{ route($closed ? 'school.classes.grades.correct' : 'school.classes.grades.store', $params) }}">
                 @csrf
                 <input type="hidden" name="school_year_id" value="{{ $class->school_year_id }}">
                 <input type="hidden" name="periodo" value="{{ $period->id }}">
@@ -106,7 +120,7 @@
                             <th scope="col">Faltas no componente</th>
                         </tr></thead>
                         <tbody>
-                            @foreach ($enrollments as $enrollment)
+                            @foreach ($groupEntries as $enrollment)
                                 @php
                                     $entry = $grades->get($enrollment->id);
                                     $policy = $assessmentPolicies[$enrollment->id];
@@ -144,17 +158,18 @@
                 </div>
                 @if ($canWrite)
                     <div class="folha-corpo">
-                        @if ($period->closed_at)
-                            <label class="rotulo" for="notas-motivo">Motivo obrigatório da correção após fechamento (mínimo 10 caracteres)</label>
-                            <textarea class="entrada" name="reason" id="notas-motivo" minlength="10" maxlength="500" rows="3" required>{{ old('reason') }}</textarea>
+                        @if ($closed)
+                            <label class="rotulo" for="notas-motivo-{{ $launchState }}">Motivo obrigatório da correção após fechamento (mínimo 10 caracteres)</label>
+                            <textarea class="entrada" name="reason" id="notas-motivo-{{ $launchState }}" minlength="10" maxlength="500" rows="3" required>{{ old('reason') }}</textarea>
                             <p class="texto-ajuda">A correção fica auditada com o valor anterior, o novo e o motivo, e exige segundo fator recente.</p>
                         @endif
                         <div class="formulario-acoes">
-                            <button class="botao" type="submit">{{ $period->closed_at ? 'Corrigir notas com justificativa' : 'Salvar alterações' }}</button>
+                            <button class="botao" type="submit">{{ $closed ? 'Corrigir notas com justificativa' : 'Salvar alterações' }}</button>
                         </div>
                     </div>
                 @endif
             </form>
+            @endforeach
         @endif
     </section>
 @endsection

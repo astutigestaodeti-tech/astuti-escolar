@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\AssessmentCalculation;
+use App\Academics\AssessmentLaunchWindows;
 use App\Academics\AssessmentProvenance;
 use App\Academics\AssessmentRecordsService;
 use App\Academics\AssessmentStage;
@@ -46,12 +47,14 @@ final class AssessmentRecordsController extends Controller
         $selected = $request->validate(['periodo' => ['nullable', 'uuid']]);
         $period = isset($selected['periodo']) ? $periods->firstWhere('id', $selected['periodo']) : ($periods->first(fn (AcademicPeriod $item): bool => today()->betweenIncluded($item->starts_on, $item->ends_on)) ?? $periods->first());
         abort_if($period === null, 404);
-        $policy = $calculation->forEnrollment($calculation->policies($year->id), AssessmentStage::classCode($class), $enrollment);
+        $code = AssessmentStage::classCode($class);
+        $policy = $calculation->forEnrollment($calculation->policies($year->id), $code, $enrollment);
+        $window = app(AssessmentLaunchWindows::class)->resolve($period, $school->id, AssessmentStage::forEnrollment($code, $enrollment));
         $roles = app(AssessmentRecordsService::class)->roles($request, $municipality->id, $school->id);
         $date = today()->min($period->ends_on);
         $state = app(DiaryCalendar::class)->state($class, $date);
         $available = $state['dateAllowed'] && $date->gte($period->starts_on) && ! $state['yearClosed'];
-        $canAuthor = $available && $period->closed_at === null && app(GradeAccess::class)->isAssignedTeacher($request->user(), $municipality, $school, $class, $date);
+        $canAuthor = $available && ! $window['closed'] && app(GradeAccess::class)->isAssignedTeacher($request->user(), $municipality, $school, $class, $date);
         $canReview = $available && in_array('school_coordinator', $roles, true);
         $canIntake = $available && in_array('school_secretary', $roles, true);
         $canDecide = $available && in_array('school_director', $roles, true);
@@ -63,7 +66,7 @@ final class AssessmentRecordsController extends Controller
         $hasOpinion = AssessmentProvenance::hasOpinion($policy);
 
         return response()->view('academics.assessment-records', compact('municipality', 'school', 'enrollment', 'class', 'year', 'periods', 'period',
-            'policy', 'canAuthor', 'canReview', 'canIntake', 'canDecide', 'opinions', 'external', 'components', 'hasOpinion', 'state'))
+            'policy', 'canAuthor', 'canReview', 'canIntake', 'canDecide', 'opinions', 'external', 'components', 'hasOpinion', 'state', 'window'))
             ->header('Cache-Control', 'private, no-store');
     }
 
