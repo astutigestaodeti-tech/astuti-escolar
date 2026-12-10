@@ -81,6 +81,19 @@ final class PublicDocumentVerificationController extends Controller
                 ];
             }
 
+            if (isset(IssuedDocument::CERTIFICATES[$document->kind])) {
+                $snapshot = $document->declaration_snapshot;
+                $valid = \App\Documents\CompletionCertificate::validSnapshot($snapshot);
+
+                return [
+                    'kind' => $document->kind,
+                    'status' => $document->revoked_at !== null ? 'Documento revogado' : ($valid ? 'Documento válido' : 'Documento inválido'),
+                    'school' => $document->snapshot_school_name,
+                    'issued' => $document->issued_at->format('d/m/Y'),
+                    'hash_matches' => $hash === null ? null : (is_string($hash) && $valid && hash_equals($snapshot['sha256'], strtolower(trim($hash)))),
+                ];
+            }
+
             if (! isset(IssuedDocument::DECLARATIONS[$document->kind])) {
                 return null;
             }

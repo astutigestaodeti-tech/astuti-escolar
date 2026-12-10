@@ -15,6 +15,12 @@ use Illuminate\Routing\Router;
 final class RotasFormularioProtegido
 {
     private const ROTAS = [
+        'school.certificates.index' => 'school.certificates.index',
+        'school.students.certificates.create' => 'school.certificates.index',
+        'school.students.certificates.store' => 'school.certificates.index',
+        'school.students.certificates.show' => 'school.certificates.index',
+        'school.students.certificates.revoke' => 'school.certificates.index',
+        'school.enrollments.blank' => 'school.enrollments.blank',
         'academic.launch-windows.index' => 'academic.launch-windows.index',
         'academic.launch-windows.store' => 'academic.launch-windows.index',
         'school.launch-windows.index' => 'school.launch-windows.index',
