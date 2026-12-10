@@ -1,2 +1,5 @@
-/* Compatibilidade até a conversão do relatório para layouts.documento. */
-void import('./documento-imprimir.js');
+const printButton = document.querySelector('[data-action="print-report-card"]');
+
+if (printButton) {
+    printButton.addEventListener('click', () => window.print());
+}
