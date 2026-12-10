@@ -1,7 +1,5 @@
-@extends('layouts.municipal')
-@section('timbre-proprio', '1')
+@extends('layouts.documento')
 @section('title', $document->legal_trigger_key ? 'Ofício ao Conselho Tutelar' : 'Encaminhamento ao Conselho Tutelar')
-@section('body-class', 'impressao-declaracao pagina-busca-ativa')
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/busca-ativa.css') }}?v={{ filemtime(public_path('css/busca-ativa.css')) }}">
 @endpush
@@ -13,13 +11,22 @@
     $outcomes = \App\Models\Tenant\ActiveSearchContact::OUTCOMES;
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'matricula' => $entry->id];
 @endphp
+@php
+    $voltarDocumento = route('school.active-search.detail', $params);
+    $identificacaoDocumento = ['Ano letivo' => $document->snapshot_school_year, 'Turma' => $document->snapshot_class_name, 'Emissão original' => $document->issued_at->format('d/m/Y')];
+@endphp
+
+@section('documento-timbre')
+<x-documento.timbre :municipality="$municipality" :municipality-name="$document->snapshot_municipality_name"
+                :school-name="$document->snapshot_school_name" :school-inep="$school->inep_code" />
+@endsection
+@section('documento-rodape')
+<x-documento.rodape :municipality="$municipality" :school="$school" :sempre="true" />
+@endsection
 @section('content')
-    <div class="folha-titulo declaracao-acoes"><div><span class="contexto">Documento restrito</span><h1>{{ $legal ? 'Ofício ao Conselho Tutelar' : 'Encaminhamento ao Conselho Tutelar' }}</h1><p>Imprima em A4, colha a assinatura da direção e encaminhe por canal institucional protegido.</p></div><button type="button" class="botao" data-action="print-declaration">Imprimir</button></div>
-    @if(session('status'))<div class="status-sucesso declaracao-acoes" role="status">{{ session('status') }}</div>@endif
     <section class="folha declaracao-papel" data-fundamento="{{ $legal ? 'ldb_12_viii' : 'eca_56_ii' }}">
         <div class="folha-corpo">
-            <x-documento.timbre :municipality="$municipality" :municipality-name="$document->snapshot_municipality_name"
-                :school-name="$document->snapshot_school_name" :school-inep="$school->inep_code" />
+            
             <h2 class="declaracao-titulo">{{ $legal ? 'Ofício ao Conselho Tutelar' : 'Encaminhamento ao Conselho Tutelar' }}</h2>
             @if($document->revoked_at)<p class="declaracao-revogada">DOCUMENTO REVOGADO - sem validade</p>@endif
             @if($legal)
@@ -41,9 +48,13 @@
             <p class="declaracao-data">{{ $document->issued_at->format('d/m/Y') }}.</p>
             <div class="declaracao-assinatura"><span>Assinatura da direção</span></div>
             <footer class="declaracao-rodape"><div class="declaracao-verificacao"><strong>Verificação de autenticidade</strong><p>Código: {{ $document->verification_code }}</p><p>Endereço: <span class="declaracao-url">{{ $verificationUrl }}</span></p></div><div class="declaracao-qr">{!! $qrSvg !!}</div></footer>
-            <x-documento.rodape :municipality="$municipality" :school="$school" />
+            
         </div>
     </section>
+@endsection
+@section('documento-controles')
+    @if(session('status'))<div class="status-sucesso declaracao-acoes" role="status">{{ session('status') }}</div>@endif
+
     @if($legal && !$document->revoked_at)
         <section class="folha declaracao-acoes">
             <div class="folha-cabecalho"><div><h2>Registro de envio e recibo</h2><p>Registre somente providências já realizadas. Dados de protocolo não saem no ofício.</p></div></div>
@@ -81,5 +92,4 @@
             </div>
         </section>
     @endif
-    <script type="module" src="{{ asset('js/declaracao-imprimir.js') }}"></script>
 @endsection

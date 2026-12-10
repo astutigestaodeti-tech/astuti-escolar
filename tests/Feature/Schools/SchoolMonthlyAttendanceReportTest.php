@@ -153,7 +153,7 @@ class SchoolMonthlyAttendanceReportTest extends TwoMunicipalityTestCase
             ->assertSee('100%')
             ->assertSee('Total de alunos por dia')
             ->assertSee('Imprimir')
-            ->assertSee('monthly-attendance-print.js')
+            ->assertSee('documento-imprimir.js')
             ->assertSee('Assinatura do(a) professor(a)')
             ->assertSee('Assinatura da direção');
     }

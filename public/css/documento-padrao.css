@@ -68,3 +68,43 @@
     .documento-padrao .documento-papel{padding:16px}
     .documento-padrao .documento-acoes .botao{white-space:normal}
 }
+
+/* Controles de consulta, fora do papel e fora da barra de duas ações. */
+.documento-padrao .documento-controles{box-sizing:border-box;width:calc(100% - 32px);max-width:210mm;margin:16px auto}
+.documento-padrao.documento-paisagem .documento-controles{max-width:297mm}
+.documento-padrao .documento-controles .folha{min-width:0}
+.documento-padrao .ata-rolagem,.documento-padrao .relatorio-mensal-rolagem{max-width:100%;overflow-x:auto}
+.documento-padrao .historico-verificacao>div:first-child,.documento-padrao .declaracao-verificacao{min-width:0;overflow-wrap:anywhere}
+.documento-padrao .historico-digest,.documento-padrao .declaracao-url{overflow-wrap:anywhere;word-break:break-word}
+.documento-padrao .documento-papel .ficha-print-foto img{height:100%;object-fit:contain}
+@media print{
+    .documento-padrao .ata-rolagem,.documento-padrao .relatorio-mensal-rolagem,.documento-padrao .historico-v2-rolagem{overflow:visible!important}
+    .documento-padrao .historico-verificacao,.documento-padrao .declaracao-rodape,.documento-padrao .historico-assinaturas,
+    .documento-padrao .ata-assinaturas,.documento-padrao .relatorio-mensal-assinaturas,.documento-padrao .declaracao-assinatura,
+    .documento-padrao .historico-v2-fecho,.documento-padrao .ficha-print-identidade{break-inside:avoid;page-break-inside:avoid}
+    .documento-padrao .historico-qr,.documento-padrao .declaracao-qr{width:25mm;height:25mm;flex:0 0 25mm}
+    .documento-padrao .historico-qr svg,.documento-padrao .declaracao-qr svg{width:100%;height:100%;filter:none!important}
+    .documento-padrao .declaracao-assinatura{margin:16mm auto 8mm}
+    .documento-padrao .declaracao-papel>.folha-corpo{min-height:0!important}
+    .documento-padrao .historico-modelo-v2 .historico-v2-quadro,.documento-padrao .historico-modelo-v2 .historico-v2-escolas{font-size:7.5pt;line-height:1.15}
+    .documento-padrao .historico-modelo-v2 .historico-v2-quadro th,.documento-padrao .historico-modelo-v2 .historico-v2-quadro td,
+    .documento-padrao .historico-modelo-v2 .historico-v2-escolas th,.documento-padrao .historico-modelo-v2 .historico-v2-escolas td{padding:.65mm .7mm!important}
+    .documento-padrao .relatorio-frequencia{margin:0;padding:0;border:0;overflow:visible}
+    .documento-padrao .relatorio-mensal-tabela{font-size:7pt;line-height:1.25}
+    .documento-padrao .relatorio-mensal-tabela th,.documento-padrao .relatorio-mensal-tabela td{padding:1mm .4mm!important}
+    .documento-padrao .relatorio-mensal-tabela .relatorio-mensal-nome{width:43mm!important}
+    .documento-padrao .relatorio-mensal-tabela .relatorio-mensal-percentual{width:13mm!important}
+    .documento-padrao .relatorio-mensal-tabela .relatorio-mensal-marcacao{font-size:8pt}
+    .documento-padrao .relatorio-mensal-tabela tfoot{display:table-row-group!important}
+    .documento-padrao .relatorio-mensal-assinaturas{margin:15mm 5mm 2mm}
+    .documento-padrao .ata-tabela{font-size:8pt}
+    .documento-padrao .ata-tabela th,.documento-padrao .ata-tabela td{padding:1mm .7mm!important}
+    .documento-padrao .ata-tabela th:nth-child(2){width:21%!important}
+    .documento-padrao .pei-dados{display:block}
+    .documento-padrao .pei-dados>div{break-inside:avoid;margin-bottom:2mm}
+    .documento-padrao .aula-campos,.documento-padrao .boletim-pareceres{display:block}
+    .documento-padrao .boletim-pareceres>*{margin-bottom:2mm}
+    .documento-padrao .ficha-print-papel{font:9.5pt/1.15 Arial,sans-serif;max-width:none!important;width:100%!important;overflow:visible!important}
+    .documento-padrao .documento-papel .ficha-print-foto img{width:100%;height:100%;object-fit:contain}
+    .documento-padrao .cardapio-row,.documento-padrao .execucao-quantidades>div{break-inside:avoid}
+}

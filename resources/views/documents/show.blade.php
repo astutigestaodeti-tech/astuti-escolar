@@ -1,34 +1,31 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
-@section('body-class', 'impressao-declaracao')
-@section('timbre-proprio', '1')
 @section('title', \App\Models\Tenant\IssuedDocument::DECLARATIONS[$document->kind])
 
-@section('content')
-    @php
+@php
         $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id];
         $label = \App\Models\Tenant\IssuedDocument::DECLARATIONS[$document->kind];
         $snapshot = $document->declaration_snapshot;
         $paperSchool = $snapshot === null ? $school : new \App\Models\Tenant\School($snapshot['school']);
         $paperProfile = $snapshot === null ? null : new \App\Models\Tenant\InstitutionProfile($snapshot['institution']);
     @endphp
-    <div class="folha-titulo declaracao-acoes">
-        <div><span class="contexto">Documento escolar</span><h1>{{ $label }}</h1>
-            <p>Documento emitido em {{ $document->issued_at->format('d/m/Y') }}. A consulta pública usa apenas dados mínimos.</p></div>
-        <div class="formulario-acoes">
-            <a class="botao secundario" href="{{ route('school.students.declarations.create', [...$params, 'tipo' => $document->kind]) }}">Voltar às declarações</a>
-            <button type="button" class="botao primario" data-action="print-declaration">Imprimir</button>
-        </div>
-    </div>
+@php
+    $voltarDocumento = route('school.students.declarations.create', [...$params, 'tipo' => $document->kind]);
+    $identificacaoDocumento = ['Ano letivo' => $document->snapshot_school_year, 'Turma' => $document->snapshot_class_name, 'Emissão original' => $document->issued_at->format('d/m/Y')];
+@endphp
 
-    @if (session('status'))<div class="status-sucesso declaracao-acoes" role="status">{{ session('status') }}</div>@endif
-    @if ($errors->any())<div class="erro declaracao-acoes" role="alert">{{ $errors->first() }}</div>@endif
-
+@section('documento-timbre')
+<x-documento.timbre :municipality="$municipality" :municipality-name="$document->snapshot_municipality_name"
+                :school-name="$document->snapshot_school_name" :school-inep="$paperSchool->inep_code" :perfil="$paperProfile" />
+@endsection
+@section('documento-rodape')
+<x-documento.rodape :municipality="$municipality" :school="$paperSchool" :perfil="$paperProfile" :aviso="false" :sempre="true" />
+@endsection
+@section('content')
     <section class="folha declaracao-papel" aria-labelledby="titulo-declaracao-papel">
         <div class="folha-cabecalho declaracao-cabecalho-tela"><h2 id="titulo-declaracao-papel">Via para impressão</h2></div>
         <div class="folha-corpo">
-            <x-documento.timbre :municipality="$municipality" :municipality-name="$document->snapshot_municipality_name"
-                :school-name="$document->snapshot_school_name" :school-inep="$paperSchool->inep_code" :perfil="$paperProfile" />
+            
 
             <h2 class="declaracao-titulo">{{ $label }}</h2>
             @if ($document->revoked_at)<p class="declaracao-revogada" role="alert">DOCUMENTO REVOGADO - sem validade</p>@endif
@@ -59,9 +56,14 @@
                 </div>
                 <div class="declaracao-qr">{!! $qrSvg !!}</div>
             </footer>
-            <x-documento.rodape :municipality="$municipality" :school="$paperSchool" :perfil="$paperProfile" :aviso="$snapshot === null" />
+            
         </div>
     </section>
+@endsection
+@section('documento-controles')
+    @if (session('status'))<div class="status-sucesso declaracao-acoes" role="status">{{ session('status') }}</div>@endif
+    @if ($errors->any())<div class="erro declaracao-acoes" role="alert">{{ $errors->first() }}</div>@endif
+
 
     @unless ($document->revoked_at)
         <section class="folha declaracao-revogacao declaracao-acoes" aria-labelledby="titulo-revogacao">
@@ -77,6 +79,4 @@
             </div>
         </section>
     @endunless
-
-    <script type="module" src="{{ asset('js/declaracao-imprimir.js') }}"></script>
 @endsection

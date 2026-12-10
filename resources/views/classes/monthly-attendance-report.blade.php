@@ -1,43 +1,22 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
-@section('body-class', 'impressao-frequencia')
-@section('title', 'Relatório mensal de frequência - '.$class->name)
+@section('title')Relatório mensal de frequência - {{ $class->name }}@endsection
 
 @php
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id];
     $monthLabel = ucfirst($month->locale('pt_BR')->translatedFormat('F')).' de '.$month->format('Y');
 @endphp
 
-@push('head')
-    <script type="module" src="{{ asset('js/monthly-attendance-print.js') }}"></script>
-@endpush
 
-@section('trilha')
-    <a href="{{ route('schools.index', ['municipio' => $municipality->slug]) }}">Escolas</a>
-    <x-icon name="seta" :size="16" />
-    <a href="{{ route('schools.show', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">{{ $school->name }}</a>
-    <x-icon name="seta" :size="16" />
-    <a href="{{ route('school.classes.show', $params) }}">Turma {{ $class->name }}</a>
-    <x-icon name="seta" :size="16" />
-    <span aria-current="page">Frequência mensal</span>
-@endsection
+
+@php
+    $voltarDocumento = route('school.classes.show', $params);
+    $identificacaoDocumento = ['Ano letivo' => $class->schoolYear->year, 'Turma' => $class->name, 'Competência' => $monthLabel];
+    $orientacaoDocumento = 'landscape';
+@endphp
 
 @section('content')
     <div class="relatorio-frequencia">
-        <div class="relatorio-mensal-acoes">
-            <a class="botao secundario" href="{{ route('school.classes.show', $params) }}">Voltar à turma</a>
-            <div class="relatorio-mensal-meses" aria-label="Navegar pelos meses do ano letivo">
-                @if ($previousMonth)
-                    <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', [...$params, 'mes' => $previousMonth]) }}">Mês anterior</a>
-                @endif
-                <strong>{{ $monthLabel }}</strong>
-                @if ($nextMonth)
-                    <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', [...$params, 'mes' => $nextMonth]) }}">Próximo mês</a>
-                @endif
-            </div>
-            <button type="button" class="botao primario" data-action="print-monthly-attendance">Imprimir</button>
-        </div>
-
         <header class="relatorio-mensal-cabecalho">
             <p class="relatorio-mensal-rede">{{ $municipality->legal_name }} - Secretaria Municipal de Educação</p>
             <h1>Relatório mensal de frequência</h1>
@@ -111,4 +90,17 @@
             <div><span>Assinatura da direção</span></div>
         </div>
     </div>
+@endsection
+@section('documento-controles')
+    <div class="folha"><div class="folha-corpo">
+<div class="relatorio-mensal-meses" aria-label="Navegar pelos meses do ano letivo">
+                @if ($previousMonth)
+                    <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', [...$params, 'mes' => $previousMonth]) }}">Mês anterior</a>
+                @endif
+                <strong>{{ $monthLabel }}</strong>
+                @if ($nextMonth)
+                    <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', [...$params, 'mes' => $nextMonth]) }}">Próximo mês</a>
+                @endif
+            </div>
+    </div></div>
 @endsection

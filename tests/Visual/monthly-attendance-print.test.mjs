@@ -3,50 +3,50 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-const printScript = readFileSync(new URL('../../public/js/monthly-attendance-print.js', import.meta.url), 'utf8');
-const styles = readFileSync(new URL('../../public/css/astuti.css', import.meta.url), 'utf8');
+const script = readFileSync(new URL('../../public/js/documento-imprimir.js', import.meta.url), 'utf8');
+const styles = readFileSync(new URL('../../public/css/documento-padrao.css', import.meta.url), 'utf8');
 const view = readFileSync(new URL('../../resources/views/classes/monthly-attendance-report.blade.php', import.meta.url), 'utf8');
+const layout = readFileSync(new URL('../../resources/views/layouts/documento.blade.php', import.meta.url), 'utf8');
+
+function printHarness() {
+    let click;
+    let prints = 0;
+    class Element {
+        constructor(action) { this.dataset = { action }; }
+        closest() { return this; }
+    }
+    const document = {
+        documentElement: { dataset: {} },
+        addEventListener(event, callback) { assert.equal(event, 'click'); click = callback; },
+    };
+    runInNewContext(script, { document, Element, window: { print() { prints++; } } });
+    return {
+        click(action) { click({ target: new Element(action), preventDefault() {} }); },
+        count() { return prints; },
+    };
+}
 
 test('botao imprimir chama a impressao do navegador sem JavaScript inline', () => {
-    let onClick = null;
-    let printed = 0;
-    const button = {
-        addEventListener(event, handler) {
-            assert.equal(event, 'click');
-            onClick = handler;
-        },
-    };
-    const document = {
-        querySelector(selector) {
-            assert.equal(selector, '[data-action="print-monthly-attendance"]');
-            return button;
-        },
-    };
-    const window = { print() { printed++; } };
-
-    runInNewContext(printScript, { document, window });
-    assert.equal(typeof onClick, 'function');
-    onClick();
-    assert.equal(printed, 1);
-    assert.match(view, /<script type="module" src="\{\{ asset\('js\/monthly-attendance-print\.js'\) \}\}"><\/script>/);
+    const browser = printHarness();
+    browser.click('print-document');
+    assert.equal(browser.count(), 1);
+    assert.match(layout, /asset\('js\/documento-imprimir\.js'\)/);
     assert.doesNotMatch(view, /onclick\s*=/i);
 });
 
 test('sem botao, o script de impressao nao interfere com outra tela', () => {
-    let printed = false;
-    runInNewContext(printScript, {
-        document: { querySelector() { return null; } },
-        window: { print() { printed = true; } },
-    });
-    assert.equal(printed, false);
+    const browser = printHarness();
+    browser.click('outra-acao');
+    assert.equal(browser.count(), 0);
 });
 
 test('CSS de impressao usa A4 paisagem e oculta apenas elementos da tela de relatorio', () => {
-    assert.match(styles, /@page frequencia-mensal\s*\{\s*size:\s*A4 landscape;/);
-    assert.match(styles, /@media print\s*\{[\s\S]*body\.impressao-frequencia \.lateral/);
-    assert.match(styles, /\.relatorio-mensal-tabela thead\s*\{display:table-header-group\}/);
-    assert.match(styles, /\.relatorio-mensal-acoes\s*\{display:none\}/);
-    assert.match(view, /@section\('body-class', 'impressao-frequencia'\)/);
+    assert.match(styles, /@page documento-paisagem\s*\{\s*size:A4 landscape;/);
+    assert.match(styles, /\.documento-padrao \.so-tela/);
+    assert.match(styles, /thead\{display:table-header-group!important\}/);
+    assert.match(styles, /display:none!important/);
+    assert.match(view, /@extends\('layouts\.documento'\)/);
+    assert.match(view, /\$orientacaoDocumento = 'landscape'/);
     assert.match(view, /Assinatura do\(a\) professor\(a\)/);
     assert.match(view, /Assinatura da direção/);
 });
