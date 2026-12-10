@@ -2,12 +2,12 @@
 
 use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
-use App\Http\Controllers\AssessmentLaunchWindowsController;
 use App\Http\Controllers\ActiveSearchController;
 use App\Http\Controllers\AlimentacaoIndicadoresController;
 use App\Http\Controllers\ApoioEscolarController;
 use App\Http\Controllers\ArchiveConsultaController;
 use App\Http\Controllers\ArchiveReceiptController;
+use App\Http\Controllers\AssessmentLaunchWindowsController;
 use App\Http\Controllers\AssessmentPolicyController;
 use App\Http\Controllers\AssessmentRecordsController;
 use App\Http\Controllers\AtribuicoesNutricionistasController;
