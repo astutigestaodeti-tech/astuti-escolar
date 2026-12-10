@@ -1,0 +1,66 @@
+/* Área útil, não uma segunda margem física: 160 x 257 mm ou 247 x 170 mm. */
+.documento-padrao{margin:0;background:#eee;color:#222;font-family:Arial,sans-serif;font-size:14px;line-height:1.45}
+.documento-padrao .documento-papel,.documento-padrao .documento-acoes{box-sizing:border-box;width:calc(100% - 32px);max-width:210mm;margin:16px auto}
+.documento-padrao.documento-paisagem .documento-papel,.documento-padrao.documento-paisagem .documento-acoes{max-width:297mm}
+.documento-padrao .documento-acoes{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px}
+.documento-padrao .documento-papel{background:#fff;padding:20px;overflow-wrap:anywhere}
+.documento-padrao h1{font-size:22px;line-height:1.25;margin:0 0 12px}
+.documento-padrao .documento-filtros{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}
+.documento-padrao .documento-filtros div{display:flex;gap:4px;flex-wrap:wrap}
+.documento-padrao .documento-filtros dt{font-weight:700}
+.documento-padrao .documento-filtros dd{margin:0}
+.documento-padrao .documento-emissao{font-size:12px;color:#444;margin:8px 0 16px}
+.documento-padrao .documento-conteudo .folha{margin:14px 0;min-width:0}
+.documento-padrao .parecer-corpo{white-space:pre-wrap;overflow-wrap:anywhere}
+.documento-padrao .parecer-pagina{margin:0 0 16px}
+@page documento-retrato{
+    size:A4 portrait;
+    margin:20mm 20mm 20mm 30mm;
+    @bottom-center{content:"Página " counter(page) " de " counter(pages);font:9pt Arial,sans-serif;color:#333}
+}
+@page documento-paisagem{
+    size:A4 landscape;
+    margin:20mm 20mm 20mm 30mm;
+    @bottom-center{content:"Página " counter(page) " de " counter(pages);font:9pt Arial,sans-serif;color:#333}
+}
+@media print{
+    html:has(body.documento-padrao){background:#fff!important;margin:0!important;padding:0!important}
+    body.documento-padrao{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;font:10pt/1.4 Arial,sans-serif}
+    .documento-padrao.documento-retrato{page:documento-retrato}
+    .documento-padrao.documento-paisagem{page:documento-paisagem}
+    .documento-padrao .documento-papel{width:auto!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important;overflow:visible!important}
+    .documento-padrao .documento-acoes,.documento-padrao .so-tela,.documento-padrao nav,.documento-padrao button,.documento-padrao .botao,
+    .documento-padrao form,.documento-padrao input,.documento-padrao select,.documento-padrao textarea,.documento-padrao [role="button"],.documento-padrao .lateral,.documento-padrao .topo{display:none!important}
+    .documento-padrao .documento-papel,.documento-padrao .documento-papel *,.documento-padrao .documento-papel *::before,.documento-padrao .documento-papel *::after{
+        color:#000!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;border-color:#888!important;outline-color:#888!important;text-decoration-color:#555!important;print-color-adjust:exact;-webkit-print-color-adjust:exact
+    }
+    .documento-padrao .documento-papel img:not(.doc-timbre-brasao){filter:grayscale(1)!important;max-width:100%;height:auto}
+    .documento-padrao .documento-papel svg{filter:grayscale(1)!important}
+    .documento-padrao .doc-timbre-brasao{filter:none!important;print-color-adjust:exact}
+    .documento-padrao .doc-timbre,.documento-padrao .documento-identificacao,.documento-padrao .doc-rodape{break-inside:avoid}
+    .documento-padrao .doc-timbre{margin:0 0 4mm;padding-bottom:3mm;border-bottom:1px solid #888}
+    .documento-padrao h1{font-size:16pt}
+    .documento-padrao h2{font-size:12pt}
+    .documento-padrao h3{font-size:10.5pt}
+    .documento-padrao h1,.documento-padrao h2,.documento-padrao h3,.documento-padrao .folha-cabecalho{break-after:avoid}
+    .documento-padrao .documento-emissao{font-size:9pt}
+    .documento-padrao .documento-conteudo .folha{display:block!important;min-height:0!important;margin:4mm 0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:visible!important;break-inside:auto!important}
+    .documento-padrao .folha-cabecalho,.documento-padrao .folha-corpo{padding:0 0 2mm!important;min-height:0!important}
+    .documento-padrao .rolagem{overflow:visible!important;max-width:none!important}
+    .documento-padrao table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse;font-size:9pt}
+    .documento-padrao th,.documento-padrao td{position:static!important;min-width:0!important;max-width:none!important;width:auto!important;padding:2mm 1mm!important;border:.5pt solid #888!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:top}
+    .documento-padrao thead{display:table-header-group!important}
+    .documento-padrao tfoot{display:table-footer-group!important}
+    .documento-padrao tr{break-inside:avoid;page-break-inside:avoid}
+    .documento-padrao .secretaria-indicadores{grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm}
+    .documento-padrao .secretaria-indicadores>div{break-inside:avoid;padding:2mm}
+    .documento-padrao .secretaria-indicadores dd{font-size:11pt}
+    .documento-padrao .secretaria-assinatura{break-inside:avoid}
+    .documento-padrao .parecer-pagina+.parecer-pagina{break-before:page}
+    .documento-padrao .parecer-pagina{margin:0}
+    .documento-padrao .parecer-pagina h2{margin-top:0}
+}
+@media screen and (max-width:640px){
+    .documento-padrao .documento-papel{padding:16px}
+    .documento-padrao .documento-acoes .botao{white-space:normal}
+}

@@ -160,7 +160,7 @@ final class AttendanceConsolidatedController extends Controller
         $scopeName = ($selectedClass === null ? null : $classOptions->firstWhere('id', $selectedClass)?->name)
             ?? ($selectedSchool === null ? null : $schools->firstWhere('id', $selectedSchool)?->name) ?? 'Rede municipal';
 
-        return response()->view('classes.attendance-consolidated', compact('municipality', 'school', 'class', 'years', 'year', 'reference',
+        return response()->view($print ? 'classes.attendance-consolidated-print' : 'classes.attendance-consolidated', compact('municipality', 'school', 'class', 'years', 'year', 'reference',
             'schools', 'classOptions', 'selectedSchool', 'selectedClass', 'stages', 'stage', 'periodType', 'periods', 'periodLabel', 'bimester',
             'month', 'from', 'until', 'cutoff', 'totals', 'rows', 'byClass', 'days', 'detail', 'params', 'indexRoute', 'selection', 'scopeName', 'print'))
             ->header('Cache-Control', 'private, no-store');

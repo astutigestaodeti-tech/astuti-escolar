@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('title', 'Documento') | Astuti Gestão Escolar</title>
+    <link rel="stylesheet" href="{{ asset('css/astuti.css') }}?v={{ filemtime(public_path('css/astuti.css')) }}">
+    @include('components.documento.estilos-avulso')
+    @stack('head')
+    <link rel="stylesheet" href="{{ asset('css/documento-padrao.css') }}?v={{ filemtime(public_path('css/documento-padrao.css')) }}">
+    <script defer src="{{ asset('js/documento-imprimir.js') }}?v={{ filemtime(public_path('js/documento-imprimir.js')) }}"></script>
+</head>
+<body class="documento-avulso documento-padrao {{ ($orientacaoDocumento ?? 'portrait') === 'landscape' ? 'documento-paisagem' : 'documento-retrato' }}" data-documento-padrao>
+@php
+    $perfilDocumento = $perfil ?? \App\Models\Tenant\InstitutionProfile::current();
+    $escolaDocumento = $escolaDocumento ?? $school ?? null;
+    $emissaoDocumento = now('America/Sao_Paulo')->format('d/m/Y H:i');
+@endphp
+    <nav class="documento-acoes so-tela" aria-label="Ações do documento">
+        <a class="botao secundario" href="{{ $voltarDocumento }}">Voltar</a>
+        <button type="button" class="botao" data-action="print-document">Imprimir / salvar PDF A4</button>
+    </nav>
+    <main class="documento-papel">
+        <x-documento.timbre :municipality="$municipality" :school-name="$escolaDocumento?->name" :school-inep="$escolaDocumento?->inep_code" :perfil="$perfilDocumento" />
+        <header class="documento-identificacao">
+            <h1>@yield('title', 'Documento')</h1>
+            @if (! empty($identificacaoDocumento))
+                <dl class="documento-filtros">
+                    @foreach ($identificacaoDocumento as $label => $value)
+                        @if ($value !== null && $value !== '')
+                            <div><dt>{{ $label }}:</dt><dd>{{ $value }}</dd></div>
+                        @endif
+                    @endforeach
+                </dl>
+            @endif
+            <p class="documento-emissao">Emitido em {{ $emissaoDocumento }} (horário de Brasília) · Emitido por: {{ auth()->user()?->name ?? 'Não identificado' }}</p>
+        </header>
+        <div class="documento-conteudo">
+            @yield('content')
+        </div>
+        <x-documento.rodape :municipality="$municipality" :school="$escolaDocumento" :perfil="$perfilDocumento" :aviso="false" :sempre="true" />
+    </main>
+</body>
+</html>
