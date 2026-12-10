@@ -58,6 +58,7 @@ use App\Http\Controllers\LiteracyController;
 use App\Http\Controllers\MonthlySecretariatReportController;
 use App\Http\Controllers\MultiprofessionalController;
 use App\Http\Controllers\MultiprofessionalIndicatorsController;
+use App\Http\Controllers\NavegacaoContadoresController;
 use App\Http\Controllers\NetworkPanelController;
 use App\Http\Controllers\OfflineAttendanceController;
 use App\Http\Controllers\OfflineDiaryManagementController;
@@ -458,6 +459,9 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/equidade-vaar/condicionalidades/{condicao}/documento', [EquityVaarController::class, 'evidence'])
         ->where('condicao', '[1-5]')
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('equity.vaar.evidence');
+    Route::get('/navegacao/contadores', [NavegacaoContadoresController::class, 'index'])->name('navigation.counts');
+    Route::get('/escolas/{escola}/navegacao/contadores', [NavegacaoContadoresController::class, 'index'])
+        ->whereUuid('escola')->name('school.navigation.counts');
     Route::get('/escolas', [SchoolController::class, 'index'])->name('schools.index');
     Route::get('/escolas/{escola}', [SchoolController::class, 'show'])->whereUuid('escola')->name('schools.show');
     Route::get('/escolas/{escola}/pendencias', [SchoolPendenciesController::class, 'index'])->whereUuid('escola')->name('school.pendencies.index');

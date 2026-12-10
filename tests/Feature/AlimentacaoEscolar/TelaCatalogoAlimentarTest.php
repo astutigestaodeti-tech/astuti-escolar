@@ -32,7 +32,7 @@ final class TelaCatalogoAlimentarTest extends TwoMunicipalityTestCase
         'meals.versioned.index', 'meals.versioned.week', 'meals.versioned.genre', 'meals.versioned.recipe',
         'meals.versioned.recipe.save', 'meals.versioned.recipe.publish', 'meals.versioned.menu',
         'meals.versioned.menu.save', 'meals.versioned.menu.publish', 'school.meals.versioned.index',
-        'school.meals.versioned.exception', 'school.meals.versioned.confirm', 'meals.execution.index',
+        'school.meals.versioned.exception', 'school.meals.versioned.confirm', 'meals.execution.index', 'navigation.counts', 'school.navigation.counts',
     ];
 
     public function test_fluxo_da_rt_preserva_publicadas_e_traduz_recusas(): void

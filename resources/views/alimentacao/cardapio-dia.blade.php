@@ -7,10 +7,12 @@
     <link rel="stylesheet" href="{{ asset('css/alimentacao.css') }}?v={{ filemtime(public_path('css/alimentacao.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/cardapio-versionado.css') }}?v={{ filemtime(public_path('css/cardapio-versionado.css')) }}">
     @include('components.documento.estilos-avulso')
+    @if (! $print) @include('navigation.assets') @endif
     @if ($print)<script src="{{ asset('js/cardapio-impressao.js') }}" defer></script>@endif
 </head>
 <body class="documento-avulso cozinha-operacional pagina-alimentacao pagina-cardapio cardapio-versionado-dia">
 <main class="cozinha-pagina">
+    @if (! $print) @include('navigation.compact') @endif
     <div @class(['so-impressao' => ! $print])>
         <x-documento.timbre :municipality="$municipality" :school-name="$school?->name" :school-inep="$school?->inep_code" />
     </div>

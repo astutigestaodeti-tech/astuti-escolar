@@ -474,12 +474,14 @@ final class CardapioVersionadoService
     }
 
     /** Direção da própria escola, sem delegar publicação ou validação técnica. */
-    public function canManageLocalException(Municipality $municipality, User $actor, string $schoolId): bool
+    public function canManageLocalException(Municipality $municipality, User $actor, string $schoolId, ?School $carregada = null): bool
     {
         if ($actor->status !== 'active' || $municipality->status !== 'active' || Str::isUuid($schoolId) === false) {
             return false;
         }
-        $school = School::query()->where('status', 'active')->find($schoolId);
+        // Reaproveita a unidade já lida na mesma requisição, sem afrouxar a situação ativa.
+        $school = $carregada !== null && $carregada->id === $schoolId && $carregada->status === 'active'
+            ? $carregada : School::query()->where('status', 'active')->find($schoolId);
         if ($school === null || Gate::forUser($actor)->allows('manageStudents', [$school, $municipality]) === false) {
             return false;
         }

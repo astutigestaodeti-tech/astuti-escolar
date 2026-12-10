@@ -10,6 +10,7 @@
     <link rel="preload" href="{{ asset('fonts/source-serif-4-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('css/astuti.css') }}?v={{ filemtime(public_path('css/astuti.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/documento-oficial.css') }}?v={{ filemtime(public_path('css/documento-oficial.css')) }}">
+    @include('navigation.assets')
     @stack('head')
 </head>
 <body class="@yield('body-class')">
@@ -30,19 +31,7 @@
     $papelUsuario = $papeisUsuario->sortBy(fn ($papel) => array_search($papel, array_keys($nomesPapeis), true))
         ->map(fn ($papel) => $nomesPapeis[$papel] ?? null)->filter()->first();
     $iniciaisUsuario = mb_strtoupper(collect(preg_split('/\s+/u', trim((string) ($usuario?->name ?? ''))) ?: [])->filter()->take(2)->map(fn ($p) => mb_substr($p, 0, 1))->implode(''));
-    $painelAtivo = request()->routeIs('network.panel.*');
-    $relatorioSecretariaAtivo = request()->routeIs('secretariat.monthly.*');
-    $dadosPrefeituraAtivo = request()->routeIs('institution.*');
-    $equipeAtiva = request()->routeIs('team.*');
-    $censoAtivo = request()->routeIs('census.readiness.*');
-    $integralAtivo = request()->routeIs('integral.*');
-    $alfabetizacaoAtiva = request()->routeIs('literacy.*') || request()->routeIs('school.literacy.*');
-    $buscaAtivaAtivo = request()->routeIs('active-search.*') || request()->routeIs('school.active-search.*');
-    $presencaAtivo = request()->routeIs('presence.*') || request()->routeIs('school.presence.*');
-    $alimentacaoAtiva = request()->routeIs('meals.*') || request()->routeIs('school.meals.*');
-    $equidadeAtiva = request()->routeIs('equity.vaar.*');
-    $listaEsperaAtiva = request()->routeIs('waitlist.*');
-    $escolasAtivo = request()->routeIs('schools.*') || request()->routeIs('school.classes.*') || request()->routeIs('school.students.*') || request()->routeIs('school.absences.*') || request()->routeIs('school.pendencies.*') || request()->routeIs('school.transport.*');
+    $navegacao = app(\App\Navigation\CatalogoNavegacao::class)->para(request(), $municipality, escolaCarregada: $school ?? null);
     $parametrosMunicipio = ['municipio' => $municipality->slug];
     $parametrosEscola = [...$parametrosMunicipio, 'escola' => request()->route('escola')];
     $voltarFallback = match (request()->route()?->getName()) {
@@ -106,7 +95,7 @@
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
 <div class="app">
-    <aside class="lateral" aria-label="Menu principal">
+    <aside class="lateral" aria-label="Menu principal" data-nav-mobile>
         <div class="municipio">
             @if ($temBrasao)
                 <img class="municipio-brasao" src="{{ asset($brasao) }}" alt="Brasão de {{ $nomeCurto }}" width="64" height="62">
@@ -119,103 +108,9 @@
             </div>
         </div>
 
-        <nav class="menu" aria-label="Módulos">
-            @if ($areaNutricionista ?? false)
-                <span class="menu-titulo">Alimentação escolar</span>
-                <a class="menu-item {{ request()->routeIs('meals.nutritionist.index') ? 'ativo' : '' }}" href="{{ route('meals.nutritionist.index', $parametrosMunicipio) }}"><x-icon name="turmas" /><span>Área da nutricionista</span></a>
-                @if ($canConfirmOrientations ?? false)
-                    <a class="menu-item {{ request()->routeIs('meals.confirmation.*') ? 'ativo' : '' }}" href="{{ route('meals.confirmation.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Confirmação técnica</span></a>
-                @endif
-                @if (($canManageCatalog ?? false) || ($canConfirmOrientations ?? false) || request()->routeIs('meals.versioned.*'))
-                    <a class="menu-item {{ request()->routeIs('meals.versioned.*') ? 'ativo' : '' }}" href="{{ route('meals.versioned.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Cardápio versionado</span></a>
-                @endif
-                @if ($canManageCatalog ?? false)
-                    <a class="menu-item {{ request()->routeIs('meals.catalog.*') ? 'ativo' : '' }}" href="{{ route('meals.catalog.index', $parametrosMunicipio) }}"><x-icon name="conferir" /><span>Catálogo de orientações</span></a>
-                @endif
-            @else
-            <span class="menu-titulo">Gestão escolar</span>
-            @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
-                <a class="menu-item {{ $painelAtivo ? 'ativo' : '' }}" href="{{ route('network.panel.index', $parametrosMunicipio) }}" @if ($painelAtivo) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Painel da rede</span>
-                </a>
-                <a class="menu-item {{ $censoAtivo ? 'ativo' : '' }}" href="{{ route('census.readiness.index', $parametrosMunicipio) }}" @if ($censoAtivo) aria-current="page" @endif>
-                    <x-icon name="conferir" /><span>Conferência do Censo</span>
-                </a>
-                <a class="menu-item {{ request()->routeIs('pedagogical.*') ? 'ativo' : '' }}" href="{{ route('pedagogical.network', $parametrosMunicipio) }}" @if (request()->routeIs('pedagogical.*')) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Gestão pedagógica</span>
-                </a>
-                @if ($papeisUsuario->contains('municipal_manager'))
-                    <a class="menu-item {{ request()->routeIs('academic.school-years.*') ? 'ativo' : '' }}" href="{{ route('academic.school-years.index', $parametrosMunicipio) }}" @if (request()->routeIs('academic.school-years.*')) aria-current="page" @endif>
-                        <x-icon name="calendario" /><span>Anos letivos</span>
-                    </a>
-                @endif
-                <a class="menu-item {{ $equidadeAtiva ? 'ativo' : '' }}" href="{{ route('equity.vaar.index', $parametrosMunicipio) }}" @if ($equidadeAtiva) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Equidade e VAAR</span>
-                </a>
-                <a class="menu-item {{ $integralAtivo ? 'ativo' : '' }}" href="{{ route('integral.index', $parametrosMunicipio) }}" @if ($integralAtivo) aria-current="page" @endif>
-                    <x-icon name="turmas" /><span>Tempo integral</span>
-                </a>
-                <a class="menu-item {{ $relatorioSecretariaAtivo ? 'ativo' : '' }}" href="{{ route('secretariat.monthly.index', $parametrosMunicipio) }}" @if ($relatorioSecretariaAtivo) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Relatório mensal</span>
-                </a>
-                <a class="menu-item {{ $alfabetizacaoAtiva ? 'ativo' : '' }}" href="{{ route('literacy.network', $parametrosMunicipio) }}" @if ($alfabetizacaoAtiva) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Alfabetização</span>
-                </a>
-                <a class="menu-item {{ $buscaAtivaAtivo ? 'ativo' : '' }}" href="{{ route('active-search.network', $parametrosMunicipio) }}" @if ($buscaAtivaAtivo) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Busca ativa</span>
-                </a>
-                <a class="menu-item {{ $presencaAtivo && ! request()->routeIs('presence.conference') ? 'ativo' : '' }}" href="{{ route('presence.network', $parametrosMunicipio) }}" @if ($presencaAtivo && ! request()->routeIs('presence.conference')) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Sistema Presença</span>
-                </a>
-                <a class="menu-item {{ $alimentacaoAtiva ? 'ativo' : '' }}" href="{{ route('meals.menu', $parametrosMunicipio) }}" @if ($alimentacaoAtiva) aria-current="page" @endif>
-                    <x-icon name="turmas" /><span>Alimentação escolar</span>
-                </a>
-                <a class="menu-item {{ $equipeAtiva ? 'ativo' : '' }}" href="{{ route('team.indicators', $parametrosMunicipio) }}" @if ($equipeAtiva) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Equipe multiprofissional</span>
-                </a>
-                <a class="menu-item {{ $dadosPrefeituraAtivo ? 'ativo' : '' }}" href="{{ route('institution.edit', $parametrosMunicipio) }}" @if ($dadosPrefeituraAtivo) aria-current="page" @endif>
-                    <x-icon name="escola" /><span>Dados da Prefeitura</span>
-                </a>
-            @endcan
-            @if ($usuario && ($papeisUsuario->contains('municipal_manager') || $papeisUsuario->contains('school_director') || $papeisUsuario->contains('school_secretary')))
-                <a class="menu-item {{ request()->routeIs('presence.conference') ? 'ativo' : '' }}" href="{{ route('presence.conference', $parametrosMunicipio) }}" @if (request()->routeIs('presence.conference')) aria-current="page" @endif>
-                    <x-icon name="conferir" /><span>Conferência do Presença</span>
-                </a>
-            @endif
-            @if ($usuario && app(\App\Multiprofessional\TeamAccess::class)->isTeam($usuario, $municipality))
-                <a class="menu-item {{ $equipeAtiva ? 'ativo' : '' }}" href="{{ route('team.index', $parametrosMunicipio) }}" @if ($equipeAtiva) aria-current="page" @endif>
-                    <x-icon name="alunos" /><span>Equipe multiprofissional</span>
-                </a>
-            @endif
-            @can('viewAny', [\App\Models\Tenant\School::class, $municipality])
-            <a class="menu-item {{ $escolasAtivo ? 'ativo' : '' }}" href="{{ route('schools.index', ['municipio' => $municipality->slug]) }}" @if ($escolasAtivo) aria-current="page" @endif>
-                <x-icon name="escola" />
-                <span>Escolas</span>
-            </a>
-            @endcan
-            @if ($papeisUsuario->contains('municipal_manager') || $papeisUsuario->contains('school_director'))
-                <a class="menu-item {{ request()->routeIs('diary.management.*') ? 'ativo' : '' }}" href="{{ route('diary.management.index', $parametrosMunicipio) }}" @if (request()->routeIs('diary.management.*')) aria-current="page" @endif>
-                    <x-icon name="escola" /><span>Diário offline</span>
-                </a>
-            @endif
-            @if ($papeisUsuario->contains('teacher'))
-                <a class="menu-item {{ request()->routeIs('diary.home') ? 'ativo' : '' }}" href="{{ route('diary.home', $parametrosMunicipio) }}" @if (request()->routeIs('diary.home')) aria-current="page" @endif>
-                    <x-icon name="escola" /><span>Astuti Diário</span>
-                </a>
-            @endif
-            @can('viewWaitlist', [\App\Models\Tenant\School::class, $municipality])
-                <a class="menu-item {{ $listaEsperaAtiva ? 'ativo' : '' }}" href="{{ route('waitlist.index', $parametrosMunicipio) }}" @if ($listaEsperaAtiva) aria-current="page" @endif>
-                    <x-icon name="alunos" /><span>Lista de espera</span>
-                </a>
-            @endcan
-            @if (app(\App\Developer\AgentAccess::class)->allows($usuario))
-                <span class="menu-titulo">Console técnico</span>
-                <a class="menu-item {{ request()->routeIs('developer.agent.*') ? 'ativo' : '' }}" href="{{ route('developer.agent.index', $parametrosMunicipio) }}" @if (request()->routeIs('developer.agent.*')) aria-current="page" @endif>
-                    <x-icon name="indicadores" /><span>Agente</span>
-                </a>
-            @endif
-            @endif
-        </nav>
+        <button type="button" class="nav-recolher" data-nav-toggle aria-controls="menu-principal" aria-expanded="true" hidden>Menu de funções</button>
+        @include('navigation.menu', ['navegacao' => $navegacao])
+
 
         <div class="lateral-rodape">
             <x-astuti-marca />
@@ -229,10 +124,13 @@
                 @hasSection('trilha')
                     @yield('trilha')
                 @else
-                    <span aria-current="page">{{ $nomeCurto }}</span>
+                    @if ($navegacao['escola'])<span>{{ $navegacao['escola'] }}</span>@endif
+                    @if ($navegacao['grupo'])<span aria-hidden="true">/</span><span>{{ $navegacao['grupo'] }}</span>@endif
+                    <span aria-current="page">{{ $navegacao['ativo'] ?? $nomeCurto }}</span>
                 @endif
             </nav>
             <div class="topo-acoes">
+                @include('navigation.search', ['navegacao' => $navegacao])
                 @if ($usuario)
                     <span class="usuario">
                         <span class="usuario-iniciais" aria-hidden="true">{{ $iniciaisUsuario }}</span>
