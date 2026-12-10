@@ -34,10 +34,14 @@ class TwoFactorLockout
      * Registra o erro em transacao propria: a transacao do desafio e desfeita
      * quando o codigo e recusado, e a contagem nao pode ser desfeita junto.
      */
-    public function registerFailure(string $userId): string
+    public function registerFailure(string $userId, ?string $generation = null): string
     {
-        return DB::connection('platform')->transaction(function () use ($userId): string {
+        return DB::connection('platform')->transaction(function () use ($userId, $generation): string {
             $locked = User::query()->lockForUpdate()->findOrFail($userId);
+            // Não reintroduzir uma falha de desafio de sessão revogada.
+            if ($locked->two_factor_reset_generation !== $generation || $locked->two_factor_confirmed_at === null) {
+                return 'Sessão alterada. Entre novamente.';
+            }
             $failures = (int) $locked->two_factor_failed_attempts + 1;
 
             app(AuditTrail::class)->record('platform', 'auth.two_factor_failed', User::class, $userId, userId: $userId);

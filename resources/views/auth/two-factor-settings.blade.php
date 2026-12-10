@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#13243b">
     <title>Proteção da conta | Astuti Gestão Escolar</title>
     <link rel="stylesheet" href="{{ asset('css/astuti.css') }}?v={{ filemtime(public_path('css/astuti.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/codigos-recuperacao.css') }}?v={{ filemtime(public_path('css/codigos-recuperacao.css')) }}">
+    <script defer src="{{ asset('js/codigos-recuperacao.js') }}?v={{ filemtime(public_path('js/codigos-recuperacao.js')) }}"></script>
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -26,7 +28,7 @@
             @endif
 
             @if (session('two_factor_recovery_codes'))
-                <div class="seguranca-recuperacao" role="status">
+                <div class="seguranca-recuperacao" data-recovery-codes role="status">
                     <h2>Códigos de recuperação</h2>
                     <p>Guarde estes códigos em local seguro. Eles aparecem uma única vez, e cada um pode ser usado apenas uma vez.</p>
                     <ul>
@@ -34,6 +36,11 @@
                             <li><code>{{ $code }}</code></li>
                         @endforeach
                     </ul>
+                    <p>Guarde uma cópia fora do celular e não compartilhe os códigos. Ao gerar novos códigos, os anteriores deixam de funcionar.</p>
+                    <div class="seguranca-form" data-recovery-actions hidden>
+                        <button class="botao secundario" type="button" data-recovery-print>Imprimir códigos</button>
+                        <button class="botao secundario" type="button" data-recovery-download>Baixar códigos em texto</button>
+                    </div>
                 </div>
             @endif
 
@@ -41,6 +48,18 @@
                 <div class="seguranca-sucesso" role="status">Segundo fator ativo. Sua conta está pronta para confirmar alterações escolares.</div>
                 <p>Ao entrar no sistema, você informa o código uma vez. Ele vale enquanto você estiver usando o sistema (até 12 horas). Ações delicadas, como excluir um cadastro ou desativar o segundo fator, pedem o código de novo se ele foi digitado há mais de 15 minutos.</p>
                 <a class="botao secundario seguranca-link" href="{{ route('two-factor.challenge') }}">Confirmar novo código</a>
+                @if (app(\App\Security\TwoFactorSession::class)->isVerifiedWithoutBypass(request(), $user))
+                    <form method="POST" action="{{ route('two-factor.recovery-codes') }}" class="seguranca-form">
+                        @csrf
+                        <h2>Gerar novos códigos de recuperação</h2>
+                        <p>Todos os códigos anteriores serão invalidados. Informe sua senha e um código novo de 6 dígitos do aplicativo (aguarde o próximo, se já usou o atual).</p>
+                        <label class="rotulo" for="recovery-password">Sua senha de acesso</label>
+                        <input class="entrada" id="recovery-password" name="password" type="password" autocomplete="current-password" required>
+                        <label class="rotulo" for="recovery-code">Código atual do aplicativo</label>
+                        <input class="entrada" id="recovery-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+                        <button class="botao secundario" type="submit">Gerar novos códigos</button>
+                    </form>
+                @endif
                 <form method="POST" action="{{ route('two-factor.disable') }}" class="seguranca-form">
                     @csrf
                     <h2>Desativar segundo fator</h2>

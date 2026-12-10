@@ -143,6 +143,7 @@ Route::prefix('/seguranca/segundo-fator')->middleware('auth')->group(function ()
     Route::post('/confirmar', [TwoFactorController::class, 'confirm'])->middleware('throttle:astuti-second-factor')->name('two-factor.confirm');
     Route::get('/desafio', [TwoFactorController::class, 'challengePage'])->name('two-factor.challenge');
     Route::post('/desafio', [TwoFactorController::class, 'challenge'])->middleware('throttle:astuti-second-factor')->name('two-factor.verify');
+    Route::post('/codigos-recuperacao', [TwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('throttle:astuti-second-factor')->name('two-factor.recovery-codes');
     Route::post('/desativar', [TwoFactorController::class, 'disable'])->middleware('throttle:astuti-second-factor')->name('two-factor.disable');
 });
 

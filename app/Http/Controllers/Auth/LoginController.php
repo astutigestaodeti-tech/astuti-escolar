@@ -6,12 +6,15 @@ use App\Audit\AuditTrail;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Security\DevelopmentAdminAccess;
+use App\Security\Totp;
+use App\Security\TwoFactorResetSession;
 use App\Security\TwoFactorSession;
 use App\Support\EmailNormalizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -70,6 +73,25 @@ class LoginController extends Controller
         $developmentAccess = app(DevelopmentAdminAccess::class);
         $passwordOnly = $developmentAccess->eligible($request, Auth::user());
         try {
+            $authenticated = Auth::user();
+            $resetSetup = false;
+            if ($authenticated->two_factor_reset_generation !== null) {
+                $locked = DB::connection('platform')->transaction(function () use ($authenticated): User {
+                    $current = User::query()->lockForUpdate()->findOrFail($authenticated->id);
+                    if ($current->two_factor_reset_generation !== $authenticated->two_factor_reset_generation
+                        || $current->status !== 'active' || $current->password !== $authenticated->password) {
+                        throw new \RuntimeException('Autenticação alterada durante o login.');
+                    }
+                    if ($current->two_factor_confirmed_at === null && $current->two_factor_pending_secret === null) {
+                        $current->forceFill(['two_factor_pending_secret' => app(Totp::class)->generateSecret()])->save();
+                        app(AuditTrail::class)->record('platform', 'auth.two_factor_started', User::class, $current->id);
+                    }
+
+                    return $current;
+                });
+                app(TwoFactorResetSession::class)->bind($request, $locked);
+                $resetSetup = $locked->two_factor_confirmed_at === null;
+            }
             app(AuditTrail::class)->record('platform', 'auth.login', User::class, (string) Auth::id());
             if ($passwordOnly) {
                 app(AuditTrail::class)->record('platform', 'auth.login_dev_password_only', User::class, (string) Auth::id());
@@ -82,6 +104,10 @@ class LoginController extends Controller
             $request->session()->regenerateToken();
             report($exception);
             abort(503, 'Acesso temporariamente indisponível. Tente novamente mais tarde.');
+        }
+
+        if ($resetSetup) {
+            return redirect()->route('two-factor.settings');
         }
 
         if (Auth::user()->two_factor_confirmed_at !== null && ! $passwordOnly) {
