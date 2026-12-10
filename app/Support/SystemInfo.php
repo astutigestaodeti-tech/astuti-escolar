@@ -16,6 +16,20 @@ final class SystemInfo
     /** @return array{branch: null, commit: ?string, updated_at: ?Carbon} */
     public static function version(?string $manifestPath = null): array
     {
+        if ($manifestPath === null && app()->environment('local')) {
+            $path = storage_path('app/versao.txt');
+            clearstatcache(true, $path);
+            if (is_file($path) && ! is_link($path)) {
+                $raw = @file_get_contents($path, false, null, 0, 42);
+                if (is_string($raw) && preg_match('/\A[0-9a-f]{40}\n?\z/D', $raw) === 1) {
+                    $time = filemtime($path);
+
+                    return ['branch' => null, 'commit' => substr($raw, 0, 7),
+                        'updated_at' => is_int($time) && $time <= now()->getTimestamp() ? Carbon::createFromTimestamp($time)->setTimezone('America/Sao_Paulo') : null];
+                }
+            }
+        }
+
         $path = $manifestPath ?? self::VERSION_PATH;
         $empty = ['branch' => null, 'commit' => null, 'updated_at' => null];
 

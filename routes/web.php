@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
+use App\Http\Controllers\AcademicYearNavigationController;
 use App\Http\Controllers\ActiveSearchController;
 use App\Http\Controllers\AlimentacaoIndicadoresController;
 use App\Http\Controllers\ApoioEscolarController;
@@ -182,6 +183,9 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/lista-de-espera/{pedido}/arquivar', [WaitlistController::class, 'archive'])
         ->whereUuid('pedido')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('waitlist.archive');
     // Configuração municipal de notas e períodos, exclusiva da Secretaria.
+    Route::get('/avaliacoes/periodos', [AcademicYearNavigationController::class, 'periods'])->name('academic.periods.choose');
+    Route::get('/avaliacoes/politica-avaliacao', [AcademicYearNavigationController::class, 'policy'])->name('academic.assessment-policy.choose');
+    Route::get('/avaliacoes/matriz-curricular', [AcademicYearNavigationController::class, 'matrix'])->name('academic.curriculum-matrix.choose');
     Route::get('/avaliacoes/anos/{ano}/janelas', [AssessmentLaunchWindowsController::class, 'index'])
         ->whereUuid('ano')->name('academic.launch-windows.index');
     Route::post('/avaliacoes/anos/{ano}/janelas', [AssessmentLaunchWindowsController::class, 'store'])

@@ -7,6 +7,7 @@ use App\Academics\AssessmentLaunchWindows;
 use App\Academics\AssessmentProvenance;
 use App\Academics\AssessmentRecordsService;
 use App\Academics\AssessmentStage;
+use App\Academics\ClassOpinionProgress;
 use App\Academics\DiaryCalendar;
 use App\Academics\EnrollmentAcademicPath;
 use App\Academics\GradeAccess;
@@ -37,9 +38,13 @@ final class ClassOpinionsController extends Controller
         abort_unless($management || $assigned !== [], 403);
         $classes = SchoolClass::query()->where('school_id', $school->id)->where('status', 'active')
             ->when(! $management, fn ($query) => $query->whereIn('id', $assigned))
-            ->with('schoolYear')->orderBy('name')->get();
+            ->whereHas('schoolYear')->with('schoolYear')->orderBy('name')->get();
 
-        return response()->view('academics.opinions-select', compact('municipality', 'school', 'classes'))
+        $groups = app(ClassOpinionProgress::class)->summarize($classes)
+            ->sortBy(fn (array $row): string => ($row['class']->schoolYear->status === 'active' ? '0' : '1').(9999 - $row['class']->schoolYear->year))
+            ->groupBy(fn (array $row): string => $row['class']->school_year_id);
+
+        return response()->view('academics.opinions-select', compact('municipality', 'school', 'groups'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -63,7 +68,7 @@ final class ClassOpinionsController extends Controller
         $year = $class->schoolYear;
         $periods = AcademicPeriod::query()->where('school_year_id', $year->id)->orderBy('number')->get();
         $period = isset($input['periodo']) ? $periods->firstWhere('id', $input['periodo'])
-            : ($periods->first(fn (AcademicPeriod $item): bool => today()->betweenIncluded($item->starts_on, $item->ends_on)) ?? $periods->first());
+            : ($periods->first(fn (AcademicPeriod $item): bool => today('America/Sao_Paulo')->betweenIncluded($item->starts_on, $item->ends_on)) ?? $periods->first());
         abort_if(isset($input['periodo']) && $period === null, 404);
         $entries = StudentEnrollment::query()->where('school_id', $school->id)->where('school_year_id', $year->id)
             ->where('school_class_id', $class->id)->where('status', 'active')

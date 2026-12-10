@@ -164,6 +164,7 @@
                 </div>
             @endunless
 
+            <x-retomada-formulario />
             @yield('content')
 
             @unless (View::hasSection('timbre-proprio'))
