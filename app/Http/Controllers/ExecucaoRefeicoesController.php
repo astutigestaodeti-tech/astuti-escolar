@@ -7,6 +7,7 @@ use App\AlimentacaoEscolar\AutoridadeTecnicaPnae;
 use App\AlimentacaoEscolar\CardapioVersionadoService as Cardapio;
 use App\AlimentacaoEscolar\CozinhaAccess;
 use App\AlimentacaoEscolar\ExecucaoRefeicoesService as Execucao;
+use App\AlimentacaoEscolar\LeituraAlunosJornadaAlimentacao;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\User;
@@ -57,7 +58,7 @@ final class ExecucaoRefeicoesController extends Controller
             : ['categoria' => ['sometimes', 'integer', 'between:1,6'], 'imprimir' => ['sometimes', 'in:1']];
         abort_if(Validator::make($query, $rules)->fails() || array_diff(array_keys($query), array_keys($rules)) !== [], 422);
 
-        return $this->guard($request, $schoolId, function (Connection $db, Municipality $municipality, ?School $school) use ($request, $query): Response {
+        $data = $this->guard($request, $schoolId, function (Connection $db, Municipality $municipality, ?School $school) use ($request, $query): array {
             $years = $db->table('school_years')->whereNull('deleted_at')->whereNotNull('start_date')->whereNotNull('end_date')
                 ->orderByDesc('year')->get(['id', 'year', 'start_date', 'end_date', 'status']);
             $today = today('America/Sao_Paulo')->toDateString();
@@ -80,14 +81,43 @@ final class ExecucaoRefeicoesController extends Controller
                 $selected = filled($query['escola'] ?? null) ? $query['escola'] : null;
                 $network = app(Execucao::class)->consultarRede($request, $year?->id, $day, $selected);
 
-                return response()->view('alimentacao.execucao-rede', $data + compact('network', 'selected'));
+                return $data + compact('network', 'selected');
             }
-            $execution = $year === null ? null : app(Execucao::class)->consultarDia($request, $school->id, $year->id, $category, $day);
+            $execution = $year === null ? null : app(Execucao::class)->consultarDia($request, $school->id, $year->id, $category, $day, referenciaInterna: false);
             $menu = $year === null ? null : app(Cardapio::class)->consultarDia($request, $year->id, $category, $day, $school->id);
             $recipes = collect($menu['refeicoes'] ?? [])->keyBy('meal_code');
             $canWrite = ! $print && $year !== null && $year->status !== 'completed' && $day <= $today;
 
-            return response()->view('alimentacao.execucao-dia', $data + compact('execution', 'recipes', 'canWrite'));
+            return $data + compact('execution', 'recipes', 'canWrite');
+        });
+        $data['alunosJornada'] = [];
+        if ($data['year'] !== null) {
+            $scope = $schoolId === null
+                ? array_column($data['network']['linhas'], 'categorias', 'escola_id')
+                : [$schoolId => array_keys(Cardapio::CATEGORIAS)];
+            $data['alunosJornada'] = app(LeituraAlunosJornadaAlimentacao::class)->consultar(
+                $request, $data['year']->id, $data['day'], $schoolId, $data['selected'] ?? null, $scope,
+            );
+        }
+
+        // Renderizar dentro da guarda existente, após nova validação.
+        return $this->guard($request, $schoolId, function (Connection $db, Municipality $municipality, ?School $school) use ($request, $data): Response {
+            abort_unless($municipality->id === $data['municipality']->id && $municipality->db_key === $data['municipality']->db_key, 403);
+            if ($school === null) {
+                $scope = app(AutoridadeTecnicaPnae::class)->escopoExecucao($db, $municipality, $request->user()->fresh(), today('America/Sao_Paulo')->toDateString());
+                // A lista de escolas e as categorias visíveis do N03
+                // precisam permanecer autorizadas até a resposta.
+                $ids = $data['network']['escolas']->pluck('id')->all();
+                $atuais = array_keys($scope);
+                sort($ids);
+                sort($atuais);
+                abort_unless($ids === $atuais, 403);
+                foreach ($data['network']['linhas'] as $row) {
+                    abort_unless(($scope[$row['escola_id']] ?? null) === $row['categorias'], 403);
+                }
+            }
+
+            return response()->view($school === null ? 'alimentacao.execucao-rede' : 'alimentacao.execucao-dia', $data);
         });
     }
 

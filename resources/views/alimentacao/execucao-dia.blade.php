@@ -4,11 +4,8 @@
 <section class="folha"><div class="folha-corpo">
     <h2>{{ $categories[$category] }}</h2>
     <p>Porções coletivas, não alunos alimentados. Campo sem informação não equivale a zero. A confirmação de quantidades não substitui a confirmação técnica da versão servida.</p>
-    @if (($execution['alunos_esperados']['quantidade'] ?? null) !== null)
-        <p><strong>Alunos esperados:</strong> {{ $execution['alunos_esperados']['quantidade'] }} (titularidade curricular comprovada na data; não é presença ou consumo).</p>
-    @else
-        <p>Fonte de alunos esperados indisponível.</p>
-    @endif
+    @include('alimentacao.execucao-alunos-jornada', ['grupo' => $alunosJornada[$school->id][$category] ?? [], 'categoriaAlunos' => $category])
+    <p>As porções e a cobertura do registro das refeições são independentes da quantidade de alunos.</p>
     @if ($execution && $execution['menu_version_id'])<p>Versão central: {{ $execution['menu_version_id'] }}</p>@endif
 </div></section>
 @forelse ($execution['refeicoes'] ?? [] as $meal)

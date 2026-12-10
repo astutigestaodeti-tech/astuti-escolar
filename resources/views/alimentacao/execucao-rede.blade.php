@@ -11,6 +11,14 @@
         <section class="folha"><div class="folha-corpo">
             <h2>{{ $row['escola'] }}</h2>
             <p>Escopo: {{ implode('; ', array_map(fn ($code) => $categories[$code], $row['categorias'])) }}</p>
+            <h3>Alunos esperados e jornada no corte</h3>
+            @foreach ($row['categorias'] as $codigo)
+                <article class="cardapio-row">
+                    <h4>{{ $categories[$codigo] }}</h4>
+                    @include('alimentacao.execucao-alunos-jornada', ['grupo' => $alunosJornada[$row['escola_id']][$codigo] ?? [], 'categoriaAlunos' => $codigo])
+                </article>
+            @endforeach
+            <h3>Porções e cobertura dos registros de refeições</h3>
             <p>Ofertas centrais: {{ $row['ofertas'] }} | Registradas: {{ $row['registradas'] }} | Não registradas: {{ $row['ofertas'] - $row['registradas'] }}</p>
             <p>Zero confirmado: {{ $row['zero'] }} | Canceladas: {{ $row['canceladas'] }}</p>
             <dl class="execucao-quantidades">

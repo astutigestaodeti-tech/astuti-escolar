@@ -123,6 +123,64 @@ final class ProjecaoTemporalPresenca
         return collect($resultado);
     }
 
+    /**
+     * Fotografia de um único corte para N04. Reutiliza a resolução de
+     * fronteiras e marcas do Presença, sem calcular o mês nem seu percentual.
+     * Candidatos são IDs mínimos de vínculos previamente autorizados.
+     * Resultado interno, nunca entregar esta lista à tela ou auditoria.
+     */
+    public function evidenciaNoCorte(SchoolYear $ano, Collection $candidatos, string $dia): array
+    {
+        if ($candidatos->isEmpty()) {
+            return [];
+        }
+        $db = DB::connection('tenant');
+        $pessoas = $candidatos->pluck('pessoa')->unique()->values();
+        $pessoasJson = json_encode($pessoas->all(), JSON_THROW_ON_ERROR);
+        $entradas = $db->table('student_enrollments as e')
+            ->where('e.school_year_id', $ano->id)->whereRaw('e.student_id IN (SELECT CAST(value AS uuid) FROM jsonb_array_elements_text(CAST(? AS jsonb)))', [$pessoasJson])
+            ->whereNull('e.deleted_at')->whereIn('e.status', DailyAttendancePath::STATUSES)
+            ->where(fn (Builder $q) => $q->whereNull('e.started_at')->orWhere('e.started_at', '<=', $dia))
+            ->where(fn (Builder $q) => $q->whereNull('e.ended_at')->orWhere('e.ended_at', '>=', $dia))
+            ->get(['e.id', 'e.student_id', 'e.school_id', 'e.status', 'e.started_at', 'e.ended_at']);
+        $ids = json_encode($entradas->pluck('id')->all(), JSON_THROW_ON_ERROR);
+        $alocacoes = $db->table(EnrollmentAllocationHistory::TABLE)
+            ->where('school_year_id', $ano->id)->whereRaw('enrollment_id IN (SELECT CAST(value AS uuid) FROM jsonb_array_elements_text(CAST(? AS jsonb)))', [$ids])
+            ->where('valid_from', '<=', $dia)
+            ->where(fn (Builder $q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $dia))
+            ->get(['enrollment_id', 'school_id', 'school_class_id', 'valid_from', 'valid_until'])->groupBy('enrollment_id');
+        $elos = $db->table('enrollment_transfer_links')
+            ->whereRaw('source_enrollment_id IN (SELECT CAST(value AS uuid) FROM jsonb_array_elements_text(CAST(? AS jsonb)))', [$ids])
+            ->whereRaw('destination_enrollment_id IN (SELECT CAST(value AS uuid) FROM jsonb_array_elements_text(CAST(? AS jsonb)))', [$ids])->where('transfer_date', $dia)
+            ->get(['source_enrollment_id', 'destination_enrollment_id', 'transfer_date']);
+        $marcas = $db->table('attendance_marks as m')->join('attendance_sessions as s', 's.id', '=', 'm.attendance_session_id')
+            ->join('school_classes as c', 'c.id', '=', 's.school_class_id')
+            ->where('c.school_year_id', $ano->id)->whereRaw('m.student_id IN (SELECT CAST(value AS uuid) FROM jsonb_array_elements_text(CAST(? AS jsonb)))', [$pessoasJson])
+            ->where('s.attendance_date', $dia)
+            ->get(['m.student_id', 'm.status', 's.school_class_id', 'c.school_id'])->groupBy('student_id');
+        $porPessoa = $entradas->groupBy('student_id');
+        $r = [];
+        foreach ($candidatos as $candidato) {
+            $id = $candidato->matricula;
+            if (isset($r[$id])) {
+                continue;
+            }
+            $vigentes = $porPessoa->get($candidato->pessoa, collect());
+            $local = $vigentes->firstWhere('id', $id);
+            $linhas = [$id => ['dias_com_chamada' => 0, 'presencas' => 0, 'faltas' => 0, 'justificadas' => 0]];
+            $titularidade = $local !== null && ($local->ended_at === null || $local->ended_at > $dia)
+                && $this->naData($alocacoes, $local, $dia)->count() === 1
+                && $this->naData($alocacoes, $local, $dia)->first()->school_class_id === $candidato->turma_comprovada
+                && $this->projetarDia($vigentes, $alocacoes, $elos, collect(), $dia, $linhas) === null;
+            $marca = $titularidade && $this->projetarDia($vigentes, $alocacoes, $elos,
+                $marcas->get($candidato->pessoa, collect()), $dia, $linhas) === null
+                && $linhas[$id]['dias_com_chamada'] === 1;
+            $r[$id] = ['titularidade' => $titularidade, 'marca' => $marca];
+        }
+
+        return $r;
+    }
+
     /** Uma única marca efetiva e uma única alocação comprovada por aluno/dia. */
     private function projetarDia(Collection $vigentes, Collection $alocacoes, Collection $elos, Collection $marcas, string $dia, array &$linhas): ?string
     {
