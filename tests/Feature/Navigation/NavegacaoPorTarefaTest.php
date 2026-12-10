@@ -4,6 +4,8 @@ namespace Tests\Feature\Navigation;
 
 use App\Models\Platform\Membership;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\CardapioVersionadoTelasFixtures;
 use Tests\Support\ConfirmacaoPnaeFixtures;
@@ -25,6 +27,21 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
     private function url(string $name, ?string $school = null): string
     {
         return route($name, $school === null ? ['municipio' => 'municipio-a'] : ['municipio' => 'municipio-a', 'escola' => $school]);
+    }
+
+    private function contadores(?string $school = null): TestResponse
+    {
+        return $this->getJson($this->url($school === null ? 'navigation.counts' : 'school.navigation.counts', $school));
+    }
+
+    private function conferirContadores(?string $school, array $expected): void
+    {
+        $response = $this->contadores($school)->assertOk()->assertExactJson($expected)
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        if ($expected === []) {
+            $this->assertSame('{}', $response->getContent());
+        }
     }
 
     private function rotas(TestResponse $response, bool $search = true): array
@@ -117,6 +134,7 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
     {
         $director = $this->contaConfirmacao('school_director', [self::ESCOLA_A1]);
         $other = $this->contaConfirmacao('school_director', [self::ESCOLA_A2]);
+        $teacher = $this->contaConfirmacao('teacher', [self::ESCOLA_A1]);
         try {
             [$fixture, , $teachers] = $this->prepararAee();
             $this->entrarConfirmacao($director);
@@ -125,21 +143,24 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $this->avancarEpisodio($director, '2027-03-08');
             $url = $this->url('schools.show', self::ESCOLA_A1);
             $response = $this->get($url)->assertOk()
-                ->assertSee('Prazos vencidos de episódios da busca ativa: 1')
-                ->assertSee('Sessões AEE de hoje sem registro: 1')
-                ->assertSee('data-nav-group-count role="img" aria-label="2 pendências">2</span>', false);
+                ->assertSee('data-nav-count-slot="episodios"', false)
+                ->assertSee('data-nav-count-slot="aee"', false)
+                ->assertDontSee('aria-label="2 pendências"', false);
+            $this->conferirContadores(self::ESCOLA_A1, ['episodios' => 1, 'aee' => 1]);
+            $this->contadores(self::ESCOLA_A2)->assertForbidden();
             preg_match('/<dialog\b.*?<\/dialog>/s', $response->getContent(), $dialog);
             $this->assertNotEmpty($dialog);
             $this->assertStringNotContainsString($fixture['student'], $dialog[0]);
             $this->assertStringNotContainsString($fixture['entry'], $dialog[0]);
             $this->post($this->urlAee($fixture).'/sessao', $this->dadosSessaoAee($offer, ['dia' => '2027-03-08']))->assertStatus(303)->assertSessionHasNoErrors();
-            $this->get($url)->assertOk()->assertDontSee('Sessões AEE de hoje sem registro: 0')
-                ->assertSee('data-nav-group-count role="img" aria-label="1 pendência">1</span>', false);
+            $this->conferirContadores(self::ESCOLA_A1, ['episodios' => 1]);
+            $this->entrarConfirmacao($teacher);
+            $this->conferirContadores(self::ESCOLA_A1, []);
+            $this->get($url)->assertOk()->assertDontSee('data-nav-count-slot="episodios"', false)
+                ->assertDontSee('data-nav-count-slot="aee"', false);
             $this->entrarConfirmacao($other);
-            $this->get($this->url('schools.show', self::ESCOLA_A2))->assertOk()
-                ->assertDontSee('Prazos vencidos de episódios da busca ativa: 0')
-                ->assertDontSee('Sessões AEE de hoje sem registro: 0')
-                ->assertDontSee('data-nav-group-count', false);
+            $this->conferirContadores(self::ESCOLA_A2, []);
+            $this->contadores(self::ESCOLA_A1)->assertForbidden();
         } finally {
             $this->tenantPei(function (Connection $db): void {
                 $this->assertMatchesRegularExpression('/_test$/D', $db->getDatabaseName());
@@ -157,19 +178,20 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
         $director = $this->contaConfirmacao('school_director', [self::ESCOLA_A1]);
         try {
             [, $menu] = $this->prepararExecucaoTela($rt, $qt, [self::ESCOLA_A1]);
-            $label = 'Ofertas centrais de hoje sem registro de execução: ';
             $this->entrarConfirmacao($rt);
-            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'2');
+            $this->conferirContadores(null, ['refeicoes' => 2]);
             $this->entrarConfirmacao($qt);
-            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'1');
+            $this->conferirContadores(null, ['refeicoes' => 1]);
+            $this->contadores(self::ESCOLA_A2)->assertForbidden();
             $this->entrarConfirmacao($director);
-            $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()->assertSee($label.'1');
+            $this->conferirContadores(self::ESCOLA_A1, ['refeicoes' => 1]);
+            $this->conferirContadores(null, []);
             $this->post($this->urlExecucaoEscola(), $this->dadosExecucao($menu->id))->assertStatus(303)->assertSessionHasNoErrors();
-            $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()->assertDontSee($label.'0');
+            $this->conferirContadores(self::ESCOLA_A1, []);
             $this->entrarConfirmacao($rt);
-            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertSee($label.'1');
+            $this->conferirContadores(null, ['refeicoes' => 1]);
             $this->entrarConfirmacao($qt);
-            $this->get($this->url('meals.nutritionist.index'))->assertOk()->assertDontSee($label.'0');
+            $this->conferirContadores(null, []);
         } finally {
             $this->limparExecucaoTela();
         }
@@ -186,13 +208,51 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $this->designarPelaTela($rt);
             $this->designarPelaTela($qt, 2, [self::ESCOLA_A1]);
             $this->entrarConfirmacao($rt);
-            $this->get($this->url('meals.nutritionist.index'))->assertOk()
-                ->assertSee('Orientações alimentares a confirmar: 7')->assertDontSee('Infantil Fictício Silva');
+            $this->conferirContadores(null, ['orientacoes' => 7]);
             $this->entrarConfirmacao($qt);
-            $this->get($this->url('meals.nutritionist.index'))->assertOk()
-                ->assertSee('Orientações alimentares a confirmar: 5')->assertDontSee('Externo Fictício Lima');
+            $this->conferirContadores(null, ['orientacoes' => 5]);
         } finally {
             $this->limparFilaConfirmacao();
+        }
+    }
+
+    public function test_renderizacao_sem_consulta_de_contadores_e_endpoint_em_uma_agregacao(): void
+    {
+        $rt = $this->contaConfirmacao();
+        $director = $this->contaConfirmacao('school_director', [self::ESCOLA_A1]);
+        try {
+            $this->prepararExecucaoTela($rt);
+            $this->entrarConfirmacao($director);
+            $sql = [];
+            DB::listen(function (QueryExecuted $event) use (&$sql): void {
+                if ($event->connectionName === 'tenant') {
+                    $sql[] = $event->sql;
+                }
+            });
+            $counterQueries = fn (array $queries): array => array_values(array_filter($queries, fn (string $query): bool => preg_match(
+                '/active_search_episode_events|aee_offer_versions|aee_session_versions|student_meal_orientations|pnae_menu_versions|pnae_meal_execution_versions/i', $query,
+            ) === 1));
+
+            $this->get($this->url('schools.show', self::ESCOLA_A1))->assertOk()
+                ->assertSee('data-nav-count-url=', false)->assertSee('data-nav-count-slot="refeicoes"', false);
+            $this->assertSame([], $counterQueries($sql), implode("\n", $sql));
+
+            $sql = [];
+            $this->conferirContadores(self::ESCOLA_A1, ['refeicoes' => 1]);
+            $aggregate = $counterQueries($sql);
+            $this->assertCount(1, $aggregate, implode("\n", $sql));
+            $this->assertStringContainsString('active_search_episode_events', $aggregate[0]);
+            $this->assertStringContainsString('aee_offer_versions', $aggregate[0]);
+            $this->assertStringContainsString('pnae_meal_execution_versions', $aggregate[0]);
+            // Inclui as consultas de contexto/escopo no tenant, não só a agregação.
+            $this->assertLessThanOrEqual(6, count($sql), implode("\n", $sql));
+
+            $this->entrarConfirmacao($director, 901);
+            $sql = [];
+            $this->conferirContadores(self::ESCOLA_A1, []);
+            $this->assertSame([], $counterQueries($sql));
+        } finally {
+            $this->limparExecucaoTela();
         }
     }
 }

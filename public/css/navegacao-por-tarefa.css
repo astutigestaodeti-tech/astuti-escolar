@@ -10,6 +10,7 @@
 .nav-grupo-titulo>span:first-child{min-width:0;overflow-wrap:anywhere}
 .nav-grupo .nav-contador-grupo{flex:none;margin-left:auto;min-width:24px;text-align:center;border-radius:999px;padding:1px 7px;font-size:12.5px;font-weight:700;background:#f6c85f;color:#13243b}
 .nav-grupo[open]>summary .nav-contador-grupo{display:none}
+.nav-tarefas [data-nav-count-slot][hidden]{display:none!important}
 .nav-grupo{min-width:0}
 .nav-grupo>summary,.nav-compacta-grupo>summary{cursor:pointer;font-weight:700;padding:10px 12px;line-height:1.4}
 .nav-grupo .menu-item{white-space:normal;overflow-wrap:anywhere;min-height:40px}

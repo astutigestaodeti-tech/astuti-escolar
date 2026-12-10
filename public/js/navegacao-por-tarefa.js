@@ -13,6 +13,50 @@
         small.addEventListener('change', (event) => setCollapsed(event.matches));
         toggle.addEventListener('click', () => setCollapsed(mobile.dataset.collapsed !== 'true'));
     }
+    const menu = document.querySelector('[data-nav-count-url]');
+    if (menu && menu.querySelector('[data-nav-count-slot]')) {
+        const loadCounts = async () => {
+            const controller = new AbortController();
+            const timeout = window.setTimeout(() => controller.abort(), 4000);
+            try {
+                const url = new URL(menu.dataset.navCountUrl, location.href);
+                if (url.origin !== location.origin || !['http:', 'https:'].includes(url.protocol)) return;
+                const response = await fetch(url, {
+                    mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+                    headers: {Accept: 'application/json'}, signal: controller.signal
+                });
+                if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
+                const counts = await response.json();
+                if (!counts || typeof counts !== 'object' || Array.isArray(counts)) return;
+                const totals = new Map();
+                for (const slot of menu.querySelectorAll('[data-nav-item-count]')) {
+                    const key = slot.dataset.navCountSlot;
+                    const n = Object.hasOwn(counts, key) ? counts[key] : null;
+                    if (!Number.isSafeInteger(n) || n <= 0) continue;
+                    slot.textContent = String(n);
+                    slot.setAttribute('aria-label', slot.dataset.navCountLabel + ': ' + n);
+                    slot.title = slot.dataset.navCountLabel;
+                    slot.hidden = false;
+                    const group = slot.dataset.navCountGroup;
+                    totals.set(group, (totals.get(group) || 0) + n);
+                }
+                for (const slot of menu.querySelectorAll('[data-nav-group-count]')) {
+                    const n = totals.get(slot.dataset.navCountGroup);
+                    if (!Number.isSafeInteger(n) || n <= 0) continue;
+                    slot.textContent = String(n);
+                    slot.setAttribute('aria-label', n + (n === 1 ? ' pendência' : ' pendências'));
+                    slot.hidden = false;
+                }
+            } catch {
+                // Pendências são auxiliares; erro, timeout ou sessão expirada
+                // não interferem com a navegação nem mostram alerta.
+            } finally {
+                window.clearTimeout(timeout);
+            }
+        };
+        if (document.readyState === 'complete') loadCounts();
+        else window.addEventListener('load', loadCounts, {once: true});
+    }
     const dialog = document.querySelector('[data-nav-search]');
     const open = document.querySelector('[data-nav-search-open]');
     if (!dialog || !open || typeof dialog.showModal !== 'function') return;

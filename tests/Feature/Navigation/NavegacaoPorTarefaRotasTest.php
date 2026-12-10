@@ -52,28 +52,32 @@ final class NavegacaoPorTarefaRotasTest extends TestCase
         $this->assertSame(CatalogoNavegacao::normalizar('episódios'), CatalogoNavegacao::normalizar('episodios'));
     }
 
-    public function test_menu_soma_somente_contadores_disponiveis_e_renderiza_item_unico_direto(): void
+    public function test_menu_renderiza_marcadores_vazios_e_ocultos_e_item_unico_direto(): void
     {
-        $item = fn (string $rota, ?int $contador): array => [
-            'rota' => $rota, 'titulo' => $rota, 'url' => '/teste', 'ativo' => false,
-            'contador' => $contador, 'contadorRotulo' => 'Contador fictício', 'post' => false,
+        $item = fn (string $rota, ?string $chave): array => [
+            'rota' => $rota, 'titulo' => $rota, 'grupo' => 'Disponíveis', 'url' => '/teste', 'ativo' => false,
+            'contadorChave' => $chave, 'contadorRotulo' => 'Contador fictício', 'post' => false,
         ];
         $html = view('navigation.menu', ['navegacao' => [
             'escola' => null,
+            'contadoresUrl' => '/teste/contadores',
             'menu' => [
-                'Único' => [$item('funcao.unica', 4)],
-                'Disponíveis' => [$item('funcao.a', 2), $item('funcao.b', 1), $item('funcao.c', null)],
-                'Zero' => [$item('funcao.d', 0), $item('funcao.e', null)],
+                'Único' => [$item('funcao.unica', 'refeicoes')],
+                'Disponíveis' => [$item('funcao.a', 'episodios'), $item('funcao.b', 'aee'), $item('funcao.c', null)],
                 'Indisponíveis' => [$item('funcao.f', null), $item('funcao.g', null)],
             ],
         ]])->render();
 
         $this->assertStringContainsString('data-nav-direct="Único"', $html);
         $this->assertStringNotContainsString('data-nav-group="Único"', $html);
-        $this->assertStringContainsString('Contador fictício: 4', $html);
-        $this->assertStringContainsString('aria-label="3 pendências">3</span>', $html);
-        // Zero pendência não vira selo: o menu fica calmo e o painel da escola mostra "Tudo em dia".
+        $this->assertStringContainsString('data-nav-count-url="/teste/contadores"', $html);
+        $this->assertStringContainsString('data-nav-count-slot="episodios"', $html);
+        $this->assertStringContainsString('data-nav-count-slot="aee"', $html);
+        $this->assertStringContainsString('data-nav-count-slot="refeicoes"', $html);
+        $this->assertStringContainsString('data-nav-count-label="Contador fictício"', $html);
         $this->assertStringNotContainsString('aria-label="0 pendências"', $html);
         $this->assertSame(1, substr_count($html, 'data-nav-group-count'));
+        $this->assertSame(4, preg_match_all('/<span[^>]+data-nav-count-slot="[^"]+"[^>]+hidden><\/span>/', $html));
     }
+
 }

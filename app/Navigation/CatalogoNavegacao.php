@@ -136,6 +136,7 @@ final class CatalogoNavegacao
     // Rotas que não podem ser abertas sem registro selecionado ou que
     // são saídas auxiliares, com o item pai para a trilha.
     public const EXCECOES = [
+        'school.navigation.counts' => ['schools.show', 'Resposta JSON agregada do menu, não é tela'],
         'school.literacy.classroom' => ['school.classes.index', 'Exige registro selecionado'],
         'school.active-search.class' => ['school.active-search.index', 'Exige registro selecionado'],
         'school.active-search.episodes.print' => ['school.active-search.episodes.index', 'Impressão vinculada'],
@@ -214,9 +215,9 @@ final class CatalogoNavegacao
         return Str::lower(Str::ascii($texto, 'pt'));
     }
 
-    public function para(Request $request, Municipality $municipality): array
+    public function para(Request $request, Municipality $municipality, bool $somenteContadores = false): array
     {
-        $vazio = ['menu' => [], 'busca' => [], 'escola' => null, 'trocarEscola' => null, 'ativo' => null, 'grupo' => null];
+        $vazio = ['menu' => [], 'busca' => [], 'escola' => null, 'trocarEscola' => null, 'ativo' => null, 'grupo' => null, 'contadoresUrl' => null];
         $actor = $request->user();
         if (! $actor instanceof User || $actor->status !== 'active' || $municipality->status !== 'active'
             || app(TenantContext::class)->current()?->id !== $municipality->id) {
@@ -230,23 +231,23 @@ final class CatalogoNavegacao
         $access = app(SchoolAccess::class);
         $network = $gate->allows('viewNetworkPanel', [School::class, $municipality]);
         $visible = $access->visibleSchoolIds($actor, $municipality);
-        $exportIds = $access->educacensoExportSchoolIds($actor, $municipality);
+        $exportIds = $somenteContadores ? null : $access->educacensoExportSchoolIds($actor, $municipality);
         $kitchen = app(CozinhaAccess::class)->kitchenSchoolIds($actor, $municipality);
         $authority = app(AutoridadeTecnicaPnae::class);
         $today = today('America/Sao_Paulo')->toDateString();
         $nutrition = $authority->hasIdentity($actor, $municipality);
-        $rt = $nutrition && $authority->canManageCatalog($db, $actor, $today);
+        $rt = $nutrition && (! $somenteContadores || $request->route('escola') !== null) && $authority->canManageCatalog($db, $actor, $today);
         $technical = $nutrition && $authority->canConfirm($db, $municipality, $actor, $today);
         $recent = app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $actor);
         $id = $request->route('escola');
         $school = is_string($id) && Str::isUuid($id) ? School::query()->where('status', 'active')->find($id) : null;
         $coord = $school !== null && app(PedagogicalAccess::class)->directs($actor, $municipality, $school);
-        $schoolContext = $school !== null && ($access->maySeeSchool($actor, $municipality, $school->id)
+        $schoolContext = $school !== null && ($visible === null || in_array($school->id, $visible, true)
             || $coord || in_array($school->id, $kitchen, true) || $rt);
         if ($id !== null && ! $schoolContext) {
             return $vazio;
         }
-        $base = [
+        $base = $somenteContadores ? ['rede' => $network, 'tecnica' => $technical] : [
             'rede' => $network, 'escolas' => $gate->allows('viewAny', [School::class, $municipality]),
             'espera' => $gate->allows('viewWaitlist', [School::class, $municipality]),
             'rubrica' => $gate->allows('publishLiteracyRubric', [School::class, $municipality]),
@@ -258,9 +259,17 @@ final class CatalogoNavegacao
             'nutri' => $nutrition, 'tecnica' => $technical, 'tecnicaOuRede' => $technical || $network,
             'rt' => $rt, 'cozinha' => $kitchen !== [], 'agente' => app(AgentAccess::class)->allows($actor), 'conta' => true,
         ];
-        $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network): array {
-            $ver = $gate->allows('view', [$s, $municipality]);
+        $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network, $somenteContadores): array {
             $gerir = $gate->allows('manageStudents', [$s, $municipality]);
+            $counterFlags = [
+                'saude' => $gate->allows('manageHealth', [$s, $municipality]),
+                'episodios' => $gerir && app(AttendanceCommunication::class)->roles($actor, $municipality, $s) !== [],
+                'execucao' => in_array($s->id, $kitchen, true) || ($gerir && app(CardapioVersionadoService::class)->canManageLocalException($municipality, $actor, $s->id)),
+            ];
+            if ($somenteContadores) {
+                return $counterFlags;
+            }
+            $ver = $gate->allows('view', [$s, $municipality]);
             $operacional = $gate->allows('viewMealOrientationOperational', [$s, $municipality]);
             $chamadas = app(AttendanceConferenceAccess::class)->school($actor, $municipality, $s);
             $diretor = in_array($s->id, $exportIds ?? [], true);
@@ -271,16 +280,16 @@ final class CatalogoNavegacao
             }
 
             return [
-                'rede' => $network, 'ver' => $ver, 'gerir' => $gerir, 'saude' => $gate->allows('manageHealth', [$s, $municipality]),
+                ...$counterFlags,
+                'rede' => $network, 'ver' => $ver, 'gerir' => $gerir,
                 'excluir' => $gate->allows('deleteEnrollment', [$s, $municipality]),
                 'diagnostico' => $gate->allows('viewEnrollmentDiagnostics', [$s, $municipality]),
                 'equidade' => $gate->allows('viewEquity', [$s, $municipality]),
                 'exportar' => $gate->allows('exportEducacenso', [$s, $municipality]),
                 'diretor' => $diretor, 'chamadas' => $chamadas,
                 'aulas' => app(LessonReconciliationAccess::class)->school($actor, $municipality, $s),
-                'busca' => $gerir || $chamadas, 'episodios' => $gerir && app(AttendanceCommunication::class)->roles($actor, $municipality, $s) !== [],
+                'busca' => $gerir || $chamadas,
                 'cardapio' => $rt || $gerir || $operacional, 'operacional' => $operacional,
-                'execucao' => app(CardapioVersionadoService::class)->canManageLocalException($municipality, $actor, $s->id) || in_array($s->id, $kitchen, true),
                 'alergias' => $gate->allows('viewMealAllergyNames', [$s, $municipality]),
                 'pedagogico' => $ver && ($network || app(PedagogicalAccess::class)->directs($actor, $municipality, $s)),
             ];
@@ -290,7 +299,7 @@ final class CatalogoNavegacao
         // existente pode abrir. Gestão da rede tem regras uniformes;
         // somar às candidatas as escolas explicitamente vinculadas.
         $fallback = [];
-        if ($school === null && ($base['escolas'] || $base['cozinha'])) {
+        if (! $somenteContadores && $school === null && ($base['escolas'] || $base['cozinha'])) {
             $candidates = School::query()->where('status', 'active')
                 ->when($visible !== null, fn ($q) => $q->whereIn('id', array_unique([...$visible, ...$kitchen])));
             if ($network) {
@@ -319,9 +328,12 @@ final class CatalogoNavegacao
         $params = ['municipio' => $municipality->slug];
         $menu = $search = [];
         $active = $activeGroup = $trocarEscola = null;
-        $counter = app(ContadoresNavegacao::class);
+        $temContadores = false;
         foreach (self::ITENS as $definition) {
             [$group, $route, $label, $context, $permission, $synonyms] = $definition;
+            if ($somenteContadores && (! isset($definition[6]) || ($context === 'escola' && $school === null))) {
+                continue;
+            }
             $troca = $school !== null && ($route === 'schools.index'
                 || ($route === 'meals.operational.units' && ! $base['escolas']));
             if ($troca) {
@@ -365,7 +377,7 @@ final class CatalogoNavegacao
             $onlySearch = $definition[7] ?? false;
             $item = ['rota' => $route, 'titulo' => $label, 'grupo' => $group, 'url' => $url,
                 'busca' => self::normalizar($label.' '.$synonyms), 'sinonimos' => $synonyms, 'escolher' => $choose, 'ativo' => ! $choose && ! $onlySearch && $activeRoute === $route,
-                'contador' => null, 'contadorRotulo' => null, 'post' => $route === 'logout'];
+                'contadorChave' => null, 'contadorRotulo' => null, 'post' => $route === 'logout'];
             if ($route !== 'logout') {
                 $search[] = $item;
             }
@@ -380,8 +392,13 @@ final class CatalogoNavegacao
                 continue;
             }
             if (isset($definition[6]) && $recent) {
-                $item['contador'] = $counter->para($definition[6], $db, $municipality, $actor, $schoolItem ? $school : null, $today);
+                // Apenas metadados; nenhuma consulta de pendência no HTML.
+                // Em perfil cumulativo, o item técnico da rede não se
+                // confunde com o registro quantitativo da própria escola.
+                $item['contadorChave'] = $school !== null && $route === 'meals.execution.index'
+                    ? 'refeicoes_rede' : $definition[6];
                 $item['contadorRotulo'] = ContadoresNavegacao::ROTULOS[$definition[6]];
+                $temContadores = true;
             }
             if ($item['ativo']) {
                 $active = $label;
@@ -398,6 +415,10 @@ final class CatalogoNavegacao
             $menu['Conta'] = $conta;
         }
 
-        return ['menu' => $menu, 'busca' => $search, 'escola' => $school?->name, 'trocarEscola' => $trocarEscola, 'ativo' => $active, 'grupo' => $activeGroup];
+        $contadoresUrl = $temContadores ? route($school === null ? 'navigation.counts' : 'school.navigation.counts',
+            $school === null ? $params : [...$params, 'escola' => $school->id], absolute: false) : null;
+
+        return ['menu' => $menu, 'busca' => $search, 'escola' => $school?->name, 'trocarEscola' => $trocarEscola,
+            'ativo' => $active, 'grupo' => $activeGroup, 'contadoresUrl' => $contadoresUrl];
     }
 }

@@ -25,20 +25,47 @@ final class ContadoresNavegacao
         'refeicoes' => 'Ofertas centrais de hoje sem registro de execução',
     ];
 
-    public function para(string $grupo, Connection $db, Municipality $municipality, User $actor, ?School $school, string $dia): ?int
+    /**
+     * Uma instrução de agregação, com subconsultas escalares apenas para
+     * as chaves autorizadas pelo catálogo. Nenhuma hidratação nominal.
+     */
+    public function positivos(array $keys, Connection $db, Municipality $municipality, User $actor, ?string $schoolId, string $dia): array
     {
-        return match ($grupo) {
-            'episodios' => $school !== null || Gate::forUser($actor)->allows('viewNetworkPanel', [School::class, $municipality])
-                ? $this->episodios($db, $school?->id, $dia) : null,
-            'aee' => $school !== null || Gate::forUser($actor)->allows('viewNetworkPanel', [School::class, $municipality])
-                ? $this->aee($db, $school?->id, $dia) : null,
-            'orientacoes' => $this->orientacoes($db, $municipality, $actor, $dia),
-            'refeicoes' => $this->refeicoes($db, $municipality, $actor, $school, $dia),
-            default => null,
-        };
+        $query = $db->query();
+        $selected = [];
+        foreach (array_unique($keys) as $key) {
+            $count = match ($key) {
+                'episodios' => $schoolId !== null || Gate::forUser($actor)->allows('viewNetworkPanel', [School::class, $municipality])
+                    ? $this->episodios($db, $schoolId, $dia) : null,
+                'aee' => $schoolId !== null || Gate::forUser($actor)->allows('viewNetworkPanel', [School::class, $municipality])
+                    ? $this->aee($db, $schoolId, $dia) : null,
+                'orientacoes' => $this->orientacoes($db, $municipality, $actor, $dia),
+                'refeicoes' => $this->refeicoes($db, $municipality, $actor, $schoolId, $dia),
+                'refeicoes_rede' => $schoolId === null ? null : $this->refeicoes($db, $municipality, $actor, null, $dia),
+                default => null,
+            };
+            if ($count !== null) {
+                $query->selectSub($count, $key);
+                $selected[] = $key;
+            }
+        }
+        if ($selected === []) {
+            return [];
+        }
+
+        $row = $query->first();
+        $result = [];
+        foreach ($selected as $key) {
+            $n = (int) $row->{$key};
+            if ($n > 0) {
+                $result[$key] = $n;
+            }
+        }
+
+        return $result;
     }
 
-    private function episodios(Connection $db, ?string $school, string $dia): int
+    private function episodios(Connection $db, ?string $school, string $dia): Builder
     {
         $heads = $db->table(EpisodiosBuscaAtivaService::TABLE)->when($school !== null, fn ($q) => $q->where('school_id', $school))
             ->selectRaw('DISTINCT ON (episode_id) enrollment_id, school_id, school_year_id, event_code, due_on')
@@ -49,10 +76,10 @@ final class ContadoresNavegacao
             ->join('schools as s', 's.id', '=', 'h.school_id')->where('s.status', 'active')->whereNull('s.deleted_at')
             ->whereColumn('e.school_id', 'h.school_id')->whereColumn('e.school_year_id', 'h.school_year_id')
             ->whereNull('e.deleted_at')->whereNull('p.deleted_at')->whereNull('y.deleted_at')
-            ->where('h.event_code', '<>', EpisodiosBuscaAtivaService::ENCERRAMENTO)->where('h.due_on', '<', $dia)->count();
+            ->where('h.event_code', '<>', EpisodiosBuscaAtivaService::ENCERRAMENTO)->where('h.due_on', '<', $dia)->selectRaw('count(*)');
     }
 
-    private function aee(Connection $db, ?string $school, string $dia): int
+    private function aee(Connection $db, ?string $school, string $dia): Builder
     {
         $heads = $db->table(SessoesAeeService::OFFERS)->when($school !== null, fn ($q) => $q->where('school_id', $school))->where('valid_from', '<=', $dia)
             ->selectRaw('DISTINCT ON (offer_id) offer_id, enrollment_id, school_id, school_year_id, active, valid_until, weekday')
@@ -70,10 +97,10 @@ final class ContadoresNavegacao
                 ->from('enrollment_transfer_links as t')->whereColumn('t.source_enrollment_id', 'e.id')))
             ->where('o.active', true)->where('o.valid_until', '>', $dia)->where('o.weekday', (int) date('N', strtotime($dia)))
             ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from(SessoesAeeService::SESSIONS.' as s')
-                ->whereColumn('s.offer_id', 'o.offer_id')->where('s.session_on', $dia))->count();
+                ->whereColumn('s.offer_id', 'o.offer_id')->where('s.session_on', $dia))->selectRaw('count(*)');
     }
 
-    private function orientacoes(Connection $db, Municipality $municipality, User $actor, string $dia): int
+    private function orientacoes(Connection $db, Municipality $municipality, User $actor, string $dia): Builder
     {
         $query = $db->table(OrientacaoAlimentarService::ORIENTATIONS.' as o')
             ->join('student_enrollments as e', function ($join): void {
@@ -92,13 +119,13 @@ final class ContadoresNavegacao
                 ->whereColumn('item.orientation_id', 'o.id')->whereColumn('item.school_id', 'o.school_id')
                 ->whereColumn('item.enrollment_id', 'o.enrollment_id')->whereColumn('item.school_year_id', 'o.school_year_id'));
 
-        return app(AutoridadeTecnicaPnae::class)->restrictConfirmationEntries($query, $db, $municipality, $actor, $dia)->count();
+        return app(AutoridadeTecnicaPnae::class)->restrictConfirmationEntries($query, $db, $municipality, $actor, $dia)->selectRaw('count(*)');
     }
 
-    private function refeicoes(Connection $db, Municipality $municipality, User $actor, ?School $school, string $dia): int
+    private function refeicoes(Connection $db, Municipality $municipality, User $actor, ?string $schoolId, string $dia): Builder
     {
-        $scope = $school === null ? app(AutoridadeTecnicaPnae::class)->escopoExecucao($db, $municipality, $actor, $dia)
-            : [$school->id => array_keys(CardapioVersionadoService::CATEGORIAS)];
+        $scope = $schoolId === null ? app(AutoridadeTecnicaPnae::class)->escopoExecucao($db, $municipality, $actor, $dia)
+            : [$schoolId => array_keys(CardapioVersionadoService::CATEGORIAS)];
         $pairs = [];
         foreach ($scope as $id => $categories) {
             foreach ($categories as $code) {
@@ -109,7 +136,7 @@ final class ContadoresNavegacao
         $executions = ExecucaoRefeicoesService::TABLE;
         // A oferta central não prova demanda da unidade. Contar slots
         // vigentes sem fato de execução, sem multiplicar por alunos.
-        $row = $db->selectOne("
+        return $db->query()->fromRaw("(
             WITH scope AS (
                 SELECT * FROM jsonb_to_recordset(CAST(? AS jsonb)) AS x(school_id uuid, category_code integer)
             ), menus AS (
@@ -124,8 +151,6 @@ final class ContadoresNavegacao
             WHERE j.slot->>'day' = ?
               AND NOT EXISTS (SELECT 1 FROM {$executions} e WHERE e.school_id = s.school_id
                 AND e.menu_version_id = m.id AND e.service_on = CAST(? AS date) AND e.meal_code = CAST(j.slot->>'meal' AS integer))
-            ", [json_encode($pairs, JSON_THROW_ON_ERROR), $dia, $dia, $dia, $dia, $dia, $dia]);
-
-        return (int) $row->total;
+            ) as refeicoes_pendentes", [json_encode($pairs, JSON_THROW_ON_ERROR), $dia, $dia, $dia, $dia, $dia, $dia])->select('total');
     }
 }
