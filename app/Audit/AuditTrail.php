@@ -65,6 +65,7 @@ use App\Models\Tenant\StudentSpecialEducation;
 use App\Models\Tenant\VaarCondition;
 use App\Models\Tenant\WaitlistRequest;
 use App\Models\Tenant\WeeklyLessonSchedule;
+use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;

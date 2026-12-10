@@ -15,6 +15,9 @@ final class EnforceTwoFactorResetSession
         $user = $request->user();
         // O guard carrega o usuário da plataforma a cada requisição web.
         if ($user !== null && $user->two_factor_reset_generation !== null) {
+            // Só contas já redefinidas pagam esta leitura: a situação do
+            // segundo fator precisa ser a do banco, não a do objeto em memória.
+            $user = $user->fresh() ?? $user;
             if (! app(TwoFactorResetSession::class)->matches($request, $user)) {
                 Auth::guard('web')->logoutCurrentDevice();
                 $request->session()->invalidate();

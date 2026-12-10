@@ -36,7 +36,7 @@ final class ResetTwoFactorAccountTest extends TwoMunicipalityTestCase
         return $user;
     }
 
-    private function options(User $user, array $extra = []): array
+    private function opcoesComando(User $user, array $extra = []): array
     {
         return [...['email' => $user->email, '--confirmar' => 'REDEFINIR-SEGUNDO-FATOR',
             '--motivo' => 'Perda do aplicativo confirmada pelo atendimento'], ...$extra];
@@ -45,7 +45,7 @@ final class ResetTwoFactorAccountTest extends TwoMunicipalityTestCase
     public function test_conferencia_e_recusas_nao_modificam_conta(): void
     {
         $user = $this->account('conta-ficticia@usuarios.astuti.invalid');
-        $before = $user->getAttributes();
+        $before = (array) DB::connection('platform')->table('users')->where('id', $user->id)->first();
         $this->artisan(self::COMMAND, ['email' => 'CONTA-FICTICIA'])
             ->expectsOutput('Conta: '.$user->name.' ('.$user->email.')')
             ->expectsOutput('Papéis ativos: municipal_manager')
@@ -53,18 +53,18 @@ final class ResetTwoFactorAccountTest extends TwoMunicipalityTestCase
             ->expectsOutput('Modo de conferência. Nada foi alterado.')
             ->assertSuccessful();
         foreach ([
-            $this->options($user, ['--motivo' => '']),
-            $this->options($user, ['--motivo' => 'curto']),
-            $this->options($user, ['--motivo' => str_repeat('a', 501)]),
-            $this->options($user, ['--motivo' => 'Código '.self::RECOVERY]),
-            $this->options($user, ['--confirmar' => 'incorreto']),
+            $this->opcoesComando($user, ['--motivo' => '']),
+            $this->opcoesComando($user, ['--motivo' => 'curto']),
+            $this->opcoesComando($user, ['--motivo' => str_repeat('a', 501)]),
+            $this->opcoesComando($user, ['--motivo' => 'Código '.self::RECOVERY]),
+            $this->opcoesComando($user, ['--confirmar' => 'incorreto']),
         ] as $options) {
             $this->artisan(self::COMMAND, $options)->assertExitCode(2);
         }
         $this->artisan(self::COMMAND, ['email' => 'inexistente@example.invalid'])->expectsOutput('Conta não encontrada.')->assertFailed();
         $inactive = $this->criarUsuario('inativa@example.invalid', 'inactive');
-        $this->artisan(self::COMMAND, $this->options($inactive))->expectsOutput('Conta inativa. A redefinição foi recusada.')->assertFailed();
-        $this->assertSame($before, $user->fresh()->getAttributes());
+        $this->artisan(self::COMMAND, $this->opcoesComando($inactive))->expectsOutput('Conta inativa. A redefinição foi recusada.')->assertFailed();
+        $this->assertEquals($before, (array) DB::connection('platform')->table('users')->where('id', $user->id)->first());
         $this->assertSame(0, PlatformAuditLog::query()->where('action', 'auth.two_factor_reset_by_operator')->count());
     }
 
@@ -78,7 +78,7 @@ final class ResetTwoFactorAccountTest extends TwoMunicipalityTestCase
         }
         $this->actingAs($user);
         $this->get(route('two-factor.challenge'))->assertOk()->assertSee('Sem eles, peça ao administrador');
-        $this->assertSame(0, Artisan::call(self::COMMAND, $this->options($user)));
+        $this->assertSame(0, Artisan::call(self::COMMAND, $this->opcoesComando($user)));
         $output = Artisan::output();
         $fresh = $user->fresh();
         foreach (['two_factor_secret', 'two_factor_pending_secret', 'two_factor_confirmed_at', 'two_factor_recovery_codes',
@@ -95,7 +95,7 @@ final class ResetTwoFactorAccountTest extends TwoMunicipalityTestCase
         $this->assertNull($event->user_id);
         $this->assertSame('server_operator', $event->role);
         $this->assertNotNull($event->occurred_at);
-        $this->assertSame($this->options($user)['--motivo'], $event->after['reason']);
+        $this->assertSame($this->opcoesComando($user)['--motivo'], $event->after['reason']);
         $this->assertNotEmpty($event->after['os_operator']);
         $this->assertSame(2, $event->after['sessions_revoked']);
         foreach ([self::SECRET, self::RECOVERY, hash('sha256', self::RECOVERY), $user->password,
