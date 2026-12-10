@@ -134,6 +134,7 @@ final class ContadoresNavegacao
         }
         $menus = CardapioVersionadoService::MENUS;
         $executions = ExecucaoRefeicoesService::TABLE;
+
         // A oferta central não prova demanda da unidade. Contar slots
         // vigentes sem fato de execução, sem multiplicar por alunos.
         return $db->query()->fromRaw("(

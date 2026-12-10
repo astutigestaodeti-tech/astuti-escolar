@@ -79,5 +79,4 @@ final class NavegacaoPorTarefaRotasTest extends TestCase
         $this->assertSame(1, substr_count($html, 'data-nav-group-count'));
         $this->assertSame(4, preg_match_all('/<span[^>]+data-nav-count-slot="[^"]+"[^>]+hidden><\/span>/', $html));
     }
-
 }

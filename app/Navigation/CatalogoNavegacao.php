@@ -215,7 +215,7 @@ final class CatalogoNavegacao
         return Str::lower(Str::ascii($texto, 'pt'));
     }
 
-    public function para(Request $request, Municipality $municipality, bool $somenteContadores = false): array
+    public function para(Request $request, Municipality $municipality, bool $somenteContadores = false, mixed $escolaCarregada = null): array
     {
         $vazio = ['menu' => [], 'busca' => [], 'escola' => null, 'trocarEscola' => null, 'ativo' => null, 'grupo' => null, 'contadoresUrl' => null];
         $actor = $request->user();
@@ -240,7 +240,11 @@ final class CatalogoNavegacao
         $technical = $nutrition && $authority->canConfirm($db, $municipality, $actor, $today);
         $recent = app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $actor);
         $id = $request->route('escola');
-        $school = is_string($id) && Str::isUuid($id) ? School::query()->where('status', 'active')->find($id) : null;
+        // A tela já leu a unidade da rota: reaproveitar evita consulta extra
+        // em toda página, mantendo a exigência de unidade ativa.
+        $school = ! is_string($id) || ! Str::isUuid($id) ? null
+            : ($escolaCarregada instanceof School && $escolaCarregada->exists && $escolaCarregada->id === $id && $escolaCarregada->status === 'active'
+                ? $escolaCarregada : School::query()->where('status', 'active')->find($id));
         $coord = $school !== null && app(PedagogicalAccess::class)->directs($actor, $municipality, $school);
         $schoolContext = $school !== null && ($visible === null || in_array($school->id, $visible, true)
             || $coord || in_array($school->id, $kitchen, true) || $rt);
@@ -264,7 +268,7 @@ final class CatalogoNavegacao
             $counterFlags = [
                 'saude' => $gate->allows('manageHealth', [$s, $municipality]),
                 'episodios' => $gerir && app(AttendanceCommunication::class)->roles($actor, $municipality, $s) !== [],
-                'execucao' => in_array($s->id, $kitchen, true) || ($gerir && app(CardapioVersionadoService::class)->canManageLocalException($municipality, $actor, $s->id)),
+                'execucao' => in_array($s->id, $kitchen, true) || ($gerir && app(CardapioVersionadoService::class)->canManageLocalException($municipality, $actor, $s->id, $s)),
             ];
             if ($somenteContadores) {
                 return $counterFlags;

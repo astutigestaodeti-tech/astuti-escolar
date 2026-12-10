@@ -31,7 +31,7 @@
     $papelUsuario = $papeisUsuario->sortBy(fn ($papel) => array_search($papel, array_keys($nomesPapeis), true))
         ->map(fn ($papel) => $nomesPapeis[$papel] ?? null)->filter()->first();
     $iniciaisUsuario = mb_strtoupper(collect(preg_split('/\s+/u', trim((string) ($usuario?->name ?? ''))) ?: [])->filter()->take(2)->map(fn ($p) => mb_substr($p, 0, 1))->implode(''));
-    $navegacao = app(\App\Navigation\CatalogoNavegacao::class)->para(request(), $municipality);
+    $navegacao = app(\App\Navigation\CatalogoNavegacao::class)->para(request(), $municipality, escolaCarregada: $school ?? null);
     $parametrosMunicipio = ['municipio' => $municipality->slug];
     $parametrosEscola = [...$parametrosMunicipio, 'escola' => request()->route('escola')];
     $voltarFallback = match (request()->route()?->getName()) {
