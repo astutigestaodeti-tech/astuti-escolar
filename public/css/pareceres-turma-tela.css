@@ -1,0 +1,12 @@
+.pagina-notas .pareceres-filtro-check{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:42px;font-weight:700}
+.pagina-notas .pareceres-filtro-check input{width:20px;height:20px;min-height:0;padding:0;margin:0}
+.pareceres-progresso p{margin:0 0 6px}
+.pareceres-progresso progress{width:100%;max-width:420px;height:10px;accent-color:var(--azul, #1f3f75)}
+.parecer-vigente{border:1px solid var(--linha);border-radius:var(--raio-controle);padding:10px 12px;background:#fff}
+.parecer-vigente summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:6px}
+.parecer-vigente summary::-webkit-details-marker{display:none}
+.parecer-vigente[open] .parecer-previa{display:none}
+.parecer-vigente .parecer-abrir{font-weight:700;text-decoration:underline}
+.parecer-vigente[open] .parecer-abrir::after{content:" (recolher)"}
+.parecer-vigente .parecer-texto,.parecer-vigente .parecer-previa{white-space:pre-wrap;overflow-wrap:anywhere}
+.parecer-nova-versao summary{cursor:pointer;font-weight:700;margin:8px 0}

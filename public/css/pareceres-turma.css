@@ -1,0 +1,12 @@
+/* Documento institucional, sem modificar a folha de estilo global. */
+@page{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+.pareceres-turma-impressao{margin:0;color:#18212b;background:#fff;font-size:11pt;line-height:1.35}
+.pareceres-voltar,.parecer-pagina{box-sizing:border-box;max-width:160mm;margin:12px auto;padding:12px;overflow-wrap:anywhere}
+.parecer-pagina h1{font-size:16pt;text-align:center;margin:12px 0}
+.parecer-pagina p{margin:4px 0}
+.parecer-corpo{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
+@media print{
+    .pareceres-voltar{display:none}
+    .parecer-pagina{margin:0;padding:0;max-width:none;break-before:page}
+    .parecer-pagina:first-of-type{break-before:auto}
+}

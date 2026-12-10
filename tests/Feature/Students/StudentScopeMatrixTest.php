@@ -45,7 +45,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
         'student_health_profiles', 'student_health_alerts', 'student_pickup_authorizations',
         'student_pickup_restrictions', 'student_exits', 'issued_documents',
         'student_prior_school_years', 'grade_entries', 'student_final_results',
-        'class_year_closures', 'academic_periods', 'audit_logs',
+        'class_year_closures', 'academic_periods', 'descriptive_assessments', 'audit_logs',
     ];
 
     private function fixture(): array
@@ -268,6 +268,22 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('inep_stage_code')
             ->assertJsonPath('errors.inep_stage_code.0', 'Reabra o ano da turma antes de alterar a etapa individual.');
         $this->assertSame($before, $this->snapshot());
+    }
+
+    public function test_pareceres_por_turma_recusam_secretaria_e_docente_sem_atribuicao_sem_gravar(): void
+    {
+        $this->travelTo(now()->setDate(2027, 5, 20)->setTime(10, 0));
+        $ids = $this->fixture();
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$ids['turma'].'/pareceres';
+        $data = ['periodo' => $ids['periodo'], 'matricula' => $ids['matricula'], 'action' => 'author',
+            'policy_version' => 0, 'revision' => 0, 'opinion' => 'Parecer exclusivamente fictício.'];
+        foreach ([['school_secretary', self::ESCOLA_A2], ['school_secretary', self::ESCOLA_A1], ['teacher', self::ESCOLA_A1]] as [$role, $school]) {
+            $this->login($role, $school);
+            $before = $this->snapshot();
+            $this->get($url)->assertForbidden();
+            $this->postJson($url, $data)->assertForbidden();
+            $this->assertSame($before, $this->snapshot());
+        }
     }
 
     public function test_rotas_de_escrita_exigem_segundo_fator_sem_gravar_na_escola_propria(): void

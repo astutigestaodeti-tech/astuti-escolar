@@ -23,6 +23,7 @@ use App\Http\Controllers\ClassCensusController;
 use App\Http\Controllers\ClassCouncilController;
 use App\Http\Controllers\ClassDiaryController;
 use App\Http\Controllers\ClassGradesController;
+use App\Http\Controllers\ClassOpinionsController;
 use App\Http\Controllers\ClassTeacherAssignmentController;
 use App\Http\Controllers\ClassYearEndController;
 use App\Http\Controllers\ConferenciaPresencaController;
@@ -502,6 +503,14 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/censo/turmas/lote', [ClassCensusController::class, 'batch'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.census.classes.batch');
     Route::get('/escolas/{escola}/turmas/{turma}/censo', [ClassCensusController::class, 'edit'])->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.census.classes.edit');
     Route::put('/escolas/{escola}/turmas/{turma}/censo', [ClassCensusController::class, 'update'])->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class)->name('school.census.classes.update');
+    Route::get('/escolas/{escola}/pareceres', [ClassOpinionsController::class, 'select'])
+        ->whereUuid('escola')->name('school.opinions.index');
+    Route::get('/escolas/{escola}/turmas/{turma}/pareceres', [ClassOpinionsController::class, 'index'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.opinions.index');
+    Route::post('/escolas/{escola}/turmas/{turma}/pareceres', [ClassOpinionsController::class, 'store'])
+        ->whereUuid('escola')->whereUuid('turma')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->name('school.classes.opinions.store');
     // Notas do Ensino Fundamental, com ajuste excepcional de período fechado.
     Route::get('/escolas/{escola}/turmas/{turma}/notas', [ClassGradesController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.grades.index');

@@ -28,10 +28,13 @@
             <h1>Notas da turma {{ $class->name }}</h1>
             <p>{{ $school->name }}. Ano letivo {{ $class->schoolYear->year }}. Lançamento por componente e período.</p>
         </div>
-        @if ($isMunicipalManager)
+        @if ($isMunicipalManager || app(\App\Academics\LessonAccess::class)->canViewOpinions(auth()->user(), $municipality, $school, $class))
             <div class="acoes-titulo">
+                <a class="botao secundario" href="{{ route('school.classes.opinions.index', [...$params, 'periodo' => $period?->id]) }}">Pareceres por turma</a>
+                @if ($isMunicipalManager)
                 <a class="botao secundario" href="{{ route('academic.periods.index', ['municipio' => $municipality->slug, 'ano' => $class->school_year_id]) }}">Configurar períodos</a>
-                <a class="botao secundario" href="{{ route('academic.components.index', ['municipio' => $municipality->slug]) }}">Componentes da rede</a>
+                    <a class="botao secundario" href="{{ route('academic.components.index', ['municipio' => $municipality->slug]) }}">Componentes da rede</a>
+                @endif
             </div>
         @endif
     </div>

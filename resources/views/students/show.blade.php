@@ -186,6 +186,11 @@
                 <h2 id="titulo-boletim-aluno">Boletim escolar</h2>
                 <p>Notas por período e frequência anual. Boletim parcial para consulta e impressão.</p>
                 <a class="botao secundario" href="{{ route('school.students.report-card.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Abrir boletim</a>
+                @foreach ($reportEnrollments as $entry)
+                    @if ($lessonAccess->canViewOpinions(auth()->user(), $municipality, $school, $entry->schoolClass))
+                        <div class="vinculo-datas so-tela"><a href="{{ route('school.classes.opinions.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $entry->school_class_id]) }}#matricula-{{ $entry->id }}">Pareceres por turma - {{ $entry->schoolClass->name }}</a></div>
+                    @endif
+                @endforeach
             </section>
         @endif
         @if ($canManage && $enrollments->contains(fn ($e) => $e->schoolClass && str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($e->schoolClass->stage)), 'fundamental')))
