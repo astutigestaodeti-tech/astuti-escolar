@@ -35,7 +35,7 @@ final class CompletionCertificateController extends Controller
     private function scope(Request $request, string $escola): array
     {
         $municipality = $request->attributes->get('astuti.municipality');
-        $school = School::query()->findOrFail($escola);
+        $school = School::query()->where('status', 'active')->findOrFail($escola);
         Gate::authorize('manageStudents', [$school, $municipality]);
 
         return [$municipality, $school];
@@ -100,12 +100,16 @@ final class CompletionCertificateController extends Controller
             $actor = $request->user()->fresh();
             Gate::forUser($actor)->authorize('manageStudents', [$school, $municipality]);
             abort_unless(app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $actor), 403);
-            $candidate = StudentEnrollment::query()->where('school_id', $school->id)->where('student_id', $student->id)->findOrFail($data['matricula']);
+            $candidate = StudentEnrollment::query()->where('school_id', $school->id)->where('student_id', $student->id)->find($data['matricula']);
+            if (! $candidate) {
+                return null;
+            }
             $class = SchoolClass::query()->lockForUpdate()->find($candidate->school_class_id);
             if (! $class) {
                 return null;
             }
-            $school = School::query()->sharedLock()->findOrFail($school->id);
+            $school = School::query()->where('status', 'active')->sharedLock()->findOrFail($school->id);
+            Gate::forUser($actor)->authorize('manageStudents', [$school, $municipality]);
             SchoolYear::query()->whereKey($class->school_year_id)->sharedLock()->first();
             SchoolClassCensus::query()->whereKey($class->id)->sharedLock()->first();
             $closure = ClassYearClosure::query()->whereKey($class->id)->lockForUpdate()->first();
@@ -120,7 +124,7 @@ final class CompletionCertificateController extends Controller
                 return null;
             }
 
-            $profile = InstitutionProfile::query()->sharedLock()->find(1) ?? InstitutionProfile::current();
+            $profile = InstitutionProfile::query()->sharedLock()->find(1) ?? new InstitutionProfile(['department_name' => 'Secretaria Municipal de Educação']);
             do {
                 $code = VerificationCode::generate();
             } while (IssuedDocument::query()->where('verification_code', $code)->exists());
