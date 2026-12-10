@@ -18,6 +18,7 @@ use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
+use App\Security\TwoFactorSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -246,7 +247,7 @@ class ClassGradesController extends Controller
                     if (mb_strlen(trim($data['reason'] ?? '')) < 10) {
                         throw ValidationException::withMessages(['reason' => 'Informe o motivo, de 10 a 500 caracteres.']);
                     }
-                    abort_unless(app(\App\Security\TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), 403);
+                    abort_unless(app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $request->user()), 403);
                 }
                 $rawGrade = $value['grade'] ?? null;
                 if (! $calculation->validGrade($rawGrade, $policy)) {

@@ -12,6 +12,7 @@ use App\BuscaAtiva\EpisodiosBuscaAtivaService;
 use App\EducacaoEspecial\SessoesAeeService;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
+use App\Models\Tenant\StudentEnrollment;
 use App\Models\User;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
@@ -143,7 +144,7 @@ final class ContadoresNavegacao
             ) AS launch_pending", [
             $dia, $schoolId, $schoolId, $classes === null ? null : json_encode($classes, JSON_THROW_ON_ERROR),
             $classes === null ? null : json_encode($classes, JSON_THROW_ON_ERROR),
-            $dia, $dia, \App\Models\Tenant\StudentEnrollment::class,
+            $dia, $dia, StudentEnrollment::class,
         ])->select('total');
     }
 
