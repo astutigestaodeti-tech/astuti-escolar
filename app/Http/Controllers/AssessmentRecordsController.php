@@ -15,7 +15,6 @@ use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\DescriptiveAssessment;
 use App\Models\Tenant\School;
-use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -72,6 +71,7 @@ final class AssessmentRecordsController extends Controller
     {
         [$municipality, $school, $enrollment] = $this->scope($request, $escola, $aluno, $matricula);
         $data = app(AssessmentRecordsService::class)->store($request, $municipality, $school, $enrollment, $calculation);
+
         return redirect()->route('school.students.assessment-records.index', [
             'municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $aluno,
             'matricula' => $matricula, 'periodo' => $data['periodo'],

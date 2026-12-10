@@ -162,7 +162,6 @@ final class AssessmentRecordsService
                 $decision->id, $previous?->toArray(), [...$decision->toArray(), 'reason_changed' => true]);
         });
 
-
         return $data;
     }
 

@@ -170,6 +170,9 @@ final class ClassOpinionsTest extends TwoMunicipalityTestCase
         $this->postJson($url, [...$data, 'opinion' => 'Diagnóstico CID F84.0'])->assertUnprocessable()->assertJsonValidationErrors('opinion');
         $this->postJson($individual, [...$data, 'opinion' => 'Diagnóstico CID F84.0'])->assertUnprocessable()->assertJsonValidationErrors('opinion');
         $this->postJson($url, [...$data, 'opinion' => str_repeat('a', 4001)])->assertUnprocessable()->assertJsonValidationErrors('opinion');
+        // Recusa pela tela devolve o texto digitado ao mesmo aluno, sem gravar.
+        $this->followingRedirects()->post($url, [...$data, 'opinion' => 'Texto fictício com CID F84.0 a corrigir'])->assertOk()
+            ->assertSee('Texto fictício com CID F84.0 a corrigir')->assertSee('0 de 2 com parecer');
         $this->post($url, $data)->assertStatus(303)->assertRedirect($url.'?periodo='.$period.'#matricula-'.$this->enrollmentId)->assertSessionHasNoErrors();
         $this->get($individual.'?periodo='.$period)->assertOk()->assertSee('Desenvolvimento fictício.')->assertSee('Versão 1');
         $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('revision');

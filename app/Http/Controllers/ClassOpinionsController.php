@@ -127,7 +127,9 @@ final class ClassOpinionsController extends Controller
             }
 
             return redirect()->route('school.classes.opinions.index', [...$params, 'sem_parecer' => $request->boolean('sem_parecer') ? 1 : 0], 303)
-                ->withFragment('matricula-'.$entry->id)->withErrors($exception->errors());
+                ->withFragment('matricula-'.$entry->id)->withErrors($exception->errors())
+                // Texto digitado não se perde quando a gravação é recusada.
+                ->withInput($request->only('matricula', 'opinion', 'reason'));
         }
 
         // A nova versão deixa de ser pendente; mostrar a linha recém-gravada.

@@ -5,6 +5,7 @@
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/notas-boletim.css') }}?v={{ filemtime(public_path('css/notas-boletim.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/pareceres-turma-tela.css') }}?v={{ filemtime(public_path('css/pareceres-turma-tela.css')) }}">
 @endpush
 
 @php
@@ -35,7 +36,7 @@
                 <label for="periodo">Período<select id="periodo" name="periodo">
                     @foreach ($periods as $item)<option value="{{ $item->id }}" @selected($item->id === $period?->id)>{{ $item->number }}º {{ $item->kind }}</option>@endforeach
                 </select></label>
-                <label for="sem-parecer"><input type="checkbox" id="sem-parecer" name="sem_parecer" value="1" @checked($missingOnly)> Somente sem parecer</label>
+                <label class="notas-checkbox pareceres-filtro-check" for="sem-parecer"><input type="checkbox" id="sem-parecer" name="sem_parecer" value="1" @checked($missingOnly)> Somente sem parecer</label>
                 <button type="submit" class="botao secundario">Consultar</button>
             </form>
             @if ($errors->any())<div class="erro" role="alert"><ul>@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>@endif
@@ -44,7 +45,10 @@
             @elseif (! $period)
                 <p>Cadastre os períodos avaliativos antes de registrar pareceres.</p>
             @else
-                <p><strong>{{ $completed }} de {{ $total }} com parecer</strong></p>
+                <div class="pareceres-progresso">
+                    <p><strong>{{ $completed }} de {{ $total }} com parecer</strong>@if ($total > $completed) · faltam {{ $total - $completed }}@endif</p>
+                    <progress max="{{ max($total, 1) }}" value="{{ $completed }}" aria-label="{{ $completed }} de {{ $total }} alunos com parecer"></progress>
+                </div>
                 @if ($period->closed_at)<p class="texto-ajuda">Período fechado para autoria. A revisão da coordenação exige motivo e segundo fator recente.</p>@endif
             @endif
         </div>
@@ -59,18 +63,27 @@
                 <div class="folha-cabecalho"><div><h2 id="nome-{{ $entry->id }}">{{ $entry->student->full_name }}</h2>
                     <p>{{ $latest ? 'Parecer vigente - versão '.$latest->revision.' · '.$latest->created_at->format('d/m/Y H:i') : 'Sem parecer' }}{{ $period->closed_at ? ' · Período fechado' : '' }}</p></div></div>
                 <div class="folha-corpo politica-avaliacao-form">
-                    @if ($latest)<p class="parecer-texto">{{ $latest->opinion }}</p><p>{{ $latest->reviewed_at ? 'Revisado pela coordenação' : 'Revisão opcional pendente' }}</p>@endif
+                    @if ($latest)
+                        {{-- Turma inteira na tela: o texto vigente fica recolhido para a lista continuar fácil de percorrer. --}}
+                        <details class="parecer-vigente">
+                            <summary><span class="parecer-previa">{{ \Illuminate\Support\Str::limit($latest->opinion, 220) }}</span><span class="parecer-abrir">Ler parecer completo</span></summary>
+                            <p class="parecer-texto">{{ $latest->opinion }}</p>
+                        </details>
+                        <p class="texto-ajuda">{{ $latest->reviewed_at ? 'Revisado pela coordenação' : 'Revisão opcional pendente' }}</p>
+                    @endif
                     <a href="{{ route('school.students.assessment-records.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $entry->student_id, 'matricula' => $entry->id, 'periodo' => $period->id]) }}">Registro individual e histórico</a>
                     @if ($canAuthor)
+                        @if ($latest)<details class="parecer-nova-versao" @if ($errors->any() && old('matricula') === $entry->id) open @endif><summary>Escrever nova versão</summary>@endif
                         <form class="politica-avaliacao-form" method="POST" action="{{ route('school.classes.opinions.store', $params) }}">
                             @csrf
                             @include('academics.partials.opinions-fields', ['operation' => 'author'])
                             <label class="rotulo" for="opinion-{{ $entry->id }}">Parecer (até 4.000 caracteres)
-                                <textarea class="entrada" id="opinion-{{ $entry->id }}" name="opinion" rows="6" maxlength="4000" required>{{ $latest?->opinion }}</textarea>
+                                <textarea class="entrada" id="opinion-{{ $entry->id }}" name="opinion" rows="6" maxlength="4000" required>{{ old('matricula') === $entry->id ? old('opinion') : $latest?->opinion }}</textarea>
                             </label>
                             <p class="texto-ajuda">Use linguagem pedagógica, sem CID ou conteúdo clínico.</p>
-                            <div class="formulario-acoes"><button type="submit" class="botao">Registrar nova versão do parecer</button></div>
+                            <div class="formulario-acoes"><button type="submit" class="botao">{{ $latest ? 'Registrar nova versão do parecer' : 'Registrar parecer' }}</button></div>
                         </form>
+                        @if ($latest)</details>@endif
                     @endif
                     @if ($canReview && $latest && ! $latest->reviewed_at && $latest->school_class_id === $class->id)
                         <form class="politica-avaliacao-form" method="POST" action="{{ route('school.classes.opinions.store', $params) }}">
@@ -78,7 +91,7 @@
                             @include('academics.partials.opinions-fields', ['operation' => 'review'])
                             @if ($period->closed_at)
                                 <label class="rotulo" for="reason-{{ $entry->id }}">Motivo da revisão
-                                    <textarea class="entrada" id="reason-{{ $entry->id }}" name="reason" rows="3" minlength="10" maxlength="500" required></textarea>
+                                    <textarea class="entrada" id="reason-{{ $entry->id }}" name="reason" rows="3" minlength="10" maxlength="500" required>{{ old('matricula') === $entry->id ? old('reason') : '' }}</textarea>
                                 </label>
                             @endif
                             <div class="formulario-acoes"><button class="botao" type="submit">Registrar revisão da coordenação</button></div>
