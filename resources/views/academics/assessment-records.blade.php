@@ -44,7 +44,9 @@
                 </label>
                 <button class="botao secundario" type="submit">Consultar</button>
             </form>
-            @if ($period->closed_at)<p class="texto-ajuda">Parecer fechado para autoria. Revisões, recepção de documento externo e equivalência exigem motivo e segundo fator recente.</p>@endif
+            @include('academics.partials.launch-window')
+            @if ($window['closed'])<p class="texto-ajuda">Parecer fechado para autoria. Revisão exige motivo e segundo fator recente.</p>@endif
+            @if ($period->closed_at)<p class="texto-ajuda">Recepção de documento externo e equivalência exigem motivo e segundo fator recente.</p>@endif
         </div>
     </section>
     <section class="folha notas-secao" aria-labelledby="titulo-parecer-descritivo">
@@ -75,7 +77,7 @@
                     @csrf
                     @include('academics.partials.assessment-record-fields', ['operation' => 'review'])
                     <input type="hidden" name="revision" value="{{ $latest->revision }}">
-                    @if ($period->closed_at)
+                    @if ($window['closed'])
                         <label class="rotulo" for="review-reason">Motivo da revisão
                             <textarea class="entrada" name="reason" id="review-reason" minlength="10" maxlength="500" rows="2" required></textarea>
                         </label>

@@ -358,6 +358,7 @@ class ProvisionPostgresProductionRoles extends Command
                     'pnae_menu_versions' => 'id, series_id, revision, previous_version_id, status, school_year_id, category_code, valid_from, valid_until, slots, recorded_by',
                     'pnae_menu_exceptions' => 'id, school_id, menu_version_id, service_on, meal_code, position, replacement_recipe_id, reason_code, recorded_by',
                     'pnae_menu_served_versions' => 'id, school_id, menu_version_id, service_on, meal_code, recorded_by',
+                    'assessment_launch_windows' => 'id, school_year_id, academic_period_id, school_id, stage_group, revision, previous_version_id, opens_on, closes_on, recorded_by, reason',
                     'pnae_meal_execution_versions' => 'id, school_id, menu_version_id, service_on, meal_code, revision, previous_version_id, status, planned_portions, produced_portions, served_portions, leftover_portions, served_version_id, reason_code, revision_reason_code, recorded_by',
                 ];
                 foreach ($menuTables as $table => $insert) {
@@ -366,7 +367,8 @@ class ProvisionPostgresProductionRoles extends Command
                         continue;
                     }
                     $object = $this->ident($table);
-                    $columns = $insert.', recorded_at'.($table === 'pnae_menu_served_versions' ? ', served_recipes' : '');
+                    $columns = $insert.', recorded_at'.($table === 'pnae_menu_served_versions' ? ', served_recipes' : '')
+                        .($table === 'assessment_launch_windows' ? ', year_starts_on, year_ends_on' : '');
                     $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
                     $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
                     $db->exec("GRANT SELECT, INSERT ({$insert}) ON TABLE public.{$object} TO {$application}");

@@ -52,6 +52,10 @@
                 @if (! $canAuthor && (! $canReview || ! $rows->contains(fn ($row) => $row['latest'] && ! $row['latest']->reviewed_at && $row['latest']->school_class_id === $class->id)))
                     <p class="texto-ajuda">Consulta: o registro do parecer é feito pelo professor da turma.</p>
                 @endif
+                <p><a href="{{ route('school.launch-windows.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $year->id]) }}">Consultar janelas de lançamento</a></p>
+                @foreach ($windows as $stage => $window)
+                    @include('academics.partials.launch-window', ['window' => $window, 'stageLabel' => \App\Academics\AssessmentStage::GROUPS[$stage] ?? 'Todas as etapas'])
+                @endforeach
                 @if ($period->closed_at)<p class="texto-ajuda">Período fechado para autoria. A revisão da coordenação exige motivo e segundo fator recente.</p>@endif
             @endif
         </div>
@@ -75,7 +79,7 @@
                         <p class="texto-ajuda">{{ $latest->reviewed_at ? 'Revisado pela coordenação' : 'Revisão opcional pendente' }}</p>
                     @endif
                     <a href="{{ route('school.students.assessment-records.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $entry->student_id, 'matricula' => $entry->id, 'periodo' => $period->id]) }}">Registro individual e histórico</a>
-                    @if ($canAuthor)
+                    @if ($canAuthor && ! $row['window']['closed'])
                         @if ($latest)<details class="parecer-nova-versao" @if (($errors->any() || session(\App\Security\RetomadaFormulario::FLASH)) && old('matricula') === $entry->id) open @endif><summary>Escrever nova versão</summary>@endif
                         <form class="politica-avaliacao-form" method="POST" action="{{ route('school.classes.opinions.store', $params) }}">
                             @csrf
@@ -92,7 +96,7 @@
                         <form class="politica-avaliacao-form" method="POST" action="{{ route('school.classes.opinions.store', $params) }}">
                             @csrf
                             @include('academics.partials.opinions-fields', ['operation' => 'review'])
-                            @if ($period->closed_at)
+                            @if ($row['window']['closed'])
                                 <label class="rotulo" for="reason-{{ $entry->id }}">Motivo da revisão
                                     <textarea class="entrada" id="reason-{{ $entry->id }}" name="reason" rows="3" minlength="10" maxlength="500" required>{{ old('matricula') === $entry->id ? old('reason') : '' }}</textarea>
                                 </label>

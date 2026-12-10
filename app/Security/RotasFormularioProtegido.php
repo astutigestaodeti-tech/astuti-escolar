@@ -15,6 +15,9 @@ use Illuminate\Routing\Router;
 final class RotasFormularioProtegido
 {
     private const ROTAS = [
+        'academic.launch-windows.index' => 'academic.launch-windows.index',
+        'academic.launch-windows.store' => 'academic.launch-windows.index',
+        'school.launch-windows.index' => 'school.launch-windows.index',
         'meals.nutritionists.index' => 'meals.nutritionists.index',
         'meals.nutritionists.store' => 'meals.nutritionists.index',
         'meals.nutritionists.close-form' => 'meals.nutritionists.index',
@@ -156,6 +159,10 @@ final class RotasFormularioProtegido
             foreach (['aluno', 'matricula'] as $key) {
                 $params[$key] = $request->route($key);
             }
+        }
+
+        if (in_array($name, ['academic.launch-windows.index', 'school.launch-windows.index'], true)) {
+            $params['ano'] = $request->route('ano');
         }
 
         return route($name, $params, absolute: false);

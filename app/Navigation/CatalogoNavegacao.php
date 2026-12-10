@@ -30,7 +30,7 @@ final class CatalogoNavegacao
     public const ITENS = [
         ['Início', 'network.panel.index', 'Painel da rede', 'ambos', 'rede', 'inicio visão geral painel'],
         ['Escolas', 'schools.index', 'Escolas', 'ambos', 'escolas', 'unidades escolher escola trocar'],
-        ['Secretaria da rede', 'academic.school-years.index', 'Anos letivos', 'rede', 'rede', 'ano calendário exercício ano letivo bimestre'],
+        ['Secretaria da rede', 'academic.school-years.index', 'Anos letivos', 'rede', 'rede', 'ano calendário exercício ano letivo bimestre janelas lançamento prazo', 'janelas'],
         ['Secretaria da rede', 'waitlist.index', 'Lista de espera', 'ambos', 'espera', 'creche fila vagas'],
         ['Secretaria da rede', 'secretariat.monthly.index', 'Relatório mensal', 'rede', 'rede', 'secretaria relatório'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
@@ -85,7 +85,7 @@ final class CatalogoNavegacao
         ['Alunos e matrículas', 'school.enrollments.diagnostics', 'Diagnóstico de matrículas', 'escola', 'diagnostico', 'distorção idade série'],
         ['Alunos e matrículas', 'school.exits.index', 'Saída de alunos', 'escola', 'ver', 'retirada autorização'],
         ['Alunos e matrículas', 'school.imports.students.index', 'Importar alunos', 'escola', 'gerir', 'planilha importação'],
-        ['Turmas e diário', 'school.opinions.index', 'Pareceres por turma', 'escola', 'pareceres', 'parecer relatório descritivo avaliação descritiva educação infantil'],
+        ['Turmas e diário', 'school.opinions.index', 'Pareceres por turma', 'escola', 'pareceres', 'parecer relatório descritivo avaliação descritiva educação infantil prazo janela lançamento', 'janelas'],
         ['Turmas e diário', 'school.classes.index', 'Turmas', 'escola', 'ver', 'chamada diário notas boletim conselho grade semanal aulas ministradas frequência mensal'],
         ['Turmas e diário', 'school.classes.create', 'Nova turma', 'escola', 'gerir', 'cadastro'],
         ['Turmas e diário', 'school.calendar.index', 'Calendário', 'escola', 'ver', 'dias letivos feriados'],
@@ -149,6 +149,7 @@ final class CatalogoNavegacao
     ];
 
     public const EXCECOES = [
+        'school.launch-windows.index' => ['school.opinions.index', 'Exige ano letivo selecionado'],
         'school.classes.opinions.index' => ['school.opinions.index', 'Exige turma selecionada'],
         'school.navigation.counts' => ['schools.show', 'Resposta JSON agregada do menu, não é tela'],
         'school.literacy.classroom' => ['school.classes.index', 'Exige registro selecionado'],
@@ -279,7 +280,10 @@ final class CatalogoNavegacao
         ];
         $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network, $somenteContadores, $has, $coord, $visible, $school): array {
             $gerir = $gate->allows('manageStudents', [$s, $municipality]);
+            $canSeeWindows = $network || ($coord && $school?->id === $s->id)
+                || ($has('teacher') && in_array($s->id, $visible ?? [], true));
             $counterFlags = [
+                'pareceres' => $canSeeWindows,
                 'saude' => $gate->allows('manageHealth', [$s, $municipality]),
                 'episodios' => $gerir && app(AttendanceCommunication::class)->roles($actor, $municipality, $s) !== [],
                 'execucao' => in_array($s->id, $kitchen, true) || ($gerir && app(CardapioVersionadoService::class)->canManageLocalException($municipality, $actor, $s->id, $s)),
@@ -312,8 +316,7 @@ final class CatalogoNavegacao
                 'cardapio' => $rt || $gerir || $operacional, 'operacional' => $operacional,
                 'alergias' => $gate->allows('viewMealAllergyNames', [$s, $municipality]),
                 'pedagogico' => $pedagogico,
-                'pareceres' => $network || $diretor || $pedagogico || ($coord && $school?->id === $s->id)
-                    || ($has('teacher') && in_array($s->id, $visible ?? [], true)),
+                'pareceres' => $canSeeWindows || $diretor || $pedagogico,
             ];
         };
         $local = $school === null ? [] : $flags($school);

@@ -45,7 +45,7 @@ class StudentScopeMatrixTest extends TwoMunicipalityTestCase
         'student_health_profiles', 'student_health_alerts', 'student_pickup_authorizations',
         'student_pickup_restrictions', 'student_exits', 'issued_documents',
         'student_prior_school_years', 'grade_entries', 'student_final_results',
-        'class_year_closures', 'academic_periods', 'descriptive_assessments', 'audit_logs',
+        'class_year_closures', 'academic_periods', 'descriptive_assessments', 'assessment_launch_windows', 'audit_logs',
     ];
 
     private function fixture(): array
