@@ -22,7 +22,11 @@ final class CozinhaOrientacoesController extends Controller
         $seconds = $leitura->remainingSeconds($request);
         $imprimir = $request->query('imprimir') === '1';
 
-        return $this->protectedResponse(response()->view('alimentacao.cozinha-operacional', compact('consulta', 'url', 'seconds', 'imprimir')));
+        $municipality = $request->attributes->get('astuti.municipality');
+        $escolaDocumento = $imprimir ? School::query()->where('status', 'active')->findOrFail($escola) : null;
+
+        return $this->protectedResponse(response()->view($imprimir ? 'alimentacao.cozinha-operacional-print' : 'alimentacao.cozinha-operacional',
+            compact('consulta', 'url', 'seconds', 'imprimir', 'municipality', 'escolaDocumento')));
     }
 
     public function units(Request $request, string $municipio, CozinhaAccess $access): Response

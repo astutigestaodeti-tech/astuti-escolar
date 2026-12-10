@@ -292,7 +292,8 @@ final class PainelEquidadeProtegidaTest extends TwoMunicipalityTestCase
             ->assertDontSee('Condicionalidade II: acompanhamento de faltas')
             ->assertDontSee('Condicionalidades I a V do VAAR');
         $this->assertSemIdentificacao($response->getContent());
-        $this->assertStringContainsString('@page equidade-indicadores{size:A4 landscape;margin:20mm 20mm 20mm 30mm}', file_get_contents(public_path('css/equidade-vaar.css')));
+        $this->assertStringContainsString('margin:20mm 20mm 20mm 30mm;', file_get_contents(public_path('css/documento-padrao.css')));
+        $this->assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
         $this->assertSame(0, $this->tenant(fn (): int => AuditLog::query()->where('action', 'equity.vaar.panel.viewed')->count()));
         $this->assertSame(4, $this->tenant(fn (): int => AuditLog::query()->where('action', 'equity.indicators.viewed')->count()));
     }

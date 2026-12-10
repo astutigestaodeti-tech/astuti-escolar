@@ -164,7 +164,8 @@ final class PainelJornadaComprovadaTest extends TwoMunicipalityTestCase
         $linhas = $xpath->query('//table[caption="Zeta Fictícia"]/tbody/tr');
         self::assertCount(1, $linhas);
         self::assertStringContainsString('Dados desta escola protegidos', $linhas->item(0)->textContent);
-        self::assertStringContainsString('@page integral-jornada{size:A4 landscape;margin:20mm 20mm 20mm 30mm}', file_get_contents(public_path('css/tempo-integral.css')));
+        self::assertStringContainsString('margin:20mm 20mm 20mm 30mm;', file_get_contents(public_path('css/documento-padrao.css')));
+        self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertSame(1, $this->tenant(fn (): int => AuditLog::query()->where('action', 'integral.panel.viewed')->count()));
         $dump = getenv('ASTUTI_DUMP_TELAS') ?: null;
         if ($dump !== null) {

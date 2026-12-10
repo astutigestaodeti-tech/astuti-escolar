@@ -49,8 +49,11 @@ final class ConferenciaPresencaController extends Controller
         $emissao = now()->format('d/m/Y H:i');
         $parametros = ['municipio' => $municipality->slug, 'exercicio' => $ano, 'periodo' => $periodo, 'escola' => $escola];
 
+        $escolaDocumento = $imprimir === '1' && $escola !== null && $escola !== 'rede'
+            ? School::query()->where('status', 'active')->findOrFail($escola) : null;
+
         return response()->view($imprimir === '1' ? 'presence.conference-print' : 'presence.conference', compact(
-            'municipality', 'escolas', 'rede', 'escola', 'anos', 'ano', 'referencia', 'periodo', 'dados', 'tituloEscopo', 'emissao', 'parametros'
+            'municipality', 'escolas', 'rede', 'escola', 'anos', 'ano', 'referencia', 'periodo', 'dados', 'tituloEscopo', 'emissao', 'parametros', 'escolaDocumento'
         ), 200, self::PRIVADO);
     }
 }

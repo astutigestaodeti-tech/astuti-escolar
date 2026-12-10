@@ -91,7 +91,7 @@ class FullTimeEducationController extends Controller
             if ($request->boolean('imprimir')) {
                 // Impressão isolada: não consultar nem carregar o retrato
                 // nominal legado, metas ou finanças.
-                return response()->view('integral.jornada-print', compact('municipality', 'jornada'))
+                return response()->view('integral.jornada-print', compact('municipality', 'jornada', 'school'))
                     ->header('Cache-Control', 'private, no-store');
             }
         }

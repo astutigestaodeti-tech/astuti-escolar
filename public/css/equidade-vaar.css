@@ -33,20 +33,3 @@
 .equidade-indicadores-protegidos .equidade-tabela-projetada th[scope=rowgroup]{font-weight:700}
 .equidade-indicadores-protegidos .equidade-tabela-projetada th:first-child{width:27%}
 .equidade-indicadores-protegidos .equidade-filtros input[type=date]{min-width:0;width:100%;max-width:100%;font:inherit}
-.equidade-impressao{font:14px/1.4 system-ui,sans-serif;color:#161616;background:#fff;margin:24px}
-.equidade-impressao main{max-width:1100px;margin:0 auto}
-.equidade-impressao .equidade-imprimir-acoes{margin:0 0 20px}
-.equidade-impressao .equidade-tabela-projetada{min-width:0}
-.equidade-impressao .equidade-tabela-projetada th{background:#f3f3f3}
-@page equidade-indicadores{size:A4 landscape;margin:20mm 20mm 20mm 30mm}
-@media print{
-    body.equidade-impressao{page:equidade-indicadores;margin:0;padding:0;font-size:10pt}
-    .equidade-impressao main{max-width:none;margin:0;padding:0}
-    .equidade-impressao .equidade-imprimir-acoes{display:none}
-    .equidade-impressao .equidade-tabela-projetada{min-width:0;width:100%}
-    .equidade-impressao .equidade-rolagem{overflow:visible;max-width:none}
-    .equidade-impressao .equidade-tabela-projetada th,.equidade-impressao .equidade-tabela-projetada td{padding:4px 6px;color:#000;background:#fff}
-    .equidade-impressao thead{display:table-header-group}
-    .equidade-impressao tr{break-inside:avoid}
-    .equidade-impressao h2,.equidade-impressao h3,.equidade-impressao h4,.equidade-impressao caption{break-after:avoid}
-}

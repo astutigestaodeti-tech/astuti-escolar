@@ -25,6 +25,27 @@ REQUIRED = {
     "relatorio_secretaria_impressao.html",
     "frequencia_consolidada_impressa.html",
     "frequencia_consolidada_multipagina.html",
+    "tce_indicadores_rede_impressao.html",
+    "alfabetizacao_indicadores_versionados_escola_a4.html",
+    "alfabetizacao_indicadores_versionados_rede_a4.html",
+    "rubricas_publicada_a4.html",
+    "alimentacao_indicadores_escola_impressao.html",
+    "alimentacao_indicadores_rede_impressao.html",
+    "busca_ativa_indicadores_escola_impressao.html",
+    "busca_ativa_indicadores_rede_impressao.html",
+    "educacao_especial_indicadores_escola_impressao.html",
+    "educacao_especial_indicadores_rede_impressao.html",
+    "equidade_indicadores_rede_impressao.html",
+    "equidade_indicadores_escola_impressao.html",
+    "equidade_fundeb_rede_impressao.html",
+    "tempo_integral_jornada_rede_impressao.html",
+    "tempo_integral_jornada_escola_impressao.html",
+    "presenca_conferencia_impressao.html",
+    "presenca_conferencia_impressao_preenchida.html",
+    "presenca_conferencia_rede_impressao.html",
+    "presenca_conferencia_2027_impressao.html",
+    "cozinha_operacional_cozinha_impressao.html",
+    "cozinha_operacional_direcao_impressao.html",
 }
 CONTROLS = "button, form, input, select, textarea, nav, [role=button], .botao, .lateral, .topo, .documento-acoes"
 PAGE_NUMBER = re.compile(r"^Página\s+(\d+)\s+de\s+(\d+)$")
@@ -171,6 +192,15 @@ def check_html(browser, path, html):
                           int(browser.version.split(".")[0]) >= 131, expected)
         if path.name == "frequencia_consolidada_multipagina.html":
             assert pages > 1, "A fixture de frequência precisa ocupar várias páginas"
+        if page.locator("[data-cozinha-expira]").count():
+            # A impressão auditada também deve preservar a remoção de
+            # conteúdo quando a página deixa de estar ativa.
+            data = page.locator("[data-cozinha-dados]")
+            assert data.is_visible(), "Lista da cozinha não foi liberada"
+            page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+            assert not data.is_visible() and data.inner_text() == "", "Lista persistiu após revogação local"
+            assert actions.nth(1).is_disabled(), "Impressão permaneceu habilitada"
+            assert page.locator("[data-cozinha-aviso]").is_visible(), "Aviso de expiração ausente"
         print(f"{path.name}: {pages} página(s) A4 OK")
     finally:
         page.close()
