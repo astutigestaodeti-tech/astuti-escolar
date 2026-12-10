@@ -3,6 +3,7 @@
 namespace App\Security;
 
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 
 /**
  * Telas cujos formulários nunca podem ficar na sessão nem em cache:
@@ -120,7 +121,7 @@ final class RotasFormularioProtegido
             return self::urlRetorno($request);
         }
         $params = array_intersect_key($request->route()->parameters(),
-            array_flip(app(\Illuminate\Routing\Router::class)->getRoutes()->getByName($target)->parameterNames()));
+            array_flip(app(Router::class)->getRoutes()->getByName($target)->parameterNames()));
 
         return route($target, $params, absolute: false);
     }

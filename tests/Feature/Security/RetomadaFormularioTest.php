@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 final class RetomadaFormularioTest extends TestCase
 {
-    public function test_rotas_protegidas_nao_guardam_conteudo(): void
+    public function test_rotas_protegidas_mantem_desafio_sem_conteudo(): void
     {
         $uuid = Str::uuid()->toString();
         $url = route('school.students.plans.draft', ['municipio' => 'municipio-a', 'escola' => $uuid,
@@ -22,11 +22,9 @@ final class RetomadaFormularioTest extends TestCase
         $request->setRouteResolver(fn () => app(Router::class)->getRoutes()->match($request));
         $request->setUserResolver(fn () => new User(['id' => $uuid]));
         $session->put('_old_input', ['texto' => 'anterior']);
-        $response = app(RetomadaFormulario::class)->recusar($request);
-        $this->assertNotNull($response);
-        $this->assertSame(303, $response->getStatusCode());
-        $this->assertFalse($session->has('_old_input'));
-        $this->assertFalse($session->get(RetomadaFormulario::FLASH)['retry']);
+        // Rotas LGPD sem autorização expressa seguem o desafio homologado.
+        $this->assertNull(app(RetomadaFormulario::class)->recusar($request));
+        $this->assertFalse($session->has(RetomadaFormulario::FLASH));
         $this->assertStringNotContainsString('Texto sensível fictício', serialize($session->all()));
     }
 

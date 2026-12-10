@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class RetomadaFormulario
@@ -25,6 +26,11 @@ final class RetomadaFormulario
     public function recusar(Request $request): ?RedirectResponse
     {
         $name = $request->route()?->getName();
+        // Formulários da lista LGPD sem autorização expressa mantêm o fluxo
+        // já homologado: desafio do código e volta à tela, sem conteúdo.
+        if (RotasFormularioProtegido::protegida($request) && ! isset(self::CAMPOS[$name])) {
+            return null;
+        }
         $url = RotasFormularioProtegido::urlRetomada($request) ?? $this->referer($request);
         if ($url === null) {
             return null;
@@ -57,7 +63,7 @@ final class RetomadaFormulario
         if ($allowed !== null && ! $protected) {
             $query = [];
             foreach (['periodo', 'componente'] as $key) {
-                if (is_string($safe[$key] ?? null) && \Illuminate\Support\Str::isUuid($safe[$key])) {
+                if (is_string($safe[$key] ?? null) && Str::isUuid($safe[$key])) {
                     $query[$key] = $safe[$key];
                 }
             }

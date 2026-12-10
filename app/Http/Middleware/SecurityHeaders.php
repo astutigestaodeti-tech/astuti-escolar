@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Security\RetomadaFormulario;
 use App\Security\RotasFormularioProtegido;
 use Closure;
 use Illuminate\Http\Request;
@@ -27,8 +28,8 @@ class SecurityHeaders
 
         $acervo = $request->routeIs('school.students.archive.original');
         $protegida = RotasFormularioProtegido::protegida($request);
-        $retomada = $request->attributes->get(\App\Security\RetomadaFormulario::FLASH) === true
-            || ($request->hasSession() && $request->session()->has(\App\Security\RetomadaFormulario::FLASH));
+        $retomada = $request->attributes->get(RetomadaFormulario::FLASH) === true
+            || ($request->hasSession() && $request->session()->has(RetomadaFormulario::FLASH));
         $segurancaConta = $request->routeIs('two-factor.*');
         if ($protegida || $retomada || $segurancaConta) {
             $response->headers->set('Pragma', 'no-cache');

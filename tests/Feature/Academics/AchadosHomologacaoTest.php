@@ -3,8 +3,8 @@
 namespace Tests\Feature\Academics;
 
 use App\Models\Tenant\AcademicPeriod;
-use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\AssessmentPolicy;
+use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\DescriptiveAssessment;
 use App\Models\Tenant\GradeEntry;
