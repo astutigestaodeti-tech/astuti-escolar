@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Students;
 
+use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -48,9 +49,13 @@ final class StudentMergeBlockersTest extends TwoMunicipalityTestCase
             $cross = $this->get($this->previewUrl(['kept' => $pair['merged'], 'merged' => $pair['kept']]))->assertOk()->viewData('plan');
             $this->assertContains('O cadastro mantido já está unificado.', $cross['blockers']);
             $this->mergeTenant(function () use ($pair): void {
+                $year = SchoolYear::query()->create([
+                    'id' => (string) Str::uuid(), 'year' => 2028,
+                    'start_date' => '2028-02-01', 'end_date' => '2028-12-18', 'status' => 'active',
+                ]);
                 StudentEnrollment::query()->create([
                     'id' => (string) Str::uuid(), 'student_id' => $pair['kept'], 'school_id' => self::ESCOLA_A2,
-                    'school_year_id' => $pair['year'], 'status' => 'active', 'started_at' => '2027-03-05',
+                    'school_year_id' => $year->id, 'status' => 'active', 'started_at' => '2028-03-05',
                 ]);
             });
             $url = $this->mergeUrl().'/'.$id.'/desfazer';

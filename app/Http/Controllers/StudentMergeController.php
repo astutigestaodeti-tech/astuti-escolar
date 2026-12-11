@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Audit\AuditTrail;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\Student;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 final class StudentMergeController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, string $municipio): Response
     {
         $municipality = $this->municipality($request);
         $search = $request->query('busca', '');
@@ -38,7 +39,7 @@ final class StudentMergeController extends Controller
         return response()->view('students.merges.index', compact('municipality', 'students', 'search', 'history'));
     }
 
-    public function preview(Request $request, StudentMergeService $service): Response
+    public function preview(Request $request, string $municipio, StudentMergeService $service): Response
     {
         $municipality = $this->municipality($request);
         $validator = Validator::make($request->query(), ['mantido' => 'required|uuid', 'origem' => 'required|uuid|different:mantido']);
@@ -49,7 +50,7 @@ final class StudentMergeController extends Controller
         return response()->view('students.merges.preview', compact('municipality', 'plan'));
     }
 
-    public function store(Request $request, StudentMergeService $service): RedirectResponse
+    public function store(Request $request, string $municipio, StudentMergeService $service): RedirectResponse
     {
         $municipality = $this->municipality($request);
         $validator = Validator::make($request->all(), [
@@ -100,6 +101,8 @@ final class StudentMergeController extends Controller
         $student = Student::query()->withoutGlobalScope('not_merged')->findOrFail($cadastro);
         $kept = $student->merged_into_id === null ? null : Student::query()->findOrFail($student->merged_into_id);
         $keptUrl = $kept === null ? null : route('students.merges.identity', ['municipio' => $municipio, 'cadastro' => $kept->id]);
+
+        app(AuditTrail::class)->record('tenant', 'student.viewed', Student::class, $student->id);
 
         return response()->view('students.merged-record', compact('municipality', 'student', 'kept', 'keptUrl') + ['school' => null]);
     }

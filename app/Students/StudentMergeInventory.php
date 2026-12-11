@@ -50,7 +50,8 @@ final class StudentMergeInventory
         $actual = $db->table('information_schema.columns')
             ->where('table_schema', 'public')
             ->where('column_name', 'student_id')
-            ->orderBy('table_name')->pluck('table_name')->all();
+            ->pluck('table_name')->all();
+        sort($actual);
 
         return $actual === $expected;
     }
@@ -131,13 +132,15 @@ final class StudentMergeInventory
 
         $left = $this->for($state['student_enrollments'], $kept);
         $right = $this->for($state['student_enrollments'], $merged);
+        foreach (array_merge($left, $right) as $entry) {
+            if ($entry['status'] === 'deceased') {
+                $blocks[] = 'Existe vínculo com registro de óbito. Conferir antes da unificação.';
+            }
+        }
         foreach ($left as $a) {
             foreach ($right as $b) {
                 if ($a['deleted_at'] !== null || $b['deleted_at'] !== null) {
                     continue;
-                }
-                if ($a['status'] === 'deceased' || $b['status'] === 'deceased') {
-                    $blocks[] = 'Existe vínculo com registro de óbito. Conferir antes da unificação.';
                 }
                 if ($a['school_year_id'] !== $b['school_year_id']) {
                     continue;
