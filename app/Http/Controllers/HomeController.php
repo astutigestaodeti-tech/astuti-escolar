@@ -8,6 +8,7 @@ use App\Auth\SchoolAccess;
 use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
 use App\Multiprofessional\TeamAccess;
+use App\PrimeiraInfancia\Access;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,7 +46,7 @@ class HomeController extends Controller
             $teamOnlySlugs = $redes->reject(fn (Municipality $municipality) => $access->hasMunicipalAccess($user, $municipality))
                 ->pluck('slug')->all();
             foreach ($municipios as $municipality) {
-                if (app(\App\PrimeiraInfancia\Access::class)->role($user, $municipality) === 'social') {
+                if (app(Access::class)->role($user, $municipality) === 'social') {
                     $cadunicoRedes[] = [
                         'nome' => $municipality->legal_name,
                         'url' => route('primeira-infancia.index', ['municipio' => $municipality->slug]),

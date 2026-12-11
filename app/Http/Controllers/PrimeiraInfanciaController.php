@@ -7,6 +7,7 @@ use App\Models\Tenant\WaitlistRequest;
 use App\PrimeiraInfancia\Access;
 use App\PrimeiraInfancia\Intake;
 use App\PrimeiraInfancia\Records;
+use App\Tenancy\TenantContext;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -281,7 +282,7 @@ final class PrimeiraInfanciaController extends Controller
         $municipality = $request->attributes->get('astuti.municipality');
         $role = $this->access->role($request->user(), $municipality);
         abort_unless($role !== null && ($required === null || $required === $role)
-            && app(\App\Tenancy\TenantContext::class)->current()?->id === $municipality->id, 403);
+            && app(TenantContext::class)->current()?->id === $municipality->id, 403);
 
         return [$municipality, $role];
     }

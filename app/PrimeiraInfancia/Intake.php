@@ -252,6 +252,7 @@ final class Intake
                     foreach ($previous as $existing) {
                         if ($existing->expires_on <= today('America/Sao_Paulo')->toDateString()) {
                             $duplicates[$number][] = 'Ficha repetida com retenção vencida. Nenhuma nova ficha será criada.';
+
                             continue;
                         }
                         $status = $role === 'education'
@@ -260,6 +261,7 @@ final class Intake
                         $duplicates[$number][] = 'Já encaminhada no protocolo '.$existing->protocol
                             .' (lote '.substr($existing->reference_month, 5, 2).'/'.substr($existing->reference_month, 0, 4).'), situação atual: '.$status.'.';
                     }
+
                     continue;
                 }
                 $rows[$number] = $row;

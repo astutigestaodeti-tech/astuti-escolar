@@ -9,6 +9,7 @@ use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\Student;
 use App\Multiprofessional\TeamAccess;
+use App\PrimeiraInfancia\Access;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -57,7 +58,7 @@ class ResolveMunicipality
         $nutritionAccess = $nutritionist && $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish', 'meals.confirmation.index', 'meals.confirmation.show', 'meals.confirmation.store', 'meals.versioned.index', 'meals.versioned.week', 'meals.versioned.genre', 'meals.versioned.recipe', 'meals.versioned.recipe.save', 'meals.versioned.recipe.publish', 'meals.versioned.menu', 'meals.versioned.menu.save', 'meals.versioned.menu.publish', 'school.meals.versioned.index', 'school.meals.versioned.exception', 'school.meals.versioned.confirm', 'meals.execution.index', 'navigation.counts', 'school.navigation.counts');
 
         $piAccess = $user !== null && $request->routeIs('primeira-infancia.*')
-            && app(\App\PrimeiraInfancia\Access::class)->role($user, $municipality) !== null;
+            && app(Access::class)->role($user, $municipality) !== null;
         if ($request->routeIs('primeira-infancia.*')) {
             abort_unless($piAccess, 403);
         }

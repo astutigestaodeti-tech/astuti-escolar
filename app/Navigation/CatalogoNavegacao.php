@@ -16,6 +16,7 @@ use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\User;
 use App\Multiprofessional\TeamAccess;
+use App\PrimeiraInfancia\Access;
 use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
@@ -282,7 +283,7 @@ final class CatalogoNavegacao
         $base = $somenteContadores ? ['rede' => $network, 'tecnica' => $technical] : [
             'rede' => $network, 'escolas' => $gate->allows('viewAny', [School::class, $municipality]),
             'espera' => $gate->allows('viewWaitlist', [School::class, $municipality]),
-            'pi' => app(\App\PrimeiraInfancia\Access::class)->role($actor, $municipality) !== null,
+            'pi' => app(Access::class)->role($actor, $municipality) !== null,
             'rubrica' => $gate->allows('publishLiteracyRubric', [School::class, $municipality]),
             'diarioGestao' => $network || ($has('school_director') && $exportIds !== []),
             'professor' => $has('teacher'), 'presencaConferencia' => $access->manageableSchoolIds($actor, $municipality) !== [],
