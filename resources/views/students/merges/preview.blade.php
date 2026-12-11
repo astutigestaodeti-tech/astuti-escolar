@@ -24,10 +24,10 @@
         <div class="folha-cabecalho"><h2>Referências do cadastro duplicado</h2></div>
         <div class="rolagem">
             <table class="tabela">
-                <thead><tr><th>Tabela</th><th>Move</th><th>Fica</th></tr></thead>
+                <thead><tr><th>Registro</th><th>Passa para o cadastro mantido</th><th>Fica no cadastro duplicado</th></tr></thead>
                 <tbody>
                 @foreach ($plan['counts'] as $table => $counts)
-                    <tr><td>{{ $table }}</td><td>{{ $counts['move'] }}</td><td>{{ $counts['stay'] }}</td></tr>
+                    <tr><td>{{ \App\Students\StudentMergeInventory::label($table) }}</td><td>{{ $counts['move'] }}</td><td>{{ $counts['stay'] }}</td></tr>
                 @endforeach
                 </tbody>
             </table>
