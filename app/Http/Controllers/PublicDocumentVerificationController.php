@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\CompletionCertificate;
 use App\Documents\VerificationCode;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\IssuedDocument;
@@ -83,7 +84,7 @@ final class PublicDocumentVerificationController extends Controller
 
             if (isset(IssuedDocument::CERTIFICATES[$document->kind])) {
                 $snapshot = $document->declaration_snapshot;
-                $valid = \App\Documents\CompletionCertificate::validSnapshot($snapshot);
+                $valid = CompletionCertificate::validSnapshot($snapshot);
 
                 return [
                     'kind' => $document->kind,
