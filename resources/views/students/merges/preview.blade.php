@@ -39,6 +39,9 @@
             @foreach (array_merge($plan['blockers'], session('merge_errors', [])) as $message)
                 <p role="alert">{{ $message }}</p>
             @endforeach
+            @foreach ($plan['warnings'] as $message)
+                <p role="alert">{{ $message }}</p>
+            @endforeach
             @if ($plan['blockers'] === [])
                 <form method="POST" action="{{ route('students.merges.store', ['municipio' => $municipality->slug]) }}" class="formulario">
                     @csrf
@@ -46,7 +49,7 @@
                     <input type="hidden" name="origem" value="{{ $plan['merged']['id'] }}">
                     <input type="hidden" name="preview_sha256" value="{{ $plan['sha256'] }}">
                     @if ($plan['requires_acknowledgement'])
-                        <label><input type="checkbox" name="ciencia" value="1" required> Estou ciente de que há diferença de nome ou nascimento.</label>
+                        <label><input type="checkbox" name="ciencia" value="1" required> Estou ciente das diferenças e dos avisos apresentados nesta prévia.</label>
                     @endif
                     <div class="campo"><label for="motivo">Motivo (10 a 500 caracteres, sem informações pessoais ou clínicas)</label><textarea id="motivo" name="motivo" minlength="10" maxlength="500" required></textarea></div>
                     <button class="botao" type="submit">Confirmar unificação</button>

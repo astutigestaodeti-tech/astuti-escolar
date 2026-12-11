@@ -111,23 +111,13 @@ final class StudentMergeInventory
     public function blockers(array $state, string $kept, string $merged): array
     {
         $blocks = [];
-        foreach (['student_health_profiles', 'student_special_education', 'student_census'] as $table) {
-            if ($this->for($state[$table], $kept) !== [] && $this->for($state[$table], $merged) !== []) {
-                $blocks[] = 'Conflito de unicidade: '.$table.'.';
-            }
-        }
         foreach ([
-            'student_guardians' => ['guardian_id'],
             'attendance_marks' => ['attendance_session_id'],
             'presence_registrations' => ['school_id', 'school_year_id', 'period'],
         ] as $table => $columns) {
             if ($this->collides($state[$table], $kept, $merged, $columns)) {
                 $blocks[] = 'Conflito de unicidade: '.$table.'.';
             }
-        }
-        $primary = array_values(array_filter($state['student_guardians'], fn (array $r): bool => (bool) $r['is_primary_contact']));
-        if ($this->for($primary, $kept) !== [] && $this->for($primary, $merged) !== []) {
-            $blocks[] = 'Os dois cadastros têm contato principal.';
         }
 
         $left = $this->for($state['student_enrollments'], $kept);
@@ -185,6 +175,51 @@ final class StudentMergeInventory
         }
 
         return array_values(array_unique($blocks));
+    }
+
+    /**
+     * Decide o que fica usando apenas chaves e a marca de contato principal.
+     * Não lê nem compara o conteúdo dos perfis.
+     *
+     * @return array{retained: array<string, list<string>>, warnings: list<string>}
+     */
+    public function retention(array $state, string $kept, string $merged): array
+    {
+        $retained = [];
+        $warnings = [];
+        foreach ([
+            'student_health_profiles' => 'A ficha de saúde',
+            'student_special_education' => 'A ficha de educação especial',
+            'student_census' => 'A ficha do Censo',
+        ] as $table => $label) {
+            if ($this->for($state[$table], $kept) !== [] && $this->for($state[$table], $merged) !== []) {
+                $retained[$table] = [$merged];
+                $warnings[] = $label.' do cadastro duplicado fica guardada no cadastro de origem. Confira e atualize a ficha do cadastro mantido depois da unificação.';
+            }
+        }
+
+        $keepers = $this->for($state['student_guardians'], $kept);
+        $guardianIds = array_column($keepers, 'guardian_id');
+        $hasPrimary = array_any($keepers, fn (array $row): bool => (bool) $row['is_primary_contact']);
+        $sameGuardian = false;
+        $twoPrimary = false;
+        foreach ($this->for($state['student_guardians'], $merged) as $row) {
+            $same = in_array($row['guardian_id'], $guardianIds, true);
+            $primary = $hasPrimary && (bool) $row['is_primary_contact'];
+            if ($same || $primary) {
+                $retained['student_guardians'][] = $row['id'];
+                $sameGuardian = $sameGuardian || $same;
+                $twoPrimary = $twoPrimary || $primary;
+            }
+        }
+        if ($sameGuardian) {
+            $warnings[] = 'O vínculo com o mesmo responsável fica guardado no cadastro de origem. Confira os responsáveis do cadastro mantido depois da unificação.';
+        }
+        if ($twoPrimary) {
+            $warnings[] = 'O contato principal do cadastro duplicado fica guardado no cadastro de origem. Confira o contato principal do cadastro mantido depois da unificação.';
+        }
+
+        return ['retained' => $retained, 'warnings' => $warnings];
     }
 
     public function for(array $rows, string $student): array
