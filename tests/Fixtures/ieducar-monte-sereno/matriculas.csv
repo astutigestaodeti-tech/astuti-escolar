@@ -1,0 +1,4 @@
+ID Matrícula,ID Aluno,ID Escola,ID Turma,Ano,Situação da Matrícula,Data da Matrícula,Data de saída da matrícula,Escola
+0010,0001,0003,0007,2027,Remanejado,2027-02-01,2027-03-01,EMEF Fictícia Monte Sereno
+0010,0001,0003,0008,2027,Cursando,2027-02-01,,EMEF Fictícia Monte Sereno
+0011,0002,0003,0007,2027,Cursando,2027-02-01,,EMEF Fictícia Monte Sereno
