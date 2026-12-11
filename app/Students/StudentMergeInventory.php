@@ -35,6 +35,7 @@ final class StudentMergeInventory
         'archive_documents' => ['id'],
         'archive_document_versions' => ['id'],
         'archive_originals' => ['id'],
+        'student_eja_completion_versions' => ['id'],
     ];
 
     /** Nomes em português simples para cada tipo de registro mostrado na prévia. */
@@ -59,6 +60,7 @@ final class StudentMergeInventory
         'archive_documents' => 'Documentos do arquivo',
         'archive_document_versions' => 'Versões de documentos do arquivo',
         'archive_originals' => 'Originais do arquivo',
+        'student_eja_completion_versions' => 'Decisões de conclusão da EJA',
     ];
 
     public static function label(string $table): string

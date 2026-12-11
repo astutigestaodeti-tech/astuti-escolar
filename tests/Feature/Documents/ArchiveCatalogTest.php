@@ -200,16 +200,21 @@ class ArchiveCatalogTest extends TwoMunicipalityTestCase
             $entry = $this->custody(self::ESCOLA_A1, 2027);
             $db = DB::connection('tenant');
             $migration = require database_path(self::MIGRATION);
+            // A 000097 referencia o escopo de matrícula criado pela 000080;
+            // reverter na ordem inversa, como o migrate:rollback faria.
+            $eja = require database_path('migrations/tenant/2026_12_11_000097_create_student_eja_completion_versions.php');
             $before = [];
             foreach (['schools', 'students', 'school_years', 'student_enrollments', 'enrollment_class_allocations', 'issued_documents', 'audit_logs'] as $table) {
                 $before[$table] = $db->table($table)->orderBy('id')->get()->all();
             }
-            $db->transaction(function () use ($migration, $before, $db): void {
+            $db->transaction(function () use ($migration, $eja, $before, $db): void {
+                $eja->down();
                 $migration->down();
                 foreach (['archive_documents', 'archive_originals', 'archive_document_versions'] as $table) {
                     $this->assertFalse(Schema::connection('tenant')->hasTable($table));
                 }
                 $migration->up();
+                $eja->up();
                 foreach ($before as $table => $rows) {
                     $this->assertEquals($rows, $db->table($table)->orderBy('id')->get()->all());
                 }

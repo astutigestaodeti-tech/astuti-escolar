@@ -426,6 +426,31 @@ class ProvisionPostgresProductionRoles extends Command
                     $db->exec("REVOKE ALL ON TABLE public.student_merge_moves FROM {$application}, PUBLIC");
                     $db->exec("GRANT SELECT, INSERT ON TABLE public.student_merge_moves TO {$application}");
                 }
+
+                // EJA02: a política municipal é configurada por autoridade
+                // administrativa, nunca pela conta web.
+                $check->execute(['public.eja_completion_policies']);
+                if ($check->fetchColumn() !== null) {
+                    $object = $this->ident('eja_completion_policies');
+                    $columns = 'id, version, inep_stage_code, required_minutes, confirmation_role, normative_reference, curricular_requirements, recorded_by, recorded_at';
+
+                    $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT ON TABLE public.{$object} TO {$application}");
+                }
+
+                // EJA02: decisões acadêmicas imutáveis, sem UPDATE, DELETE
+                // ou TRUNCATE. A confirmação temporal pertence ao banco.
+                $check->execute(['public.student_eja_completion_versions']);
+                if ($check->fetchColumn() !== null) {
+                    $object = $this->ident('student_eja_completion_versions');
+                    $insert = 'id, student_id, school_id, school_year_id, student_enrollment_id, policy_id, inep_stage_code, version, previous_version_id, decision, required_minutes, recognized_minutes, completed_on, recognized_units, evidence_sha256, reason_code, confirmed_by';
+                    $columns = $insert.', previous_version_number, confirmed_at';
+
+                    $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT, INSERT ({$insert}) ON TABLE public.{$object} TO {$application}");
+                }
             }
             if ($auditTable === 'platform_audit_logs') {
                 foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
