@@ -56,12 +56,19 @@ class ResolveMunicipality
         $nutritionist = $user !== null && app(AutoridadeTecnicaPnae::class)->hasIdentity($user, $municipality);
         $nutritionAccess = $nutritionist && $request->routeIs('meals.nutritionist.index', 'meals.catalog.index', 'meals.catalog.show', 'meals.catalog.create', 'meals.catalog.item', 'meals.catalog.publish', 'meals.confirmation.index', 'meals.confirmation.show', 'meals.confirmation.store', 'meals.versioned.index', 'meals.versioned.week', 'meals.versioned.genre', 'meals.versioned.recipe', 'meals.versioned.recipe.save', 'meals.versioned.recipe.publish', 'meals.versioned.menu', 'meals.versioned.menu.save', 'meals.versioned.menu.publish', 'school.meals.versioned.index', 'school.meals.versioned.exception', 'school.meals.versioned.confirm', 'meals.execution.index', 'navigation.counts', 'school.navigation.counts');
 
+        $piAccess = $user !== null && $request->routeIs('primeira-infancia.*')
+            && app(\App\PrimeiraInfancia\Access::class)->role($user, $municipality) !== null;
+        if ($request->routeIs('primeira-infancia.*')) {
+            abort_unless($piAccess, 403);
+        }
+
         // A equipe entra somente nas rotas próprias. Não ganha escopo nas
         // fichas escolares, nos módulos de gestão ou nas demais rotas.
         if ($user === null || (! $this->access->hasMunicipalAccess($user, $municipality)
             && ! $gradeAccess
             && ! $kitchenAccess
             && ! $nutritionAccess
+            && ! $piAccess
             && ! ($request->routeIs('team.*') && app(TeamAccess::class)->isTeam($user, $municipality)))) {
             // Para o perfil profissional exclusivo, toda rota municipal
             // fora da lista acima é recusada antes de consultar o tenant.

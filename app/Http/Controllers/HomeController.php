@@ -20,6 +20,7 @@ class HomeController extends Controller
         $teamOnlySlugs = [];
         $cozinhaRedes = [];
         $nutricaoRedes = [];
+        $cadunicoRedes = [];
         $user = $request->user();
 
         // Não há página de apresentação: quem não entrou vai direto para o login.
@@ -44,6 +45,12 @@ class HomeController extends Controller
             $teamOnlySlugs = $redes->reject(fn (Municipality $municipality) => $access->hasMunicipalAccess($user, $municipality))
                 ->pluck('slug')->all();
             foreach ($municipios as $municipality) {
+                if (app(\App\PrimeiraInfancia\Access::class)->role($user, $municipality) === 'social') {
+                    $cadunicoRedes[] = [
+                        'nome' => $municipality->legal_name,
+                        'url' => route('primeira-infancia.index', ['municipio' => $municipality->slug]),
+                    ];
+                }
                 if (app(AutoridadeTecnicaPnae::class)->hasIdentity($user, $municipality)) {
                     $nutricaoRedes[] = [
                         'nome' => $municipality->legal_name,
@@ -63,18 +70,21 @@ class HomeController extends Controller
         }
 
         // Cada instalação atende uma Prefeitura: com uma rede só, escolher é um clique a mais.
-        if ($redes->isEmpty() && $cozinhaRedes === [] && count($nutricaoRedes) === 1) {
+        if ($redes->isEmpty() && $cozinhaRedes === [] && $cadunicoRedes === [] && count($nutricaoRedes) === 1) {
             return redirect()->to($nutricaoRedes[0]['url']);
         }
-        if ($redes->isEmpty() && $nutricaoRedes === [] && count($cozinhaRedes) === 1) {
+        if ($redes->isEmpty() && $nutricaoRedes === [] && $cadunicoRedes === [] && count($cozinhaRedes) === 1) {
             return redirect()->to($cozinhaRedes[0]['url']);
         }
-        if ($redes->count() === 1 && $cozinhaRedes === [] && $nutricaoRedes === []) {
+        if ($redes->isEmpty() && $cozinhaRedes === [] && $nutricaoRedes === [] && count($cadunicoRedes) === 1) {
+            return redirect()->to($cadunicoRedes[0]['url']);
+        }
+        if ($redes->count() === 1 && $cozinhaRedes === [] && $nutricaoRedes === [] && $cadunicoRedes === []) {
             $slug = $redes->first()->slug;
 
             return redirect()->route(in_array($slug, $teamOnlySlugs, true) ? 'team.index' : 'schools.index', ['municipio' => $slug]);
         }
 
-        return view('welcome', compact('redes', 'teamOnlySlugs', 'cozinhaRedes', 'nutricaoRedes'));
+        return view('welcome', compact('redes', 'teamOnlySlugs', 'cozinhaRedes', 'nutricaoRedes', 'cadunicoRedes'));
     }
 }

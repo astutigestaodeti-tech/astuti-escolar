@@ -71,6 +71,7 @@ use App\Http\Controllers\OrientacoesAlimentaresEscolaController;
 use App\Http\Controllers\PedagogicalPanelController;
 use App\Http\Controllers\PlanoPedagogicoController;
 use App\Http\Controllers\PostalCodeLookupController;
+use App\Http\Controllers\PrimeiraInfanciaController;
 use App\Http\Controllers\PublicDocumentVerificationController;
 use App\Http\Controllers\RelatorioPresencaController;
 use App\Http\Controllers\ReportCardPublicationController;
@@ -167,6 +168,21 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     // Console técnico: opt-in local por UUID, 2FA real e auditoria no controlador.
     Route::get('/agente', [DeveloperAgentController::class, 'index'])->middleware('throttle:20,1')->name('developer.agent.index');
     Route::get('/agente/snapshot', [DeveloperAgentController::class, 'snapshot'])->middleware('throttle:20,1')->name('developer.agent.snapshot');
+
+    // Primeira infância: perfis municipais próprios e segundo fator real recente.
+    Route::prefix('/primeira-infancia')->name('primeira-infancia.')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->group(function (): void {
+            Route::get('/', [PrimeiraInfanciaController::class, 'index'])->name('index');
+            Route::get('/novo', [PrimeiraInfanciaController::class, 'create'])->name('create');
+            Route::get('/modelo', [PrimeiraInfanciaController::class, 'template'])->name('template');
+            Route::post('/previa', [PrimeiraInfanciaController::class, 'preview'])->middleware('throttle:15,1')->name('preview');
+            Route::post('/importar', [PrimeiraInfanciaController::class, 'store'])->middleware('throttle:10,1')->name('store');
+            Route::get('/lotes/{lote}', [PrimeiraInfanciaController::class, 'batch'])->whereUuid('lote')->name('batch');
+            Route::get('/fichas/{ficha}', [PrimeiraInfanciaController::class, 'show'])->whereUuid('ficha')->name('show');
+            Route::post('/fichas/{ficha}/cruzar', [PrimeiraInfanciaController::class, 'refresh'])->whereUuid('ficha')->name('refresh');
+            Route::post('/fichas/{ficha}/decidir', [PrimeiraInfanciaController::class, 'decide'])->whereUuid('ficha')->name('decide');
+        });
 
     // Lista de espera: somente gestão municipal e unidades autorizadas. Sem acesso público.
     Route::get('/lista-de-espera', [WaitlistController::class, 'index'])->name('waitlist.index');

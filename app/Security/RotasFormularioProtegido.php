@@ -15,6 +15,15 @@ use Illuminate\Routing\Router;
 final class RotasFormularioProtegido
 {
     private const ROTAS = [
+        'primeira-infancia.index' => 'primeira-infancia.index',
+        'primeira-infancia.create' => 'primeira-infancia.create',
+        'primeira-infancia.template' => 'primeira-infancia.create',
+        'primeira-infancia.preview' => 'primeira-infancia.create',
+        'primeira-infancia.store' => 'primeira-infancia.create',
+        'primeira-infancia.batch' => 'primeira-infancia.index',
+        'primeira-infancia.show' => 'primeira-infancia.index',
+        'primeira-infancia.refresh' => 'primeira-infancia.index',
+        'primeira-infancia.decide' => 'primeira-infancia.index',
         'students.merges.index' => 'students.merges.index',
         'students.merges.preview' => 'students.merges.index',
         'students.merges.store' => 'students.merges.index',

@@ -15,13 +15,16 @@
             <x-astuti-marca />
             <h1>Olá, {{ auth()->user()->name }}</h1>
             <p>Escolha a rede de ensino em que você vai trabalhar agora.</p>
-            @if ($redes->isEmpty() && ($cozinhaRedes ?? []) === [] && ($nutricaoRedes ?? []) === [])
+            @if ($redes->isEmpty() && ($cozinhaRedes ?? []) === [] && ($nutricaoRedes ?? []) === [] && ($cadunicoRedes ?? []) === [])
                     <div class="nota"><x-icon name="info" /><div><strong>Nenhuma rede liberada para a sua conta</strong><p>Peça à Secretaria Municipal de Educação que vincule a sua conta às escolas em que você trabalha.</p></div></div>
             @else
                     <ul class="redes">
                         @foreach ($redes as $rede)
                             <li><a href="{{ route(in_array($rede->slug, $teamOnlySlugs ?? [], true) ? 'team.index' : 'schools.index', ['municipio' => $rede->slug]) }}"><x-icon name="escola" /><span>{{ $rede->legal_name }}</span><x-icon name="seta" /></a></li>
                         @endforeach
+                    @foreach ($cadunicoRedes ?? [] as $rede)
+                        <li><a href="{{ $rede['url'] }}"><x-icon name="escola" /><span>Cadastro Único - {{ $rede['nome'] }}</span><x-icon name="seta" /></a></li>
+                    @endforeach
                     @foreach ($nutricaoRedes ?? [] as $rede)
                         <li><a href="{{ $rede['url'] }}"><x-icon name="escola" /><span>Nutrição PNAE - {{ $rede['nome'] }}</span><x-icon name="seta" /></a></li>
                     @endforeach

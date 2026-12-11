@@ -32,6 +32,7 @@ final class CatalogoNavegacao
         ['Escolas', 'schools.index', 'Escolas', 'ambos', 'escolas', 'unidades escolher escola trocar'],
         ['Secretaria da rede', 'academic.school-years.index', 'Anos letivos', 'rede', 'rede', 'ano calendário exercício ano letivo bimestre janelas lançamento prazo', 'janelas'],
         ['Secretaria da rede', 'waitlist.index', 'Lista de espera', 'ambos', 'espera', 'creche fila vagas'],
+        ['Programas e obrigações', 'primeira-infancia.index', 'Primeira infância', 'rede', 'pi', 'cadúnico assistência social creche pré-escola encaminhamento'],
         ['Secretaria da rede', 'secretariat.monthly.index', 'Relatório mensal', 'rede', 'rede', 'secretaria relatório'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
         ['Secretaria da rede', 'students.merges.index', 'Unificação de alunos', 'rede', 'rede', 'duplicidade cadastros repetidos desfazer unificação'],
@@ -152,6 +153,8 @@ final class CatalogoNavegacao
         'navigation.counts' => 'JSON de contadores do menu, não é tela.',
         'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
+        'primeira-infancia.create' => 'Registro de lote encaminhado ou recebido.',
+        'primeira-infancia.template' => 'Modelo CSV disponível no formulário de envio.',
         'students.merges.preview' => 'Prévia da unificação, aberta a partir da tela Unificação de alunos.',
     ];
 
@@ -279,6 +282,7 @@ final class CatalogoNavegacao
         $base = $somenteContadores ? ['rede' => $network, 'tecnica' => $technical] : [
             'rede' => $network, 'escolas' => $gate->allows('viewAny', [School::class, $municipality]),
             'espera' => $gate->allows('viewWaitlist', [School::class, $municipality]),
+            'pi' => app(\App\PrimeiraInfancia\Access::class)->role($actor, $municipality) !== null,
             'rubrica' => $gate->allows('publishLiteracyRubric', [School::class, $municipality]),
             'diarioGestao' => $network || ($has('school_director') && $exportIds !== []),
             'professor' => $has('teacher'), 'presencaConferencia' => $access->manageableSchoolIds($actor, $municipality) !== [],
@@ -357,6 +361,7 @@ final class CatalogoNavegacao
             'academic.assessment-policy.index' => 'academic.assessment-policy.choose',
             'academic.curriculum-matrix.index' => 'academic.curriculum-matrix.choose',
             'waitlist.create', 'waitlist.show', 'waitlist.enroll.form' => 'waitlist.index',
+            'primeira-infancia.create', 'primeira-infancia.batch', 'primeira-infancia.show' => 'primeira-infancia.index',
             'meals.catalog.show' => 'meals.catalog.index',
             'meals.confirmation.show' => 'meals.confirmation.index',
             'meals.versioned.recipe', 'meals.versioned.menu' => 'meals.versioned.index',

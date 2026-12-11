@@ -1,0 +1,44 @@
+@extends('layouts.municipal')
+
+@section('title', 'Primeira infância')
+
+@section('content')
+    <div class="folha-titulo">
+        <div>
+            <span class="contexto">Educação infantil e Assistência Social</span>
+            <h1>Primeira infância</h1>
+            <p>Encaminhamentos do Cadastro Único para conferência educacional de crianças de 0 a 5 anos.</p>
+        </div>
+        @if ($configured)
+            <a class="botao" href="{{ route('primeira-infancia.create', ['municipio' => $municipality->slug]) }}">{{ $role === 'education' ? 'Registrar lote recebido' : 'Novo lote' }}</a>
+        @endif
+    </div>
+    @if (! $configured)
+        <section class="folha"><div class="folha-corpo"><p>Configuração municipal pendente. Defina os prazos administrativos, a data de corte e a retenção antes de enviar fichas.</p></div></section>
+    @endif
+    <section class="folha">
+        <div class="folha-cabecalho"><div><h2>Lotes de encaminhamento</h2><p>Uma criança sem correspondência no sistema continua em situação a verificar. O CadÚnico não concede prioridade automática na fila.</p></div></div>
+        @if ($batches->isEmpty())
+            <div class="folha-corpo"><p>Nenhum lote encaminhado.</p></div>
+        @else
+            <div class="rolagem">
+                <table class="tabela">
+                    <thead><tr><th>Mês de referência</th><th>Envio / recebimento</th><th>Fichas registradas</th><th>Origem</th><th>Prazo de devolutiva</th><th>Detalhes</th></tr></thead>
+                    <tbody>
+                        @foreach ($batches as $batch)
+                            <tr>
+                                <td>{{ \Carbon\Carbon::parse($batch->reference_month)->format('m/Y') }}</td>
+                                <td>{{ \Carbon\Carbon::parse($batch->received_on ?? $batch->sent_on)->format('d/m/Y') }}</td>
+                                <td>{{ $batch->quantity }}</td>
+                                <td>{{ $batch->entry_role === 'education' ? \App\PrimeiraInfancia\Intake::RECEIPT_METHODS[$batch->receipt_method] : 'CadÚnico' }} / {{ $batch->source === 'csv' ? 'CSV' : 'Digitação' }}</td>
+                                <td>{{ \Carbon\Carbon::parse($batch->feedback_due)->format('d/m/Y') }}</td>
+                                <td><a href="{{ route('primeira-infancia.batch', ['municipio' => $municipality->slug, 'lote' => $batch->id]) }}">Abrir lote</a></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="folha-corpo">{{ $batches->links() }}</div>
+        @endif
+    </section>
+@endsection
