@@ -87,16 +87,16 @@ final class CardapioVersionadoController extends Controller
 
     private function edit(Request $request, string $series, bool $recipe): Response
     {
-        abort_unless($request->query() === [], 422);
+        abort_unless($request->query() === [] || ($recipe && $request->query() === ['imprimir' => '1']), 422);
 
         return $this->read($request, null, function (Connection $db, Municipality $municipality, User $actor, bool $rt) use ($request, $series, $recipe): Response {
             abort_unless($rt, 403);
             $history = app(Cardapio::class)->consultarVersoes($request, $series, $recipe);
             abort_if($history === [], 404);
 
-            return response()->view('alimentacao.cardapio-editar', [
+            return response()->view($recipe && $request->query('imprimir') === '1' ? 'alimentacao.cardapio-ficha-print' : 'alimentacao.cardapio-editar', [
                 ...$this->catalog($db), ...$this->technicalLayout($municipality, true),
-                'history' => $history, 'head' => end($history), 'recipe' => $recipe,
+                'history' => $history, 'head' => end($history), 'recipe' => $recipe, 'series' => $series,
             ]);
         });
     }
@@ -155,7 +155,7 @@ final class CardapioVersionadoController extends Controller
             $params = ['municipio' => $municipality->slug] + ($school === null ? [] : ['escola' => $school->id]);
             $route = $school === null ? 'meals.versioned.week' : 'school.meals.versioned.index';
 
-            return response()->view('alimentacao.cardapio-dia', compact('municipality', 'school', 'years', 'year', 'day', 'category', 'print', 'weekly', 'rows', 'canException', 'canConfirm', 'recipes', 'params', 'route') + [
+            return response()->view($print ? 'alimentacao.cardapio-dia-print' : 'alimentacao.cardapio-dia', compact('municipality', 'school', 'years', 'year', 'day', 'category', 'print', 'weekly', 'rows', 'canException', 'canConfirm', 'recipes', 'params', 'route') + [
                 'categories' => Cardapio::CATEGORIAS, 'meals' => Cardapio::REFEICOES, 'reasons' => Cardapio::MOTIVOS,
                 'today' => $this->today(), 'start' => $start, 'rt' => $rt,
                 'canExecution' => $school !== null && ($local || in_array($school->id, app(CozinhaAccess::class)->kitchenSchoolIds($actor, $municipality), true)),

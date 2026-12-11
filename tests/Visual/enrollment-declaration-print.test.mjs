@@ -19,14 +19,15 @@ test('impressão da declaração usa botão ligado a arquivo externo pela CSP', 
     });
     click();
     assert.equal(printed, 1);
-    assert.match(view, /<script type="module" src="\{\{ asset\('js\/declaracao-imprimir\.js'\) \}\}"><\/script>/);
+    // Padrão único (#516, mudança estreita autorizada pelo programador-chefe): o layout de documento carrega a impressão.
+    assert.match(view, /@extends\('layouts\.documento'\)/);
     assert.doesNotMatch(view, /onclick\s*=|<script>\s*window\./i);
 });
 
 test('layout de impressão mantém página A4 retrato e QR Code local', () => {
-    assert.match(css, /@page declaracao-matricula\s*\{\s*size:\s*A4 portrait;/);
-    assert.match(css, /@media print\s*\{[\s\S]*?body\.impressao-declaracao \.lateral/);
-    assert.match(view, /@section\('body-class', 'impressao-declaracao'\)/);
+    const padrao = readFileSync(new URL('../../public/css/documento-padrao.css', import.meta.url), 'utf8');
+    assert.match(padrao, /@page documento-retrato\s*\{\s*size:\s*A4 portrait;\s*margin:\s*20mm 20mm 20mm 30mm;/);
+    assert.match(view, /@extends\('layouts\.documento'\)/);
     assert.match(view, /\{!! \$qrSvg !!\}/);
     assert.match(view, /Assinatura da direção/);
 });

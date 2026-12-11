@@ -1,27 +1,23 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
 @section('title', 'Ficha cadastral do aluno')
-@section('body-class', 'impressao-ficha-aluno')
-@section('timbre-proprio', '1')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/navegacao-registros.css') }}?v={{ filemtime(public_path('css/navegacao-registros.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/ficha-impressao.css') }}?v={{ filemtime(public_path('css/ficha-impressao.css')) }}">
 @endpush
 
-@section('content')
-    @php($params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id])
-    <div class="folha-titulo ficha-print-acoes">
-        <div><span class="contexto">Prévia A4</span><h1>Ficha cadastral do aluno</h1><p>Confira os dados antes de imprimir ou salvar em PDF. O modelo é compacto para uma face A4. Se houver mais de uma página na prévia do navegador, ajuste a seleção de grupos; nenhuma informação é cortada automaticamente.</p></div>
-        <div class="ficha-print-botoes">
-            <a class="registro-nav-botao registro-nav-neutro" href="{{ route('school.students.print.configure', $params) }}">Alterar seleção</a>
-            <a class="registro-nav-botao registro-nav-neutro" href="{{ route('school.students.show', $params) }}">Voltar à ficha</a>
-            <button type="button" class="registro-nav-botao registro-nav-roxo" data-action="print-declaration"><x-icon name="imprimir" :size="16" /> Imprimir / PDF</button>
-        </div>
-    </div>
+@php
+    $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id];
+@endphp
+@php
+    $voltarDocumento = route('school.students.print.configure', $params);
+    $identificacaoDocumento = [];
+@endphp
 
-    <article class="folha ficha-print-papel" aria-labelledby="ficha-print-titulo">
-        <x-documento.timbre :municipality="$municipality" :school-name="$school->name" :school-inep="$school->inep_code" />
+@section('content')
+    <article class="ficha-print-papel" aria-labelledby="ficha-print-titulo">
+
         <h2 id="ficha-print-titulo" class="ficha-print-titulo">Ficha cadastral do aluno</h2>
         <p class="ficha-print-restrito">Uso administrativo restrito @if (app()->environment('local', 'testing')) | Ambiente de demonstração: dados fictícios @endif</p>
         <div class="ficha-print-identidade">
@@ -53,7 +49,7 @@
             <section class="ficha-print-grupo">
                 <h3>Endereço residencial</h3>
                 <dl class="ficha-print-dados">
-                    <div><dt>Logradouro e número</dt><dd>@php($addressLine = implode(', ', array_filter([$student->address_street, $student->address_number], fn ($value) => $value !== null && $value !== ''))){{ $addressLine === '' ? 'Não informado' : $addressLine }}</dd></div>
+                    <div><dt>Logradouro e número</dt><dd>{{ ($linhaEndereco = implode(', ', array_filter([$student->address_street, $student->address_number], fn ($value) => $value !== null && $value !== ''))) === '' ? 'Não informado' : $linhaEndereco }}</dd></div>
                     <div><dt>Complemento</dt><dd>{{ $student->address_complement ?? 'Não informado' }}</dd></div>
                     <div><dt>Bairro</dt><dd>{{ $student->address_district ?? 'Não informado' }}</dd></div>
                     <div><dt>Município / UF</dt><dd>{{ implode('/', array_filter([$student->address_city, $student->address_state])) ?: 'Não informado' }}</dd></div>
@@ -124,5 +120,4 @@
             <p>Retrato do cadastro na data indicada. Não substitui declaração de matrícula ou histórico escolar. Uso administrativo restrito.</p>
         </footer>
     </article>
-    <script type="module" src="{{ asset('js/declaracao-imprimir.js') }}?v={{ filemtime(public_path('js/declaracao-imprimir.js')) }}"></script>
 @endsection

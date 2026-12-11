@@ -23,6 +23,9 @@
     </form>
 </div></section>
 @endif
+@if ($recipe)
+    <div class="alimentacao-links"><a class="botao secundario" href="{{ route('meals.versioned.recipe', [...$params, 'serie' => $series, 'imprimir' => 1]) }}">Impressão A4 da ficha técnica</a></div>
+@endif
 <section class="folha"><div class="folha-cabecalho"><div><h2>Histórico imutável</h2></div></div><div class="folha-corpo">
     @foreach ($history as $version)
         <article class="cardapio-row">

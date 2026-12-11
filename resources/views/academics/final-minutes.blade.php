@@ -1,8 +1,6 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
-@section('timbre-proprio', '1')
-@section('title', 'Ata de resultados finais - '.$class->name)
-@section('body-class', 'pagina-ata-final')
+@section('title')Ata de resultados finais - {{ $class->name }}@endsection
 
 @php
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id];
@@ -25,25 +23,16 @@
     <link rel="stylesheet" href="{{ asset('css/fechamento-ano.css') }}?v={{ filemtime(public_path('css/fechamento-ano.css')) }}">
 @endpush
 
-@section('trilha')
-    <a href="{{ route('schools.index', ['municipio' => $municipality->slug]) }}">Escolas</a>
-    <x-icon name="seta" :size="16" />
-    <a href="{{ route('school.classes.show', $params) }}">Turma {{ $class->name }}</a>
-    <x-icon name="seta" :size="16" />
-    <span aria-current="page">Ata de resultados finais</span>
-@endsection
+
+@php
+    $voltarDocumento = route('school.classes.show', $params);
+    $identificacaoDocumento = ['Ano letivo' => $class->schoolYear->year, 'Turma' => $class->name];
+    $orientacaoDocumento = 'landscape';
+@endphp
 
 @section('content')
-    <div class="folha-titulo">
-        <div><span class="contexto">Registro acadêmico</span><h1>Ata de resultados finais</h1>
-            <p>Documento interno de acompanhamento e assinatura, sem dados públicos.</p></div>
-        <div class="acoes-titulo">
-            <button class="botao" type="button" data-action="print-report-card">Imprimir A4</button>
-        </div>
-    </div>
-
     <section class="folha ata-folha" aria-labelledby="titulo-ata">
-        <div class="folha-corpo so-impressao"><x-documento.timbre :municipality="$municipality" :school-name="$school->name" :school-inep="$school->inep_code" /></div>
+
         <div class="folha-cabecalho">
             <div><span class="contexto so-tela">{{ $municipality->legal_name }}</span>
                 <h2 id="titulo-ata">Ata de resultados finais - {{ $class->schoolYear->year }}</h2>
@@ -114,8 +103,6 @@
             </div>
             <p class="texto-ajuda">Documento interno emitido em {{ today()->format('d/m/Y') }}. A responsabilidade pela decisão e pelas assinaturas cabe à escola.</p>
         </div>
-        <div class="folha-corpo so-impressao"><x-documento.rodape :municipality="$municipality" :school="$school" /></div>
-    </section>
 
-    <script defer src="{{ asset('js/boletim-imprimir.js') }}"></script>
+    </section>
 @endsection

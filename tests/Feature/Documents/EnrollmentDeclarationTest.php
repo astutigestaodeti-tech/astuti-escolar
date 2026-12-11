@@ -111,7 +111,7 @@ class EnrollmentDeclarationTest extends TwoMunicipalityTestCase
             ->assertSee('Declaramos, para os devidos fins')
             ->assertSee($document->verification_code)
             ->assertSee('<svg', false)
-            ->assertSee('declaracao-imprimir.js')
+            ->assertSee('documento-imprimir.js') // padrão único (#516)
             ->assertDontSee('123456789-1/SP')->assertDontSee('123.456.789-09')->assertDontSee('2018-05-16');
     }
 

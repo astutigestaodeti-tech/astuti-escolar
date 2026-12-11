@@ -975,7 +975,7 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             ->assertSee('6,0')
             ->assertSee('Abaixo da média')
             ->assertSee('Períodos ainda abertos')
-            ->assertSee('boletim-imprimir.js');
+            ->assertSee('documento-imprimir.js'); // padrão único (#516), autorizado pelo programador-chefe
 
         $view = $response->viewData('data');
         $mathRow = $view['rows']->first(fn ($row) => $row['component']->code === 'matematica');
