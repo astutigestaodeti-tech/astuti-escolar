@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Audit\AuditActor;
+use App\Documents\EjaCompletionAccess;
 use App\Models\Tenant\School;
 use App\Policies\SchoolPolicy;
 use App\Tenancy\TenantConnectionManager;
@@ -28,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(School::class, SchoolPolicy::class);
+        Gate::define('viewEjaCompletion', [EjaCompletionAccess::class, 'view']);
+        Gate::define('confirmEjaCompletion', [EjaCompletionAccess::class, 'confirm']);
+
         Paginator::defaultView('pagination.astuti');
         Paginator::defaultSimpleView('pagination.astuti-simple');
 
