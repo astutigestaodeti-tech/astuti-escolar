@@ -865,3 +865,19 @@ Revisão técnica complementar: pendência de responsável ambíguo recebe códi
 - Lições registradas para as próximas tarefas: diagnósticos nunca materializam marcas por pessoa-dia no PHP; a limpeza da base de teste foi extraída para `TwoMunicipalityTestCase::limparBaseTenantDescartavel()`; em arquivo Blade com bloco `@php ... @endphp`, não usar `@php(...)` em linha.
 - Próximo: bloco B com migrations, uma por vez (participação adicional única T04/S04, histórico de jornada T03, orientação alimentar N06/N07, estados da educação especial S02/S10), cada uma implantada na VPS pelo proprietário com backup verificado.
 - VPS de desenvolvimento ainda na versão 4bee35a no fim do dia; as telas novas dependem da atualização.
+
+## 2026-12-11 | Sessão do programador-chefe (Claude) - madrugada delegada
+
+- O proprietário autorizou o trabalho na madrugada com decisões delegadas ("sempre o melhor para o sistema") e pediu o ChatGPT só no modo Chat, com raciocínio Alto, nunca no modo Work.
+- Integrados nesta sessão, todos com revisão registrada no PR, Pint e CI verde no SHA exato com a base atualizada:
+  - lote 2 dos documentos A4 (#516), já revisado na sessão anterior;
+  - certificado de conclusão do 9º ano, declaração do Pré II e ficha do aluno em branco (#517, lacuna 3, migração tenant 000095), com ajustes do Claude: uma emissão válida por matrícula, identificação do aluno no certificado, conflito do timbre resolvido e revogação de outra escola respondendo 404;
+  - segurança: laravel/framework 13.43.0 para 13.46.0, alerta Dependabot 1 (#518);
+  - unificação reversível de alunos (#519, lacuna 4, migração tenant 000096), codificada pelo ChatGPT a partir da especificação do Claude, com dois ajustes do Claude (middleware pelo modelo Student e prévia nas exceções do catálogo).
+- Pendências:
+  - certificado da EJA (lacuna 3) fica para PR próprio, porque a classificação de etapa não cobre EJA;
+  - lote 3 da impressão: as telas comuns em layouts.municipal já saem limpas pela base do #514; as telas avulsas da cozinha (cozinha-operacional, cozinha-unidades, cardapio-dia, execucao-base-consulta) e a verificação pública não usam essa base e precisam de conferência visual;
+  - lacuna 5 (importação do i-Educar) em diagnóstico com o ChatGPT, sem código;
+  - na homologação do #519, avaliar se o desfazer deve bloquear qualquer alteração posterior nos dois cadastros e observar a gravação da chamada com o gatilho novo em attendance_marks.
+- Ambiente do Claude nesta sessão: PHP 8.4 e PostgreSQL 17 em contêiner, sem Chromium; checar-margens e testar-documentos-a4 não rodaram.
+- Implantação na VPS de desenvolvimento pelo proprietário, com backup verificado antes, por causa das migrações 000095 e 000096.
