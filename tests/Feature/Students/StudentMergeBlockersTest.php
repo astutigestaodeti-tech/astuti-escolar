@@ -13,7 +13,7 @@ final class StudentMergeBlockersTest extends TwoMunicipalityTestCase
 {
     use StudentMergeFixtures;
 
-    public function test_previa_recusa_matriculas_simultaneas_e_perfis_singulares(): void
+    public function test_previa_recusa_matriculas_simultaneas_mesmo_com_perfis_preservados(): void
     {
         $pair = $this->mergePair();
         $this->mergeLogin('municipal_manager');
@@ -30,8 +30,9 @@ final class StudentMergeBlockersTest extends TwoMunicipalityTestCase
         $plan = $this->get($this->previewUrl($pair))->assertOk()->viewData('plan');
         $this->assertContains('Matrículas ativas no mesmo ano letivo. Conferir turmas e vínculos.', $plan['blockers']);
         foreach (['student_census', 'student_health_profiles', 'student_special_education'] as $table) {
-            $this->assertContains('Conflito de unicidade: '.$table.'.', $plan['blockers']);
+            $this->assertSame(['move' => 0, 'stay' => 1], $plan['counts'][$table]);
         }
+        $this->assertCount(3, $plan['warnings']);
         $this->post($this->mergeUrl(), $this->mergePayload($pair, $plan['sha256']))->assertStatus(303)->assertSessionHas('merge_errors');
         $this->mergeTenant(fn () => $this->assertSame(0, DB::connection('tenant')->table('student_merges')->count()));
     }

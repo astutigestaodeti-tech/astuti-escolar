@@ -13,6 +13,11 @@ final class StudentMergeStudentScopeMatrixTest extends TwoMunicipalityTestCase
     public function test_escola_e_papeis_nao_autorizados_nao_gravam_nem_acessam_previa(): void
     {
         $pair = $this->mergePair();
+        $this->mergeTenant(function () use ($pair): void {
+            foreach (['student_health_profiles', 'student_special_education', 'student_census'] as $table) {
+                DB::connection('tenant')->table($table)->insert([['student_id' => $pair['kept']], ['student_id' => $pair['merged']]]);
+            }
+        });
         try {
             $url = $this->mergeUrl();
             $this->mergeLogin('municipal_manager');
@@ -35,6 +40,14 @@ final class StudentMergeStudentScopeMatrixTest extends TwoMunicipalityTestCase
             $this->mergeLogin('school_director', [self::ESCOLA_A1]);
             $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$pair['merged'])->assertOk()->assertSee('Unificado em');
             $this->put('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$pair['merged'], ['full_name' => 'Alteração indevida'])->assertNotFound();
+            $original = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$pair['merged'];
+            foreach (['/saude', '/educacao-especial', '/censo', '/responsaveis/novo'] as $suffix) {
+                $this->get($original.$suffix)->assertNotFound();
+            }
+            $this->post($original.'/saude', [])->assertNotFound();
+            $this->post($original.'/educacao-especial', [])->assertNotFound();
+            $this->put($original.'/censo', [])->assertNotFound();
+            $this->post($original.'/responsaveis', [])->assertNotFound();
             $this->mergeTenant(function () use ($id, $pair): void {
                 $db = DB::connection('tenant');
                 $this->assertNull($db->table('student_merges')->where('id', $id)->value('reverted_at'));

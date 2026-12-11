@@ -57,7 +57,7 @@ final class StudentMergeService
                 $this->refuse(['A prévia mudou. Confira os dois cadastros novamente.']);
             }
             if ($plan['requires_acknowledgement'] && ! $acknowledged) {
-                $this->refuse(['Confirme ciência da diferença de nome ou nascimento.']);
+                $this->refuse(['Confirme ciência das diferenças e dos avisos da prévia.']);
             }
             $id = (string) Str::uuid();
             $moves = [];
@@ -65,6 +65,9 @@ final class StudentMergeService
                 $key = $columns[0];
                 foreach ($this->inventory->for($plan['state'][$table], $merged) as $row) {
                     $rowId = $row[$key];
+                    if (in_array($rowId, $plan['retained'][$table] ?? [], true)) {
+                        continue;
+                    }
                     $changed = $db->table($table)->where($key, $rowId)->where('student_id', $merged)
                         ->update(['student_id' => $kept]);
                     if ($changed !== 1) {
@@ -277,16 +280,15 @@ final class StudentMergeService
         if ($db->table('students')->where('merged_into_id', $merged)->exists()) {
             $blocks[] = 'O cadastro de origem mantém outras unificações ativas. Não são permitidas cadeias.';
         }
+        $retention = $state === [] ? ['retained' => [], 'warnings' => []] : $this->inventory->retention($state, $kept, $merged);
         $counts = [];
         foreach ($state as $table => $rows) {
             if (! isset(StudentMergeInventory::MUTABLE[$table]) && ! isset(StudentMergeInventory::HISTORICAL[$table])) {
                 continue;
             }
             $count = count($this->inventory->for($rows, $merged));
-            $counts[$table] = [
-                'move' => isset(StudentMergeInventory::MUTABLE[$table]) ? $count : 0,
-                'stay' => isset(StudentMergeInventory::HISTORICAL[$table]) ? $count : 0,
-            ];
+            $stay = isset(StudentMergeInventory::HISTORICAL[$table]) ? $count : count($retention['retained'][$table] ?? []);
+            $counts[$table] = ['move' => $count - $stay, 'stay' => $stay];
         }
         $a = $students[$kept];
         $b = $students[$merged];
@@ -299,9 +301,11 @@ final class StudentMergeService
             'kept' => $this->masked($a), 'merged' => $this->masked($b),
             'differences' => $differences, 'counts' => $counts,
             'blockers' => array_values(array_unique($blocks)),
-            'requires_acknowledgement' => $differences['full_name'] || $differences['birth_date'],
-            'sha256' => $this->fingerprint($students, $state, [$kept, $merged]),
-            ...($lock ? ['state' => $state] : []),
+            'warnings' => $retention['warnings'],
+            'requires_acknowledgement' => $differences['full_name'] || $differences['birth_date'] || $retention['warnings'] !== [],
+            // A assinatura pós-operação continua no formato do #519, inclusive para unificações antigas.
+            'sha256' => $this->fingerprint($students, $state, [$kept, $merged, $retention]),
+            ...($lock ? ['state' => $state, 'retained' => $retention['retained']] : []),
         ];
     }
 
