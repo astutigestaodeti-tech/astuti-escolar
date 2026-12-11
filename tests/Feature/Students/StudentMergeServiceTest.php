@@ -90,7 +90,7 @@ final class StudentMergeServiceTest extends TwoMunicipalityTestCase
     public function test_inventario_e_segundo_fator_no_servico(): void
     {
         $this->scenario(function (Connection $db, Request $request, string $kept, string $merged): void {
-            $this->assertCount(20, StudentMergeInventory::MUTABLE + StudentMergeInventory::HISTORICAL);
+            $this->assertCount(21, StudentMergeInventory::MUTABLE + StudentMergeInventory::HISTORICAL);
             $this->assertTrue(app(StudentMergeInventory::class)->schemaMatches($db));
             $service = app(StudentMergeService::class);
             $preview = $service->preview($request, $kept, $merged);
