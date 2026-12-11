@@ -27,6 +27,8 @@ final class EjaCompletionRecords
 {
     private const LOCK_NAMESPACE = 'student_eja_completion:';
 
+    public const POLICY_LOCK = 'eja_completion_policy_publication';
+
     public const RECOGNIZED = 'reconhecida';
 
     public const NOT_RECOGNIZED = 'nao_reconhecida';
@@ -96,6 +98,7 @@ final class EjaCompletionRecords
         string $reasonCode,
         ?string $completedOn,
         array $selections,
+        ?string $expectedPolicyId = null,
     ): StudentEjaCompletionVersion {
         $municipality = app(TenantContext::class)->current();
 
@@ -151,8 +154,16 @@ final class EjaCompletionRecords
             $reasonCode,
             $completedOn,
             $selections,
+            $expectedPolicyId,
         ): StudentEjaCompletionVersion {
             $db = DB::connection('tenant');
+
+            // Ordem de travas: política, estudante e fontes acadêmicas.
+            // A publicação administrativa usa trava exclusiva neste namespace.
+            $db->selectOne(
+                'SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))',
+                [self::POLICY_LOCK]
+            );
 
             $candidate = StudentEnrollment::query()
                 ->where('school_id', $schoolId)
@@ -295,6 +306,13 @@ final class EjaCompletionRecords
                 self::reject(
                     'decision',
                     'Não existe configuração municipal aprovada para a EJA.'
+                );
+            }
+
+            if ($expectedPolicyId !== null && $policy->id !== $expectedPolicyId) {
+                self::reject(
+                    'decision',
+                    'A política municipal mudou. Reabra a conferência antes de confirmar.'
                 );
             }
 

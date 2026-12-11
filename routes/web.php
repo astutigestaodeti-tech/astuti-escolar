@@ -42,6 +42,7 @@ use App\Http\Controllers\EducacaoEspecialIndicadoresController;
 use App\Http\Controllers\EducacensoExportController;
 use App\Http\Controllers\EducacensoReturnController;
 use App\Http\Controllers\EducacensoSchoolController;
+use App\Http\Controllers\EjaCompletionController;
 use App\Http\Controllers\EnrollmentAdministrativeCorrectionController;
 use App\Http\Controllers\EnrollmentDeclarationController;
 use App\Http\Controllers\EnrollmentDiagnosticsController;
@@ -740,6 +741,11 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.print.configure');
     Route::post('/escolas/{escola}/alunos/{aluno}/imprimir', [StudentRegistrationPrintController::class, 'preview'])
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.print.preview');
+
+    // EJA03: decisão acadêmica da conclusão da EJA, sem emissão de certificado.
+    Route::get('/escolas/{escola}/eja/conclusao', [EjaCompletionController::class, 'index'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.eja-completion.index');
+    Route::get('/escolas/{escola}/eja/conclusao/{matricula}', [EjaCompletionController::class, 'show'])->whereUuid('escola')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.eja-completion.show');
+    Route::post('/escolas/{escola}/eja/conclusao/{matricula}', [EjaCompletionController::class, 'store'])->whereUuid('escola')->whereUuid('matricula')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.eja-completion.store');
 
     // Emissão, impressão e revogação ficam restritas à gestão da escola.
     Route::get('/escolas/{escola}/certificados', [CompletionCertificateController::class, 'index'])->whereUuid('escola')->name('school.certificates.index');

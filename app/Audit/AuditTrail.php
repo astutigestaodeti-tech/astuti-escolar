@@ -80,6 +80,7 @@ class AuditTrail
     /** Nada fora desta lista chega ao JSON de auditoria. */
     private const ALLOWED_FIELDS = [
         'student_merge' => ['kept_student_id', 'merged_student_id', 'move_count'],
+        'eja_completion_policy' => ['id', 'version', 'required_minutes', 'confirmation_role', 'item_count'],
         'school_class_schedule_version' => ['id', 'school_class_id', 'school_id', 'school_year_id', 'previous_version_id', 'valid_from', 'previous_valid_until', 'interval_count', 'weekly_minutes', 'reason_code'],
         'special_education_pedagogical_version' => ['id', 'enrollment_id', 'school_id', 'school_year_id', 'kind', 'revision', 'previous_version_id', 'status', 'valid_from', 'review_due_on', 'closed_on'],
         'active_search_episode_event' => ['id', 'episode_id', 'enrollment_id', 'school_id', 'school_year_id', 'revision', 'previous_version_id', 'event_code', 'event_on', 'due_on', 'day'],

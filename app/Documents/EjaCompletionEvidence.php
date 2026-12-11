@@ -50,8 +50,10 @@ final class EjaCompletionEvidence
      *     record: array
      * }
      */
-    public function approvedResult(StudentEnrollment $entry): array
-    {
+    public function approvedResult(
+        StudentEnrollment $entry,
+        bool $lock = true,
+    ): array {
         if (! $this->isSecondSegment($entry)
             || ! in_array($entry->status, ['active', 'completed'], true)) {
             self::reject('A matrícula não pertence ao segundo segmento elegível da EJA.');
@@ -61,7 +63,7 @@ final class EjaCompletionEvidence
 
         $closure = ClassYearClosure::query()
             ->whereKey($class->id)
-            ->lockForUpdate()
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->first();
 
         if ($closure === null
@@ -73,7 +75,7 @@ final class EjaCompletionEvidence
         $result = StudentFinalResult::query()
             ->where('student_enrollment_id', $entry->id)
             ->where('school_class_id', $class->id)
-            ->lockForUpdate()
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->first();
 
         if ($result === null
@@ -110,8 +112,9 @@ final class EjaCompletionEvidence
     public function network(
         StudentEnrollment $entry,
         array $requirement,
+        bool $lock = true,
     ): array {
-        $academic = $this->approvedResult($entry);
+        $academic = $this->approvedResult($entry, $lock);
         $result = $academic['result'];
         $record = $academic['record'];
 
@@ -227,10 +230,11 @@ final class EjaCompletionEvidence
         StudentEnrollment $terminal,
         array $requirement,
         array $selection,
+        bool $lock = true,
     ): array {
         $prior = StudentPriorSchoolYear::query()
             ->where('student_id', $terminal->student_id)
-            ->lockForUpdate()
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->find($selection['source_id']);
 
         if ($prior === null
