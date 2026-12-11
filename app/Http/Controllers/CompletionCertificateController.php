@@ -195,6 +195,7 @@ final class CompletionCertificateController extends Controller
     public function revoke(Request $request, string $municipio, string $escola, string $aluno, string $documento): RedirectResponse
     {
         [$municipality, $school] = $this->scope($request, $escola);
+        $this->document($school, $aluno, $documento);
         $back = fn () => redirect()->route('school.students.certificates.create', [$municipio, $escola, $aluno], 303);
         $reason = $request->input('motivo');
         if (! is_string($reason) || mb_strlen(trim($reason)) < 10 || TextoPedagogico::motivo(trim($reason), 500) !== null) {
