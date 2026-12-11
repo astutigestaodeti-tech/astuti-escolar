@@ -108,6 +108,7 @@ use App\Http\Controllers\StudentRecordController;
 use App\Http\Controllers\StudentRegistrationPrintController;
 use App\Http\Controllers\StudentReportCardController;
 use App\Http\Controllers\StudentsCensusController;
+use App\Http\Controllers\StudentSocialBenefitController;
 use App\Http\Controllers\StudentSpecialEducationController;
 use App\Http\Controllers\SupplementalAssessmentController;
 use App\Http\Controllers\TceIndicadoresController;
@@ -878,6 +879,31 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/alunos/{aluno}/educacao-especial', [StudentSpecialEducationController::class, 'update'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.students.special-education.update');
+    Route::get(
+        '/escolas/{escola}/alunos/{aluno}/cadastro-social',
+        [StudentSocialBenefitController::class, 'edit'],
+    )
+        ->whereUuid('escola')
+        ->whereUuid('aluno')
+        ->middleware(
+            RequireConfirmedTwoFactor::class
+            .':'.RequireConfirmedTwoFactor::RECENT
+            .','.RequireConfirmedTwoFactor::WITHOUT_BYPASS
+        )
+        ->name('school.students.social-benefits.edit');
+
+    Route::post(
+        '/escolas/{escola}/alunos/{aluno}/cadastro-social',
+        [StudentSocialBenefitController::class, 'update'],
+    )
+        ->whereUuid('escola')
+        ->whereUuid('aluno')
+        ->middleware(
+            RequireConfirmedTwoFactor::class
+            .':'.RequireConfirmedTwoFactor::RECENT
+            .','.RequireConfirmedTwoFactor::WITHOUT_BYPASS
+        )
+        ->name('school.students.social-benefits.update');
     Route::get('/escolas/{escola}/alunos/{aluno}/saude', [StudentHealthController::class, 'edit'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.health.edit');
     Route::post('/escolas/{escola}/alunos/{aluno}/saude', [StudentHealthController::class, 'updateProfile'])

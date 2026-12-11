@@ -60,6 +60,12 @@
 
                         <th scope="row">
                             {{ $linha['nome'] }}
+
+                            @if ($somenteBeneficiarios)
+                                <small class="relatorio-presenca-nis">
+                                    NIS: {{ $linha['nis_mascarado'] ?? 'Não informado' }}
+                                </small>
+                            @endif
                         </th>
 
                         <td>{{ $linha['nascimento'] }}</td>

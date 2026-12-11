@@ -20,6 +20,9 @@
         'Seleção' => $incluirEmDia
             ? 'Todas as situações'
             : 'Somente situações de atenção',
+            ...($somenteBeneficiarios ? [
+                'Cadastro social' => 'Somente beneficiários informados',
+            ] : []),
     ];
 @endphp
 
@@ -27,7 +30,24 @@
     <div class="relatorio-presenca-finalidade">
         <p>Relação nominal de acompanhamento da frequência escolar para reunião intersetorial da Educação com a Assistência Social e o CRAS.</p>
 
-        <p>A inclusão nesta relação não identifica o aluno como beneficiário do Bolsa Família. Os dados representam a apuração escolar local.</p>
+        @if ($somenteBeneficiarios)
+            <p>
+                Relação de estudantes identificados como beneficiários
+                no cadastro social local. A informação corresponde
+                à última atualização disponível, sem comprovação federal
+                ou histórica do benefício no período.
+            </p>
+
+            <p>
+                NIS parcialmente oculto para proteção dos estudantes.
+            </p>
+        @else
+            <p>
+                A inclusão nesta relação não identifica o aluno
+                como beneficiário do Bolsa Família.
+                Os dados representam a apuração escolar local.
+            </p>
+        @endif
     </div>
 
     @include('presence.report-data')

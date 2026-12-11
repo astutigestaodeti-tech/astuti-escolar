@@ -267,3 +267,20 @@
         break-inside: avoid;
     }
 }
+
+.relatorio-presenca-nis {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.8em;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+@media print {
+    .documento-relatorio-presenca .relatorio-presenca-nis {
+        display: block;
+        margin-top: 1mm;
+        font-size: 7.5pt;
+    }
+}

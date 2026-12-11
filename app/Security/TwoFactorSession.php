@@ -30,7 +30,17 @@ class TwoFactorSession
     private const PENDING_INPUT_MAX_BYTES = 32768;
 
     /** Campos que nunca são guardados para reapresentar o formulário. */
-    private const NEVER_KEEP = ['_token', '_method', 'password', 'password_confirmation', 'code', 'token', 'arquivo'];
+    private const NEVER_KEEP = [
+        '_token',
+        '_method',
+        'password',
+        'password_confirmation',
+        'code',
+        'token',
+        'arquivo',
+        'nis',
+        'beneficiary',
+    ];
 
     public function markVerified(Request $request, User $user): void
     {
