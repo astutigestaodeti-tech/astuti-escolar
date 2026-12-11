@@ -1,4 +1,4 @@
-@extends('layouts.municipal')
+@extends($print ? 'layouts.documento' : 'layouts.municipal')
 
 @section('title', 'Apuração de aulas - '.($class?->name ?? $school->name))
 @section('body-class', $print ? 'impressao-apuracao-aulas' : 'pagina-apuracao-aulas')
@@ -8,7 +8,6 @@
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/apuracao-aulas.css') }}?v={{ filemtime(public_path('css/apuracao-aulas.css')) }}">
-    @if ($print)<script type="module" src="{{ asset('js/lesson-report-print.js') }}"></script>@endif
 @endpush
 
 @php
@@ -16,28 +15,28 @@
     $number = fn ($value) => $value === null ? 'Desconhecido' : (string) $value;
     $hours = fn ($minutes) => $minutes === null ? 'Desconhecido' : number_format($minutes / 60, 2, ',', '.');
     $reasons = \App\Models\Tenant\LessonConfirmation::REASONS;
+    if ($print) {
+        $voltarDocumento = route($indexRoute, $selection);
+        $orientacaoDocumento = 'landscape';
+        $identificacaoDocumento = ['Ano letivo' => $year?->year, 'Turma' => $class?->name, 'Período' => $period ? $period->number.'º '.$period->kind : null, 'Componente' => $component === null ? 'Unidade diária' : $options[$component], 'Corte' => $cutoff->format('d/m/Y')];
+    }
 @endphp
 
 @section('content')
+    @unless ($print)
     <div class="folha-titulo apuracao-acoes">
         <div><span class="contexto">Acompanhamento pedagógico</span><h1>{{ $print ? 'Relatório A4 de apuração de aulas' : 'Apuração de aulas' }}</h1>
             <p>{{ $school->name }} @if ($class) | {{ $class->name }} @endif</p>
             @unless ($print)<p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>@endunless</div>
         <div class="acoes-titulo">
-            @if ($print)
-                <a class="botao secundario" href="{{ route($indexRoute, $selection) }}">Voltar à apuração</a>
-                <button class="botao" type="button" data-action="print-lesson-report">Imprimir</button>
-            @else
                 @if ($period && $data && count($data['classes']) > 0)
                     <a class="botao" href="{{ route($reportRoute, $selection) }}">Relatório A4</a>
                 @endif
                 @if ($class && $schoolAccess)
                     <a class="botao secundario" href="{{ route('school.lesson-reconciliation.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $year?->id]) }}">Apuração da escola</a>
                 @endif
-            @endif
         </div>
     </div>
-    @unless ($print)
         <section class="folha" aria-labelledby="apuracao-filtros">
             <div class="folha-cabecalho"><h2 id="apuracao-filtros">Seleção</h2></div>
             <div class="folha-corpo apuracao-filtros">
@@ -79,9 +78,6 @@
     <article class="folha apuracao-relatorio" aria-labelledby="apuracao-titulo">
         <div class="folha-cabecalho"><h2 id="apuracao-titulo">Apuração de aulas</h2></div>
         <div class="folha-corpo">
-            @if ($print)
-                <div class="apuracao-timbre"><x-documento.timbre :municipality="$municipality" :school-name="$school->name" /><h2>Apuração de aulas</h2></div>
-            @endif
             @if ($data !== null && $period !== null)
                 <p><strong>{{ $school->name }}</strong> @if ($class) | {{ $class->name }} @endif | Ano letivo {{ $year->year }} | {{ $period->number }}º {{ $period->kind }} ({{ $period->starts_on->format('d/m/Y') }} a {{ $period->ends_on->format('d/m/Y') }})</p>
                 <p>Componente: {{ $component === null ? 'Unidade diária' : $options[$component] }}. Corte: {{ $cutoff->format('d/m/Y') }}.</p>
@@ -90,7 +86,9 @@
                 @elseif ($data['unit'] === 'day')
                     <p><strong>{{ $data['totals']['planned_days'] }} {{ $class ? 'dias previstos' : 'dias-turma previstos' }}.</strong> Unidade diária: não há confirmação de aulas por componente. Chamada e conteúdo não comprovam aulas ministradas.</p>
                 @else
-                    @php($totals = $data['totals'])
+                    @php
+                        $totals = $data['totals'];
+                    @endphp
                     <dl class="apuracao-totais">
                         <div><dt>Aulas previstas</dt><dd>{{ $number($totals['planned']) }}</dd></div>
                         <div><dt>Aulas dadas confirmadas</dt><dd>{{ $totals['given'] }}</dd></div>

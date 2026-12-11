@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/documento-padrao.css') }}?v={{ filemtime(public_path('css/documento-padrao.css')) }}">
     <script defer src="{{ asset('js/documento-imprimir.js') }}?v={{ filemtime(public_path('js/documento-imprimir.js')) }}"></script>
 </head>
-<body class="documento-avulso documento-padrao {{ ($orientacaoDocumento ?? 'portrait') === 'landscape' ? 'documento-paisagem' : 'documento-retrato' }}" data-documento-padrao @isset($documentoExpira) data-cozinha-expira="{{ $documentoExpira }}" @endisset>
+<body class="documento-avulso documento-padrao {{ ($orientacaoDocumento ?? 'portrait') === 'landscape' ? 'documento-paisagem' : 'documento-retrato' }} @yield('documento-classe')" data-documento-padrao @isset($documentoExpira) data-cozinha-expira="{{ $documentoExpira }}" @endisset>
 @php
     $perfilDocumento = $perfil ?? \App\Models\Tenant\InstitutionProfile::current();
     $escolaDocumento = $escolaDocumento ?? $school ?? null;
@@ -22,7 +22,11 @@
         <button type="button" class="botao" data-action="print-document" @isset($documentoExpira) data-cozinha-print disabled @endisset>Imprimir / salvar PDF A4</button>
     </nav>
     <main class="documento-papel">
-        <x-documento.timbre :municipality="$municipality" :school-name="$escolaDocumento?->name" :school-inep="$escolaDocumento?->inep_code" :perfil="$perfilDocumento" />
+        @hasSection('documento-timbre')
+            @yield('documento-timbre')
+        @else
+            <x-documento.timbre :municipality="$municipality" :school-name="$escolaDocumento?->name" :school-inep="$escolaDocumento?->inep_code" :perfil="$perfilDocumento" />
+        @endif
         <header class="documento-identificacao">
             <h1>@yield('title', 'Documento')</h1>
             @if (! empty($identificacaoDocumento))
@@ -39,7 +43,17 @@
         <div class="documento-conteudo">
             @yield('content')
         </div>
-        <x-documento.rodape :municipality="$municipality" :school="$escolaDocumento" :perfil="$perfilDocumento" :aviso="false" :sempre="true" />
+        @hasSection('documento-rodape')
+            @yield('documento-rodape')
+        @else
+            <x-documento.rodape :municipality="$municipality" :school="$escolaDocumento" :perfil="$perfilDocumento" :aviso="false" :sempre="true" />
+        @endif
     </main>
+    @hasSection('documento-controles')
+        <div class="documento-controles so-tela">
+            <x-retomada-formulario />
+            @yield('documento-controles')
+        </div>
+    @endif
 </body>
 </html>

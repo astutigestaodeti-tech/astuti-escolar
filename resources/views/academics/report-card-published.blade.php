@@ -1,25 +1,23 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
-@section('timbre-proprio', '1')
 @section('title', 'Boletim publicado')
-@section('body-class', 'pagina-boletim')
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/notas-boletim.css') }}?v={{ filemtime(public_path('css/notas-boletim.css')) }}">
 @endpush
-@php($studentParams = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id])
-@section('trilha')
-    <a href="{{ route('schools.index', ['municipio' => $municipality->slug]) }}">Escolas</a>
-    <x-icon name="seta" :size="16" />
-    <span aria-current="page">Boletim publicado</span>
+@php
+    $studentParams = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id];
+@endphp
+@php
+    $voltarDocumento = route('school.students.show', $studentParams);
+    $identificacaoDocumento = ['Ano letivo' => $content['year'], 'Turma' => $content['class'], 'Período' => $content['through']];
+@endphp
+
+@section('documento-timbre')
+    <x-documento.timbre :municipality="$municipality" :school-name="$content['school']" :school-inep="$school->inep_code" />
 @endsection
 @section('content')
-    <div class="folha-titulo">
-        <div><span class="contexto">Avaliação escolar</span><h1>Boletim publicado</h1><p>Conteúdo congelado, independente de lançamentos posteriores.</p></div>
-        <div class="acoes-titulo"><button class="botao" type="button" data-action="print-report-card">Imprimir boletim A4</button></div>
-    </div>
-    @include('academics.partials.report-publication-navigation')
     <section class="folha boletim-folha" aria-labelledby="titulo-boletim">
-        <div class="folha-corpo so-impressao"><x-documento.timbre :municipality="$municipality" :school-name="$content['school']" :school-inep="$school->inep_code" /></div>
+
         <div class="folha-cabecalho"><div><h2 id="titulo-boletim">Boletim publicado · versão {{ $publication->version }}</h2>
             <p>{{ $content['through'] }} · {{ $superseded ? 'Versão substituída' : 'Versão vigente' }} · {{ $publication->published_at->format('d/m/Y H:i') }}</p></div></div>
         <div class="folha-corpo">
@@ -92,7 +90,12 @@
             <p><strong>Frequência registrada:</strong> {{ $content['frequency'] === null ? 'Ainda não há chamadas registradas.' : number_format($content['frequency'], 1, ',', '.').'% ('.$content['present'].' presenças em '.$content['sessions'].' registros)' }}</p>
             <p class="boletim-rodape">Publicado pela direção em {{ $publication->published_at->format('d/m/Y H:i') }}. Uso interno e da família.</p>
         </div>
-        <div class="folha-corpo so-impressao"><x-documento.rodape :municipality="$municipality" :school="$school" /></div>
+
     </section>
-    <script src="{{ asset('js/boletim-imprimir.js') }}" defer></script>
+@endsection
+@section('documento-controles')
+    <div class="folha"><div class="folha-corpo">
+@include('academics.partials.report-publication-navigation')
+    
+    </div></div>
 @endsection

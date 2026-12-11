@@ -73,7 +73,7 @@ final class ExecucaoRefeicoesTelasTest extends TwoMunicipalityTestCase
             $this->assertSame(26, (int) $head->served_portions);
             $this->assertSame(4, (int) $head->leftover_portions);
             $this->get($url.'?ano=2027&data=2027-03-01&categoria=3&imprimir=1')->assertOk()
-                ->assertSee('Prévia A4 do registro do dia.')->assertSee('Almoço - Servido')->assertSee('data-cardapio-imprimir', false)->assertSee('class="doc-timbre"', false)
+                ->assertSee('Prévia A4 do registro do dia.')->assertSee('Almoço - Servido')->assertSee('data-action="print-document"', false)->assertSee('class="doc-timbre"', false)
                 ->assertDontSee('name="confirmacao"', false)->assertDontSee('Salvar revisão');
             $this->get($url.'?ano=2027&data=2027-03-04&categoria=3')->assertOk()->assertSee('Não registrado')->assertDontSee('Salvar registro');
             $this->tenantCardapio(function (Connection $db): void {

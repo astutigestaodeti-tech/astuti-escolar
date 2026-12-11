@@ -1,25 +1,22 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
 @section('title', 'Ata do conselho de classe')
-@section('body-class', 'impressao-ata-conselho')
-@section('timbre-proprio', 'sim')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/ata-conselho.css') }}?v={{ filemtime(public_path('css/ata-conselho.css')) }}">
-    <script type="module" src="{{ asset('js/council-minutes-print.js') }}"></script>
+
 @endpush
 
+@php
+    $voltarDocumento = route('pedagogical.council.index', [...['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id], 'periodo' => $period->id]);
+    $identificacaoDocumento = ['Ano letivo' => $year->year, 'Turma' => $class->name, 'Período' => $period->number.'º '.$period->kind];
+    $orientacaoDocumento = 'landscape';
+@endphp
+
 @section('content')
-    <div class="folha-titulo">
-        <div><span class="contexto">Gestão pedagógica</span><h1>Ata do conselho de classe</h1><p>Consulta interna para impressão sob demanda.</p></div>
-        <div class="acoes-titulo">
-            <a class="botao secundario" href="{{ route('pedagogical.council.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id, 'periodo' => $period->id]) }}">Voltar ao conselho</a>
-            <button class="botao" type="button" data-action="print-council-minutes">Imprimir</button>
-        </div>
-    </div>
     <article class="folha ata-conselho" aria-labelledby="titulo-ata-conselho">
         <div class="folha-corpo">
-            <x-documento.timbre :municipality="$municipality" :school-name="$school->name" />
+
             <h2 id="titulo-ata-conselho">Ata do conselho de classe</h2>
             <p class="ata-aviso">Consulta interna do registro atual. Não constitui emissão oficial de documento. Uso restrito à escola.</p>
             <dl class="ata-identificacao">

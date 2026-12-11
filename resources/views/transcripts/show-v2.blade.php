@@ -1,8 +1,6 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
-@section('timbre-proprio', '1')
 @section('title', 'Histórico escolar emitido')
-@section('body-class', 'pagina-historico-emitido pagina-historico-v2')
 
 @php
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id];
@@ -21,21 +19,13 @@
     <link rel="stylesheet" href="{{ asset('css/historico-escolar-v2.css') }}?v={{ filemtime(public_path('css/historico-escolar-v2.css')) }}">
 @endpush
 
-@section('content')
-    <div class="folha-titulo historico-acoes">
-        <div><span class="contexto">Documento acadêmico</span><h1>Histórico escolar emitido</h1>
-            <p>Esta via usa o conteúdo preservado na data da emissão e não consulta novamente as notas atuais.</p></div>
-        <div class="formulario-acoes">
-            <a class="botao secundario" href="{{ route('school.students.transcripts.index', $params) }}">Voltar ao histórico</a>
-            <button class="botao" type="button" data-action="print-declaration">Imprimir A4</button>
-        </div>
-    </div>
+@php
+    $voltarDocumento = route('school.students.transcripts.index', $params);
+    $identificacaoDocumento = ['Emissão original' => $document->issued_at->format('d/m/Y'), 'Versão' => $document->versionNumber()];
+    $orientacaoDocumento = 'landscape';
+@endphp
 
-    @if (session('status'))<div class="status-sucesso historico-acoes" role="status">{{ session('status') }}</div>@endif
-    @if ($errors->any())<div class="erro historico-acoes" role="alert">{{ $errors->first() }}</div>@endif
-
-    <section class="folha historico-papel historico-modelo-v2" aria-labelledby="titulo-historico-impresso">
-        <div class="folha-corpo">
+@section('documento-timbre')
             @if ($versionedTemplate)
                 <header class="doc-timbre">
                     @if (! empty($institution['crest_webp']))
@@ -52,13 +42,29 @@
                 <x-documento.timbre :municipality="$municipality" :municipality-name="$header['municipality']"
                     :school-name="$header['issuer_school']" :school-inep="$header['issuer_inep']" />
             @endif
+@endsection
+@section('documento-rodape')
+            @if ($versionedTemplate)
+                    <footer class="doc-rodape">
+                        @if ($institution['school_address'])<p>{{ $header['issuer_school'] }}: {{ $institution['school_address'] }}</p>@endif
+                        @if ($institution['department_address'])<p>{{ $institution['department_name'] }}: {{ $institution['department_address'] }}</p>@endif
+                        @if ($institution['contacts'])<p class="doc-rodape-contatos">@foreach ($institution['contacts'] as $contact)<span>{{ $contact }}</span>@endforeach</p>@endif
+                        @if (! $institution['school_address'] && ! $institution['department_address'] && ! $institution['contacts'])<p>{{ $institution['department_name'] }}</p>@endif
+                    </footer>
+            @else
+                <x-documento.rodape :municipality="$municipality" :school="$school" :aviso="false" :sempre="true" />
+            @endif
+@endsection
+@section('content')
+    <section class="folha historico-papel historico-modelo-v2" aria-labelledby="titulo-historico-impresso">
+        <div class="folha-corpo">
             <div class="historico-titulo-doc"><h2 id="titulo-historico-impresso">{{ $snapshot['title'] ?? 'Histórico escolar - Ensino Fundamental' }}</h2>
                 <p>Emissão: {{ $document->issued_at->format('d/m/Y') }}@if ($document->transcript_version !== null || $document->successor) · Versão {{ $document->versionNumber() }}@endif</p></div>
             @if ($document->revoked_at)
                 <p class="historico-revogado" role="alert">DOCUMENTO REVOGADO - SEM VALIDADE</p>
             @elseif ($document->successor)
                 <p class="historico-revogado" role="alert">DOCUMENTO SUBSTITUÍDO - SEM VALIDADE COMO VIA VIGENTE. Substituído pela versão {{ $document->successor->versionNumber() }}.
-                    <a class="historico-acoes" href="{{ route('school.students.transcripts.show', [...$params, 'documento' => $document->successor->id]) }}">Consultar versão substituta</a></p>
+                    <a class="historico-acoes so-tela" href="{{ route('school.students.transcripts.show', [...$params, 'documento' => $document->successor->id]) }}">Consultar versão substituta</a></p>
             @endif
             @if ($document->predecessor)
                 <div class="historico-retificacao">
@@ -106,20 +112,15 @@
                 </div>
                 <div class="historico-qr">{!! $qrSvg !!}</div>
             </footer>
-            @if ($versionedTemplate)
-                @if ($institution['school_address'] || $institution['department_address'] || $institution['contacts'])
-                    <footer class="doc-rodape">
-                        @if ($institution['school_address'])<p>{{ $header['issuer_school'] }}: {{ $institution['school_address'] }}</p>@endif
-                        @if ($institution['department_address'])<p>{{ $institution['department_name'] }}: {{ $institution['department_address'] }}</p>@endif
-                        @if ($institution['contacts'])<p class="doc-rodape-contatos">@foreach ($institution['contacts'] as $contact)<span>{{ $contact }}</span>@endforeach</p>@endif
-                    </footer>
-                @endif
-            @else
-                <x-documento.rodape :municipality="$municipality" :school="$school" />
-            @endif
+
             </div>
         </div>
     </section>
+@endsection
+@section('documento-controles')
+    @if (session('status'))<div class="status-sucesso historico-acoes" role="status">{{ session('status') }}</div>@endif
+    @if ($errors->any())<div class="erro historico-acoes" role="alert">{{ $errors->first() }}</div>@endif
+
 
     @if ($canRectify)
         <section class="folha historico-acoes historico-revogacao" aria-labelledby="titulo-retificar-historico">
@@ -156,6 +157,4 @@
             </div>
         </section>
     @endif
-
-    <script src="{{ asset('js/declaracao-imprimir.js') }}" defer></script>
 @endsection

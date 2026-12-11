@@ -46,6 +46,40 @@ REQUIRED = {
     "presenca_conferencia_2027_impressao.html",
     "cozinha_operacional_cozinha_impressao.html",
     "cozinha_operacional_direcao_impressao.html",
+    "boletim_aluno.html",
+    "boletim_frequencia_complementar.html",
+    "boletim_publicado_multipagina.html",
+    "ata_final.html",
+    "ata_infantil.html",
+    "ata_conselho.html",
+    "historico_impresso.html",
+    "historico_multipagina.html",
+    "declaracao_imprimir.html",
+    "declaracao_conclusao_impressao.html",
+    "declaracao_frequencia_impressao.html",
+    "declaracao_transferencia_impressao.html",
+    "busca_ativa_documento.html",
+    "busca_ativa_oficio_legal.html",
+    "episodios_impressao_vazia.html",
+    "episodios_impressao_vencido.html",
+    "pei_impressao.html",
+    "pei_agendado_impressao.html",
+    "estudo-de-caso_impressao.html",
+    "estudo-de-caso_agendado_impressao.html",
+    "apoio_impressao.html",
+    "aee_impressao_prevista.html",
+    "aee_impressao_resultados.html",
+    "equipe_encaminhamento.html",
+    "aluno_imprimir_previa.html",
+    "cardapio_versionado_mural.html",
+    "cardapio_versionado_ficha_impressao.html",
+    "execucao_refeicoes_impressao.html",
+    "conteudos_ministrados.html",
+    "relatorio_diario.html",
+    "relatorio_diario_multipagina.html",
+    "apuracao_aulas_multipagina.html",
+    "apuracao_aulas_escola_impressao.html",
+    "relatorio.html",
 }
 CONTROLS = "button, form, input, select, textarea, nav, [role=button], .botao, .lateral, .topo, .documento-acoes"
 PAGE_NUMBER = re.compile(r"^Página\s+(\d+)\s+de\s+(\d+)$")
@@ -187,7 +221,19 @@ def check_html(browser, path, html):
             }""")
             assert data, "Brasão configurado não carregou"
             crest = thumb(Image.open(io.BytesIO(base64.b64decode(data))))
+        authentic = page.locator(".historico-verificacao, .declaracao-rodape").filter(has=page.locator("svg"))
+        authenticity_values = []
+        if authentic.count():
+            assert authentic.count() == 1, "Bloco de autenticidade duplicado"
+            assert authentic.locator("svg").is_visible(), "QR invisível"
+            for selector in (".historico-numero", ".historico-digest", ".declaracao-url", ".declaracao-verificacao .numero"):
+                for value in authentic.locator(selector).all_inner_texts():
+                    authenticity_values.append(re.sub(r"\s+", "", value))
         pdf = page.pdf(prefer_css_page_size=True, print_background=True, display_header_footer=False)
+        if authenticity_values:
+            with fitz.open(stream=pdf, filetype="pdf") as issued:
+                all_text = re.sub(r"\s+", "", "".join(p.get_text() for p in issued))
+                assert all(value in all_text for value in authenticity_values), "Autenticidade não saiu integralmente no PDF"
         pages = check_pdf(pdf, page.locator("body").evaluate("el => el.classList.contains('documento-paisagem')"), crest,
                           int(browser.version.split(".")[0]) >= 131, expected)
         if path.name == "frequencia_consolidada_multipagina.html":

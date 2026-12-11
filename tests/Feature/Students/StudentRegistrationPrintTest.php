@@ -72,7 +72,7 @@ class StudentRegistrationPrintTest extends TwoMunicipalityTestCase
 
         $response = $this->post($this->url(), ['grupos' => ['matricula', 'endereco', 'emergencia', 'retirada', 'foto']])->assertOk()
             ->assertSee('Estudante Fictício')->assertSee('Rua Sintética de Teste')->assertSee('Responsável Fictício')
-            ->assertSee('Sem foto')->assertSee('Uso administrativo restrito')->assertSee('Imprimir / PDF')
+            ->assertSee('Sem foto')->assertSee('Uso administrativo restrito')->assertSee('Imprimir / salvar PDF A4')
             ->assertDontSee('Pessoa Vencida')->assertDontSee('Alerta sintético grave')->assertDontSee('Baixa visão');
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
 

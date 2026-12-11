@@ -1,8 +1,6 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
-@section('timbre-proprio', '1')
-@section('title', 'Boletim de '.$student->full_name)
-@section('body-class', 'pagina-boletim')
+@section('title', 'Boletim escolar')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/notas-boletim.css') }}?v={{ filemtime(public_path('css/notas-boletim.css')) }}">
@@ -12,27 +10,15 @@
     $studentParams = ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id];
 @endphp
 
-@section('trilha')
-    <a href="{{ route('schools.index', ['municipio' => $municipality->slug]) }}">Escolas</a>
-    <x-icon name="seta" :size="16" />
-    <a href="{{ route('school.students.show', $studentParams) }}">Ficha do aluno</a>
-    <x-icon name="seta" :size="16" />
-    <span aria-current="page">Boletim</span>
-@endsection
+
+@php
+    $voltarDocumento = route('school.students.show', $studentParams);
+    $identificacaoDocumento = ['Ano letivo' => $enrollment->schoolYear->year, 'Turma' => $enrollment->schoolClass?->name];
+@endphp
 
 @section('content')
-    <div class="folha-titulo">
-        <div><span class="contexto">Avaliação escolar</span><h1>Boletim escolar</h1>
-            <p>Consulta parcial da vida escolar, com notas por período e frequência registrada na chamada.</p></div>
-        <div class="acoes-titulo">
-            <a class="botao secundario" href="{{ route('school.students.assessment-records.index', [...$studentParams, 'matricula' => $enrollment->id]) }}">Parecer e transferências</a>
-            <button class="botao" type="button" data-action="print-report-card">Imprimir boletim A4</button>
-        </div>
-    </div>
-
-    @include('academics.partials.report-publication-navigation')
     <section class="folha boletim-folha" aria-labelledby="titulo-boletim">
-        <div class="folha-corpo so-impressao"><x-documento.timbre :municipality="$municipality" :school-name="$school->name" :school-inep="$school->inep_code" /></div>
+
         <div class="folha-cabecalho">
             <div><span class="contexto so-tela">Secretaria Municipal de Educação</span>
                 <h2 id="titulo-boletim">Prévia (não publicada) · Boletim parcial do ano letivo {{ $enrollment->schoolYear->year }}</h2>
@@ -142,8 +128,13 @@
             </div>
             <p class="boletim-rodape">Prévia não publicada, emitida em {{ today()->format('d/m/Y') }}. Uso interno e da família.</p>
         </div>
-        <div class="folha-corpo so-impressao"><x-documento.rodape :municipality="$municipality" :school="$school" /></div>
-    </section>
 
-    <script src="{{ asset('js/boletim-imprimir.js') }}" defer></script>
+    </section>
+@endsection
+@section('documento-controles')
+    <div class="folha"><div class="folha-corpo">
+@include('academics.partials.report-publication-navigation')
+    
+<a class="botao secundario" href="{{ route('school.students.assessment-records.index', [...$studentParams, 'matricula' => $enrollment->id]) }}">Parecer e transferências</a>
+    </div></div>
 @endsection

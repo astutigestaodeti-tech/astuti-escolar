@@ -1,28 +1,25 @@
-@extends('layouts.municipal')
+@extends('layouts.documento')
 
-@section('title', 'Relatório do diário - '.$class->name)
-@section('body-class', 'impressao-diario')
-@section('timbre-proprio', 'sim')
+@section('title')Relatório do diário - {{ $class->name }}@endsection
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/diario-relatorio.css') }}?v={{ filemtime(public_path('css/diario-relatorio.css')) }}">
-    <script type="module" src="{{ asset('js/lesson-report-print.js') }}"></script>
+
 @endpush
 
+@php
+    $voltarDocumento = route('school.classes.diary.index', [...['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id], 'periodo' => $period->id]);
+    $identificacaoDocumento = ['Ano letivo' => $class->schoolYear->year, 'Turma' => $class->name, 'Período' => $period->number.'º '.$period->kind];
+    $orientacaoDocumento = 'landscape';
+@endphp
+
 @section('content')
-    <div class="folha-titulo diario-relatorio-acoes">
-        <div><span class="contexto">Documentos escolares</span><h1>Relatório A4 do diário</h1><p>Consulta interna do período avaliativo.</p></div>
-        <div class="acoes-titulo">
-            <a class="botao secundario" href="{{ route('school.classes.diary.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'turma' => $class->id, 'periodo' => $period->id]) }}">Voltar ao diário</a>
-            <button type="button" class="botao" data-action="print-lesson-report">Imprimir</button>
-        </div>
-    </div>
     <article class="folha diario-relatorio" aria-labelledby="titulo-relatorio-diario">
         <div class="folha-cabecalho">
             <div><h2 id="titulo-relatorio-diario">Diário de classe</h2><p>{{ $municipality->legal_name }} | {{ $school->name }}</p></div>
         </div>
         <div class="folha-corpo">
-            <div class="diario-timbre"><x-documento.timbre :municipality="$municipality" :school-name="$school->name" /><h2>Diário de classe</h2></div>
+
             <dl class="diario-identificacao">
                 <div><dt>Escola</dt><dd>{{ $school->name }}</dd></div>
                 <div><dt>Turma</dt><dd>{{ $class->name }}</dd></div>
