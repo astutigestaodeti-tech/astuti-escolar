@@ -34,6 +34,7 @@ final class CatalogoNavegacao
         ['Secretaria da rede', 'waitlist.index', 'Lista de espera', 'ambos', 'espera', 'creche fila vagas'],
         ['Secretaria da rede', 'secretariat.monthly.index', 'Relatório mensal', 'rede', 'rede', 'secretaria relatório'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
+        ['Secretaria da rede', 'students.merges.index', 'Unificação de alunos', 'rede', 'rede', 'duplicidade cadastros repetidos desfazer unificação'],
         ['Secretaria da rede', 'enrollments.diagnostics.network', 'Diagnóstico de matrículas da rede', 'rede', 'rede', 'distorção idade série'],
         ['Pedagógico', 'pedagogical.network', 'Gestão pedagógica', 'rede', 'rede', 'indicadores pedagógicos'],
         ['Pedagógico', 'literacy.network', 'Alfabetização', 'rede', 'rede', 'leitura escrita'],
@@ -148,6 +149,7 @@ final class CatalogoNavegacao
         'navigation.counts' => 'JSON de contadores do menu, não é tela.',
         'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
+        'students.merges.preview' => 'Prévia da unificação, aberta a partir da tela Unificação de alunos.',
     ];
 
     public const EXCECOES = [

@@ -156,7 +156,7 @@ class ConfirmedStudentImportController extends Controller
             if (isset($census['cpf'])) {
                 // Se o CPF já tem dono na rede, só o próprio aluno o mantém; sem dono,
                 // repetido na planilha não identifica ninguém.
-                $owner = Student::query()->where('cpf', $census['cpf'])->value('id');
+                $owner = Student::query()->withoutGlobalScope('not_merged')->where('cpf', $census['cpf'])->value('id');
                 if ($owner !== null && $owner !== $candidate?->id) {
                     unset($census['cpf']);
                     $pending[] = ['field' => 'cpf', 'message' => 'Este CPF já está no cadastro de outro aluno da rede; não foi importado. Confira o documento.'];
@@ -765,7 +765,7 @@ class ConfirmedStudentImportController extends Controller
             return;
         }
 
-        $taken = Student::query()->where('cpf', $cpf)
+        $taken = Student::query()->withoutGlobalScope('not_merged')->where('cpf', $cpf)
             ->when($exceptStudentId !== null, fn ($query) => $query->whereKeyNot($exceptStudentId))
             ->exists();
         if ($taken) {

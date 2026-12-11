@@ -97,6 +97,7 @@ use App\Http\Controllers\StaffLinkCensusController;
 use App\Http\Controllers\StudentCensusController;
 use App\Http\Controllers\StudentExitController;
 use App\Http\Controllers\StudentHealthController;
+use App\Http\Controllers\StudentMergeController;
 use App\Http\Controllers\StudentPickupAuthorizationController;
 use App\Http\Controllers\StudentPickupRestrictionController;
 use App\Http\Controllers\StudentRecordController;
@@ -663,6 +664,14 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/escolas/{escola}/importacoes/alunos', [ConfirmedStudentImportController::class, 'index'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.imports.students.index');
     Route::post('/escolas/{escola}/importacoes/alunos/previa', [ConfirmedStudentImportController::class, 'preview'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:6,1'])->name('school.imports.students.preview');
     Route::post('/escolas/{escola}/importacoes/alunos/confirmar', [ConfirmedStudentImportController::class, 'confirm'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.imports.students.confirm');
+    Route::get('/alunos/unificacoes', [StudentMergeController::class, 'index'])->name('students.merges.index');
+    Route::get('/alunos/unificacoes/previa', [StudentMergeController::class, 'preview'])->name('students.merges.preview');
+    Route::post('/alunos/unificacoes', [StudentMergeController::class, 'store'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('students.merges.store');
+    Route::get('/alunos/unificacoes/{unificacao}/desfazer', [StudentMergeController::class, 'revertForm'])->whereUuid('unificacao')->name('students.merges.revert-form');
+    Route::post('/alunos/unificacoes/{unificacao}/desfazer', [StudentMergeController::class, 'revert'])->whereUuid('unificacao')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('students.merges.revert');
+    Route::get('/alunos/unificacoes/cadastro/{cadastro}', [StudentMergeController::class, 'identity'])->whereUuid('cadastro')->name('students.merges.identity');
     Route::get('/escolas/{escola}/alunos', [SchoolStudentController::class, 'index'])->whereUuid('escola')->name('school.students.index');
     Route::get('/escolas/{escola}/alunos/cep/{cep}', [PostalCodeLookupController::class, 'show'])->whereUuid('escola')->middleware([RequireConfirmedTwoFactor::class, 'throttle:20,1'])->name('school.students.postal.lookup');
     Route::get('/escolas/{escola}/alunos/{aluno}', [SchoolStudentController::class, 'show'])->whereUuid('escola')->whereUuid('aluno')->name('school.students.show');

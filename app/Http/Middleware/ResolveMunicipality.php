@@ -7,10 +7,12 @@ use App\AlimentacaoEscolar\AutoridadeTecnicaPnae;
 use App\AlimentacaoEscolar\CozinhaAccess;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
+use App\Models\Tenant\Student;
 use App\Multiprofessional\TeamAccess;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class ResolveMunicipality
@@ -72,7 +74,19 @@ class ResolveMunicipality
 
         $request->attributes->set('astuti.municipality', $municipality);
 
-        return $this->context->runFor($municipality, fn () => $next($request));
+        if ($request->routeIs('students.merges.*')) {
+            abort_unless($user !== null && $this->access->managesMunicipality($user, $municipality), 403);
+        }
+
+        return $this->context->runFor($municipality, function () use ($request, $next): Response {
+            $studentId = $request->route('aluno');
+            if (is_string($studentId) && Str::isUuid($studentId) && ! $request->routeIs('school.students.show')) {
+                abort_if(Student::query()->withoutGlobalScope('not_merged')->whereKey($studentId)
+                    ->whereNotNull('merged_into_id')->exists(), 404);
+            }
+
+            return $next($request);
+        });
     }
 
     private function acervoNaoEncontrado(): Response
