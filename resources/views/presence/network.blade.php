@@ -27,6 +27,7 @@
             <h2 id="titulo-conferencia-presenca">Conferência para digitação humana</h2>
             <p>Consulte a frequência mensal com verificação de calendário e cobertura. O controle local existente permanece abaixo.</p>
             <a class="botao secundario" href="{{ route('presence.conference', ['municipio' => $municipality->slug, 'exercicio' => $ano?->year, 'periodo' => $periodo]) }}">Abrir conferência do Presença</a>
+            <a class="botao secundario" href="{{ route('presence.report', ['municipio' => $municipality->slug, 'exercicio' => $ano?->year, 'periodo' => $periodo]) }}">Relatório por período</a>
         </div>
     </section>
     <div class="nota" role="note">

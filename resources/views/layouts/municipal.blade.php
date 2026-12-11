@@ -51,6 +51,8 @@
         'school.literacy.classroom', 'school.literacy.save' => route('school.classes.show', [...$parametrosEscola, 'turma' => request()->route('turma')]),
         'active-search.network', 'active-search.parameters' => route('network.panel.index', $parametrosMunicipio),
         'presence.network' => route('network.panel.index', $parametrosMunicipio),
+        'presence.report' => route('presence.network', $parametrosMunicipio),
+        'school.presence.report' => route('school.presence.index', $parametrosEscola),
         'school.presence.index' => route('schools.show', $parametrosEscola),
         'school.active-search.index', 'school.active-search.detail', 'school.active-search.save', 'school.active-search.contact', 'school.active-search.issue', 'school.active-search.document', 'school.active-search.revoke' => route('schools.show', $parametrosEscola),
         'school.active-search.class' => route('school.classes.show', [...$parametrosEscola, 'turma' => request()->route('turma')]),

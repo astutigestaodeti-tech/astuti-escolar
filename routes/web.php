@@ -71,6 +71,7 @@ use App\Http\Controllers\PedagogicalPanelController;
 use App\Http\Controllers\PlanoPedagogicoController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
+use App\Http\Controllers\RelatorioPresencaController;
 use App\Http\Controllers\ReportCardPublicationController;
 use App\Http\Controllers\RubricaAlfabetizacaoController;
 use App\Http\Controllers\SchoolAbsenceAlertsController;
@@ -326,7 +327,13 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/sistema-presenca/conferencia', [ConferenciaPresencaController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
         ->name('presence.conference');
+    Route::get('/sistema-presenca/relatorio', [RelatorioPresencaController::class, 'network'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->name('presence.report');
     Route::get('/escolas/{escola}/sistema-presenca', [SistemaPresencaController::class, 'school'])->whereUuid('escola')->name('school.presence.index');
+    Route::get('/escolas/{escola}/sistema-presenca/relatorio', [RelatorioPresencaController::class, 'school'])->whereUuid('escola')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)
+        ->name('school.presence.report');
     Route::post('/escolas/{escola}/sistema-presenca', [SistemaPresencaController::class, 'mark'])->whereUuid('escola')
         ->middleware(RequireConfirmedTwoFactor::class)->name('school.presence.mark');
     Route::get('/conferencia-do-censo', [CensusReadinessController::class, 'index'])->name('census.readiness.index');
