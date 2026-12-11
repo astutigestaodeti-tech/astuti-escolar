@@ -77,7 +77,7 @@ class IEducarCsvReaderTest extends TestCase
     public function test_recusa_colunas_fora_do_escopo_sem_expor_dados(string $column): void
     {
         try {
-            $this->read("student_id;name;date_of_birth;".$column."\n0001;Aluno Fictício;;VALOR_FICTICIO_NAO_EXIBIR\n");
+            $this->read('student_id;name;date_of_birth;'.$column."\n0001;Aluno Fictício;;VALOR_FICTICIO_NAO_EXIBIR\n");
             $this->fail('Coluna não autorizada deveria ser recusada.');
         } catch (IEducarCsvException $exception) {
             $this->assertSame('Cabeçalho contém coluna proibida ou não autorizada.', $exception->getMessage());
