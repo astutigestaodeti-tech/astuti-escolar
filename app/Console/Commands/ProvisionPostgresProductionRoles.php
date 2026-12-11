@@ -415,6 +415,18 @@ class ProvisionPostgresProductionRoles extends Command
             // Apenas a base central mantem as tabelas efemeras do Laravel.
             // Logout, limpeza de sessoes, cache e filas precisam de DELETE,
             // mas isso nunca se estende a usuarios, matriculas ou auditoria.
+            if ($auditTable === 'audit_logs') {
+                $check->execute(['public.student_merges']);
+                if ($check->fetchColumn() !== null) {
+                    $db->exec("REVOKE ALL ON TABLE public.student_merges FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT, INSERT, UPDATE (reverted_by, reverted_at, revert_reason) ON TABLE public.student_merges TO {$application}");
+                }
+                $check->execute(['public.student_merge_moves']);
+                if ($check->fetchColumn() !== null) {
+                    $db->exec("REVOKE ALL ON TABLE public.student_merge_moves FROM {$application}, PUBLIC");
+                    $db->exec("GRANT SELECT, INSERT ON TABLE public.student_merge_moves TO {$application}");
+                }
+            }
             if ($auditTable === 'platform_audit_logs') {
                 foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
                     $check->execute(['public.'.$table]);
