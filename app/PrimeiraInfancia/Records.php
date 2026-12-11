@@ -43,7 +43,7 @@ final class Records
                 || ! in_array($source, ['manual', 'csv'], true)) {
                 throw new InvalidArgumentException('A prévia expirou ou os parâmetros mudaram. Confira o lote novamente.');
             }
-            [$rows, $errors, $duplicates] = $this->intake->preview($inputs, [], $dates, $municipalityId, $role, $territories);
+            [$rows, $errors, $duplicates] = $this->intake->preview($inputs, [], $dates, $municipalityId, $role, $territories, $actor);
             if ($errors !== [] || $duplicates !== [] || $rows === []) {
                 throw new InvalidArgumentException('Há linhas inválidas ou repetidas. Refaça a prévia.');
             }

@@ -16,6 +16,9 @@
     @if (! $configured)
         <section class="folha"><div class="folha-corpo"><p>Configuração municipal pendente. Defina os prazos administrativos, a data de corte e a retenção antes de enviar fichas.</p></div></section>
     @endif
+    @if ($dashboard !== null)
+        @include('primeira-infancia.dashboard')
+    @endif
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>Lotes de encaminhamento</h2><p>Uma criança sem correspondência no sistema continua em situação a verificar. O CadÚnico não concede prioridade automática na fila.</p></div></div>
         @if ($batches->isEmpty())
@@ -38,7 +41,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="folha-corpo">{{ $batches->links() }}</div>
+            <div class="folha-corpo">@include('primeira-infancia.pagination', ['pages' => $batches])</div>
         @endif
     </section>
 @endsection

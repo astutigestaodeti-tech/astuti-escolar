@@ -81,6 +81,7 @@
             </form>
         </div>
     </section>
+    @include('primeira-infancia.followup')
     <section class="folha">
         <div class="folha-cabecalho"><h2>Histórico de situação</h2></div>
         <div class="rolagem">

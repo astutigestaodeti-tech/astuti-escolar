@@ -156,6 +156,9 @@ final class CatalogoNavegacao
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
         'primeira-infancia.create' => 'Registro de lote encaminhado ou recebido.',
         'primeira-infancia.template' => 'Modelo CSV disponível no formulário de envio.',
+        'primeira-infancia.print.referral' => 'Impressos individuais da ficha.',
+        'primeira-infancia.print.batch' => 'Impressos do lote de encaminhamento.',
+        'primeira-infancia.queue.create' => 'Cadastro de pedido de vaga a partir da ficha.',
         'students.merges.preview' => 'Prévia da unificação, aberta a partir da tela Unificação de alunos.',
     ];
 

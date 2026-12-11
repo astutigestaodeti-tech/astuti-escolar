@@ -220,7 +220,7 @@ final class Intake
         return $row;
     }
 
-    public function preview(array $inputs, array $errors, array $dates, string $municipalityId, string $role = 'social', ?array $territories = null): array
+    public function preview(array $inputs, array $errors, array $dates, string $municipalityId, string $role = 'social', ?array $territories = null, ?string $actor = null): array
     {
         $rows = [];
         $identities = $nis = $duplicates = [];
@@ -244,7 +244,7 @@ final class Intake
                     if ($row['nis_hmac'] !== null) {
                         $query->orWhere('nis_hmac', $row['nis_hmac']);
                     }
-                })->select('r.id', 'r.protocol', 'b.reference_month', 'b.expires_on')
+                })->select('r.id', 'r.protocol', 'b.reference_month', 'b.expires_on', 'b.sent_by', 'b.entry_role')
                     ->selectSub($db->table('pi_status_versions')->select('new_status')
                         ->whereColumn('referral_id', 'r.id')->orderByDesc('version')->limit(1), 'status')
                     ->orderBy('r.id')->get();
@@ -252,6 +252,11 @@ final class Intake
                     foreach ($previous as $existing) {
                         if ($existing->expires_on <= today('America/Sao_Paulo')->toDateString()) {
                             $duplicates[$number][] = 'Ficha repetida com retenção vencida. Nenhuma nova ficha será criada.';
+
+                            continue;
+                        }
+                        if ($role === 'social' && ($actor === null || $existing->entry_role !== 'social' || $existing->sent_by !== $actor)) {
+                            $duplicates[$number][] = 'Possível encaminhamento anterior. Solicite conferência à Educação. Nenhuma ficha nova será criada.';
 
                             continue;
                         }
