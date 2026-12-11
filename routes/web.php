@@ -28,6 +28,7 @@ use App\Http\Controllers\ClassGradesController;
 use App\Http\Controllers\ClassOpinionsController;
 use App\Http\Controllers\ClassTeacherAssignmentController;
 use App\Http\Controllers\ClassYearEndController;
+use App\Http\Controllers\CompletionCertificateController;
 use App\Http\Controllers\ConferenciaPresencaController;
 use App\Http\Controllers\ConfirmacaoAlimentarController;
 use App\Http\Controllers\ConfirmedStudentImportController;
@@ -734,6 +735,13 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->whereUuid('aluno')->name('school.students.print.preview');
 
     // Emissão, impressão e revogação ficam restritas à gestão da escola.
+    Route::get('/escolas/{escola}/certificados', [CompletionCertificateController::class, 'index'])->whereUuid('escola')->name('school.certificates.index');
+    Route::get('/escolas/{escola}/alunos/{aluno}/certificados', [CompletionCertificateController::class, 'create'])->whereUuid('escola')->whereUuid('aluno')->name('school.students.certificates.create');
+    Route::post('/escolas/{escola}/alunos/{aluno}/certificados', [CompletionCertificateController::class, 'store'])->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.certificates.store');
+    Route::get('/escolas/{escola}/alunos/{aluno}/certificados/{documento}', [CompletionCertificateController::class, 'show'])->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')->name('school.students.certificates.show');
+    Route::post('/escolas/{escola}/alunos/{aluno}/certificados/{documento}/revogar', [CompletionCertificateController::class, 'revoke'])->whereUuid('escola')->whereUuid('aluno')->whereUuid('documento')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('school.students.certificates.revoke');
+    Route::get('/escolas/{escola}/matriculas/ficha-em-branco', [CompletionCertificateController::class, 'blank'])->whereUuid('escola')->name('school.enrollments.blank');
+
     Route::get('/escolas/{escola}/alunos/{aluno}/declaracoes/nova', [EnrollmentDeclarationController::class, 'create'])
         ->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.declarations.create');
     Route::post('/escolas/{escola}/alunos/{aluno}/declaracoes', [EnrollmentDeclarationController::class, 'store'])

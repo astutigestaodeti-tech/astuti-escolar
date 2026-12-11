@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class IssuedDocument extends TenantModel
 {
+    public const CERTIFICATES = [
+        'completion_certificate' => 'Certificado de conclusão do Ensino Fundamental',
+        'infant_stage_declaration' => 'Declaração de conclusão da etapa da educação infantil',
+    ];
+
     public const DECLARATIONS = [
         'enrollment_declaration' => 'Declaração de matrícula',
         ...SchoolDeclarationSnapshot::TYPES,
