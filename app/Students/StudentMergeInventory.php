@@ -36,6 +36,7 @@ final class StudentMergeInventory
         'archive_document_versions' => ['id'],
         'archive_originals' => ['id'],
         'student_eja_completion_versions' => ['id'],
+        'student_social_benefits' => ['student_id'],
     ];
 
     /** Nomes em português simples para cada tipo de registro mostrado na prévia. */
@@ -61,6 +62,7 @@ final class StudentMergeInventory
         'archive_document_versions' => 'Versões de documentos do arquivo',
         'archive_originals' => 'Originais do arquivo',
         'student_eja_completion_versions' => 'Decisões de conclusão da EJA',
+        'student_social_benefits' => 'Cadastro social protegido',
     ];
 
     public static function label(string $table): string
@@ -142,6 +144,14 @@ final class StudentMergeInventory
     public function blockers(array $state, string $kept, string $merged): array
     {
         $blocks = [];
+        // BOLSA02: nunca transferir, comparar ou escolher automaticamente
+        // identificadores sociais entre cadastros de estudantes.
+        if ($this->for(
+            $state['student_social_benefits'],
+            $merged,
+        ) !== []) {
+            $blocks[] = 'O cadastro de origem possui informações sociais protegidas. Solicite conferência administrativa antes da unificação.';
+        }
         foreach ([
             'attendance_marks' => ['attendance_session_id'],
             'presence_registrations' => ['school_id', 'school_year_id', 'period'],

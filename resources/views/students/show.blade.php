@@ -159,6 +159,7 @@
         @include('guardians.panel')
         @include('census.student-panel')
 
+        @include('students.social-benefits.panel')
         @include('health.panel')
         @include('special-education.panel')
         @include('multiprofessional.student-panel')

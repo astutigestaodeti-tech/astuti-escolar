@@ -26,6 +26,7 @@ final class RelatorioPresencaPeriodo
     public function __construct(
         private readonly SistemaPresenca $presenca,
         private readonly AuditTrail $auditoria,
+        private readonly SocialBenefitReportSelection $socialBenefits,
     ) {}
 
     public function response(
@@ -39,6 +40,30 @@ final class RelatorioPresencaPeriodo
         $p = $request->query('periodo');
         $emDia = $request->query('incluir_em_dia');
         $imprimir = $request->query('imprimir');
+        $beneficiarios = $request->query(
+            'somente_beneficiarios'
+        );
+
+        abort_unless(
+            $beneficiarios === null
+                || in_array($beneficiarios, ['0', '1'], true),
+            422,
+            'Filtro de beneficiários inválido.',
+        );
+
+        $podeConsultarBeneficiarios = $this->socialBenefits->allowed(
+            $request,
+            $municipality,
+            $school,
+        );
+
+        abort_if(
+            $beneficiarios !== null
+                && ! $podeConsultarBeneficiarios,
+            403,
+        );
+
+        $somenteBeneficiarios = $beneficiarios === '1';
 
         abort_unless(
             $exercicio === null
@@ -120,10 +145,31 @@ final class RelatorioPresencaPeriodo
                 $periodo,
                 includeBirthDate: true,
             );
+            $fichasSociais = collect();
+
+            if ($somenteBeneficiarios) {
+                $studentIds = $apuracao
+                    ->flatten(1)
+                    ->whereIn('situacao', $situacoes)
+                    ->pluck('aluno')
+                    ->unique()
+                    ->values();
+
+                $fichasSociais = $this->socialBenefits->select(
+                    $request,
+                    $municipality,
+                    $school,
+                    $studentIds,
+                );
+            }
 
             foreach ($escolas as $escola) {
                 foreach ($apuracao->get($escola->id, []) as $linha) {
                     if (! in_array($linha['situacao'], $situacoes, true)) {
+                        continue;
+                    }
+                    if ($somenteBeneficiarios
+                        && ! $fichasSociais->has($linha['aluno'])) {
                         continue;
                     }
 
@@ -140,6 +186,11 @@ final class RelatorioPresencaPeriodo
                         'escola' => $escola->name,
                         'turma' => $linha['turma'],
                         'nome' => $linha['nome'],
+                        ...($somenteBeneficiarios ? [
+                            'nis_mascarado' => $fichasSociais->get(
+                                $linha['aluno']
+                            ),
+                        ] : []),
                         'nascimento' => $linha['nascimento'],
                         'meses' => $percentuais,
                         'situacao' => $linha['situacao'],
@@ -185,6 +236,9 @@ final class RelatorioPresencaPeriodo
             'exercicio' => $ano?->year,
             'periodo' => $periodo,
             'incluir_em_dia' => $incluirEmDia ? '1' : '0',
+            ...($somenteBeneficiarios ? [
+                'somente_beneficiarios' => '1',
+            ] : []),
         ];
 
         $urlConsulta = route($rota, $parametrosRota);
@@ -206,6 +260,16 @@ final class RelatorioPresencaPeriodo
         // qualquer conteúdo nominal.
         $this->authorize($municipality, $school);
 
+        if ($somenteBeneficiarios) {
+            abort_unless(
+                $this->socialBenefits->allowed(
+                    $request,
+                    $municipality,
+                    $school,
+                ),
+                403,
+            );
+        }
         $this->auditoria->record(
             'tenant',
             $versaoImpressao
@@ -219,6 +283,9 @@ final class RelatorioPresencaPeriodo
                 'exercicio' => $ano?->year,
                 'periodo' => $periodo,
                 'quantidade_linhas' => $total,
+                ...($somenteBeneficiarios ? [
+                    'somente_beneficiarios' => true,
+                ] : []),
             ],
             userId: (string) $request->user()->getAuthIdentifier(),
         );
@@ -236,6 +303,8 @@ final class RelatorioPresencaPeriodo
                 'periodo',
                 'meses',
                 'incluirEmDia',
+                'podeConsultarBeneficiarios',
+                'somenteBeneficiarios',
                 'linhas',
                 'totais',
                 'total',

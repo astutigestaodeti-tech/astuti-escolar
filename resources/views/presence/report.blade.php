@@ -32,7 +32,27 @@
         <div>
             <p><strong>Uso restrito - reunião intersetorial Educação e Assistência Social</strong></p>
 
-            <p>Este relatório apresenta alunos na faixa etária acompanhada pelo Sistema Presença. A inclusão de um aluno nesta relação não indica que ele seja beneficiário do Bolsa Família.</p>
+            @if ($somenteBeneficiarios)
+                <p>
+                    <strong>Seleção de beneficiários informados.</strong>
+                    A relação considera a última condição registrada
+                    no cadastro social, não a situação histórica
+                    do estudante no período selecionado.
+                </p>
+
+                <p>
+                    A escola consulta somente cadastros sociais de
+                    estudantes com vínculo ativo na própria unidade.
+                    O NIS é apresentado exclusivamente de forma mascarada.
+                </p>
+            @else
+                <p>
+                    Este relatório apresenta alunos na faixa etária
+                    acompanhada pelo Sistema Presença.
+                    A inclusão de um aluno nesta relação não indica
+                    que ele seja beneficiário do Bolsa Família.
+                </p>
+            @endif
 
             <p>A frequência apresentada corresponde à apuração local e deve ser conferida no Sistema Presença federal.</p>
 
@@ -95,6 +115,26 @@
                     </select>
                 </div>
 
+                @if ($podeConsultarBeneficiarios)
+                    <div class="relatorio-presenca-campo">
+                        <label for="somente_beneficiarios">
+                            Cadastro social
+                        </label>
+
+                        <select id="somente_beneficiarios"
+                                name="somente_beneficiarios">
+                            <option value="0"
+                                @selected(! $somenteBeneficiarios)>
+                                Todos os alunos
+                            </option>
+
+                            <option value="1"
+                                @selected($somenteBeneficiarios)>
+                                Somente beneficiários informados
+                            </option>
+                        </select>
+                    </div>
+                @endif
                 <button class="botao" type="submit">
                     Consultar
                 </button>

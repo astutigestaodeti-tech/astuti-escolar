@@ -15,6 +15,8 @@ use Illuminate\Routing\Router;
 final class RotasFormularioProtegido
 {
     private const ROTAS = [
+        'school.students.social-benefits.edit' => 'school.students.social-benefits.edit',
+        'school.students.social-benefits.update' => 'school.students.social-benefits.edit',
         'students.merges.index' => 'students.merges.index',
         'students.merges.preview' => 'students.merges.index',
         'students.merges.store' => 'students.merges.index',
@@ -161,6 +163,11 @@ final class RotasFormularioProtegido
             $params['turma'] = $request->route('turma');
         }
 
+        // BOLSA02: retorno fixo à ficha social mascarada.
+        // Nunca preservar NIS, indicador de benefício ou query de revelação.
+        if ($name === 'school.students.social-benefits.edit') {
+            $params['aluno'] = $request->route('aluno');
+        }
         // S06 retorna ao vínculo e tipo da própria rota, nunca a query,
         // Referer ou conteúdo do formulário. Não alterar os retornos antigos.
         if ($name === 'school.students.plans.show') {
