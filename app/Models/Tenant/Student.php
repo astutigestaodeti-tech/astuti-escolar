@@ -4,6 +4,7 @@ namespace App\Models\Tenant;
 
 use App\Models\Tenant\Concerns\HasSchoolHistory;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -21,6 +22,11 @@ class Student extends TenantModel
         'social_name', 'sex', 'race_color', 'nationality', 'birthplace_city', 'birthplace_state', 'cpf',
         'rg_number', 'rg_issuer', 'rg_state', 'rg_issued_at', 'birth_certificate',
     ];
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('not_merged', fn (Builder $query) => $query->whereNull('students.merged_into_id'));
+    }
 
     protected function casts(): array
     {

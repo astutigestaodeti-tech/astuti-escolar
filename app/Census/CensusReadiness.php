@@ -56,7 +56,7 @@ class CensusReadiness
             ->where('student_enrollments.status', 'active')
             ->when($schoolYearId !== null, fn ($query) => $query->where('student_enrollments.school_year_id', $schoolYearId))
             ->when($requireYear && $schoolYearId === null, fn ($query) => $query->whereRaw('1 = 0'))
-            ->whereNull('students.deleted_at')
+            ->whereNull('students.deleted_at')->whereNull('students.merged_into_id')
             ->where('schools.status', 'active')
             ->select([
                 'student_enrollments.id as enrollment_id', 'student_enrollments.school_id', 'student_enrollments.school_class_id',

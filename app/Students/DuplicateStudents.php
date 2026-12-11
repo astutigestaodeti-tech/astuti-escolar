@@ -47,7 +47,7 @@ class DuplicateStudents
     {
         $students = Student::query()
             ->selectRaw('id, full_name, birth_date, created_at, photo_path, cpf, ra, '.self::NAME_KEY.' AS name_key')
-            ->whereRaw(self::NAME_KEY.' IN (SELECT '.self::NAME_KEY.' FROM students WHERE deleted_at IS NULL GROUP BY 1 HAVING count(*) > 1)')
+            ->whereRaw(self::NAME_KEY.' IN (SELECT '.self::NAME_KEY.' FROM students WHERE deleted_at IS NULL AND merged_into_id IS NULL GROUP BY 1 HAVING count(*) > 1)')
             ->orderBy('created_at')->get();
         if ($students->isEmpty()) {
             return [];

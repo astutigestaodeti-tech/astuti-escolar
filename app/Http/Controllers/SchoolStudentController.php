@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Audit\AuditTrail;
+use App\Auth\SchoolAccess;
 use App\Geo\Distance;
 use App\Geo\RouteDistance;
 use App\Models\Tenant\IssuedDocument;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class SchoolStudentController extends Controller
@@ -99,6 +101,24 @@ class SchoolStudentController extends Controller
         $municipality = $request->attributes->get('astuti.municipality');
         $school = School::query()->where('status', 'active')->findOrFail($escola);
         Gate::authorize('view', [$school, $municipality]);
+
+        $original = Student::query()->withoutGlobalScope('not_merged')->whereNotNull('merged_into_id')->find($aluno);
+        if ($original !== null) {
+            $merge = DB::connection('tenant')->table('student_merges')->where('merged_student_id', $aluno)
+                ->whereNull('reverted_at')->first();
+            abort_unless($merge !== null && in_array($school->id, json_decode($merge->original_school_ids, true, flags: JSON_THROW_ON_ERROR), true), 404);
+            $kept = Student::query()->whereHas('enrollments', fn (Builder $q) => $q->where('school_id', $school->id)->where('status', 'active'))
+                ->find($original->merged_into_id);
+            $keptUrl = $kept === null ? null : route('school.students.show', ['municipio' => $municipio, 'escola' => $school->id, 'aluno' => $kept->id]);
+            if ($kept === null && app(SchoolAccess::class)->managesMunicipality($request->user(), $municipality)) {
+                $kept = Student::query()->findOrFail($original->merged_into_id);
+                $keptUrl = route('students.merges.identity', ['municipio' => $municipio, 'cadastro' => $kept->id]);
+            }
+            app(AuditTrail::class)->record('tenant', 'student.viewed', Student::class, $original->id);
+
+            return response()->view('students.merged-record', ['municipality' => $municipality, 'school' => $school,
+                'student' => $original, 'kept' => $kept, 'keptUrl' => $keptUrl])->header('Cache-Control', 'private, no-store');
+        }
 
         $student = Student::query()->whereHas('enrollments', function (Builder $enrollments) use ($school): void {
             $enrollments->where('school_id', $school->id)->where('status', 'active');

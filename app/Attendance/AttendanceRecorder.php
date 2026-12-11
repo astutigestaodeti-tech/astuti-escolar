@@ -257,6 +257,7 @@ final class AttendanceRecorder
     public function activeEnrollments(School $school, SchoolClass $class): Builder
     {
         return StudentEnrollment::query()
+            ->whereHas('student', fn (Builder $query) => $query->whereNull('students.deleted_at'))
             ->where('school_id', $school->id)
             ->where('school_year_id', $class->school_year_id)
             ->where('school_class_id', $class->id)

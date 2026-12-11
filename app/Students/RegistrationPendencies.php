@@ -39,7 +39,7 @@ class RegistrationPendencies
             ->leftJoin('school_classes', 'school_classes.id', '=', 'student_enrollments.school_class_id')
             ->where('student_enrollments.school_id', $school->id)
             ->where('student_enrollments.status', 'active')
-            ->whereNull('students.deleted_at')
+            ->whereNull('students.deleted_at')->whereNull('students.merged_into_id')
             ->select([
                 'student_enrollments.id as enrollment_id', 'student_enrollments.school_class_id', 'student_enrollments.transport_status', 'school_years.year as reference_year',
                 'students.id', 'students.full_name', 'students.birth_date', 'students.address_street', 'students.address_number',

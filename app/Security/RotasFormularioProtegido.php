@@ -15,6 +15,12 @@ use Illuminate\Routing\Router;
 final class RotasFormularioProtegido
 {
     private const ROTAS = [
+        'students.merges.index' => 'students.merges.index',
+        'students.merges.preview' => 'students.merges.index',
+        'students.merges.store' => 'students.merges.index',
+        'students.merges.revert-form' => 'students.merges.index',
+        'students.merges.revert' => 'students.merges.index',
+        'students.merges.identity' => 'students.merges.index',
         'academic.launch-windows.index' => 'academic.launch-windows.index',
         'academic.launch-windows.store' => 'academic.launch-windows.index',
         'school.launch-windows.index' => 'school.launch-windows.index',

@@ -15,8 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Núcleo transacional da unificação. A publicação das rotas depende da
- * conclusão da proteção dos consumidores e da homologação deste contrato.
+ * Núcleo transacional da unificação. Mantém identidades e fatos históricos.
  */
 final class StudentMergeService
 {
@@ -88,6 +87,10 @@ final class StudentMergeService
                 'id' => $id, 'kept_student_id' => $kept, 'merged_student_id' => $merged,
                 'reason' => $reason, 'merged_by' => $actor->id, 'merged_at' => $at,
                 'preview_sha256' => $preview, 'post_state_sha256' => $post,
+                'original_school_ids' => json_encode(array_values(array_unique(array_column(array_filter(
+                    $this->inventory->for($plan['state']['student_enrollments'], $merged),
+                    fn (array $row): bool => $row['status'] === 'active' && $row['deleted_at'] === null,
+                ), 'school_id'))), JSON_THROW_ON_ERROR),
             ]);
             foreach (array_chunk($moves, 200) as $chunk) {
                 $db->table('student_merge_moves')->insert($chunk);
@@ -159,6 +162,46 @@ final class StudentMergeService
             ]);
             $this->audit('student.merge_reverted', $id, $kept, $merged, $moves->count(), $actor);
         }, 3);
+    }
+
+    public function reversalPreview(Request $request, string $id): array
+    {
+        $this->authorize($request, false);
+        abort_unless(Str::isUuid($id), 404);
+        $db = DB::connection('tenant');
+        $record = $db->table('student_merges')->where('id', $id)->first();
+        abort_if($record === null, 404);
+        $students = $this->students($db, $record->kept_student_id, $record->merged_student_id, false);
+        $blocks = [];
+        if ($record->reverted_at !== null) {
+            $blocks[] = 'Esta unificação já foi desfeita.';
+        } elseif (! $this->inventory->schemaMatches($db)) {
+            $blocks[] = 'Inventário de referências divergente.';
+        } else {
+            $state = $this->inventory->read($db, [$record->kept_student_id, $record->merged_student_id], false);
+            if (! hash_equals($record->post_state_sha256, $this->fingerprint($students, $state))) {
+                $blocks[] = 'Há registros novos ou alterados desde a unificação. Confira os vínculos.';
+            }
+            foreach ($db->table('student_merge_moves')->where('merge_id', $id)->orderByDesc('position')->get() as $move) {
+                if (! isset(StudentMergeInventory::MUTABLE[$move->table_name])) {
+                    $blocks[] = 'Movimento fora do contrato.';
+
+                    continue;
+                }
+                $key = StudentMergeInventory::key($move->table_name);
+                if (! $db->table($move->table_name)->where($key, $key === 'student_id' ? $record->kept_student_id : $move->row_id)
+                    ->where('student_id', $record->kept_student_id)->exists()) {
+                    $blocks[] = 'Referência mudou: '.$move->table_name.'.';
+                }
+            }
+        }
+
+        return [
+            'record' => $record,
+            'kept' => $this->masked($students[$record->kept_student_id]),
+            'merged' => $this->masked($students[$record->merged_student_id]),
+            'blockers' => array_values(array_unique($blocks)),
+        ];
     }
 
     private function authorize(Request $request, bool $write): User
@@ -236,7 +279,7 @@ final class StudentMergeService
         }
         $counts = [];
         foreach ($state as $table => $rows) {
-            if ($table === 'inep_identifiers') {
+            if (! isset(StudentMergeInventory::MUTABLE[$table]) && ! isset(StudentMergeInventory::HISTORICAL[$table])) {
                 continue;
             }
             $count = count($this->inventory->for($rows, $merged));

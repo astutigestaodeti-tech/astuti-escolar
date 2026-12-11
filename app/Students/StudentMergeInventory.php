@@ -12,7 +12,7 @@ use Illuminate\Database\Connection;
 final class StudentMergeInventory
 {
     public const MUTABLE = [
-        'student_enrollments' => ['id', 'school_year_id', 'school_class_id', 'status', 'deleted_at', 'started_at', 'ended_at'],
+        'student_enrollments' => ['id', 'school_id', 'school_year_id', 'school_class_id', 'status', 'deleted_at', 'started_at', 'ended_at'],
         'student_guardians' => ['id', 'guardian_id', 'is_primary_contact'],
         'student_pickup_authorizations' => ['id'],
         'student_pickup_restrictions' => ['id'],
@@ -77,6 +77,31 @@ final class StudentMergeInventory
             $query->lockForUpdate();
         }
         $state['inep_identifiers'] = $query->get()->map(fn ($row): array => (array) $row)->all();
+
+        // Dependências indiretas das matrículas: tokens, sem conteúdo.
+        $entries = array_column($state['student_enrollments'], 'id');
+        $state['enrollment_dependencies'] = [];
+        if ($entries !== []) {
+            $references = $db->select(<<<'SQL'
+                SELECT DISTINCT n.nspname AS schema_name, t.relname AS table_name, a.attname AS column_name
+                FROM pg_constraint c
+                JOIN pg_class t ON t.oid = c.conrelid
+                JOIN pg_namespace n ON n.oid = t.relnamespace
+                JOIN LATERAL unnest(c.conkey, c.confkey) AS k(source, target) ON true
+                JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.source
+                JOIN pg_attribute b ON b.attrelid = c.confrelid AND b.attnum = k.target
+                WHERE c.contype = 'f' AND c.confrelid = 'public.student_enrollments'::regclass
+                    AND n.nspname = 'public' AND b.attname = 'id'
+                ORDER BY 1, 2, 3
+                SQL);
+            foreach ($references as $reference) {
+                $name = $reference->table_name.'.'.$reference->column_name;
+                $state['enrollment_dependencies'][$name] = $db->table($reference->table_name)
+                    ->whereIn($reference->column_name, $entries)
+                    ->selectRaw('xmin::text AS row_version, ctid::text AS row_location')
+                    ->orderByRaw('ctid')->get()->map(fn ($row): array => (array) $row)->all();
+            }
+        }
 
         return $state;
     }

@@ -511,7 +511,7 @@ class StudentRecordController extends Controller
             return;
         }
 
-        $query = Student::query()->whereRaw("replace(upper(ra), '-', '') = replace(upper(?), '-', '')", [$ra]);
+        $query = Student::query()->withoutGlobalScope('not_merged')->whereRaw("replace(upper(ra), '-', '') = replace(upper(?), '-', '')", [$ra]);
         if ($exceptStudentId !== null) {
             $query->where('id', '!=', $exceptStudentId);
         }
@@ -602,7 +602,7 @@ class StudentRecordController extends Controller
             return;
         }
 
-        $taken = Student::query()->where('cpf', $cpf)
+        $taken = Student::query()->withoutGlobalScope('not_merged')->where('cpf', $cpf)
             ->when($exceptStudentId !== null, fn (Builder $query) => $query->whereKeyNot($exceptStudentId))
             ->exists();
         if ($taken) {
