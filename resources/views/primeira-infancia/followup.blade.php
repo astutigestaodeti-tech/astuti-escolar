@@ -19,11 +19,12 @@
     </div>
     <div class="rolagem">
         <table class="tabela">
-            <thead><tr><th>Versão</th><th>Data</th><th>Forma</th><th>Resultado</th><th>Providência</th><th>Unidade</th><th>Observação</th></tr></thead>
+            <thead><tr><th>Versão</th><th>Data</th><th>Forma</th><th>Resultado</th><th>Providência</th><th>Unidade</th><th>Observação</th><th>Registrado por</th></tr></thead>
             <tbody>
                 @forelse ($contacts as $contact)
-                    <tr><td>{{ $contact->version }}</td><td>{{ \Carbon\Carbon::parse($contact->contacted_on)->format('d/m/Y') }}</td><td>{{ $methods[$contact->method] }}</td><td>{{ $results[$contact->result] }}</td><td>{{ $actions[$contact->action] }}</td><td>{{ $contact->school_name ?? '-' }}</td><td>{{ $contact->observation ?: '-' }}</td></tr>
-                @empty <tr><td colspan="7">Nenhum contato registrado.</td></tr> @endforelse
+                    @php($author = collect($events)->first(fn ($event) => $event->event_type === 'contact' && (int) $event->source_version === (int) $contact->version))
+                    <tr><td>{{ $contact->version }}</td><td>{{ \Carbon\Carbon::parse($contact->contacted_on)->format('d/m/Y') }}</td><td>{{ $methods[$contact->method] }}</td><td>{{ $results[$contact->result] }}</td><td>{{ $actions[$contact->action] }}</td><td>{{ $contact->school_name ?? '-' }}</td><td>{{ $contact->observation ?: '-' }}</td><td>{{ $author?->actor_name ?? 'Autoria histórica não registrada' }} @if ($author) / {{ \App\PrimeiraInfancia\History::sector($author->sector) }} / {{ \App\PrimeiraInfancia\History::dateTime($author->recorded_at) }} @endif</td></tr>
+                @empty <tr><td colspan="8">Nenhum contato registrado.</td></tr> @endforelse
             </tbody>
         </table>
     </div>
@@ -46,15 +47,55 @@
     <div class="folha-corpo" style="display:grid;gap:12px">
         <p><a class="botao secundario" href="{{ route('primeira-infancia.print.referral', $params + ['tipo' => 'encaminhamento']) }}">Anexo I - Ficha de encaminhamento</a></p>
         @if ($feedback)
-            <p>Última devolutiva: versão {{ $feedback->version }}, {{ \Carbon\Carbon::parse($feedback->recorded_at)->timezone('America/Sao_Paulo')->format('d/m/Y H:i') }} - {{ $feedback->snapshot['status'] }}.</p>
+            <p>Última devolutiva: versão {{ $feedback->version }}, {{ \Carbon\Carbon::parse($feedback->recorded_at)->timezone('America/Sao_Paulo')->format('d/m/Y H:i') }} - {{ $feedback->snapshot['status'] }}. Responsável: {{ $feedback->snapshot['responsible'] }} / {{ \App\PrimeiraInfancia\History::sector($feedback->snapshot['sector'] ?? 'education') }}.</p>
             <p><a class="botao secundario" href="{{ route('primeira-infancia.print.referral', $params + ['tipo' => 'devolutiva']) }}">Anexo II - Imprimir devolutiva registrada</a></p>
         @endif
         <form method="POST" action="{{ route('primeira-infancia.feedback', $params) }}" style="display:grid;gap:10px">
             @csrf
             <input type="hidden" name="status_version" value="{{ $version }}">
             <input type="hidden" name="contact_version" value="{{ $contacts[0]->version ?? 0 }}">
+            <input type="hidden" name="feedback_version" value="{{ $feedback->version ?? 0 }}">
+            @php
+                $selectedSituation = $feedback?->snapshot['school_situation'] ?? \App\PrimeiraInfancia\Followup::schoolSituation($history->first()->new_status);
+                if ($feedback && (int) $feedback->status_version !== (int) $version) {
+                    $selectedSituation = \App\PrimeiraInfancia\Followup::schoolSituation($history->first()->new_status);
+                }
+                $selectedActions = $feedback?->snapshot['actions'] ?? [];
+                $selectedResult = $feedback?->snapshot['result'] ?? '';
+                $selectedSchool = $feedback?->snapshot['school_id'] ?? null;
+            @endphp
+            <fieldset style="display:grid;gap:8px">
+                <legend>Situação escolar</legend>
+                @foreach (\App\PrimeiraInfancia\Followup::SCHOOL_SITUATIONS as $key => $label)
+                    <label><input type="radio" name="school_situation" value="{{ $key }}" @checked($selectedSituation === $key) required> {{ $label }}</label>
+                @endforeach
+                <p>A rede privada é informada pela Educação, sem cruzamento automático.</p>
+            </fieldset>
+            <fieldset style="display:grid;gap:8px">
+                <legend>Providências (marque todas as aplicáveis)</legend>
+                @foreach (\App\PrimeiraInfancia\Followup::FEEDBACK_ACTIONS as $key => $label)
+                    <label><input type="checkbox" name="feedback_actions[]" value="{{ $key }}" @checked(in_array($key, $selectedActions, true))> {{ $label }}</label>
+                @endforeach
+            </fieldset>
+            <fieldset style="display:grid;gap:8px">
+                <legend>Resultado</legend>
+                @foreach (\App\PrimeiraInfancia\Followup::FEEDBACK_RESULTS as $key => $label)
+                    <label><input type="radio" name="feedback_result" value="{{ $key }}" @checked($selectedResult === $key) required> {{ $label }}</label>
+                @endforeach
+                <label>Descrição de Outro (somente se selecionado) <input name="result_other" maxlength="200" value="{{ $feedback?->snapshot['result_other'] ?? '' }}"></label>
+            </fieldset>
+            <label>Unidade / demanda (unidade escolar, se aplicável)
+                <select name="feedback_school_id"><option value="">Não indicada / outra unidade</option>
+                    @foreach ($schools as $school)
+                        <option value="{{ $school->id }}" @selected($selectedSchool === $school->id)>{{ $school->name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label>Outra unidade ou demanda (opcional) <input name="unit_text" maxlength="120" value="{{ $selectedSchool === null ? ($feedback?->snapshot['unit'] ?? '') : '' }}"></label>
+            <label>Observações da devolutiva (até 300 caracteres; somente o que pode ser compartilhado) <textarea name="feedback_observation" rows="3" maxlength="300">{{ $feedback?->snapshot['observation'] ?? '' }}</textarea></label>
+            <p>Responsável: {{ auth()->user()->name }} / Educação. A data e a hora serão registradas pelo sistema.</p>
             <p>Situação: {{ $statuses[$history->first()->new_status] }}. Último contato: {{ isset($contacts[0]) ? $results[$contacts[0]->result].' / '.$actions[$contacts[0]->action] : 'Não registrado' }}.</p>
-            <label><input type="checkbox" name="confirmed" value="1" required> Conferi a situação, a providência e a observação do último contato para compartilhar com a Assistência Social.</label>
+            <label><input type="checkbox" name="confirmed" value="1" required> Conferi as opções, a unidade e as observações desta devolutiva para compartilhar com a Assistência Social.</label>
             <div><button class="botao" type="submit">Registrar devolutiva</button></div>
         </form>
     </div>

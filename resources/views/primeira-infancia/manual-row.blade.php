@@ -20,5 +20,6 @@
             @endforeach
         </select>
     </td>
+    <td><input aria-label="Outra situação, linha {{ $number }}" name="rows[{{ $number }}][outra_situacao]" maxlength="300" data-pi-cell></td>
     <td><input aria-label="NIS, linha {{ $number }}" name="rows[{{ $number }}][nis]" inputmode="numeric" maxlength="11" data-pi-cell></td>
 </tr>

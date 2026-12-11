@@ -439,6 +439,7 @@ class ProvisionPostgresProductionRoles extends Command
                     'pi_contacts' => 'SELECT, INSERT',
                     'pi_waitlist_links' => 'SELECT, INSERT',
                     'pi_feedback_versions' => 'SELECT, INSERT',
+                    'pi_events' => 'SELECT, INSERT',
                 ] as $table => $permission) {
                     $check->execute(['public.'.$table]);
                     if ($check->fetchColumn() !== null) {

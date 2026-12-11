@@ -12,6 +12,9 @@
         <div class="folha-corpo">
             <p>Organização até {{ \Carbon\Carbon::parse($batch->preparation_due)->format('d/m/Y') }} (prazo de referência: {{ \App\PrimeiraInfancia\Followup::deadline($batch->preparation_due) }}; execução não registrada). Envio até {{ \Carbon\Carbon::parse($batch->sending_due)->format('d/m/Y') }} ({{ $batch->sent_on ? 'Envio registrado' : \App\PrimeiraInfancia\Followup::deadline($batch->sending_due) }}). Devolutiva até {{ \Carbon\Carbon::parse($batch->feedback_due)->format('d/m/Y') }}. Consulte a situação de cada ficha no painel.</p>
             <p>{{ $batch->entry_role === 'education' ? 'Recebido em' : 'Enviado em' }} {{ \Carbon\Carbon::parse($batch->received_on ?? $batch->sent_on)->format('d/m/Y') }}. @if ($batch->receipt_method) Forma: {{ \App\PrimeiraInfancia\Intake::RECEIPT_METHODS[$batch->receipt_method] }}. @endif Retenção até {{ \Carbon\Carbon::parse($batch->expires_on)->format('d/m/Y') }}.</p>
+            @if ($entryAuthor)
+                <p>Registrado por {{ $entryAuthor->actor_name }} / {{ \App\PrimeiraInfancia\History::sector($entryAuthor->sector) }} em {{ \App\PrimeiraInfancia\History::dateTime($entryAuthor->recorded_at) }}.</p>
+            @endif
             @if ($expired)
                 <p>Prazo de retenção encerrado. A consulta individual está indisponível.</p>
             @elseif ($role === 'social')

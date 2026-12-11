@@ -22,7 +22,7 @@
             <p><strong>Faixa:</strong> {{ $referral->age_band === 'creche' ? 'Creche (0 a 3 anos)' : 'Pré-escola (4 e 5 anos)' }}.</p>
             <p><strong>Responsável:</strong> {{ $identity['responsavel'] ?: 'Não informado' }}. <strong>Telefone:</strong> {{ $identity['telefone'] ?: 'Não informado' }}.</p>
             <p><strong>Território:</strong> {{ \App\PrimeiraInfancia\Intake::territoryLabel($referral->territory) }}. <strong>Endereço:</strong> {{ $identity['endereco'] ?: 'Não informado' }}.</p>
-            <p><strong>NIS:</strong> {{ $referral->nis_hmac === null ? 'Não informado' : 'Informado e protegido' }}. <strong>Situação relatada:</strong> {{ \App\PrimeiraInfancia\Intake::REASONS[$referral->reported_reason] }}.</p>
+            <p><strong>NIS:</strong> {{ $referral->nis_hmac === null ? 'Não informado' : 'Informado e protegido' }}. <strong>Situação relatada:</strong> {{ \App\PrimeiraInfancia\Intake::REASONS[$referral->reported_reason] }} {{ $identity['outra_situacao'] ?? '' }}.</p>
             <p>{{ $referral->age_band === 'creche' ? 'Creche depende da manifestação da família.' : 'Pré-escola é obrigatória. A Educação deve verificar e assegurar o acesso.' }}</p>
         </div>
     </section>
@@ -91,6 +91,29 @@
                     @foreach ($history as $entry)
                         <tr><td>{{ $entry->version }}</td><td>{{ $statuses[$entry->previous_status] ?? '-' }}</td><td>{{ $statuses[$entry->new_status] }}</td><td>{{ \Carbon\Carbon::parse($entry->recorded_at)->timezone('America/Sao_Paulo')->format('d/m/Y H:i') }}</td></tr>
                     @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="folha">
+        <div class="folha-cabecalho"><div><h2>Histórico</h2><p>Registros em ordem cronológica, com nome, Secretaria e horário de Brasília. Novos registros preservam o anterior; não há edição ou exclusão.</p></div></div>
+        <div class="rolagem">
+            <table class="tabela">
+                <thead><tr><th>Registro</th><th>Evento</th><th>Informação</th><th>Funcionário / Secretaria</th><th>Data e hora</th><th>Registro anterior</th></tr></thead>
+                <tbody>
+                    @php($byId = collect($events)->keyBy('id'))
+                    @forelse ($events as $event)
+                        <tr>
+                            <td>{{ $event->sequence }}</td>
+                            <td>{{ \App\PrimeiraInfancia\History::EVENTS[$event->event_type] }}</td>
+                            <td>{{ $event->detail }} @if ($event->source_version) (versão {{ $event->source_version }}) @endif</td>
+                            <td>{{ $event->actor_name }} / {{ \App\PrimeiraInfancia\History::sector($event->sector) }}</td>
+                            <td>{{ \App\PrimeiraInfancia\History::dateTime($event->recorded_at) }}</td>
+                            <td>{{ $event->previous_event_id ? ($byId[$event->previous_event_id]->sequence ?? '-') : '-' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6">Autoria histórica anterior a esta versão do módulo não registrada.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

@@ -13,7 +13,7 @@
                 @endforeach
             </select></label>
             <label>Situação <select name="status"><option value="">Todas</option>
-                @foreach ($statusLabels as $key => $label)<option value="{{ $key }}" @selected(($filters['status'] ?? '') === $key)>{{ $label }}</option>@endforeach
+                @foreach (array_diff_key($statusLabels, ['matriculada_privada' => true]) as $key => $label)<option value="{{ $key }}" @selected(($filters['status'] ?? '') === $key)>{{ $label }}</option>@endforeach
             </select></label>
             <label>Faixa <select name="age_band"><option value="">Todas</option>
                 @foreach ($ageLabels as $key => $label)<option value="{{ $key }}" @selected(($filters['age_band'] ?? '') === $key)>{{ $label }}</option>@endforeach
@@ -26,7 +26,7 @@
         </form>
         <h3>Por situação</h3>
         <div style="display:flex;flex-wrap:wrap;gap:16px">
-            @foreach ($statusLabels as $key => $label)
+            @foreach (array_diff_key($statusLabels, ['matriculada_privada' => true]) as $key => $label)
                 <div><strong>{{ $dashboard['status'][$key] ?? 0 }}</strong> {{ $label }}</div>
             @endforeach
         </div>

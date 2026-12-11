@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\PrimeiraInfancia\Access;
 use App\PrimeiraInfancia\Followup;
+use App\PrimeiraInfancia\History;
 use App\PrimeiraInfancia\Records;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -58,9 +59,18 @@ final class PrimeiraInfanciaFollowupController extends Controller
         $this->authorizeModule($request);
         abort_if($this->records->referral($ficha) === null, 404);
         $back = redirect()->route('primeira-infancia.show', ['municipio' => $municipio, 'ficha' => $ficha], 303);
-        $validator = Validator::make($request->only(['status_version', 'contact_version', 'confirmed']), [
+        $validator = Validator::make($request->only(['status_version', 'contact_version', 'feedback_version', 'school_situation', 'feedback_actions', 'feedback_result', 'result_other', 'feedback_school_id', 'unit_text', 'feedback_observation', 'confirmed']), [
             'status_version' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'contact_version' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            'feedback_version' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            'school_situation' => ['required', Rule::in(array_keys(Followup::SCHOOL_SITUATIONS))],
+            'feedback_actions' => ['nullable', 'array', 'max:5'],
+            'feedback_actions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(Followup::FEEDBACK_ACTIONS))],
+            'feedback_result' => ['required', Rule::in(array_keys(Followup::FEEDBACK_RESULTS))],
+            'result_other' => ['nullable', 'string', 'max:200'],
+            'feedback_school_id' => ['nullable', 'uuid'],
+            'unit_text' => ['nullable', 'string', 'max:120'],
+            'feedback_observation' => ['nullable', 'string', 'max:300'],
             'confirmed' => ['accepted'],
         ]);
         if ($validator->fails()) {
@@ -68,7 +78,7 @@ final class PrimeiraInfanciaFollowupController extends Controller
         }
         try {
             $data = $validator->validated();
-            $this->followup->publish($ficha, $request->user(), (int) $data['status_version'], (int) $data['contact_version']);
+            $this->followup->publish($ficha, $request->user(), (int) $data['status_version'], (int) $data['contact_version'], $data);
         } catch (InvalidArgumentException $e) {
             return $back->with('pi_error', $e->getMessage());
         }
@@ -123,8 +133,14 @@ final class PrimeiraInfanciaFollowupController extends Controller
                     'row' => $row, 'name' => $identity['nome_crianca'],
                     'identity' => $type === 'encaminhamento' ? $identity : [],
                     'reason' => $referral->reported_reason, 'nis' => $referral->nis_hmac === null ? 'Não informado' : '***********',
-                    'feedback' => $feedback,
+                    'feedback' => $feedback, 'entry' => $type === 'encaminhamento' ? History::entry($row->id) : null,
                 ];
+                $documentName = match ($type) {
+                    'encaminhamento' => 'Anexo I - Ficha de Encaminhamento',
+                    'devolutiva' => 'Anexo II - Ficha de Devolutiva',
+                    'quadro' => 'Anexo III - Quadro de Acompanhamento',
+                };
+                History::record($row->id, 'print', $request->user(), $role, $documentName, $type === 'devolutiva' ? $feedback?->version : null);
                 Records::audit('print.'.$type, $row->id);
             }
             abort_if($rows === [], 404);
@@ -132,7 +148,7 @@ final class PrimeiraInfanciaFollowupController extends Controller
                 Records::audit('print.batch.'.$type, $batch->id);
             }
 
-            return response()->view('primeira-infancia.print', compact('municipality', 'batch', 'rows', 'type'))
+            return response()->view('primeira-infancia.print', compact('municipality', 'batch', 'rows', 'type', 'role'))
                 ->header('Cache-Control', 'private, no-store');
         });
     }

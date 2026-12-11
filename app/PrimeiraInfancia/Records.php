@@ -3,6 +3,7 @@
 namespace App\PrimeiraInfancia;
 
 use App\Audit\AuditTrail;
+use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,6 +14,7 @@ final class Records
     public const STATUSES = [
         'situacao_nao_confirmada' => 'Situação não confirmada',
         'matriculada' => 'Matriculada',
+        'matriculada_privada' => 'Matriculada na rede privada',
         'sem_matricula_identificada' => 'Sem matrícula identificada após conferência',
         'solicitacao_ja_registrada' => 'Solicitação já registrada',
         'demanda_por_vaga' => 'Demanda por vaga',
@@ -52,9 +54,10 @@ final class Records
                 'id' => $batch, 'sent_by' => $role === 'social' ? $actor : null,
                 'entered_by' => $actor, 'source' => $source, 'quantity' => count($rows),
             ]);
+            $author = User::query()->findOrFail($actor);
             foreach ($rows as $row) {
                 $id = (string) Str::uuid();
-                $identity = array_intersect_key($row, array_flip(['nome_crianca', 'data_nascimento', 'responsavel', 'telefone', 'bairro', 'endereco']));
+                $identity = array_intersect_key($row, array_flip(['nome_crianca', 'data_nascimento', 'responsavel', 'telefone', 'bairro', 'endereco', 'outra_situacao']));
                 $db->table('pi_referrals')->insert([
                     'id' => $id, 'batch_id' => $batch,
                     'protocol' => 'PI-'.str_replace('-', '', substr($dates['reference_month'], 0, 7)).'-'.strtoupper(bin2hex(random_bytes(7))),
@@ -68,7 +71,11 @@ final class Records
                     'id' => (string) Str::uuid(), 'referral_id' => $id, 'version' => 1, 'previous_status' => null,
                     'new_status' => 'situacao_nao_confirmada', 'decision' => 'initial', 'recorded_by' => $actor,
                 ]);
+                History::record($id, 'entry', $author, $role, $role === 'education'
+                    ? 'Recebimento: '.Intake::RECEIPT_METHODS[$method].' / '.$dates['received_on']
+                    : 'Encaminhamento no sistema / '.$dates['sent_on']);
                 $this->saveMatches($id, 1, $this->matcher->find($identity, $dates));
+                History::record($id, 'crossing', $author, $role, 'Cruzamento inicial do sistema', 1);
             }
             self::audit('batch.imported', $batch);
 
@@ -108,14 +115,15 @@ final class Records
             ->orderByDesc('score')->orderBy('id')->get()->all();
     }
 
-    public function refresh(string $id): void
+    public function refresh(string $id, string $actor): void
     {
         $db = DB::connection('tenant');
-        $db->transaction(function () use ($db, $id): void {
+        $db->transaction(function () use ($db, $id, $actor): void {
             self::lock();
             $referral = $this->referral($id) ?? throw new InvalidArgumentException('Ficha indisponível.');
             $run = (int) $db->table('pi_match_suggestions')->where('referral_id', $id)->max('run_number');
             $this->saveMatches($id, $run + 1, $this->matcher->find($this->identity($referral), (array) $referral));
+            History::record($id, 'crossing', $actor, 'education', 'Cruzamento atualizado', $run + 1);
             self::audit('crossing.refreshed', $id);
         });
     }
@@ -166,6 +174,7 @@ final class Records
                 'previous_status' => $previous->new_status, 'new_status' => $status, 'decision' => $decision,
                 'suggestion_id' => $suggestionId, 'recorded_by' => $actor,
             ]);
+            History::record($id, 'decision', $actor, 'education', self::STATUSES[$status], $expectedVersion + 1);
             self::audit('status.decided', $id);
         });
     }

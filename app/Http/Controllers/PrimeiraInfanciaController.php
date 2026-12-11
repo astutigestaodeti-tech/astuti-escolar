@@ -6,6 +6,7 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\WaitlistRequest;
 use App\PrimeiraInfancia\Access;
 use App\PrimeiraInfancia\Followup;
+use App\PrimeiraInfancia\History;
 use App\PrimeiraInfancia\Intake;
 use App\PrimeiraInfancia\Records;
 use App\Tenancy\TenantContext;
@@ -44,13 +45,13 @@ final class PrimeiraInfanciaController extends Controller
                     && ($key !== 'status' || isset(Records::STATUSES[$value]))
                     && ($key !== 'age_band' || in_array($value, ['creche', 'pre_escola'], true))) {
                     $filters[$key] = $value;
-                    $base->where($key, $value);
+                    $base->where($key === 'status' && $value !== 'matriculada_privada' ? 'status_group' : $key, $value);
                 }
             }
             $dashboard = [
                 'filters' => $filters,
                 'rows' => (clone $base)->orderBy('feedback_due')->orderBy('protocol')->paginate(30)->appends($filters),
-                'status' => (clone $base)->select('status')->selectRaw('count(*) as total')->groupBy('status')->pluck('total', 'status'),
+                'status' => (clone $base)->select('status_group')->selectRaw('count(*) as total')->groupBy('status_group')->pluck('total', 'status_group'),
                 'age' => (clone $base)->select('age_band')->selectRaw('count(*) as total')->groupBy('age_band')->pluck('total', 'age_band'),
                 'territory' => (clone $base)->select('territory')->selectRaw('count(*) as total')->groupBy('territory')->orderBy('territory')->pluck('total', 'territory'),
                 'territories' => $db->query()->fromSub(app(Followup::class)->query(), 'f')->distinct()->orderBy('territory')->pluck('territory'),
@@ -86,7 +87,7 @@ final class PrimeiraInfanciaController extends Controller
         $this->authorizeModule($request);
         Records::audit('template.exported');
 
-        return response("\xEF\xBB\xBF".implode(';', Intake::COLUMNS)."\r\n", 200, [
+        return response("\xEF\xBB\xBF".implode(';', Intake::allowedColumns())."\r\n", 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="primeira-infancia-modelo.csv"',
         ]);
@@ -133,7 +134,7 @@ final class PrimeiraInfanciaController extends Controller
                     if (! is_array($row)) {
                         return true;
                     }
-                    if (array_diff(array_keys($row), Intake::COLUMNS) !== []) {
+                    if (array_diff(array_keys($row), Intake::allowedColumns()) !== []) {
                         return true;
                     }
 
@@ -227,6 +228,8 @@ final class PrimeiraInfanciaController extends Controller
                 ];
             });
         }
+        $entryAuthor = $db->table('pi_events as e')->join('pi_referrals as r', 'r.id', '=', 'e.referral_id')
+            ->where('r.batch_id', $lote)->where('e.event_type', 'entry')->orderBy('e.recorded_at')->first(['e.actor_name', 'e.sector', 'e.recorded_at']);
         $feedbacks = [];
         if ($role === 'social' && ! $expired) {
             $feedbacks = $db->table('pi_referrals as r')->where('r.batch_id', $lote)
@@ -235,7 +238,7 @@ final class PrimeiraInfanciaController extends Controller
         }
         Records::audit('batch.viewed', $lote);
 
-        return response()->view('primeira-infancia.batch', compact('municipality', 'role', 'batch', 'expired', 'referrals', 'feedbacks'));
+        return response()->view('primeira-infancia.batch', compact('municipality', 'role', 'batch', 'expired', 'referrals', 'feedbacks', 'entryAuthor'));
     }
 
     public function show(Request $request, string $municipio, string $ficha): Response
@@ -280,9 +283,10 @@ final class PrimeiraInfanciaController extends Controller
         $queueEligible = $followup->queueEligible($ficha);
         $queueLink = $db->table('pi_waitlist_links as l')->join('waitlist_requests as w', 'w.id', '=', 'l.waitlist_request_id')
             ->where('l.referral_id', $ficha)->first(['w.id', 'w.protocol', 'w.status', 'w.deleted_at']);
+        $events = History::entries($ficha);
         Records::audit('referral.viewed', $ficha);
 
-        return response()->view('primeira-infancia.show', compact('municipality', 'referral', 'identity', 'suggestions', 'history', 'contacts', 'feedback', 'schools', 'queueEligible', 'queueLink'));
+        return response()->view('primeira-infancia.show', compact('municipality', 'referral', 'identity', 'suggestions', 'history', 'contacts', 'feedback', 'schools', 'queueEligible', 'queueLink', 'events'));
     }
 
     public function refresh(Request $request, string $municipio, string $ficha): RedirectResponse
@@ -290,7 +294,7 @@ final class PrimeiraInfanciaController extends Controller
         [$municipality] = $this->authorizeModule($request, 'education');
         abort_if($this->records->referral($ficha) === null, 404);
         try {
-            $this->records->refresh($ficha);
+            $this->records->refresh($ficha, $request->user()->id);
         } catch (InvalidArgumentException $e) {
             return $this->backToReferral($municipality->slug, $ficha)->with('pi_error', $e->getMessage());
         }

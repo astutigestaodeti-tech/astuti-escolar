@@ -10,6 +10,28 @@ return new class extends Migration
     public function up(): void
     {
         DB::connection('tenant')->unprepared(<<<'SQL'
+ALTER TABLE pi_status_versions DROP CONSTRAINT pi_status_versions_new_status_check;
+ALTER TABLE pi_status_versions ADD CONSTRAINT pi_status_versions_new_status_check
+    CHECK (new_status IN ('situacao_nao_confirmada','matriculada','matriculada_privada','sem_matricula_identificada','solicitacao_ja_registrada','demanda_por_vaga'));
+
+CREATE TABLE pi_events (
+    id uuid PRIMARY KEY,
+    referral_id uuid NOT NULL REFERENCES pi_referrals(id) ON DELETE CASCADE,
+    sequence integer NOT NULL CHECK (sequence > 0),
+    event_type varchar(16) NOT NULL CHECK (event_type IN ('entry','crossing','decision','contact','action','queue','feedback','print')),
+    previous_event_id uuid,
+    actor_id uuid NOT NULL,
+    actor_name varchar(255) NOT NULL,
+    sector varchar(10) NOT NULL CHECK (sector IN ('education','social')),
+    detail varchar(255) NOT NULL,
+    source_version integer CHECK (source_version > 0),
+    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE(referral_id,sequence),
+    UNIQUE(id,referral_id),
+    FOREIGN KEY(previous_event_id,referral_id) REFERENCES pi_events(id,referral_id) ON DELETE CASCADE
+);
+CREATE INDEX pi_events_kind_idx ON pi_events(referral_id,event_type,sequence DESC);
+
 CREATE TABLE pi_contacts (
     id uuid PRIMARY KEY,
     referral_id uuid NOT NULL REFERENCES pi_referrals(id) ON DELETE CASCADE,
@@ -44,12 +66,12 @@ CREATE TABLE pi_feedback_versions (
     FOREIGN KEY(referral_id,status_version) REFERENCES pi_status_versions(referral_id,version) ON DELETE CASCADE,
     FOREIGN KEY(contact_id,referral_id) REFERENCES pi_contacts(id,referral_id) ON DELETE CASCADE
 );
-REVOKE ALL ON pi_contacts,pi_waitlist_links,pi_feedback_versions FROM PUBLIC;
+REVOKE ALL ON pi_contacts,pi_waitlist_links,pi_feedback_versions,pi_events FROM PUBLIC;
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='astuti_aplicacao') THEN
-        REVOKE ALL ON pi_contacts,pi_waitlist_links,pi_feedback_versions FROM astuti_aplicacao;
-        GRANT SELECT,INSERT ON pi_contacts,pi_waitlist_links,pi_feedback_versions TO astuti_aplicacao;
+        REVOKE ALL ON pi_contacts,pi_waitlist_links,pi_feedback_versions,pi_events FROM astuti_aplicacao;
+        GRANT SELECT,INSERT ON pi_contacts,pi_waitlist_links,pi_feedback_versions,pi_events TO astuti_aplicacao;
     END IF;
 END;
 $$;
@@ -59,12 +81,20 @@ SQL);
     public function down(): void
     {
         $db = DB::connection('tenant');
-        $db->statement('LOCK TABLE pi_contacts,pi_waitlist_links,pi_feedback_versions IN ACCESS EXCLUSIVE MODE');
-        foreach (['pi_contacts', 'pi_waitlist_links', 'pi_feedback_versions'] as $table) {
+        $db->statement('LOCK TABLE pi_contacts,pi_waitlist_links,pi_feedback_versions,pi_events IN ACCESS EXCLUSIVE MODE');
+        foreach (['pi_contacts', 'pi_waitlist_links', 'pi_feedback_versions', 'pi_events'] as $table) {
             if ($db->table($table)->exists()) {
                 throw new RuntimeException('Existem acompanhamentos da primeira infância. Reversão recusada.');
             }
         }
-        $db->statement('DROP TABLE pi_feedback_versions,pi_waitlist_links,pi_contacts');
+        if ($db->table('pi_status_versions')->where('new_status', 'matriculada_privada')->exists()) {
+            throw new RuntimeException('Existem decisões de matrícula privada. Reversão recusada.');
+        }
+        $db->statement('DROP TABLE pi_feedback_versions,pi_waitlist_links,pi_contacts,pi_events');
+        $db->unprepared(<<<'SQL'
+ALTER TABLE pi_status_versions DROP CONSTRAINT pi_status_versions_new_status_check;
+ALTER TABLE pi_status_versions ADD CONSTRAINT pi_status_versions_new_status_check
+    CHECK (new_status IN ('situacao_nao_confirmada','matriculada','sem_matricula_identificada','solicitacao_ja_registrada','demanda_por_vaga'));
+SQL);
     }
 };
