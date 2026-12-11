@@ -228,6 +228,10 @@ final class CatalogoNavegacao
         'school.students.census.edit' => ['school.students.index', 'Exige registro selecionado'],
         'school.students.special-education.edit' => ['school.students.index', 'Exige registro selecionado'],
         'school.students.health.edit' => ['school.students.index', 'Exige registro selecionado'],
+        'school.students.social-benefits.edit' => [
+            'school.students.index',
+            'Cadastro social restrito de um estudante selecionado',
+        ],
         'school.photos.show' => ['school.students.index', 'Exige registro selecionado'],
         'school.students.pickup-restrictions.index' => ['school.students.index', 'Exige registro selecionado'],
         'school.students.pickups.create' => ['school.students.index', 'Exige registro selecionado'],

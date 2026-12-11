@@ -327,6 +327,12 @@ final class StudentMergeService
             $ids[] = [$student->id, $student->row_version, $student->row_location, $student->merged_into_id];
         }
 
+        // BOLSA02: uma tabela social vazia não modifica a assinatura
+        // de unificações registradas antes da sua criação.
+        if (($state['student_social_benefits'] ?? []) === []) {
+            unset($state['student_social_benefits']);
+        }
+
         // Identificadores e tokens MVCC, não o conteúdo dos registros.
         return hash('sha256', json_encode([$direction, $ids, $state], JSON_THROW_ON_ERROR));
     }

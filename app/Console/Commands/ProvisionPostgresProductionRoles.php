@@ -449,6 +449,55 @@ class ProvisionPostgresProductionRoles extends Command
                     $db->exec("REVOKE ALL ON FUNCTION public.pi_anonymize_expired() FROM {$application}, PUBLIC");
                 }
 
+                // BOLSA02: cadastro social individual.
+                // A aplicação não pode excluir registros, mudar a
+                // identidade do estudante ou conceder designações.
+                $check->execute(['public.student_social_benefits']);
+
+                if ($check->fetchColumn() !== null) {
+                    $object = $this->ident('student_social_benefits');
+
+                    $columns = 'student_id, nis, beneficiary, revision, updated_by, updated_at';
+
+                    $mutable = 'nis, beneficiary, revision, updated_by, updated_at';
+
+                    $db->exec(
+                        "REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC"
+                    );
+
+                    $db->exec(
+                        "REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC"
+                    );
+
+                    $db->exec(
+                        "GRANT SELECT, INSERT ({$columns}), UPDATE ({$mutable}) ON TABLE public.{$object} TO {$application}"
+                    );
+                }
+
+                // Designação municipal administrada fora da conta web.
+                $check->execute([
+                    'public.social_benefit_operator_assignments',
+                ]);
+
+                if ($check->fetchColumn() !== null) {
+                    $object = $this->ident(
+                        'social_benefit_operator_assignments'
+                    );
+
+                    $columns = 'membership_id, designated_by, designated_at, revoked_at';
+
+                    $db->exec(
+                        "REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC"
+                    );
+
+                    $db->exec(
+                        "REVOKE INSERT ({$columns}), UPDATE ({$columns}) ON TABLE public.{$object} FROM {$application}, PUBLIC"
+                    );
+
+                    $db->exec(
+                        "GRANT SELECT ON TABLE public.{$object} TO {$application}"
+                    );
+                }
                 // EJA02: a política municipal é configurada por autoridade
                 // administrativa, nunca pela conta web.
                 $check->execute(['public.eja_completion_policies']);

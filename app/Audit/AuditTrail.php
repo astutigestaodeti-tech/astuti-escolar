@@ -61,6 +61,7 @@ use App\Models\Tenant\StudentHealthAlert;
 use App\Models\Tenant\StudentHealthProfile;
 use App\Models\Tenant\StudentPickupAuthorization;
 use App\Models\Tenant\StudentPriorSchoolYear;
+use App\Models\Tenant\StudentSocialBenefit;
 use App\Models\Tenant\StudentSpecialEducation;
 use App\Models\Tenant\VaarCondition;
 use App\Models\Tenant\WaitlistRequest;
@@ -163,11 +164,25 @@ class AuditTrail
         'enrollment_renewal' => ['source_class_id', 'destination_year_id', 'enrollment_ids', 'renewed_count', 'skipped_count', 'operation_id', 'selection_hash'],
         'student_import_receipt' => ['id', 'school_id', 'school_year_id', 'student_count', 'ignored_count', 'address_completed_count'],
         PresenceRegistration::class => ['id', 'school_id', 'school_year_id', 'student_id', 'period', 'source_hash'],
+        StudentSocialBenefit::class => [
+            'student_id',
+            'school_id',
+            'nis_present',
+            'nis_changed',
+            'beneficiary_changed',
+            'revision',
+        ],
         'archive_view' => ['document_id', 'version_id', 'school_id', 'school_year_id', 'version_number', 'result'],
         'archive_integrity' => ['document_id', 'version_id', 'school_id', 'result'],
         'archive_receipt' => ['document_id', 'version_id', 'school_id', 'school_year_id', 'series', 'version_number', 'source_type', 'status'],
         'archive_receipt_result' => ['operation_id', 'school_id', 'document_id', 'version_id', 'reason_code'],
-        'presenca_lista' => ['school_id', 'exercicio', 'periodo', 'quantidade_linhas'],
+        'presenca_lista' => [
+            'school_id',
+            'exercicio',
+            'periodo',
+            'quantidade_linhas',
+            'somente_beneficiarios',
+        ],
         'equity_indicators' => ['escopo', 'ano', 'referencia', 'mes', 'indicador', 'celulas_suprimidas'],
         'fundeb_ponderadas' => ['escopo', 'ano', 'referencia', 'estado', 'formato', 'revisao'],
         'integral_jornada' => ['escopo', 'ano', 'referencia', 'formato'],
