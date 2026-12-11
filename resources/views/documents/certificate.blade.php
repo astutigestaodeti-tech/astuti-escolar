@@ -7,6 +7,13 @@
     $brasaoDocumento = $payload['crest'];
     $dataEmissaoDocumento = $payload['issued_at'];
     $emissorDocumento = $payload['issuer'];
+    $naturalidade = trim(($payload['birthplace'] ?? '').(! empty($payload['birth_state']) ? '/'.$payload['birth_state'] : ''), '/');
+    $identificacaoAluno = collect([
+        ! empty($payload['birth_date']) ? 'com data de nascimento em '.$payload['birth_date'] : null,
+        $naturalidade !== '' ? 'natural de '.$naturalidade : null,
+        ! empty($payload['nationality']) ? 'de nacionalidade '.$payload['nationality'] : null,
+        ! empty($payload['ra']) ? 'RA '.$payload['ra'] : null,
+    ])->filter()->map(fn ($parte) => ', '.$parte)->implode('');
 @endphp
 
 @section('title', \App\Models\Tenant\IssuedDocument::CERTIFICATES[$document->kind])
@@ -27,7 +34,7 @@
     @if ($document->revoked_at)
         <p role="alert"><strong>DOCUMENTO REVOGADO - sem validade</strong></p>
     @endif
-    <p class="cert-texto">A unidade escolar <strong>{{ $payload['school']['name'] }}</strong> {{ $document->kind === 'completion_certificate' ? 'certifica' : 'declara' }} que <strong>{{ $payload['student'] }}</strong> concluiu a etapa de <strong>{{ $payload['stage'] }}</strong>, no ano letivo de {{ $payload['year'] }}, conforme resultado final confirmado e encerramento registrado em {{ $payload['closed_on'] }}.</p>
+    <p class="cert-texto">A unidade escolar <strong>{{ $payload['school']['name'] }}</strong> {{ $document->kind === 'completion_certificate' ? 'certifica' : 'declara' }} que <strong>{{ $payload['student'] }}</strong>{{ $identificacaoAluno }}, concluiu a etapa de <strong>{{ $payload['stage'] }}</strong>, no ano letivo de {{ $payload['year'] }}, conforme resultado final confirmado e encerramento registrado em {{ $payload['closed_on'] }}.</p>
     <p>Livro: {{ $payload['book'] ?? 'Não informado' }} · Folha: {{ $payload['page'] ?? 'Não informada' }} · Registro: {{ $payload['register'] ?? 'Não informado' }}</p>
     <div class="cert-assinaturas">
         <span>Assinatura da direção escolar</span>

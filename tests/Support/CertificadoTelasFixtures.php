@@ -26,7 +26,7 @@ trait CertificadoTelasFixtures
                 'name' => $className, 'stage' => $stage, 'modality' => 'Regular',
                 'shift' => 'Manhã', 'status' => 'active',
             ]);
-            $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício Certificado']);
+            $student = Student::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Estudante Fictício Certificado', 'birth_date' => '2013-03-10', 'birthplace_city' => 'Monte Sereno', 'birthplace_state' => 'SP', 'ra' => strtoupper(substr(str_replace('-', '', (string) Str::uuid()), 0, 12))]);
             $entry = StudentEnrollment::query()->create([
                 'id' => (string) Str::uuid(), 'student_id' => $student->id, 'school_id' => self::ESCOLA_A1,
                 'school_year_id' => $year->id, 'school_class_id' => $class->id, 'status' => 'active',

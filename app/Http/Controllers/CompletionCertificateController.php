@@ -70,6 +70,8 @@ final class CompletionCertificateController extends Controller
             ) !== null);
         $documents = IssuedDocument::query()->where('school_id', $school->id)->where('student_id', $student->id)
             ->whereIn('kind', array_keys(IssuedDocument::CERTIFICATES))->latest('issued_at')->get();
+        $emitidas = $documents->whereNull('revoked_at')->pluck('enrollment_id')->all();
+        $entries = $entries->reject(fn ($entry) => in_array($entry->id, $emitidas, true))->values();
 
         return response()->view('documents.certificates-create', compact('municipality', 'school', 'student', 'entries', 'documents'))->header('Cache-Control', 'private, no-store');
     }
@@ -123,6 +125,10 @@ final class CompletionCertificateController extends Controller
             if (! $kind) {
                 return null;
             }
+            // Um único documento válido por matrícula: nova emissão só depois de revogar o anterior.
+            if (IssuedDocument::query()->where('enrollment_id', $entry->id)->where('kind', $kind)->whereNull('revoked_at')->exists()) {
+                return 'duplicado';
+            }
 
             $profile = InstitutionProfile::query()->sharedLock()->find(1) ?? new InstitutionProfile(['department_name' => 'Secretaria Municipal de Educação']);
             do {
@@ -132,6 +138,8 @@ final class CompletionCertificateController extends Controller
             $crest = public_path('images/brasao-'.$municipality->slug.'.webp');
             $payload = [
                 'kind' => $kind, 'student' => $student->full_name, 'year' => $entry->schoolYear->year,
+                'birth_date' => $student->birth_date?->format('d/m/Y'), 'birthplace' => $student->birthplace_city,
+                'birth_state' => $student->birthplace_state, 'nationality' => $student->nationality, 'ra' => $student->ra,
                 'stage' => $kind === 'completion_certificate' ? 'Ensino Fundamental' : 'Educação infantil',
                 'school' => $school->only(['name', 'inep_code', ...School::ADDRESS_FIELDS]),
                 'institution' => $profile->only(['department_name', 'cnpj', 'phone', 'email', 'website', 'postal_code', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state']),
@@ -154,6 +162,9 @@ final class CompletionCertificateController extends Controller
             return $document;
         }, 3);
 
+        if ($document === 'duplicado') {
+            return $back()->withErrors(['certificado' => 'Já existe documento válido para esta matrícula. Abra o documento emitido para reimprimir ou revogue-o antes de emitir outro.']);
+        }
         if (! $document) {
             return $back()->withErrors(['certificado' => 'A matrícula não possui conclusão confirmada da última etapa.']);
         }

@@ -11,7 +11,7 @@
             @if ($errors->has('certificado')) <p role="alert">{{ $errors->first('certificado') }}</p> @endif
             @if (session('status')) <p role="status">{{ session('status') }}</p> @endif
             @if ($entries->isEmpty())
-                <p>Nenhuma matrícula possui conclusão confirmada da última etapa.</p>
+                <p>Nenhuma matrícula concluída aguarda emissão. Documentos já emitidos aparecem abaixo para reimpressão.</p>
             @else
                 <form method="POST" action="{{ route('school.students.certificates.store', [$municipality->slug, $school->id, $student->id]) }}">
                     @csrf

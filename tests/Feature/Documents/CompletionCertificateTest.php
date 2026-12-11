@@ -38,7 +38,7 @@ final class CompletionCertificateTest extends TwoMunicipalityTestCase
             Student::query()->findOrFail($student)->forceFill(['full_name' => 'Nome Fictício Alterado'])->save();
         });
         $this->get($base.'/'.$document->id)->assertOk()->assertSee('Estudante Fictício Certificado')->assertDontSee('Nome Fictício Alterado')
-            ->assertSee('Livro: 10')->assertSee($document->declaration_snapshot['sha256'])->assertSee('documento-paisagem');
+            ->assertSee('Livro: 10')->assertSee('com data de nascimento em 10/03/2013, natural de Monte Sereno/SP, RA ')->assertSee($document->declaration_snapshot['sha256'])->assertSee('documento-paisagem');
         config()->set('tenancy.deployed_db_key', 'municipio_a');
         $public = '/verificar/'.$document->verification_code;
         $this->get($public)->assertOk()->assertSee('Documento válido')->assertDontSee('Estudante Fictício Certificado')->assertDontSee('Nome Fictício Alterado');
@@ -88,5 +88,21 @@ final class CompletionCertificateTest extends TwoMunicipalityTestCase
         $this->post($base, ['matricula' => $entry])->assertStatus(303)->assertSessionHasNoErrors();
         $document = app(TenantContext::class)->runFor($this->municipioA, fn () => IssuedDocument::query()->where('kind', 'infant_stage_declaration')->sole());
         $this->get($base.'/'.$document->id)->assertOk()->assertSee('Declaração de conclusão da etapa da educação infantil');
+    }
+
+    public function test_segunda_emissao_exige_revogar_a_primeira(): void
+    {
+        $this->travelTo(Carbon::parse('2027-12-18 15:00:00'));
+        [$student, $entry] = $this->certificadoFixture();
+        $this->entrarCertificado();
+        $base = $this->certificadoBase($student);
+        $this->post($base, ['matricula' => $entry])->assertStatus(303)->assertSessionHasNoErrors();
+        $this->post($base, ['matricula' => $entry])->assertStatus(303)->assertSessionHasErrors('certificado');
+        $this->get($base)->assertOk()->assertDontSee('name="matricula"', false)->assertSee('Abrir documento');
+        $first = app(TenantContext::class)->runFor($this->municipioA, fn () => IssuedDocument::query()->where('kind', 'completion_certificate')->sole());
+        $this->post($base.'/'.$first->id.'/revogar', ['motivo' => 'Correção administrativa necessária'])->assertStatus(303);
+        $this->get($base)->assertOk()->assertSee('name="matricula"', false);
+        $this->post($base, ['matricula' => $entry])->assertStatus(303)->assertSessionHasNoErrors();
+        $this->assertSame(2, app(TenantContext::class)->runFor($this->municipioA, fn () => IssuedDocument::query()->where('kind', 'completion_certificate')->count()));
     }
 }
