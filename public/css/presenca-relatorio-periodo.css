@@ -1,0 +1,269 @@
+.relatorio-presenca-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px;
+}
+
+.relatorio-presenca-campo {
+    display: flex;
+    flex: 1 1 190px;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.relatorio-presenca-campo label {
+    font-weight: 600;
+}
+
+.relatorio-presenca-campo select {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.relatorio-presenca-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.relatorio-presenca-acoes p {
+    margin: 0;
+}
+
+.relatorio-presenca-rolagem {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.relatorio-presenca-tabela {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.relatorio-presenca-tabela td,
+.relatorio-presenca-tabela th {
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.relatorio-presenca-tabela tbody th {
+    text-align: left;
+    font-weight: 600;
+}
+
+.relatorio-presenca-percentual {
+    text-align: center;
+}
+
+.relatorio-presenca-resumo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.relatorio-presenca-resumo > div {
+    padding: 12px;
+    border: 1px solid var(--borda, #d1d5db);
+    border-radius: 6px;
+}
+
+.relatorio-presenca-resumo dt {
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.relatorio-presenca-resumo dd {
+    margin: 6px 0 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.relatorio-presenca-total-geral {
+    font-weight: 700;
+}
+
+.relatorio-presenca-observacoes {
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.relatorio-presenca-observacoes p {
+    margin: 8px 0;
+}
+
+.relatorio-presenca-finalidade {
+    margin-bottom: 12px;
+    line-height: 1.45;
+}
+
+.relatorio-presenca-finalidade p {
+    margin: 0 0 8px;
+}
+
+.relatorio-presenca-rodape {
+    margin-top: 16px;
+    padding-top: 8px;
+    border-top: 1px solid #888;
+    text-align: center;
+    font-size: 11px;
+}
+
+.relatorio-presenca-rodape p {
+    margin: 4px 0;
+}
+
+.relatorio-presenca-aviso-impressao {
+    display: none;
+}
+
+@media screen and (max-width: 640px) {
+    .relatorio-presenca-filtros {
+        align-items: stretch;
+    }
+
+    .relatorio-presenca-campo {
+        flex-basis: 100%;
+    }
+
+    .relatorio-presenca-filtros > .botao {
+        width: 100%;
+    }
+
+    .relatorio-presenca-acoes {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .relatorio-presenca-acoes > .botao {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .relatorio-presenca-resumo {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@page relatorio-presenca-retrato {
+    size: A4 portrait;
+    margin: 20mm 20mm 20mm 30mm;
+
+    @bottom-center {
+        content: "Uso restrito - reunião intersetorial Educação e Assistência Social";
+        font: 8pt Arial, sans-serif;
+        color: #333;
+    }
+}
+
+@media print {
+    /*
+     * A tela de consulta não oferece impressão nominal direta.
+     * A versão própria exige nova passagem pela rota auditada.
+     */
+    .pagina-relatorio-presenca .relatorio-presenca-nominal {
+        display: none !important;
+    }
+
+    .pagina-relatorio-presenca .relatorio-presenca-aviso-impressao {
+        display: block !important;
+    }
+
+    body.documento-padrao.documento-retrato.documento-relatorio-presenca {
+        page: relatorio-presenca-retrato;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-finalidade {
+        font-size: 9pt;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-tabela {
+        table-layout: fixed;
+        border-collapse: collapse;
+        width: 100%;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-tabela th,
+    .documento-relatorio-presenca .relatorio-presenca-tabela td {
+        font-size: 8pt;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+
+    .documento-relatorio-presenca .relatorio-col-escola {
+        width: 15%;
+    }
+
+    .documento-relatorio-presenca .relatorio-col-turma {
+        width: 10%;
+    }
+
+    .documento-relatorio-presenca .relatorio-col-aluno {
+        width: 21%;
+    }
+
+    .documento-relatorio-presenca .relatorio-col-nascimento {
+        width: 12%;
+    }
+
+    .documento-relatorio-presenca .relatorio-col-percentual {
+        width: 9%;
+    }
+
+    .documento-relatorio-presenca .relatorio-col-situacao {
+        width: 12%;
+    }
+
+    .documento-relatorio-presenca .relatorio-col-lancamento {
+        width: 12%;
+    }
+
+    .documento-relatorio-presenca thead {
+        display: table-header-group;
+    }
+
+    .documento-relatorio-presenca tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-totais {
+        margin-top: 5mm;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-resumo {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 2mm;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-resumo > div {
+        padding: 2mm;
+        border: .5pt solid #888;
+        border-radius: 0;
+        break-inside: avoid;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-resumo dt {
+        font-size: 8pt;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-resumo dd {
+        font-size: 11pt;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-observacoes {
+        font-size: 8pt;
+    }
+
+    .documento-relatorio-presenca .relatorio-presenca-rodape {
+        font-size: 8pt;
+        break-inside: avoid;
+    }
+}

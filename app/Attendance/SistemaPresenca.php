@@ -80,7 +80,7 @@ final class SistemaPresenca
      * @param  list<string>  $escolas
      * @return Collection<string, list<array>> escola => linhas
      */
-    public function para(array $escolas, SchoolYear $ano, int $periodo, ?string $studentId = null): Collection
+    public function para(array $escolas, SchoolYear $ano, int $periodo, ?string $studentId = null, bool $includeBirthDate = false): Collection
     {
         [$mesInicial, $mesFinal] = self::PERIODOS[$periodo];
         $inicio = CarbonImmutable::create($ano->year, $mesInicial, 1);
@@ -218,6 +218,12 @@ final class SistemaPresenca
                 'revisar' => $registro !== null && ($hashes->get($registro->id)?->after['source_hash'] ?? null) !== $hash,
                 'source_hash' => $hash,
             ];
+            // Só o relatório por período pede a data de nascimento, para
+            // distinguir homônimos na reunião intersetorial.
+            if ($includeBirthDate) {
+                $linhas[$m->school_id][array_key_last($linhas[$m->school_id])]['nascimento'] = $m->birth_date === null
+                    ? null : CarbonImmutable::parse($m->birth_date)->format('d/m/Y');
+            }
         }
 
         return collect($linhas)->map(fn (array $lista): array => collect($lista)
