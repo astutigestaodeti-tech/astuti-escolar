@@ -9,6 +9,7 @@ use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\User;
+use App\Students\SocialBenefitAccess;
 use Illuminate\Support\Facades\DB;
 
 class SchoolPolicy
@@ -31,6 +32,25 @@ class SchoolPolicy
 
         return $municipality !== null && $escopo->status === 'active'
             && $this->access->mayManageSchool($user, $municipality, $escopo->id);
+    }
+
+    /**
+     * Cadastro social: gestão escolar com escopo próprio ou
+     * gestão municipal especificamente designada.
+     */
+    public function manageSocialBenefits(
+        User $user,
+        School|Municipality $scope,
+        ?Municipality $municipality = null,
+    ): bool {
+        $access = app(SocialBenefitAccess::class);
+
+        if ($scope instanceof Municipality) {
+            return $access->allows($user, $scope);
+        }
+
+        return $municipality !== null
+            && $access->allows($user, $municipality, $scope);
     }
 
     /** N02b: designação administrativa pela Entidade Executora, sem autoridade técnica. */
