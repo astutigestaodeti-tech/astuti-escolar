@@ -15,7 +15,7 @@
 @php
     $perfilDocumento = $perfil ?? \App\Models\Tenant\InstitutionProfile::current();
     $escolaDocumento = $escolaDocumento ?? $school ?? null;
-    $emissaoDocumento = now('America/Sao_Paulo')->format('d/m/Y H:i');
+    $emissaoDocumento = $dataEmissaoDocumento ?? now('America/Sao_Paulo')->format('d/m/Y H:i');
 @endphp
     <nav class="documento-acoes so-tela" aria-label="Ações do documento">
         <a class="botao secundario" href="{{ $voltarDocumento }}">Voltar</a>
@@ -25,7 +25,7 @@
         @hasSection('documento-timbre')
             @yield('documento-timbre')
         @else
-            <x-documento.timbre :municipality="$municipality" :school-name="$escolaDocumento?->name" :school-inep="$escolaDocumento?->inep_code" :perfil="$perfilDocumento" />
+            <x-documento.timbre :municipality="$municipality" :municipality-name="$nomeMunicipioDocumento ?? null" :brasao-snapshot="$brasaoDocumento ?? null" :school-name="$escolaDocumento?->name" :school-inep="$escolaDocumento?->inep_code" :perfil="$perfilDocumento" />
         @endif
         <header class="documento-identificacao">
             <h1>@yield('title', 'Documento')</h1>
@@ -38,7 +38,7 @@
                     @endforeach
                 </dl>
             @endif
-            <p class="documento-emissao">Emitido em {{ $emissaoDocumento }} (horário de Brasília) · Emitido por: {{ auth()->user()?->name ?? 'Não identificado' }}</p>
+            <p class="documento-emissao">Emitido em {{ $emissaoDocumento }} (horário de Brasília) · Emitido por: {{ $emissorDocumento ?? auth()->user()?->name ?? 'Não identificado' }}</p>
         </header>
         <div class="documento-conteudo">
             @yield('content')

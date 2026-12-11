@@ -22,7 +22,7 @@
             @elseif ($info !== null)
                 <p class="verificacao-situacao {{ $info['status'] === 'Documento válido' ? 'verificacao-valida' : 'verificacao-invalida' }}" role="status">{{ $info['status'] }}</p>
                 <dl class="verificacao-dados">
-                    <div><dt>Tipo</dt><dd>{{ match ($info['kind']) { 'school_transcript' => 'Histórico escolar', 'active_search_referral' => 'Documento escolar de acesso restrito', default => \App\Models\Tenant\IssuedDocument::DECLARATIONS[$info['kind']] ?? 'Documento escolar' } }}</dd></div>
+                    <div><dt>Tipo</dt><dd>{{ match ($info['kind']) { 'school_transcript' => 'Histórico escolar', 'active_search_referral' => 'Documento escolar de acesso restrito', default => \App\Models\Tenant\IssuedDocument::CERTIFICATES[$info['kind']] ?? \App\Models\Tenant\IssuedDocument::DECLARATIONS[$info['kind']] ?? 'Documento escolar' } }}</dd></div>
                     @if (isset($info['student']))
                         <div><dt>Aluno</dt><dd>{{ $info['student'] }}</dd></div>
                     @endif
@@ -36,7 +36,7 @@
                 @if ($info['status'] === 'Documento substituído')
                     <p>Esta via foi substituída por retificação. Não deve ser aceita como vigente.</p>
                 @endif
-                @if ($info['kind'] === 'school_transcript')
+                @if ($info['kind'] === 'school_transcript' || isset(\App\Models\Tenant\IssuedDocument::CERTIFICATES[$info['kind']]))
                     @if (isset($info['hash_matches']))
                         <p role="status">{{ $info['hash_matches'] ? 'Impressão digital confere' : 'Impressão digital não confere' }}.</p>
                     @endif
