@@ -16,6 +16,22 @@ trait LimpaBaseTenantDescartavel
      */
     protected function limparBaseTenantDescartavel(): void
     {
+        // As decisões e políticas EJA são imutáveis e possuem FKs compostas.
+        // Limpeza exclusiva das bases descartáveis, antes das matrículas.
+        if (Schema::connection('tenant')->hasTable('student_eja_completion_versions')) {
+            $db = DB::connection('tenant');
+
+            if (! preg_match('/\A[a-z0-9_]+_test\z/D', $db->getDatabaseName())) {
+                throw new RuntimeException(
+                    'Limpeza da conclusão da EJA disponível apenas em banco descartável.'
+                );
+            }
+
+            $db->statement(
+                'TRUNCATE TABLE student_eja_completion_versions, eja_completion_policies'
+            );
+        }
+
         // Exclusivamente nos bancos descartaveis *_test: turmas fechadas
         // protegem notas e resultados contra DELETE pelo trigger.
         // Reabrir as linhas antes da limpeza, sem tocar na protecao da
