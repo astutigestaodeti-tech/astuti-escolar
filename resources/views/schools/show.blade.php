@@ -138,6 +138,16 @@
             <p>Consulte os vínculos ativos, anos letivos e datas de início desta escola.</p>
             <a class="botao secundario" style="margin-top:12px" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Consultar matrículas desta escola <x-icon name="seta" :size="16" /></a>
         </section>
+        @can('viewEjaCompletion', [$school, $municipality])
+            <section class="folha cartao" aria-labelledby="titulo-conclusao-eja">
+                <div class="folha-corpo">
+                    <span class="acao-icone"><x-icon name="alunos" /></span>
+                    <h2 id="titulo-conclusao-eja">Conclusão da EJA</h2>
+                    <p>Confira a integralização curricular dos estudantes dos anos finais da Educação de Jovens e Adultos e registre as decisões acadêmicas.</p>
+                    <a class="botao secundario" href="{{ route('school.eja-completion.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Conferir conclusão da EJA</a>
+                </div>
+            </section>
+        @endcan
         @can('manageStudents', [$school, $municipality])
             <section class="folha cartao" aria-labelledby="titulo-censo-escola">
                 <div class="folha-corpo">

@@ -180,6 +180,10 @@ final class StudentMergeInventory
         if ($right !== [] && $this->for($state['archive_documents'], $merged) !== []) {
             $blocks[] = 'A matrícula de origem é referenciada pelo acervo imutável.';
         }
+
+        if ($this->for($state['student_eja_completion_versions'], $merged) !== []) {
+            $blocks[] = 'O cadastro duplicado possui decisões de conclusão da EJA. A unificação fica bloqueada para preservar a identidade e o histórico acadêmico dessas decisões. Solicite revisão à gestão responsável.';
+        }
         if ($this->for($state['absence_justifications'], $merged) !== []) {
             $blocks[] = 'Existem justificativas imutáveis no cadastro de origem.';
         }
