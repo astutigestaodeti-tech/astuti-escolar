@@ -37,6 +37,35 @@ final class StudentMergeInventory
         'archive_originals' => ['id'],
     ];
 
+    /** Nomes em português simples para cada tipo de registro mostrado na prévia. */
+    public const LABELS = [
+        'student_enrollments' => 'Matrículas',
+        'student_guardians' => 'Vínculos com responsáveis',
+        'student_pickup_authorizations' => 'Autorizações de retirada',
+        'student_pickup_restrictions' => 'Restrições de retirada',
+        'attendance_marks' => 'Registros de frequência',
+        'student_health_profiles' => 'Ficha de saúde',
+        'student_health_alerts' => 'Alertas de saúde',
+        'waitlist_requests' => 'Pedidos na lista de espera',
+        'student_special_education' => 'Ficha de educação especial',
+        'active_search_cases' => 'Casos de busca ativa',
+        'multiprofessional_requests' => 'Encaminhamentos multiprofissionais',
+        'student_census' => 'Ficha do Censo',
+        'presence_registrations' => 'Cadastros de presença',
+        'student_exits' => 'Saídas e transferências',
+        'issued_documents' => 'Documentos emitidos',
+        'student_prior_school_years' => 'Histórico de anos anteriores',
+        'absence_justifications' => 'Justificativas de falta',
+        'archive_documents' => 'Documentos do arquivo',
+        'archive_document_versions' => 'Versões de documentos do arquivo',
+        'archive_originals' => 'Originais do arquivo',
+    ];
+
+    public static function label(string $table): string
+    {
+        return self::LABELS[$table] ?? $table;
+    }
+
     /** A PK dos três perfis singulares é a própria referência do aluno. */
     public static function key(string $table): string
     {
