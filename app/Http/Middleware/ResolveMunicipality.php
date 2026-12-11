@@ -7,11 +7,11 @@ use App\AlimentacaoEscolar\AutoridadeTecnicaPnae;
 use App\AlimentacaoEscolar\CozinhaAccess;
 use App\Auth\SchoolAccess;
 use App\Models\Platform\Municipality;
+use App\Models\Tenant\Student;
 use App\Multiprofessional\TeamAccess;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -81,7 +81,7 @@ class ResolveMunicipality
         return $this->context->runFor($municipality, function () use ($request, $next): Response {
             $studentId = $request->route('aluno');
             if (is_string($studentId) && Str::isUuid($studentId) && ! $request->routeIs('school.students.show')) {
-                abort_if(DB::connection('tenant')->table('students')->where('id', $studentId)
+                abort_if(Student::query()->withoutGlobalScope('not_merged')->whereKey($studentId)
                     ->whereNotNull('merged_into_id')->exists(), 404);
             }
 

@@ -149,6 +149,7 @@ final class CatalogoNavegacao
         'navigation.counts' => 'JSON de contadores do menu, não é tela.',
         'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
+        'students.merges.preview' => 'Prévia da unificação, aberta a partir da tela Unificação de alunos.',
     ];
 
     public const EXCECOES = [
