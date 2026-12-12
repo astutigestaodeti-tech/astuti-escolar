@@ -3,6 +3,7 @@
 namespace App\PrimeiraInfancia;
 
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -58,6 +59,6 @@ final class History
 
     public static function dateTime(?string $date): string
     {
-        return $date === null ? 'Não registrada' : \Carbon\Carbon::parse($date)->timezone('America/Sao_Paulo')->format('d/m/Y H:i:s');
+        return $date === null ? 'Não registrada' : Carbon::parse($date)->timezone('America/Sao_Paulo')->format('d/m/Y H:i:s');
     }
 }

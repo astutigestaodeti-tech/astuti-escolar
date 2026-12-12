@@ -101,7 +101,9 @@
             <table class="tabela">
                 <thead><tr><th>Registro</th><th>Evento</th><th>Informação</th><th>Funcionário / Secretaria</th><th>Data e hora</th><th>Registro anterior</th></tr></thead>
                 <tbody>
-                    @php($byId = collect($events)->keyBy('id'))
+                    @php
+                        $byId = collect($events)->keyBy('id');
+                    @endphp
                     @forelse ($events as $event)
                         <tr>
                             <td>{{ $event->sequence }}</td>

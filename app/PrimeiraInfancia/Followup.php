@@ -2,6 +2,7 @@
 
 namespace App\PrimeiraInfancia;
 
+use App\EducacaoEspecial\TextoPedagogico;
 use App\Models\Tenant\School;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -130,7 +131,7 @@ final class Followup
                 throw new InvalidArgumentException('Indique a unidade do encaminhamento.');
             }
             $observation = trim($data['observation'] ?? '');
-            if ($observation !== '' && (\App\EducacaoEspecial\TextoPedagogico::motivo($observation, 300) !== null
+            if ($observation !== '' && (TextoPedagogico::motivo($observation, 300) !== null
                 || preg_match('/(?:\d[.\s-]*){11}/u', $observation) === 1)) {
                 throw new InvalidArgumentException('Use uma observação administrativa breve, sem conteúdo clínico.');
             }

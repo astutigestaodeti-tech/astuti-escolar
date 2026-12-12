@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Tenant\School;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\WaitlistRequest;
 use App\PrimeiraInfancia\Access;
@@ -279,7 +280,7 @@ final class PrimeiraInfanciaController extends Controller
         $followup = app(Followup::class);
         $contacts = $followup->contacts($ficha);
         $feedback = $followup->feedback($ficha);
-        $schools = \App\Models\Tenant\School::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']);
+        $schools = School::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']);
         $queueEligible = $followup->queueEligible($ficha);
         $queueLink = $db->table('pi_waitlist_links as l')->join('waitlist_requests as w', 'w.id', '=', 'l.waitlist_request_id')
             ->where('l.referral_id', $ficha)->first(['w.id', 'w.protocol', 'w.status', 'w.deleted_at']);

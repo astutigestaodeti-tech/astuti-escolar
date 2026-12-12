@@ -48,7 +48,9 @@
             <thead><tr><th>Protocolo</th><th>Faixa</th><th>Território</th><th>Envio / recebimento</th><th>Situação</th><th>Prazos do lote</th><th>Prazo da devolutiva</th><th>Conferência</th></tr></thead>
             <tbody>
                 @forelse ($dashboard['rows'] as $row)
-                    @php($deadline = \App\PrimeiraInfancia\Followup::deadline($row->feedback_due, \App\PrimeiraInfancia\Followup::feedbackCurrent($row)))
+                    @php
+                        $deadline = \App\PrimeiraInfancia\Followup::deadline($row->feedback_due, \App\PrimeiraInfancia\Followup::feedbackCurrent($row));
+                    @endphp
                     <tr>
                         <td>{{ $row->protocol }}</td>
                         <td>{{ $ageLabels[$row->age_band] }} @if ($row->age_band === 'pre_escola')<strong>Obrigatória</strong>@endif</td>

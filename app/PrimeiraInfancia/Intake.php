@@ -2,6 +2,7 @@
 
 namespace App\PrimeiraInfancia;
 
+use App\EducacaoEspecial\TextoPedagogico;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -233,7 +234,7 @@ final class Intake
 
     public static function administrativeText(string $text, int $max): bool
     {
-        return $text === '' || (\App\EducacaoEspecial\TextoPedagogico::motivo($text, $max) === null
+        return $text === '' || (TextoPedagogico::motivo($text, $max) === null
             && preg_match('/(?:\d[.\s-]*){11}/u', $text) !== 1);
     }
 

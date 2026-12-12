@@ -22,7 +22,9 @@
             <thead><tr><th>Versão</th><th>Data</th><th>Forma</th><th>Resultado</th><th>Providência</th><th>Unidade</th><th>Observação</th><th>Registrado por</th></tr></thead>
             <tbody>
                 @forelse ($contacts as $contact)
-                    @php($author = collect($events)->first(fn ($event) => $event->event_type === 'contact' && (int) $event->source_version === (int) $contact->version))
+                    @php
+                        $author = collect($events)->first(fn ($event) => $event->event_type === 'contact' && (int) $event->source_version === (int) $contact->version);
+                    @endphp
                     <tr><td>{{ $contact->version }}</td><td>{{ \Carbon\Carbon::parse($contact->contacted_on)->format('d/m/Y') }}</td><td>{{ $methods[$contact->method] }}</td><td>{{ $results[$contact->result] }}</td><td>{{ $actions[$contact->action] }}</td><td>{{ $contact->school_name ?? '-' }}</td><td>{{ $contact->observation ?: '-' }}</td><td>{{ $author?->actor_name ?? 'Autoria histórica não registrada' }} @if ($author) / {{ \App\PrimeiraInfancia\History::sector($author->sector) }} / {{ \App\PrimeiraInfancia\History::dateTime($author->recorded_at) }} @endif</td></tr>
                 @empty <tr><td colspan="8">Nenhum contato registrado.</td></tr> @endforelse
             </tbody>

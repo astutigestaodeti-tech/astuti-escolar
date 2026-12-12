@@ -31,7 +31,9 @@
             <thead><tr><th>Protocolo</th><th>Criança</th><th>Faixa</th><th>Território</th><th>Envio / recebimento</th><th>Situação atual</th><th>Devolutiva (data e resumo)</th></tr></thead>
             <tbody>
                 @foreach ($rows as $item)
-                    @php($row = $item['row'])
+                    @php
+                        $row = $item['row'];
+                    @endphp
                     <tr>
                         <td>{{ $row->protocol }}</td><td>{{ $item['name'] }}</td>
                         <td>{{ $age[$row->age_band] }} @if ($row->age_band === 'pre_escola')<strong>Obrigatória</strong>@endif</td>
