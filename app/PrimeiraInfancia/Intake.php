@@ -2,6 +2,7 @@
 
 namespace App\PrimeiraInfancia;
 
+use App\EducacaoEspecial\TextoPedagogico;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,7 +15,7 @@ final class Intake
     public const REASONS = [
         'sem_informacao' => 'Sem informação confirmada de matrícula',
         'nao_frequencia_informada' => 'Não frequência informada',
-        'outra' => 'Outra situação a verificar',
+        'outra' => 'Outra:',
     ];
 
     public const MAX_BYTES = 1048576;
@@ -31,6 +32,11 @@ final class Intake
         'oficio' => 'Ofício',
         'email' => 'E-mail institucional',
     ];
+
+    public static function allowedColumns(): array
+    {
+        return [...self::COLUMNS, 'outra_situacao'];
+    }
 
     public function settings(): object
     {
@@ -106,7 +112,7 @@ final class Intake
         $separator = str_contains($header, ';') ? ';' : ',';
         $columns = array_map(self::header(...), $this->parseLine($header, $separator));
         $required = array_diff(self::COLUMNS, ['nis']);
-        if (count($columns) !== count(array_unique($columns)) || array_diff($columns, self::COLUMNS) !== []
+        if (count($columns) !== count(array_unique($columns)) || array_diff($columns, self::allowedColumns()) !== []
             || array_diff($required, $columns) !== []) {
             throw new InvalidArgumentException('Cabeçalho inválido. Use somente as colunas do modelo, sem dados familiares adicionais.');
         }
@@ -144,6 +150,7 @@ final class Intake
             'responsavel_familiar', 'nome_do_responsavel' => 'responsavel',
             'territorio', 'bairro_territorio' => 'bairro',
             'situacao_a_verificar' => 'situacao',
+            'outra', 'descricao_da_outra_situacao' => 'outra_situacao',
             default => $key,
         };
     }
@@ -178,12 +185,12 @@ final class Intake
 
     public function validateRow(array $input, array $dates, string $municipalityId, array $territories = []): array
     {
-        if (array_diff(array_keys($input), self::COLUMNS) !== []) {
+        if (array_diff(array_keys($input), self::allowedColumns()) !== []) {
             throw new InvalidArgumentException('Há campos não permitidos.');
         }
         $row = [];
-        $labels = ['nome_crianca' => 'nome da criança', 'data_nascimento' => 'nascimento', 'responsavel' => 'responsável', 'telefone' => 'telefone', 'bairro' => 'território', 'endereco' => 'endereço', 'situacao' => 'situação', 'nis' => 'NIS'];
-        foreach (['nome_crianca' => 180, 'data_nascimento' => 10, 'responsavel' => 180, 'telefone' => 30, 'bairro' => 120, 'endereco' => 300, 'situacao' => 32, 'nis' => 11] as $key => $limit) {
+        $labels = ['nome_crianca' => 'nome da criança', 'data_nascimento' => 'nascimento', 'responsavel' => 'responsável', 'telefone' => 'telefone', 'bairro' => 'território', 'endereco' => 'endereço', 'situacao' => 'situação', 'nis' => 'NIS', 'outra_situacao' => 'outra situação'];
+        foreach (['nome_crianca' => 180, 'data_nascimento' => 10, 'responsavel' => 180, 'telefone' => 30, 'bairro' => 120, 'endereco' => 300, 'situacao' => 32, 'nis' => 11, 'outra_situacao' => 300] as $key => $limit) {
             $value = $input[$key] ?? '';
             if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8')
                 || mb_strlen($value) > $limit || preg_match('/\p{C}/u', $value) === 1) {
@@ -210,6 +217,11 @@ final class Intake
         if (! isset(self::REASONS[$row['situacao']])) {
             throw new InvalidArgumentException('Selecione uma situação a verificar do modelo.');
         }
+        if (($row['situacao'] === 'outra' && $row['outra_situacao'] === '')
+            || ($row['situacao'] !== 'outra' && $row['outra_situacao'] !== '')
+            || ($row['outra_situacao'] !== '' && ! self::administrativeText($row['outra_situacao'], 300))) {
+            throw new InvalidArgumentException('Descreva Outra situação somente quando selecionada, sem dados clínicos ou documentos.');
+        }
         if ($row['nis'] !== '' && ! Identity::validNis($row['nis'])) {
             throw new InvalidArgumentException('NIS inválido. Informe 11 dígitos com dígito verificador correto ou deixe vazio.');
         }
@@ -220,7 +232,13 @@ final class Intake
         return $row;
     }
 
-    public function preview(array $inputs, array $errors, array $dates, string $municipalityId, string $role = 'social', ?array $territories = null): array
+    public static function administrativeText(string $text, int $max): bool
+    {
+        return $text === '' || (TextoPedagogico::motivo($text, $max) === null
+            && preg_match('/(?:\d[.\s-]*){11}/u', $text) !== 1);
+    }
+
+    public function preview(array $inputs, array $errors, array $dates, string $municipalityId, string $role = 'social', ?array $territories = null, ?string $actor = null): array
     {
         $rows = [];
         $identities = $nis = $duplicates = [];
@@ -244,7 +262,7 @@ final class Intake
                     if ($row['nis_hmac'] !== null) {
                         $query->orWhere('nis_hmac', $row['nis_hmac']);
                     }
-                })->select('r.id', 'r.protocol', 'b.reference_month', 'b.expires_on')
+                })->select('r.id', 'r.protocol', 'b.reference_month', 'b.expires_on', 'b.sent_by', 'b.entry_role')
                     ->selectSub($db->table('pi_status_versions')->select('new_status')
                         ->whereColumn('referral_id', 'r.id')->orderByDesc('version')->limit(1), 'status')
                     ->orderBy('r.id')->get();
@@ -252,6 +270,11 @@ final class Intake
                     foreach ($previous as $existing) {
                         if ($existing->expires_on <= today('America/Sao_Paulo')->toDateString()) {
                             $duplicates[$number][] = 'Ficha repetida com retenção vencida. Nenhuma nova ficha será criada.';
+
+                            continue;
+                        }
+                        if ($role === 'social' && ($actor === null || $existing->entry_role !== 'social' || $existing->sent_by !== $actor)) {
+                            $duplicates[$number][] = 'Possível encaminhamento anterior. Solicite conferência à Educação. Nenhuma ficha nova será criada.';
 
                             continue;
                         }

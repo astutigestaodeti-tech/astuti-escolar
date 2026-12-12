@@ -46,7 +46,7 @@
                                     <td>{{ \Carbon\Carbon::parse($row['data_nascimento'])->format('d/m/Y') }}</td>
                                     <td>{{ $row['age_band'] === 'creche' ? 'Creche (0 a 3)' : 'Pré-escola (4 e 5)' }}</td>
                                     <td>{{ $row['responsavel'] ?: 'Não informado' }}</td><td>{{ $row['telefone'] ?: 'Não informado' }}</td>
-                                    <td>{{ \App\PrimeiraInfancia\Intake::territoryLabel($row['territory']) }} / {{ $row['endereco'] }}</td><td>{{ \App\PrimeiraInfancia\Intake::REASONS[$row['situacao']] }}</td>
+                                    <td>{{ \App\PrimeiraInfancia\Intake::territoryLabel($row['territory']) }} / {{ $row['endereco'] }}</td><td>{{ \App\PrimeiraInfancia\Intake::REASONS[$row['situacao']] }} {{ $row['outra_situacao'] }}</td>
                                     <td>{{ $row['nis'] === '' ? 'Não informado' : 'Informado e validado' }}</td>
                                 </tr>
                             @endforeach

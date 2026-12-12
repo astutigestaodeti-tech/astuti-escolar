@@ -72,6 +72,7 @@ use App\Http\Controllers\PedagogicalPanelController;
 use App\Http\Controllers\PlanoPedagogicoController;
 use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PrimeiraInfanciaController;
+use App\Http\Controllers\PrimeiraInfanciaFollowupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
 use App\Http\Controllers\RelatorioPresencaController;
 use App\Http\Controllers\ReportCardPublicationController;
@@ -183,6 +184,12 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
             Route::get('/fichas/{ficha}', [PrimeiraInfanciaController::class, 'show'])->whereUuid('ficha')->name('show');
             Route::post('/fichas/{ficha}/cruzar', [PrimeiraInfanciaController::class, 'refresh'])->whereUuid('ficha')->name('refresh');
             Route::post('/fichas/{ficha}/decidir', [PrimeiraInfanciaController::class, 'decide'])->whereUuid('ficha')->name('decide');
+            Route::post('/fichas/{ficha}/contatos', [PrimeiraInfanciaFollowupController::class, 'contact'])->whereUuid('ficha')->name('contact');
+            Route::post('/fichas/{ficha}/devolutiva', [PrimeiraInfanciaFollowupController::class, 'publish'])->whereUuid('ficha')->name('feedback');
+            Route::get('/fichas/{ficha}/imprimir/{tipo}', [PrimeiraInfanciaFollowupController::class, 'printReferral'])->whereUuid('ficha')->whereIn('tipo', ['encaminhamento', 'devolutiva'])->name('print.referral');
+            Route::get('/lotes/{lote}/imprimir/{tipo}', [PrimeiraInfanciaFollowupController::class, 'printBatch'])->whereUuid('lote')->whereIn('tipo', ['encaminhamento', 'devolutiva', 'quadro'])->name('print.batch');
+            Route::get('/fichas/{ficha}/lista-de-espera', [WaitlistController::class, 'create'])->whereUuid('ficha')->name('queue.create');
+            Route::post('/fichas/{ficha}/lista-de-espera', [WaitlistController::class, 'store'])->whereUuid('ficha')->name('queue.store');
         });
 
     // Lista de espera: somente gestão municipal e unidades autorizadas. Sem acesso público.

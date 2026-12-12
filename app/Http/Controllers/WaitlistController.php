@@ -13,6 +13,10 @@ use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\WaitlistRequest;
+use App\PrimeiraInfancia\Access as PrimeiraInfanciaAccess;
+use App\PrimeiraInfancia\Followup;
+use App\PrimeiraInfancia\Identity;
+use App\PrimeiraInfancia\Records;
 use App\Services\PostalCodeLookupService;
 use App\Students\DuplicateStudents;
 use App\Validation\Cpf;
@@ -120,6 +124,17 @@ class WaitlistController extends Controller
         $municipality = $request->attributes->get('astuti.municipality');
         abort_unless($access->canCreate($request->user(), $municipality), 403);
 
+        $pi = $this->primeiraInfancia($request, $municipality);
+        $prefill = [];
+        if ($pi !== null) {
+            $identity = app(Records::class)->identity($pi);
+            $prefill = [
+                'child_name' => $identity['nome_crianca'], 'birth_date' => $identity['data_nascimento'],
+                'guardian_name' => $identity['responsavel'], 'guardian_phone' => $identity['telefone'],
+                'address_street' => $identity['endereco'], 'address_district' => $identity['bairro'],
+            ];
+            Records::audit('waitlist.form.viewed', $pi->id);
+        }
         $eligible = $access->offeringSchoolIds();
         $schools = School::query()->whereIn('id', $eligible)->where('status', 'active')->orderBy('name')->get(['id', 'name']);
 
@@ -131,6 +146,7 @@ class WaitlistController extends Controller
             'priorities' => WaitlistRequest::PRIORITIES,
             'shifts' => self::SHIFTS,
             'states' => BrazilianStates::NAMES,
+            'pi' => $pi, 'prefill' => $prefill,
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -143,6 +159,38 @@ class WaitlistController extends Controller
         $municipality = $request->attributes->get('astuti.municipality');
         abort_unless($access->canCreate($request->user(), $municipality), 403);
 
+        $pi = $this->primeiraInfancia($request, $municipality);
+        if ($pi !== null) {
+            try {
+                return $this->registerRequest($request, $municipality, $access, $calculator, $pi);
+            } catch (ValidationException $exception) {
+                return redirect()->route('primeira-infancia.queue.create', ['municipio' => $municipio, 'ficha' => $pi->id], 303)
+                    ->withErrors($exception->errors());
+            } catch (\InvalidArgumentException $exception) {
+                return redirect()->route('primeira-infancia.show', ['municipio' => $municipio, 'ficha' => $pi->id], 303)
+                    ->with('pi_error', $exception->getMessage());
+            }
+        }
+
+        return $this->registerRequest($request, $municipality, $access, $calculator, null);
+    }
+
+    private function primeiraInfancia(Request $request, mixed $municipality): ?object
+    {
+        if (! $request->routeIs('primeira-infancia.queue.*')) {
+            return null;
+        }
+        abort_unless(app(PrimeiraInfanciaAccess::class)->role($request->user(), $municipality) === 'education', 403);
+        $id = $request->route('ficha');
+        $referral = app(Records::class)->referral($id);
+        abort_if($referral === null, 404);
+        abort_unless(app(Followup::class)->queueEligible($id), 409, 'Confirme a ausência de matrícula e verifique se já existe pedido vinculado.');
+
+        return $referral;
+    }
+
+    private function registerRequest(Request $request, mixed $municipality, WaitlistAccess $access, StageCalculator $calculator, ?object $pi): RedirectResponse
+    {
         $rawCpf = trim((string) $request->input('cpf', ''));
         $request->merge([
             'child_name' => $this->cleanName($request->input('child_name')),
@@ -190,6 +238,14 @@ class WaitlistController extends Controller
             'postal_code.regex' => 'Informe um CEP no formato 00000-000.',
         ]);
 
+        if ($pi !== null) {
+            $identity = app(Records::class)->identity($pi);
+            if (! $request->boolean('confirm_pi') || Identity::name($data['child_name']) !== Identity::name($identity['nome_crianca'])
+                || $data['birth_date'] !== $identity['data_nascimento']) {
+                throw ValidationException::withMessages(['child_name' => 'Confirme a identidade da criança da ficha. Nome e nascimento devem corresponder ao encaminhamento.']);
+            }
+        }
+
         $stage = $calculator->stageFor($data['birth_date']);
         if ($stage === null) {
             throw ValidationException::withMessages([
@@ -226,6 +282,9 @@ class WaitlistController extends Controller
             }
         }
 
+        if ($pi !== null && $this->hasOpenDuplicate($data)) {
+            throw ValidationException::withMessages(['child_name' => 'Já existe pedido aberto. Volte à ficha, atualize o cruzamento e confira o pedido existente.']);
+        }
         if (! $request->boolean('confirm_duplicate') && $this->hasOpenDuplicate($data)) {
             return back()->withInput()->with('waitlist_duplicate_warning', true)->withErrors([
                 'child_name' => 'Existe um pedido aberto com estes dados. Confira antes de registrar. Se for outro pedido legítimo, marque a confirmação e envie novamente.',
@@ -233,7 +292,13 @@ class WaitlistController extends Controller
         }
 
         $cutoff = $calculator->cutoff();
-        $record = DB::connection('tenant')->transaction(function () use ($request, $data, $stage, $cutoff, $criteria, $schools): WaitlistRequest {
+        $record = DB::connection('tenant')->transaction(function () use ($request, $data, $stage, $cutoff, $criteria, $schools, $pi): WaitlistRequest {
+            if ($pi !== null) {
+                Records::lock();
+                if (! app(Followup::class)->queueEligible($pi->id) || $this->hasOpenDuplicate($data)) {
+                    throw new \InvalidArgumentException('A ficha mudou ou já existe pedido. Confira novamente.');
+                }
+            }
             $record = WaitlistRequest::query()->create([
                 'id' => (string) Str::uuid(),
                 'protocol' => VerificationCode::generate(),
@@ -278,8 +343,17 @@ class WaitlistController extends Controller
                 'priority_criteria' => $record->priority_criteria,
             ]);
 
+            if ($pi !== null) {
+                app(Followup::class)->linkQueue($pi->id, $record->id, $request->user()->id);
+            }
+
             return $record;
         });
+
+        if ($pi !== null) {
+            return redirect()->route('primeira-infancia.show', ['municipio' => $municipality->slug, 'ficha' => $pi->id], 303)
+                ->with('status', 'Solicitação de vaga registrada e vinculada. Nenhuma matrícula foi criada.');
+        }
 
         return redirect()->route('waitlist.show', ['municipio' => $municipality->slug, 'pedido' => $record->id])
             ->with('status', 'Pedido de vaga registrado. Informe à família o protocolo '.$record->protocol.'.');

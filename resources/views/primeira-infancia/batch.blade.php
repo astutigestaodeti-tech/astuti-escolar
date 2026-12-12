@@ -10,15 +10,36 @@
     <section class="folha">
         <div class="folha-cabecalho"><h2>Prazos do lote</h2></div>
         <div class="folha-corpo">
-            <p>Organização até {{ \Carbon\Carbon::parse($batch->preparation_due)->format('d/m/Y') }}. Envio até {{ \Carbon\Carbon::parse($batch->sending_due)->format('d/m/Y') }}. Devolutiva até {{ \Carbon\Carbon::parse($batch->feedback_due)->format('d/m/Y') }}.</p>
+            <p>Organização até {{ \Carbon\Carbon::parse($batch->preparation_due)->format('d/m/Y') }} (prazo de referência: {{ \App\PrimeiraInfancia\Followup::deadline($batch->preparation_due) }}; execução não registrada). Envio até {{ \Carbon\Carbon::parse($batch->sending_due)->format('d/m/Y') }} ({{ $batch->sent_on ? 'Envio registrado' : \App\PrimeiraInfancia\Followup::deadline($batch->sending_due) }}). Devolutiva até {{ \Carbon\Carbon::parse($batch->feedback_due)->format('d/m/Y') }}. Consulte a situação de cada ficha no painel.</p>
             <p>{{ $batch->entry_role === 'education' ? 'Recebido em' : 'Enviado em' }} {{ \Carbon\Carbon::parse($batch->received_on ?? $batch->sent_on)->format('d/m/Y') }}. @if ($batch->receipt_method) Forma: {{ \App\PrimeiraInfancia\Intake::RECEIPT_METHODS[$batch->receipt_method] }}. @endif Retenção até {{ \Carbon\Carbon::parse($batch->expires_on)->format('d/m/Y') }}.</p>
+            @if ($entryAuthor)
+                <p>Registrado por {{ $entryAuthor->actor_name }} / {{ \App\PrimeiraInfancia\History::sector($entryAuthor->sector) }} em {{ \App\PrimeiraInfancia\History::dateTime($entryAuthor->recorded_at) }}.</p>
+            @endif
             @if ($expired)
                 <p>Prazo de retenção encerrado. A consulta individual está indisponível.</p>
             @elseif ($role === 'social')
-                <p>Encaminhamento recebido. A Educação confere as fichas. As informações escolares não estão disponíveis neste perfil; a devolutiva padronizada será disponibilizada na próxima etapa do módulo.</p>
+                <p>Encaminhamento recebido. A Educação confere as fichas. As informações escolares não estão disponíveis neste perfil; as devolutivas registradas estão disponíveis abaixo.</p>
             @endif
         </div>
     </section>
+    @if (! $expired)
+        <section class="folha">
+            <div class="folha-cabecalho"><h2>Documentos do lote</h2></div>
+            <div class="folha-corpo">
+                <p>Impressão sem envio automático. A devolutiva inclui somente versões registradas.</p>
+                @if ($role === 'education')
+                    <p><a class="botao secundario" href="{{ route('primeira-infancia.print.batch', ['municipio' => $municipality->slug, 'lote' => $batch->id, 'tipo' => 'encaminhamento']) }}">Anexo I - Fichas</a></p>
+                    <p><a class="botao secundario" href="{{ route('primeira-infancia.print.batch', ['municipio' => $municipality->slug, 'lote' => $batch->id, 'tipo' => 'quadro']) }}">Anexo III - Quadro de acompanhamento</a></p>
+                @endif
+                @if ($role === 'education' || count($feedbacks) > 0)
+                    <p><a class="botao secundario" href="{{ route('primeira-infancia.print.batch', ['municipio' => $municipality->slug, 'lote' => $batch->id, 'tipo' => 'devolutiva']) }}">Anexo II - Devolutivas registradas</a></p>
+                @endif
+                @foreach ($feedbacks as $item)
+                    <p><a href="{{ route('primeira-infancia.print.referral', ['municipio' => $municipality->slug, 'ficha' => $item->id, 'tipo' => 'devolutiva']) }}">Devolutiva {{ $item->protocol }}</a></p>
+                @endforeach
+            </div>
+        </section>
+    @endif
     @if ($referrals !== null)
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>Conferir fichas</h2><p>Abra uma ficha para revisar as sugestões. Nenhuma delas é uma decisão automática.</p></div></div>
@@ -41,7 +62,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="folha-corpo">{{ $referrals->links() }}</div>
+                <div class="folha-corpo">@include('primeira-infancia.pagination', ['pages' => $referrals])</div>
             @endif
         </section>
     @endif

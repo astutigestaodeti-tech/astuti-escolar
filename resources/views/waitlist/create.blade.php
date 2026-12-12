@@ -38,19 +38,23 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('waitlist.store', ['municipio' => $municipality->slug]) }}" novalidate>
+            <form method="POST" action="{{ isset($pi) ? route('primeira-infancia.queue.store', ['municipio' => $municipality->slug, 'ficha' => $pi->id]) : route('waitlist.store', ['municipio' => $municipality->slug]) }}" novalidate>
                 @csrf
+                @isset($pi)
+                    <p>Ficha da primeira infância {{ $pi->protocol }}. Confira os dados, separe logradouro e número, complete os campos faltantes e confirme a identidade. Nenhuma prioridade é automática.</p>
+                    <label class="lista-espera-confirmacao"><input type="checkbox" name="confirm_pi" value="1" required> Confirmo que este pedido é da criança encaminhada.</label>
+                @endisset
 
                 <fieldset class="lista-espera-grupo">
                     <legend>Criança e responsável</legend>
                     <div class="formulario-grade">
                         <div class="formulario-campo largo">
                             <label class="rotulo" for="child_name">Nome completo da criança *</label>
-                            <input class="entrada" id="child_name" name="child_name" required maxlength="180" value="{{ old('child_name') }}">
+                            <input class="entrada" id="child_name" name="child_name" required maxlength="180" value="{{ old('child_name', $prefill['child_name'] ?? '') }}">
                         </div>
                         <div class="formulario-campo">
                             <label class="rotulo" for="birth_date">Data de nascimento *</label>
-                            <input class="entrada" type="date" id="birth_date" name="birth_date" required value="{{ old('birth_date') }}"
+                            <input class="entrada" type="date" id="birth_date" name="birth_date" required value="{{ old('birth_date', $prefill['birth_date'] ?? '') }}"
                                    data-cutoff="{{ $cutoff->format('Y-m-d') }}" data-stage-input>
                         </div>
                         <div class="formulario-campo">
@@ -59,11 +63,11 @@
                         </div>
                         <div class="formulario-campo largo">
                             <label class="rotulo" for="guardian_name">Nome do responsável *</label>
-                            <input class="entrada" id="guardian_name" name="guardian_name" required maxlength="180" value="{{ old('guardian_name') }}">
+                            <input class="entrada" id="guardian_name" name="guardian_name" required maxlength="180" value="{{ old('guardian_name', $prefill['guardian_name'] ?? '') }}">
                         </div>
                         <div class="formulario-campo">
                             <label class="rotulo" for="guardian_phone">Telefone com DDD *</label>
-                            <input class="entrada" id="guardian_phone" name="guardian_phone" inputmode="tel" required maxlength="20" placeholder="(11) 98765-4321" value="{{ old('guardian_phone') }}">
+                            <input class="entrada" id="guardian_phone" name="guardian_phone" inputmode="tel" required maxlength="20" placeholder="(11) 98765-4321" value="{{ old('guardian_phone', $prefill['guardian_phone'] ?? '') }}">
                         </div>
                     </div>
                 </fieldset>
@@ -82,7 +86,7 @@
                         </div>
                         <div class="formulario-campo largo">
                             <label class="rotulo" for="address_street">Logradouro *</label>
-                            <input class="entrada" id="address_street" name="address_street" maxlength="180" required value="{{ old('address_street') }}">
+                            <input class="entrada" id="address_street" name="address_street" maxlength="180" required value="{{ old('address_street', $prefill['address_street'] ?? '') }}">
                         </div>
                         <div class="formulario-campo">
                             <label class="rotulo" for="address_number">Número (ou S/N) *</label>
@@ -94,7 +98,7 @@
                         </div>
                         <div class="formulario-campo">
                             <label class="rotulo" for="address_district">Bairro *</label>
-                            <input class="entrada" id="address_district" name="address_district" maxlength="120" required value="{{ old('address_district') }}">
+                            <input class="entrada" id="address_district" name="address_district" maxlength="120" required value="{{ old('address_district', $prefill['address_district'] ?? '') }}">
                         </div>
                         <div class="formulario-campo">
                             <label class="rotulo" for="address_city">Cidade *</label>
