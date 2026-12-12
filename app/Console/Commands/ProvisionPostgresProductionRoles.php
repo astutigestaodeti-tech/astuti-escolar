@@ -427,6 +427,28 @@ class ProvisionPostgresProductionRoles extends Command
                     $db->exec("GRANT SELECT, INSERT ON TABLE public.student_merge_moves TO {$application}");
                 }
 
+                // PI01: somente inserções nas fichas e versões. Configuração e
+                // anonimização definitiva pertencem à conta administrativa.
+                foreach ([
+                    'pi_settings' => 'SELECT',
+                    'pi_batches' => 'SELECT, INSERT',
+                    'pi_referrals' => 'SELECT, INSERT',
+                    'pi_match_suggestions' => 'SELECT, INSERT',
+                    'pi_status_versions' => 'SELECT, INSERT',
+                    'pi_anonymous_totals' => 'SELECT',
+                ] as $table => $permission) {
+                    $check->execute(['public.'.$table]);
+                    if ($check->fetchColumn() !== null) {
+                        $object = $this->ident($table);
+                        $db->exec("REVOKE ALL ON TABLE public.{$object} FROM {$application}, PUBLIC");
+                        $db->exec("GRANT {$permission} ON TABLE public.{$object} TO {$application}");
+                    }
+                }
+                $check->execute(['public.pi_referrals']);
+                if ($check->fetchColumn() !== null) {
+                    $db->exec("REVOKE ALL ON FUNCTION public.pi_anonymize_expired() FROM {$application}, PUBLIC");
+                }
+
                 // BOLSA02: cadastro social individual.
                 // A aplicação não pode excluir registros, mudar a
                 // identidade do estudante ou conceder designações.

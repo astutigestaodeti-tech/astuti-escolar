@@ -36,6 +36,7 @@ final class StudentMergeInventory
         'archive_document_versions' => ['id'],
         'archive_originals' => ['id'],
         'student_eja_completion_versions' => ['id'],
+        'pi_match_suggestions' => ['id'],
         'student_social_benefits' => ['student_id'],
     ];
 
@@ -62,6 +63,7 @@ final class StudentMergeInventory
         'archive_document_versions' => 'Versões de documentos do arquivo',
         'archive_originals' => 'Originais do arquivo',
         'student_eja_completion_versions' => 'Decisões de conclusão da EJA',
+        'pi_match_suggestions' => 'Sugestões históricas da primeira infância',
         'student_social_benefits' => 'Cadastro social protegido',
     ];
 

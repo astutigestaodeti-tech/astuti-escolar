@@ -23,7 +23,7 @@
     $partes = preg_split('/\s+/u', $nomeCurto) ?: [];
     $monograma = mb_strtoupper(mb_substr($partes[0] ?? '', 0, 1).mb_substr($partes[count($partes) - 1] ?? '', 0, 1));
     $usuario = auth()->user();
-    $nomesPapeis = ['municipal_manager' => 'Gestão municipal', 'school_director' => 'Direção escolar', 'school_secretary' => 'Secretaria escolar', 'teacher' => 'Professor(a)', 'psicologo' => 'Psicologia', 'assistente_social' => 'Serviço Social', 'pedagogo_equipe' => 'Pedagogia da equipe', 'pnae_nutritionist' => 'Nutrição PNAE'];
+    $nomesPapeis = ['municipal_manager' => 'Gestão municipal', 'school_director' => 'Direção escolar', 'school_secretary' => 'Secretaria escolar', 'teacher' => 'Professor(a)', 'psicologo' => 'Psicologia', 'assistente_social' => 'Serviço Social', 'pedagogo_equipe' => 'Pedagogia da equipe', 'pnae_nutritionist' => 'Nutrição PNAE', 'cadunico_manager' => 'Gestão do Cadastro Único'];
     $papeisUsuario = $usuario
         ? \App\Models\Platform\Membership::query()
             ->where('user_id', $usuario->id)->where('municipality_id', $municipality->id)->where('status', 'active')
@@ -38,6 +38,8 @@
     $voltarFallback = match (request()->route()?->getName()) {
         'schools.index' => route('home'),
         'diary.home' => route('schools.index', $parametrosMunicipio),
+        'primeira-infancia.index' => route('home'),
+        'primeira-infancia.create', 'primeira-infancia.preview', 'primeira-infancia.batch', 'primeira-infancia.show' => route('primeira-infancia.index', $parametrosMunicipio),
         'waitlist.index' => route('schools.index', $parametrosMunicipio),
         'waitlist.create', 'waitlist.show' => route('waitlist.index', $parametrosMunicipio),
         'waitlist.enroll.form' => route('waitlist.show', [...$parametrosMunicipio, 'pedido' => request()->route('pedido')]),

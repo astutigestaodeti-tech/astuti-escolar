@@ -1,0 +1,50 @@
+@extends('layouts.municipal')
+
+@section('title', 'Lote de encaminhamento')
+
+@section('content')
+    <div class="folha-titulo"><div><span class="contexto">Primeira infância</span><h1>Lote de {{ \Carbon\Carbon::parse($batch->reference_month)->format('m/Y') }}</h1><p>{{ $batch->quantity }} ficha(s) registrada(s).</p></div></div>
+    @if (session('status'))
+        <div class="status-sucesso" role="status">{{ session('status') }}</div>
+    @endif
+    <section class="folha">
+        <div class="folha-cabecalho"><h2>Prazos do lote</h2></div>
+        <div class="folha-corpo">
+            <p>Organização até {{ \Carbon\Carbon::parse($batch->preparation_due)->format('d/m/Y') }}. Envio até {{ \Carbon\Carbon::parse($batch->sending_due)->format('d/m/Y') }}. Devolutiva até {{ \Carbon\Carbon::parse($batch->feedback_due)->format('d/m/Y') }}.</p>
+            <p>{{ $batch->entry_role === 'education' ? 'Recebido em' : 'Enviado em' }} {{ \Carbon\Carbon::parse($batch->received_on ?? $batch->sent_on)->format('d/m/Y') }}. @if ($batch->receipt_method) Forma: {{ \App\PrimeiraInfancia\Intake::RECEIPT_METHODS[$batch->receipt_method] }}. @endif Retenção até {{ \Carbon\Carbon::parse($batch->expires_on)->format('d/m/Y') }}.</p>
+            @if ($expired)
+                <p>Prazo de retenção encerrado. A consulta individual está indisponível.</p>
+            @elseif ($role === 'social')
+                <p>Encaminhamento recebido. A Educação confere as fichas. As informações escolares não estão disponíveis neste perfil; a devolutiva padronizada será disponibilizada na próxima etapa do módulo.</p>
+            @endif
+        </div>
+    </section>
+    @if ($referrals !== null)
+        <section class="folha">
+            <div class="folha-cabecalho"><div><h2>Conferir fichas</h2><p>Abra uma ficha para revisar as sugestões. Nenhuma delas é uma decisão automática.</p></div></div>
+            @if ($referrals->isEmpty())
+                <div class="folha-corpo"><p>Nenhuma ficha disponível.</p></div>
+            @else
+                <div class="rolagem">
+                    <table class="tabela">
+                        <thead><tr><th>Protocolo</th><th>Criança</th><th>Faixa</th><th>Território</th><th>Situação registrada</th><th>Conferência</th></tr></thead>
+                        <tbody>
+                            @foreach ($referrals as $referral)
+                                <tr>
+                                    <td>{{ $referral->protocol }}</td><td>{{ $referral->name }}</td>
+                                    <td>{{ $referral->age_band === 'creche' ? 'Creche' : 'Pré-escola' }}</td>
+                                    <td>{{ \App\PrimeiraInfancia\Intake::territoryLabel($referral->territory) }}</td>
+                                    <td>{{ \App\PrimeiraInfancia\Records::STATUSES[$referral->status] ?? 'A verificar' }}</td>
+                                    <td><a class="botao secundario" href="{{ route('primeira-infancia.show', ['municipio' => $municipality->slug, 'ficha' => $referral->id]) }}">Conferir</a></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="folha-corpo">{{ $referrals->links() }}</div>
+            @endif
+        </section>
+    @endif
+    <a class="botao" href="{{ route('primeira-infancia.create', ['municipio' => $municipality->slug]) }}">Registrar outro lote</a>
+    <a class="botao secundario" href="{{ route('primeira-infancia.index', ['municipio' => $municipality->slug]) }}">Voltar aos lotes</a>
+@endsection

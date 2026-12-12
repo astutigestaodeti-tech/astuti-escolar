@@ -82,6 +82,13 @@ trait LimpaBaseTenantDescartavel
             DB::connection('tenant')->statement('TRUNCATE TABLE assessment_launch_windows');
         }
 
+        if (Schema::connection('tenant')->hasTable('pi_referrals')) {
+            if (! preg_match('/\A[a-z0-9_]+_test\z/D', DB::connection('tenant')->getDatabaseName())) {
+                throw new RuntimeException('Limpeza da primeira infância disponível apenas em banco descartável.');
+            }
+            DB::connection('tenant')->statement('TRUNCATE TABLE pi_status_versions, pi_match_suggestions, pi_referrals, pi_batches, pi_settings, pi_anonymous_totals');
+        }
+
         // BOLSA02: somente nas bases descartáveis de teste.
         foreach ([
             'student_social_benefits',

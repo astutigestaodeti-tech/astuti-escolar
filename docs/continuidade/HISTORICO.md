@@ -881,3 +881,7 @@ Revisão técnica complementar: pendência de responsável ambíguo recebe códi
   - na homologação do #519, avaliar se o desfazer deve bloquear qualquer alteração posterior nos dois cadastros e observar a gravação da chamada com o gatilho novo em attendance_marks.
 - Ambiente do Claude nesta sessão: PHP 8.4 e PostgreSQL 17 em contêiner, sem Chromium; checar-margens e testar-documentos-a4 não rodaram.
 - Implantação na VPS de desenvolvimento pelo proprietário, com backup verificado antes, por causa das migrações 000095 e 000096.
+
+## 11/12/2026 - PI01 - Primeira infância
+
+Preparada a primeira etapa do fluxo CadÚnico → Educação, com a migração tenant 000099 reservada, perfil exclusivo, lotes, prévia CSV, cruzamento explicável, confirmação humana e retenção administrativa. PI02 e PI03 permanecem separados. Base 30c8d74 (EJA03 integrado), sem alteração à migração 000098 reservada. Revisão, Pint, CI PostgreSQL e homologação pendentes. Nenhum dado real utilizado.
