@@ -181,6 +181,8 @@ button,input,select{font:inherit;color:inherit}
 .busca-matriculas .filtro-ano select{display:block;width:100%;min-height:42px;padding:8px 12px;border:1px solid #c8d2de;border-radius:var(--raio-controle);background:var(--folha);color:var(--tinta);cursor:pointer}
 .busca-matriculas .filtro-ano select:focus-visible{border-color:var(--caneta);box-shadow:0 0 0 3px var(--caneta-clara)}
 .paginacao{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--pauta);padding:14px 22px}
+/* Dentro do corpo da folha, a paginação já tem o recuo do corpo: alinha com a tabela. */
+.folha-corpo>.paginacao{padding-inline:0}
 .paginacao-resumo{font-size:13px;color:var(--tinta-2)}
 .paginacao-acoes{display:flex;align-items:center;gap:8px}
 .paginacao-acoes .botao{min-height:38px;padding:7px 12px;font-size:13px}
@@ -999,3 +1001,14 @@ select.entrada{cursor:pointer}
 .diario-painel-campo textarea{resize:vertical;font:inherit}
 .diario-conferencia-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
 .diario-conferencia-acoes .botao{max-width:100%}
+
+/* Formulários no padrão do Astuti Primeira Infância: rótulo acima do campo, espaço entre campos e grupos,
+   ajuda abaixo e afastada do botão. */
+.formulario-campo{display:flex;flex-direction:column;gap:6px;min-width:0;margin-bottom:16px}
+.formulario-campo>.rotulo,.formulario-campo>label{font-weight:700;color:var(--tinta)}
+.formulario-campo+.formulario-acoes,.texto-ajuda+.formulario-acoes{margin-top:18px}
+.folha-corpo form .texto-ajuda{margin-bottom:6px}
+.unificacao-escolha td.centro,.unificacao-escolha th.centro{text-align:center;width:90px}
+.unificacao-escolha input[type="radio"]{width:20px;height:20px;accent-color:var(--caneta);cursor:pointer}
+.detalhe-tecnico{margin-top:4px;font-size:12px;color:var(--tinta-3)}
+.detalhe-tecnico summary{cursor:pointer}
