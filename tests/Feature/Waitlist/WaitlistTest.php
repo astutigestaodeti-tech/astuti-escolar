@@ -235,6 +235,18 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->get($url)->assertOk()->assertSee('60 dias');
     }
 
+    public function test_pedido_com_mais_de_quatro_criterios_incluindo_cadunico_e_monoparental(): void
+    {
+        $this->login('school_secretary');
+        $this->get($this->url().'/novo')->assertOk()->assertSee('Família no CadÚnico')->assertSee('Lei 14.851/2024');
+        $codigos = ['sibling', 'disability', 'vulnerability', 'cadunico', 'monoparental'];
+        $this->post($this->url(), $this->form(extra: [
+            'priority_flags' => array_fill_keys($codigos, '1'),
+            'priority_reasons' => array_fill_keys($codigos, 'Critério fictício informado pela família.'),
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->inMunicipality(fn () => $this->assertSame(5, WaitlistRequest::query()->sole()->priority_count));
+    }
+
     public function test_lista_para_publicacao_mostra_ordem_protocolo_e_responsavel_sem_nome_da_crianca(): void
     {
         $this->travelTo(Carbon::parse('2026-11-23 10:00:00'));
