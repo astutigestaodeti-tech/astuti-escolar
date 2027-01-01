@@ -32,7 +32,11 @@ TENANCY_INTEGRATION=1 php artisan test
 ASTUTI_DUMP_TELAS=/tmp/telas php artisan test --filter=AllSchoolPagesOpenTest
 python3 scripts/qualidade/checar-margens.py /tmp/telas 1440 390
 python3 scripts/qualidade/testar-documentos-a4.py /tmp/telas
+ASTUTI_DUMP_TELAS=/tmp/telas php artisan test --filter=RelatoriosDaRedeImpressosTest
+python3 scripts/qualidade/checar-largura-relatorios.py /tmp/telas /tmp/largura.md
 ```
+
+A conferência de largura roda no CI a cada PR, com o Chrome do executor: abre cada relatório A4 e cada lista impressa gravados com dados fictícios, na tela e na impressão (retrato 170 mm, paisagem 267 mm de largura útil, pela regra @page da página), e reprova se alguma tabela ou texto de célula passar da folha ou da coluna. O resumo com cada relatório e o resultado fica no resumo do job. As tabelas dentro da folha não herdam o estilo das telas (sem quebra, largura mínima, fundo da primeira coluna): a regra fica em documento-padrao.css.
 
 O último comando precisa de Playwright, Chromium (preferencialmente >= 131), PyMuPDF e Pillow. Instale somente no ambiente descartável de qualidade. Exige os quatro dumps de prova (pareceres, Secretaria, frequência de turma e multipágina) e percorre novos dumps marcados data-documento-padrao; gera PDF em memória com dimensões CSS e fundo habilitado, inspeciona DOM, texto, vetores, imagens e tinta nas margens físicas (tolerância de rasterização 2 pt, pequena tolerância cromática). Verifica numeração suportada e excetua apenas imagem reconhecida do brasão. Ausência de dumps reprova. Não substitui revisão visual da legibilidade de cada lote.
 

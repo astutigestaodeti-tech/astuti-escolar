@@ -187,7 +187,7 @@ final class ApoioEscolarController extends Controller
                 ->whereColumn('n.enrollment_id', 'e.id')->whereColumn('n.school_id', 'e.school_id')
                 ->whereColumn('n.school_year_id', 'e.school_year_id')->where('n.valid_from', '<=', $day)->where('n.valid_until', '>', $day))
             ->orderBy('s.full_name')->orderBy('e.id')
-            ->paginate(25, ['e.id', 'e.student_id', 'e.school_year_id'], 'page', (int) $request->query('page', 1));
+            ->paginate($print ? 500 : 25, ['e.id', 'e.student_id', 'e.school_year_id'], 'page', $print ? 1 : (int) $request->query('page', 1));
         $rows = [];
         foreach ($page as $candidate) {
             $rows[] = $this->scoped($request, $escola, $candidate->student_id, $candidate->id, function (Connection $connection, Municipality $unit, School $authorizedSchool, object $entry) use ($request, $day, $candidate, $print): array {

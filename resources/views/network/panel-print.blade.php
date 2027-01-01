@@ -68,7 +68,11 @@
                     <th scope="row" colspan="2">Total da rede</th>
                     <td class="numero">{{ $n($totals['students']) }}</td><td class="numero">{{ $n($totals['classes']) }}</td>
                     <td class="numero">{{ $n($totals['alerts']) }}</td><td class="numero">{{ $n($totals['pendencies']) }}</td>
-                    <td class="numero">{{ $n($totals['without_guardian']) }}</td><td class="numero">{{ $n($totals['transport']) }}</td><td></td>
+                    <td class="numero">{{ $n($totals['without_guardian']) }}</td><td class="numero">{{ $n($totals['transport']) }}</td>
+                    @php
+                        $diasPrevistos = collect($rows)->pluck('planned_days')->filter(fn ($d) => $d !== null);
+                    @endphp
+                    <td class="numero">{{ $diasPrevistos->isEmpty() ? '-' : ($diasPrevistos->min() === $diasPrevistos->max() ? $diasPrevistos->min().' em todas' : $diasPrevistos->min().' a '.$diasPrevistos->max()) }}</td>
                 </tr></tfoot>
             </table>
         </section>

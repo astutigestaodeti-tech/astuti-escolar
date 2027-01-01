@@ -2,7 +2,7 @@
 .pagina-fechamento-ano .fechamento-tabela,.pagina-ata-final .ata-tabela{width:100%;table-layout:auto;min-width:1040px}
 .pagina-fechamento-ano .fechamento-tabela th,.pagina-fechamento-ano .fechamento-tabela td,
 .pagina-ata-final .ata-tabela th,.pagina-ata-final .ata-tabela td{
-    white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;vertical-align:top
+    white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;vertical-align:top
 }
 .pagina-fechamento-ano .fechamento-tabela th:first-child{min-width:150px}
 .pagina-fechamento-ano .fechamento-tabela .numero,
@@ -45,3 +45,4 @@
     .pagina-ata-final .ata-tabela tr{break-inside:avoid;page-break-inside:avoid}
     .pagina-ata-final .ata-assinaturas{break-inside:avoid}
 }
+@media print{.pagina-fechamento-ano .fechamento-medias{min-width:0}.pagina-fechamento-ano .fechamento-medias li{flex-wrap:wrap;gap:0 6px}}

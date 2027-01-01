@@ -174,7 +174,7 @@ final class SessoesAeeController extends Controller
                 ->whereNotExists(fn ($new) => $new->selectRaw('1')->from(SessoesAeeService::OFFERS.' as newer')
                     ->whereColumn('newer.offer_id', 'o.offer_id')->whereColumn('newer.revision', '>', 'o.revision')->where('newer.valid_from', '<=', $day)))
             ->orderBy('s.full_name')->orderBy('e.id')
-            ->paginate(25, ['e.id', 'e.student_id', 'e.school_year_id'], 'page', (int) $request->query('page', 1));
+            ->paginate($print ? 500 : 25, ['e.id', 'e.student_id', 'e.school_year_id'], 'page', $print ? 1 : (int) $request->query('page', 1));
         $rows = [];
         foreach ($page as $candidate) {
             $row = $this->scoped($request, $escola, $candidate->student_id, $candidate->id, function (Connection $connection, Municipality $unit, School $authorizedSchool, object $entry) use ($request, $day, $candidate, $print): ?array {

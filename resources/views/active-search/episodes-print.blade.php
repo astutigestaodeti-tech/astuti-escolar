@@ -9,24 +9,22 @@
 
 @php
     $voltarDocumento = route('school.active-search.episodes.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'ano' => $year?->year, 'page' => $currentPage]);
-    $identificacaoDocumento = ['Ano letivo' => $year?->year, 'Página da consulta' => $currentPage.' de '.$lastPage];
+    $identificacaoDocumento = ['Ano letivo' => $year?->year ?? 'Não selecionado'];
     $orientacaoDocumento = 'landscape';
 @endphp
 
 @section('content')
-    <div>
-        <p>Ano letivo: {{ $year?->year ?? 'Não selecionado' }}. Página {{ $currentPage }} de {{ $lastPage }}. {{ $total }} episódio(s) selecionado(s).</p>
-        <p>Uso institucional restrito. Emitido em {{ now('America/Sao_Paulo')->format('d/m/Y H:i') }}. Ordem alfabética.</p>
-    </div>
-    @include('active-search.episodes-notice')
+    @if ($total === 0)
+        <p class="vazio">Nenhum episódio em andamento neste ano letivo. Os episódios são abertos na tela Busca ativa, na ficha de cada estudante.</p>
+    @else
     <table class="apoio-tabela">
-        <thead><tr><th scope="col">Estudante</th><th scope="col">Situação</th><th scope="col">Responsável</th><th scope="col">Próxima ação</th><th scope="col">Prazo interno</th></tr></thead>
+        <thead><tr><th scope="col" class="numero">Nº</th><th scope="col">Estudante</th><th scope="col">Situação</th><th scope="col">Responsável</th><th scope="col">Próxima ação</th><th scope="col">Prazo interno</th></tr></thead>
         <tbody>
-            @forelse ($rows as $row)
-                <tr><td>{{ $row['student'] }}</td><td>{{ $row['state'] }}@if ($row['transferred']) | Transferência sem resolução automática @endif</td><td>{{ $row['responsible'] }}</td><td>{{ $row['action'] }}</td><td>{{ \Illuminate\Support\Carbon::parse($row['due'])->format('d/m/Y') }} @if ($row['overdue'])<strong class="episodio-prazo-vencido">Prazo vencido</strong>@endif</td></tr>
-            @empty
-                <tr><td colspan="5">Nenhum episódio em andamento nesta página e ano letivo.</td></tr>
-            @endforelse
+            @foreach ($rows as $row)
+                <tr><td class="numero">{{ $loop->iteration }}</td><td>{{ $row['student'] }}</td><td>{{ $row['state'] }}@if ($row['transferred']) | Transferência sem resolução automática @endif</td><td>{{ $row['responsible'] }}</td><td>{{ $row['action'] }}</td><td>{{ \Illuminate\Support\Carbon::parse($row['due'])->format('d/m/Y') }} @if ($row['overdue'])<strong class="episodio-prazo-vencido">Prazo vencido</strong>@endif</td></tr>
+            @endforeach
         </tbody>
+        <tfoot><tr><th scope="row" colspan="6">Total: {{ $total }} {{ $total === 1 ? 'episódio' : 'episódios' }} em andamento.</th></tr></tfoot>
     </table>
+    @endif
 @endsection

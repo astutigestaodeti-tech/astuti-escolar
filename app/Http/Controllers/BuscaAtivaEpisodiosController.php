@@ -72,7 +72,7 @@ final class BuscaAtivaEpisodiosController extends Controller
             && Validator::make($query, ['ano' => ['sometimes', 'integer', 'between:2024,2100'], 'page' => ['sometimes', 'integer', 'between:1,100000']])->passes(), 422);
         $years = SchoolYear::query()->orderByDesc('year')->get();
         $year = SchoolYearReference::select($years, $query['ano'] ?? null, byNumber: true)->year;
-        $page = $this->schoolPage($request, $escola, $year?->id, (int) ($query['page'] ?? 1));
+        $page = $this->schoolPage($request, $escola, $year?->id, $print ? 1 : (int) ($query['page'] ?? 1), $print ? 500 : 25);
         if ($print) {
             // Impressão não leva identificadores dos vínculos ou episódios.
             $page['rows'] = array_map(fn (array $row): array => array_diff_key($row, ['params' => true]), $page['rows']);
@@ -84,7 +84,7 @@ final class BuscaAtivaEpisodiosController extends Controller
     }
 
     /** Lista também embutida na busca ativa da escola, só após 2FA recente. */
-    public function schoolPage(Request $request, string $escola, ?string $yearId, int $page): array
+    public function schoolPage(Request $request, string $escola, ?string $yearId, int $page, int $perPage = 25): array
     {
         [$municipality, $school, $actor] = $this->identity($request, $escola);
         abort_unless(app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $actor), 403);
@@ -100,7 +100,7 @@ final class BuscaAtivaEpisodiosController extends Controller
             ->where('e.school_id', $school->id)->where('e.school_year_id', $yearId)
             ->whereNull('e.deleted_at')->whereNull('s.deleted_at')->whereNull('y.deleted_at')
             ->orderBy('s.full_name')->orderBy('e.id')->orderBy('h.episode_id')
-            ->paginate(25, ['e.id', 'e.student_id', 'h.episode_id'], 'page', $page);
+            ->paginate($perPage, ['e.id', 'e.student_id', 'h.episode_id'], 'page', $page);
         $names = $this->responsibles($municipality, $school);
         $rows = [];
         foreach ($candidates as $candidate) {

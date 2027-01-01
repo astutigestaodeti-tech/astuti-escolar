@@ -75,3 +75,19 @@ test('células de tabela não partem palavras no meio (Posição, Maternal I, Ag
     assert.match(fila, /lista-espera-tabela td:nth-child\(6\)[^{]*\{white-space:nowrap!important\}/);
     assert.match(fila, /nota-uma-linha\{[^}]*white-space:nowrap!important/);
 });
+
+test('tabela do relatório cabe na folha também na tela, sem fundo cinza na coluna do nome', () => {
+    const css = readFileSync(new URL('documento-padrao.css', cssDir), 'utf8');
+    // Fora do @media print: a folha desenhada na tela segue as mesmas regras.
+    const tela = css.split('@media print')[0];
+    assert.match(tela, /\.documento-papel table\{max-width:100%;min-width:0!important\}/);
+    assert.match(tela, /\.documento-papel table :is\(th,td\)\{white-space:normal;min-width:0!important/);
+    assert.match(tela, /\.documento-papel table :is\(tbody th,tfoot th,tfoot td\)\{background:transparent/);
+    const municipal = readFileSync(new URL('impressao-municipal.css', cssDir), 'utf8');
+    assert.match(municipal, /table\{width:100%!important;min-width:0!important;table-layout:fixed!important/);
+    assert.match(municipal, /overflow-wrap:break-word!important/);
+    const fila = readFileSync(new URL('lista-espera.css', cssDir), 'utf8');
+    assert.match(fila, /@page lista-espera\{size:A4 landscape;margin:25mm 15mm 15mm 15mm/);
+    const workflow = readFileSync(new URL('../../.github/workflows/testes.yml', import.meta.url), 'utf8');
+    assert.match(workflow, /checar-largura-relatorios\.py/);
+});

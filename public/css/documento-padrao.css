@@ -13,6 +13,14 @@
 .documento-padrao .documento-conteudo .folha{margin:14px 0;min-width:0}
 .documento-padrao .rolagem,.documento-padrao .integral-jornada-rolagem{max-width:100%;overflow-x:auto}
 .documento-padrao table caption{text-align:left;overflow-wrap:anywhere}
+/* A tabela do relatório cabe na folha também na tela. O estilo das tabelas
+   das telas (sem quebra de linha, largura mínima, fundo da primeira coluna)
+   não vale dentro da folha. Conferido por scripts/qualidade/checar-largura-relatorios.py. */
+.documento-padrao .documento-papel table{max-width:100%;min-width:0!important}
+.documento-padrao .documento-papel table :is(th,td){white-space:normal;min-width:0!important;overflow-wrap:break-word;word-break:normal}
+.documento-padrao .documento-papel table :is(th,td).numero{white-space:nowrap}
+.documento-padrao .documento-papel table :is(tbody th,tfoot th,tfoot td){background:transparent;position:static}
+.documento-padrao .documento-papel .tabela :is(th,td){padding:6px 10px}
 .documento-padrao .parecer-corpo{white-space:pre-wrap;overflow-wrap:anywhere}
 .documento-padrao .parecer-pagina{margin:0 0 16px}
 @page documento-retrato{
