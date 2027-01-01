@@ -35,6 +35,7 @@ final class CatalogoNavegacao
         ['Secretaria da rede', 'waitlist.index', 'Lista de espera', 'ambos', 'espera', 'creche fila vagas'],
         ['Programas e obrigações', 'primeira-infancia.index', 'Primeira infância', 'rede', 'pi', 'cadúnico assistência social creche pré-escola encaminhamento'],
         ['Secretaria da rede', 'secretariat.monthly.index', 'Relatório mensal', 'rede', 'rede', 'secretaria relatório'],
+        ['Secretaria da rede', 'reports.vacancies', 'Mapa de vagas', 'rede', 'rede', 'vagas turmas lotadas capacidade lista de espera convocar'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
         ['Secretaria da rede', 'students.merges.index', 'Unificação de alunos', 'rede', 'rede', 'duplicidade cadastros repetidos desfazer unificação'],
         ['Secretaria da rede', 'enrollments.diagnostics.network', 'Diagnóstico de matrículas da rede', 'rede', 'rede', 'distorção idade série'],

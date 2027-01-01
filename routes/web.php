@@ -114,6 +114,7 @@ use App\Http\Controllers\SupplementalAssessmentController;
 use App\Http\Controllers\TceIndicadoresController;
 use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
+use App\Http\Controllers\VacancyMapController;
 use App\Http\Controllers\WaitlistController;
 use App\Http\Controllers\WeeklyLessonScheduleController;
 use App\Http\Middleware\RequireConfirmedTwoFactor;
@@ -248,6 +249,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('academic.periods.close');
     Route::get('/painel-da-rede', [NetworkPanelController::class, 'index'])->name('network.panel.index');
+    Route::get('/mapa-de-vagas', [VacancyMapController::class, 'index'])->name('reports.vacancies');
     Route::get('/tce/indicadores', [TceIndicadoresController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('tce.indicators');
     Route::get('/relatorio-mensal-secretaria', [MonthlySecretariatReportController::class, 'index'])->name('secretariat.monthly.index');
