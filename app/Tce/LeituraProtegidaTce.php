@@ -45,13 +45,18 @@ final class LeituraProtegidaTce
             ? $anos->firstWhere('id', $input['ano'])
             : SchoolYearReference::select($anos)->year ?? $anos->first();
         abort_if(isset($input['ano']) && $ano === null, 404);
-        $corte = $input['corte'] ?? today()->toDateString();
+        // Sem data escolhida: hoje, ou o último dia do ano letivo quando ele já terminou,
+        // para o relatório abrir com números em vez de "indisponível".
+        $corte = $input['corte'] ?? (($ano?->end_date !== null && $ano->end_date->toDateString() < today()->toDateString())
+            ? $ano->end_date->toDateString() : today()->toDateString());
         $imprimir = $request->boolean('imprimir');
         $consulta = [
             'anos' => $anos->map(fn (SchoolYear $item): array => ['id' => $item->id, 'ano' => $item->year])->all(),
             'ano_id' => $ano?->id,
             'ano' => $ano?->year,
             'corte' => $corte,
+            'inicio_ano' => $ano?->start_date?->toDateString(),
+            'fim_ano' => $ano?->end_date?->toDateString(),
             'escopo' => 'rede',
             'titulo_escopo' => 'Rede municipal',
             'imprimir' => $imprimir,

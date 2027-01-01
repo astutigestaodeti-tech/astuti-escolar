@@ -121,12 +121,14 @@ final class PainelTceTest extends TwoMunicipalityTestCase
     public function test_rede_protegida_sem_nomes_e_auditoria_minima(): void
     {
         $this->login('municipal_manager');
-        $this->get('/m/municipio-a/painel-da-rede')->assertOk()->assertSee('Indicadores protegidos TCE-SP');
+        $this->get('/m/municipio-a/painel-da-rede')->assertOk()->assertSee('Indicadores para o TCE-SP');
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertViewIs('tce.indicadores')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Validação provisória C04')->assertSee('não resposta, nota, remessa ou conformidade TCE-SP')
-            ->assertSee('Recortes dos consumidores')->assertSee('Comparação dos consumidores')
-            ->assertSee('Mínimo anual provisório por escola')->assertSee('Turmas-dia esperadas')
+            ->assertViewIs('tce.indicadores')->assertSee('Protegido - ')
+            ->assertSee('questionário i-Educ do IEG-M')->assertSee('não é enviado ao Tribunal')
+            ->assertSee('Resumo da rede municipal')->assertSee('Notas sobre os números')
+            ->assertSee('Dias que faltam para os 200')->assertSee('Chamadas esperadas')
+            // Linguagem clara: nenhum código interno nem jargão técnico no relatório.
+            ->assertDontSee('C04')->assertDontSee('turmas-dia')->assertDontSee('escola-dias')->assertDontSee('consumidor')
             ->assertDontSee('Aluno Fictício Sigiloso TCE');
         $consulta = $r->viewData('consulta');
         self::assertSame('2027-07-15', $consulta['corte']);
@@ -136,8 +138,9 @@ final class PainelTceTest extends TwoMunicipalityTestCase
         $json = json_encode($consulta, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('Aluno Fictício Sigiloso TCE', $json);
         self::assertStringNotContainsString($this->alunoId, $json);
-        self::assertMatchesRegularExpression('/<th scope="row">Candidatos no corte<\/th><td>Protegido - grupo pequeno<\/td>/u', $r->getContent());
-        self::assertDoesNotMatchRegularExpression('/<th scope="row">Candidatos no corte<\/th><td>0<\/td>/u', $r->getContent());
+        // Grupo pequeno nunca vira zero na tabela por escola.
+        self::assertMatchesRegularExpression('/<th scope="row">Zeta Fictícia<\/th>\s*<td class="numero">Protegido - grupo pequeno<\/td>/u', $r->getContent());
+        self::assertDoesNotMatchRegularExpression('/<th scope="row">Zeta Fictícia<\/th>\s*<td class="numero">0<\/td>/u', $r->getContent());
         $log = $this->tenant(fn () => AuditLog::query()->where('action', 'tce.indicators.viewed')->sole());
         self::assertNull($log->before);
         self::assertNull($log->auditable_id);
@@ -150,14 +153,14 @@ final class PainelTceTest extends TwoMunicipalityTestCase
     {
         $this->login('municipal_manager');
         $url = self::URL.'?ano='.$this->anoId.'&corte=2027-06-30';
-        $tela = $this->get($url)->assertOk()->assertSee('Consultar com a data de hoje')->assertSee('class="acoes-linha"', false);
+        $tela = $this->get($url)->assertOk()->assertSee('Usar a data de hoje')->assertSee('class="barra-filtros folha"', false);
         $impressao = $this->get($url.'&imprimir=1')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertViewIs('tce.indicadores-print')->assertSee('Imprimir / salvar PDF A4')
-            ->assertSee('Protegido - grupo pequeno')->assertDontSee('Aluno Fictício Sigiloso TCE');
+            ->assertSee('Protegido - ')->assertDontSee('Aluno Fictício Sigiloso TCE');
         self::assertSame($tela->viewData('consulta')['indicadores'], $impressao->viewData('consulta')['indicadores']);
         self::assertSame(2, $this->auditorias());
         self::assertStringContainsString('margin:15mm 15mm 15mm 25mm;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
-        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Indisponível - corte fora da referência');
+        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Não há dados para a data de referência escolhida');
     }
 }
