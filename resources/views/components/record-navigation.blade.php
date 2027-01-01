@@ -1,4 +1,4 @@
-@props(['links', 'position', 'total', 'selectionLabel', 'searchUrl', 'searchValue' => '', 'searchFilters' => [], 'searchPlaceholder' => 'Nome ou número do cadastro'])
+@props(['links', 'position', 'total', 'selectionLabel', 'searchUrl', 'searchValue' => '', 'searchFilters' => [], 'searchPlaceholder' => 'Nome ou número do cadastro', 'suggestions' => false])
 
 <div class="registro-nav">
     <form class="registro-nav-pesquisa" action="{{ $searchUrl }}" method="GET" role="search" aria-label="Pesquisar cadastro">
@@ -6,7 +6,11 @@
             <input type="hidden" name="{{ $name }}" value="{{ $value }}">
         @endforeach
         <label class="sr-only" for="registro-nav-busca">Pesquisar cadastro</label>
-        <input id="registro-nav-busca" type="search" name="busca" value="{{ $searchValue }}" placeholder="{{ $searchPlaceholder }}" maxlength="120" autocomplete="off">
+        @if ($suggestions)
+            {{-- Como na ficha do Astuti Primeira Infância: Pesquisar abre a primeira ficha da lista filtrada. --}}
+            <input type="hidden" name="abrir" value="1">
+        @endif
+        <span class="registro-nav-campo"><input id="registro-nav-busca" type="search" name="busca" value="{{ $searchValue }}" placeholder="{{ $searchPlaceholder }}" maxlength="120" autocomplete="off" @if ($suggestions) data-sugestoes-ficha="{{ $searchUrl }}" @endif></span>
         <button type="submit" class="registro-nav-botao registro-nav-azul"><x-icon name="busca" :size="16" /> Pesquisar</button>
     </form>
 

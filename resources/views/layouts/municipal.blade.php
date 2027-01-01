@@ -15,6 +15,7 @@
     <script src="{{ asset('js/acessibilidade.js') }}?v={{ filemtime(public_path('js/acessibilidade.js')) }}"></script>
     <script src="{{ asset('js/barra-superior.js') }}?v={{ filemtime(public_path('js/barra-superior.js')) }}" defer></script>
     <script src="{{ asset('js/lista-viva.js') }}?v={{ filemtime(public_path('js/lista-viva.js')) }}" defer></script>
+    <script src="{{ asset('js/ficha-sugestoes.js') }}?v={{ filemtime(public_path('js/ficha-sugestoes.js')) }}" defer></script>
     @stack('head')
     <link rel="stylesheet" href="{{ asset('css/impressao-municipal.css') }}?v={{ filemtime(public_path('css/impressao-municipal.css')) }}" media="print">
 </head>

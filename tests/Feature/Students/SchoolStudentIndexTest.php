@@ -159,6 +159,34 @@ class SchoolStudentIndexTest extends TwoMunicipalityTestCase
             ->assertDontSee('Joao de Outra Escola');
     }
 
+    public function test_pesquisa_da_ficha_sugere_nomes_e_abre_a_primeira_da_lista_filtrada(): void
+    {
+        $user = $this->criarUsuario('alunos-ficha-busca@example.invalid');
+        $this->vincular($user, $this->municipioA, 'school_secretary', [self::ESCOLA_A1]);
+        $this->matricularAluno($this->municipioA, self::ESCOLA_A1, 'Agatha Moraes Lopes');
+        $this->matricularAluno($this->municipioA, self::ESCOLA_A1, 'Ayla Pereira Silva');
+        $this->matricularAluno($this->municipioA, self::ESCOLA_A1, 'Aylan Conceição Souza');
+        $this->matricularAluno($this->municipioA, self::ESCOLA_A2, 'Ayla de Outra Escola');
+        $lista = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos';
+
+        // Nomes enquanto digita: mesma consulta da lista, sem acento, só desta escola, com o link da ficha.
+        $itens = $this->actingAs($user)->getJson($lista.'?busca=ayla', ['X-Sugestoes' => '1'])
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('itens');
+        $this->assertSame(['Ayla Pereira Silva', 'Aylan Conceição Souza'], array_column($itens, 'nome'));
+        $this->assertStringContainsString('busca=ayla', $itens[0]['url']);
+        $this->assertSame('Aylan Conceição Souza', $this->getJson($lista.'?busca=conceicao', ['X-Sugestoes' => '1'])->json('itens.0.nome'));
+        $this->assertSame([], $this->getJson($lista.'?busca=a', ['X-Sugestoes' => '1'])->json('itens'));
+
+        // "Pesquisar" na ficha abre a primeira ficha da lista filtrada, que navega só por ela ("1 de 2").
+        $destino = $this->get($lista.'?busca=ayla&abrir=1')->assertRedirect()->headers->get('Location');
+        $this->assertStringContainsString('busca=ayla', $destino);
+        $this->get($destino)->assertOk()->assertSee('Ayla Pereira Silva')->assertSee('data-sugestoes-ficha', false)
+            ->assertViewHas('navigation', fn ($nav) => $nav['position'] === 1 && $nav['total'] === 2)
+            ->assertSee('Lista filtrada');
+        // Sem resultado, fica na lista com a mensagem de busca vazia.
+        $this->get($lista.'?busca=inexistente&abrir=1')->assertOk()->assertDontSee('Ayla Pereira Silva');
+    }
+
     public function test_nome_exibido_e_escapado_no_html(): void
     {
         $user = $this->criarUsuario('alunos-escape@example.invalid');

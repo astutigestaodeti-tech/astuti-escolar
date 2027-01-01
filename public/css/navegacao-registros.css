@@ -37,3 +37,14 @@
     .registro-nav-acoes{width:100%}
 }
 @media print{.registro-nav{display:none}}
+
+/* Nomes enquanto digita na pesquisa da ficha (padrão do Astuti Primeira Infância). */
+.registro-nav-campo{position:relative;flex:1 1 0;min-width:0;display:flex}
+.sugestoes-ficha{position:absolute;z-index:30;top:100%;left:0;right:0;margin:3px 0 0;padding:4px 0;list-style:none;max-height:22rem;overflow-y:auto;background:var(--folha,#fff);border:1px solid var(--linha);border-radius:8px;box-shadow:0 12px 28px #01373e2e}
+.sugestoes-ficha [role="option"]{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:7px 11px;cursor:pointer}
+.sugestoes-ficha [role="option"]:hover,.sugestoes-ficha [aria-selected="true"]{background:var(--foco-fundo,#e0f2fe)}
+.sugestoes-ficha [aria-selected="true"]{box-shadow:inset 3px 0 0 var(--foco,#2563eb)}
+.sugestao-nome{font-weight:700;color:var(--tinta)}
+.sugestao-detalhe{font-size:13px;color:var(--tinta-3)}
+.sugestao-vazia{padding:7px 11px}
+@media print{.sugestoes-ficha{display:none!important}}

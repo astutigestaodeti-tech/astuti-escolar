@@ -25,6 +25,7 @@ use App\Students\PickupRestriction;
 use App\Students\StudentNavigation;
 use App\Students\StudentSelection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -36,7 +37,7 @@ class SchoolStudentController extends Controller
     /** Filtro da lista => situação gravada pela importação do transporte (null = sem informação). */
     public const TRANSPORT_FILTERS = StudentSelection::TRANSPORT_FILTERS;
 
-    public function index(Request $request, string $municipio, string $escola): Response|RedirectResponse
+    public function index(Request $request, string $municipio, string $escola): Response|RedirectResponse|JsonResponse
     {
         $municipality = $request->attributes->get('astuti.municipality');
         $school = School::query()->where('status', 'active')->findOrFail($escola);
@@ -46,6 +47,7 @@ class SchoolStudentController extends Controller
             'busca' => ['nullable', 'string', 'max:120'],
             'equipe' => ['nullable', 'in:guidance,waiting'],
             'transporte' => ['nullable', 'in:'.implode(',', array_keys(self::TRANSPORT_FILTERS))],
+            'abrir' => ['nullable', 'boolean'],
         ]);
         $search = trim((string) ($validated['busca'] ?? ''));
         $transport = (string) ($validated['transporte'] ?? '');
@@ -85,6 +87,28 @@ class SchoolStudentController extends Controller
         })->count();
 
         StudentSelection::filterTransport($query, $school, $transport);
+
+        // Pesquisa da ficha do aluno, no padrão do Astuti Primeira Infância: nomes enquanto digita
+        // (mesma consulta e permissões da lista) e "Pesquisar" abre a primeira ficha da lista filtrada.
+        $showParams = fn (string $id): array => array_filter(['municipio' => $municipality->slug, 'escola' => $school->id,
+            'aluno' => $id, 'busca' => $search, 'transporte' => $transport], fn ($value) => $value !== '');
+        if ($request->hasHeader('X-Sugestoes')) {
+            $found = mb_strlen($search) < 2 ? collect() : StudentSelection::ordered(clone $query)->limit(8)
+                ->get(['students.id', 'students.full_name', 'students.ra', 'students.birth_date']);
+
+            return response()->json(['itens' => $found->map(fn (Student $found): array => [
+                'nome' => $found->full_name,
+                'detalhe' => trim(($found->ra ? 'RA '.$found->ra : '').($found->birth_date ? ' · '.$found->birth_date->format('d/m/Y') : ''), ' ·'),
+                'url' => route('school.students.show', $showParams($found->id)),
+            ])->values()])->header('Cache-Control', 'private, no-store');
+        }
+        if ($request->boolean('abrir') && $search !== '') {
+            $first = StudentSelection::ordered(clone $query)->value('students.id');
+            if ($first !== null) {
+                return redirect()->route('school.students.show', $showParams((string) $first));
+            }
+        }
+
         $students = StudentSelection::ordered($query)
             ->with(['enrollments' => fn ($enrollments) => StudentSelection::matchingTransport($enrollments, $school, $transport)])
             ->paginate($request->boolean('imprimir') ? 1000 : 25)->withQueryString();
@@ -145,7 +169,7 @@ class SchoolStudentController extends Controller
         foreach (['first', 'previous', 'next', 'last'] as $key) {
             $studentNavigationLinks[$key] = $navigation[$key] === null ? null : route('school.students.show', [...$listParams, 'aluno' => $navigation[$key]]);
         }
-        $studentSelectionLabel = $listFilters === [] ? 'Alunos ativos desta escola' : 'Alunos ativos desta escola, com filtros da lista';
+        $studentSelectionLabel = $listFilters === [] ? 'Alunos ativos desta escola' : 'Lista filtrada';
 
         $enrollments = $student->enrollments()
             ->where('school_id', $school->id)

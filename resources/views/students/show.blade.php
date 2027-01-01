@@ -34,7 +34,7 @@
                 <a class="registro-nav-botao registro-nav-neutro" href="{{ $studentListUrl }}" aria-label="Voltar à lista" title="Voltar à lista"><x-icon name="lista" :size="16" /> Lista</a>
             </div>
         </div>
-        <x-record-navigation :links="$studentNavigationLinks" :position="$navigation['position']" :total="$navigation['total']" :selection-label="$studentSelectionLabel" :search-url="$studentSearchUrl" :search-value="$studentSearchValue" :search-filters="$studentSearchFilters" search-placeholder="Nome do aluno, responsável, RA ou CPF" />
+        <x-record-navigation :links="$studentNavigationLinks" :position="$navigation['position']" :total="$navigation['total']" :selection-label="$studentSelectionLabel" :search-url="$studentSearchUrl" :search-value="$studentSearchValue" :search-filters="$studentSearchFilters" search-placeholder="Nome do aluno, responsável, RA ou CPF" suggestions />
     </div>
 
     @if (session('status'))
