@@ -81,16 +81,34 @@ final class AbsenceJustificationController extends Controller
     {
         $municipality = $request->attributes->get('astuti.municipality');
         abort_unless(app(GradeAccess::class)->isMunicipalManager($request->user(), $municipality), 403);
+        $filters = $request->validate([
+            'de' => ['nullable', 'date_format:Y-m-d'],
+            'ate' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:de'],
+            'imprimir' => ['nullable', 'boolean'],
+        ], ['ate.after_or_equal' => 'A data final precisa ser igual ou depois da inicial.']);
+        $from = $filters['de'] ?? today()->startOfYear()->toDateString();
+        $to = $filters['ate'] ?? today()->toDateString();
         $db = DB::connection('tenant');
         $latest = $db->table('absence_justification_revisions')
             ->selectRaw('DISTINCT ON (absence_justification_id) absence_justification_id, status')
             ->orderBy('absence_justification_id')->orderByDesc('version');
+        // Só contagens por escola e situação: nenhum aluno, protocolo ou motivo de saúde.
         $rows = $db->table('absence_justifications as j')->join('schools as s', 's.id', '=', 'j.school_id')
             ->joinSub($latest, 'r', 'r.absence_justification_id', '=', 'j.id')
-            ->whereNull('s.deleted_at')->selectRaw('s.name as school, r.status, count(*) as total')
+            ->whereNull('s.deleted_at')->whereBetween('j.received_on', [$from, $to])
+            ->selectRaw("s.name as school, r.status, count(*) as total,
+                SUM(CASE WHEN r.status = 'confirmed' THEN (j.ends_on - j.starts_on + 1) ELSE 0 END) AS dias")
             ->groupBy('s.name', 's.id', 'r.status')->orderBy('s.name')->get();
+        $bySchool = $rows->groupBy('school')->map(fn ($g): array => [
+            'received' => (int) $g->where('status', 'received')->sum('total'),
+            'confirmed' => (int) $g->where('status', 'confirmed')->sum('total'),
+            'refused' => (int) $g->where('status', 'refused')->sum('total'),
+            'dias' => (int) $g->sum('dias'),
+            'total' => (int) $g->sum('total'),
+        ]);
+        $imprimir = (bool) ($filters['imprimir'] ?? false);
 
-        return response()->view('students.absence-justifications-network', compact('municipality', 'rows'))->header('Cache-Control', 'private, no-store');
+        return response()->view('students.absence-justifications-network', compact('municipality', 'rows', 'bySchool', 'from', 'to', 'imprimir'))->header('Cache-Control', 'private, no-store');
     }
 
     private function scope(Request $request, string $schoolId, string $studentId): array
