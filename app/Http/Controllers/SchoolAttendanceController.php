@@ -65,10 +65,11 @@ class SchoolAttendanceController extends Controller
         $periodClosed = $calendar['periodClosed'];
         $lessonClosed = $calendar['yearClosed'];
         $lessonDateAllowed = $calendar['dateAllowed'];
-        $canWriteDay = app(DiaryCalendar::class)->allowsWrite($calendar, $lessonPermissions);
+        $attendanceLate = $calendar['attendanceLate'];
+        $canWriteDay = app(DiaryCalendar::class)->allowsWrite([...$calendar, 'late' => $attendanceLate], $lessonPermissions);
         $canSubmit = $canWriteDay && (! $historical || ($canManage && $session !== null));
         $plannedYear = $class->schoolYear?->status === 'planned';
-        $attendanceNeedsReason = $historical || $periodClosed;
+        $attendanceNeedsReason = $historical || $periodClosed || $attendanceLate;
         $calendarNotice = app(SchoolCalendar::class)->nonSchoolNotice($class->school_year_id, $school->id, $date);
         $present = $marks->where('status', 'present')->count();
         $justified = $marks->where('status', 'justified')->count();
@@ -99,7 +100,8 @@ class SchoolAttendanceController extends Controller
                 $lessonComponent = $lessonComponents->first()?->id;
             }
             $lessonSelected = $lessonRecords->first(fn ($r) => $r->curricular_component_id === $lessonComponent);
-            $lessonCanEdit = $canWriteDay && ($lessonPolivalent || $lessonComponent !== null);
+            $canWriteContent = app(DiaryCalendar::class)->allowsWrite([...$calendar, 'late' => $calendar['contentLate']], $lessonPermissions);
+            $lessonCanEdit = $canWriteContent && ($lessonPolivalent || $lessonComponent !== null);
             $confirmations = app(LessonConfirmations::class);
             $lessonRequiresConfirmation = $confirmations->applies($class, $lessonComponent);
             if ($lessonRequiresConfirmation) {
@@ -116,7 +118,7 @@ class SchoolAttendanceController extends Controller
             'session', 'marks', 'historical', 'canManage', 'canSubmit', 'plannedYear',
             'present', 'absent', 'justified', 'healthAlerts', 'calendarNotice',
             'lessonPermissions', 'lessonRecords', 'lessonComponents', 'lessonPolivalent', 'lessonComponent',
-            'lessonSelected', 'lessonClosed', 'lessonDateAllowed', 'lessonCanEdit', 'periodClosed', 'attendanceNeedsReason',
+            'lessonSelected', 'lessonClosed', 'lessonDateAllowed', 'lessonCanEdit', 'periodClosed', 'attendanceLate', 'attendanceNeedsReason',
             'canViewAttendanceObservation', 'contentOnly', 'lessonRequiresConfirmation', 'lessonConfirmation', 'lessonPlanned', 'lessonAssignments',
         ))->header('Cache-Control', 'private, no-store');
     }

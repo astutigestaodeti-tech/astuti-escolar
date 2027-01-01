@@ -35,6 +35,9 @@ final class DiaryCalendar
             'schoolYearStatus' => $year->status,
             'yearClosed' => $closure->closed_at !== null,
             'periodClosed' => $periods->contains(fn (AcademicPeriod $period): bool => $period->closed_at !== null),
+            // Prazo do diário vencido: depois da data limite só a direção registra, com motivo.
+            'attendanceLate' => $periods->contains(fn (AcademicPeriod $period): bool => $period->attendance_due_on !== null && today()->gt($period->attendance_due_on)),
+            'contentLate' => $periods->contains(fn (AcademicPeriod $period): bool => $period->content_due_on !== null && today()->gt($period->content_due_on)),
         ];
     }
 
@@ -43,12 +46,17 @@ final class DiaryCalendar
     {
         return $permissions['write'] && $state['dateAllowed'] && ! $state['yearClosed']
             && ! in_array($state['schoolYearStatus'] ?? null, ['planned', 'completed'], true)
-            && (! $state['periodClosed'] || $permissions['director']);
+            && (! ($state['periodClosed'] || ($state['late'] ?? false)) || $permissions['director']);
     }
 
     /** Retorna o motivo normalizado apenas quando exigido pela operação. */
-    public function authorize(array $state, bool $director, bool $requiresReason, bool $recent, ?string $reason, string $yearField): ?string
+    public function authorize(array $state, bool $director, bool $requiresReason, bool $recent, ?string $reason, string $yearField, ?string $kind = null): ?string
     {
+        $late = match ($kind) {
+            'chamada' => $state['attendanceLate'] ?? false,
+            'conteudo' => $state['contentLate'] ?? false,
+            default => false,
+        };
         if (($state['schoolYearStatus'] ?? null) === 'completed') {
             throw ValidationException::withMessages([$yearField => 'Ano letivo concluído. Solicite a reabertura à gestão municipal antes de alterar registros acadêmicos.']);
         }
@@ -64,8 +72,11 @@ final class DiaryCalendar
         if ($state['periodClosed'] && ! $director) {
             throw ValidationException::withMessages(['periodo' => 'Período fechado. Somente direção e coordenação podem corrigir com motivo e segundo fator recente.']);
         }
+        if ($late && ! $director) {
+            throw ValidationException::withMessages(['periodo' => 'O prazo para lançar '.($kind === 'chamada' ? 'a chamada' : 'o conteúdo').' deste período terminou. Peça à direção para registrar, com motivo.']);
+        }
 
-        if (! $requiresReason && ! $state['periodClosed']) {
+        if (! $requiresReason && ! $state['periodClosed'] && ! $late) {
             return null;
         }
 
