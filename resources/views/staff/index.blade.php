@@ -33,14 +33,15 @@
     <section class="folha" aria-labelledby="titulo-lista-servidores">
         <div class="folha-cabecalho"><div><h2 id="titulo-lista-servidores">Equipe da unidade</h2><p>Busca de nome sem diferença entre letras acentuadas e não acentuadas.</p></div></div>
         {{-- Mesmo padrão de busca da lista de alunos: campo com lupa e botão ao lado. --}}
-        <form class="busca" method="GET" action="{{ route('school.staff.index', $params) }}" role="search">
+        <form class="busca" method="GET" action="{{ route('school.staff.index', $params) }}" role="search" data-pesquisa-viva="resultados-servidores">
             <div class="campo">
                 <x-icon name="busca" :size="18" />
                 <label class="sr-only" for="busca">Nome do servidor</label>
                 <input id="busca" type="search" name="busca" value="{{ $search }}" maxlength="120" placeholder="Nome do servidor (acento não importa)" autocomplete="off">
             </div>
-            <button class="botao" type="submit"><x-icon name="busca" :size="16" /> Pesquisar</button>
+            <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
+        <div id="resultados-servidores" data-lista-resultados data-resumo="{{ $staff->count() }} {{ $staff->count() === 1 ? 'servidor encontrado' : 'servidores encontrados' }}.">
         @if ($staff->isEmpty())
             <div class="vazio">{{ $search !== '' ? 'Nenhum servidor encontrado com esse nome.' : 'Nenhum servidor cadastrado nesta escola.' }}</div>
         @else
@@ -72,5 +73,6 @@
                 </table>
             </div>
         @endif
+        </div>
     </section>
 @endsection

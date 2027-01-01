@@ -56,7 +56,7 @@
         <div class="folha-corpo">
             <p class="texto-ajuda">Referência: {{ $allYears ? 'Todos os anos - contagem de vínculos, não de pessoas' : (($selectedYear ? $selectedYear.' - ' : '').$reference->label()) }}.</p>
         </div>
-        <form class="busca busca-matriculas" method="GET" action="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" role="search">
+        <form class="busca busca-matriculas" method="GET" action="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" role="search" data-pesquisa-viva="resultados-matriculas">
             @if ($transfers || $completed)<input type="hidden" name="situacao" value="{{ $transfers ? 'transferidas' : 'concluidas' }}">@endif
             <div class="campo">
                 <x-icon name="busca" :size="18" />
@@ -75,9 +75,10 @@
                     @endforeach
                 </select>
             </div>
-            <button class="botao" type="submit"><x-icon name="busca" :size="16" /> Pesquisar</button>
+            <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
+        <div id="resultados-matriculas" data-lista-resultados data-resumo="{{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula encontrada' : 'matrículas encontradas' }}.">
         @if ($errors->has('ano_letivo') || $errors->has('busca'))
             <div class="erro erro-matriculas" role="alert">
                 @error('ano_letivo')<p>{{ $message }}</p>@enderror
@@ -130,6 +131,7 @@
                 </div>
             </nav>
         @endif
+        </div>
     </section>
 
     <div class="nota"><x-icon name="escudo" /><div><strong>Histórico escolar preservado</strong><p>Transferências internas e encerramentos auditados podem ser feitos na ficha do aluno por pessoas autorizadas. Para retorno real, use o ingresso de aluno já cadastrado e crie outro vínculo. Utilize apenas dados fictícios.</p></div></div>

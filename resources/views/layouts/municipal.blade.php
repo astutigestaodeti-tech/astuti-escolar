@@ -4,16 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
-    <meta name="theme-color" content="#13243b">
+    <meta name="theme-color" content="#01373E">
     <title>@yield('title', 'Escolas') | Astuti Gestão Escolar</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link rel="preload" href="{{ asset('fonts/atkinson-hyperlegible-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ asset('fonts/source-serif-4-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('css/astuti.css') }}?v={{ filemtime(public_path('css/astuti.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/documento-oficial.css') }}?v={{ filemtime(public_path('css/documento-oficial.css')) }}">
     @include('navigation.assets')
     <link rel="stylesheet" href="{{ asset('css/barra-superior.css') }}?v={{ filemtime(public_path('css/barra-superior.css')) }}">
     <script src="{{ asset('js/barra-superior.js') }}?v={{ filemtime(public_path('js/barra-superior.js')) }}" defer></script>
+    <script src="{{ asset('js/lista-viva.js') }}?v={{ filemtime(public_path('js/lista-viva.js')) }}" defer></script>
     @stack('head')
     <link rel="stylesheet" href="{{ asset('css/impressao-municipal.css') }}?v={{ filemtime(public_path('css/impressao-municipal.css')) }}" media="print">
 </head>
@@ -106,41 +105,48 @@
 <div class="app app-barra">
     <header class="cabecalho-sistema" data-nav-mobile>
         <div class="cabecalho-linha">
-            <a class="municipio municipio-barra" href="{{ route('schools.index', $parametrosMunicipio) }}">
-                @if ($temBrasao)
-                    <img class="municipio-brasao" src="{{ asset($brasao) }}" alt="Brasão de {{ $nomeCurto }}" width="64" height="62">
-                @else
-                    <span class="municipio-monograma" aria-hidden="true">{{ $monograma }}</span>
-                @endif
-                <span class="municipio-texto">
-                    <span class="municipio-nome">{{ $municipality->legal_name }}</span>
-                    <span class="municipio-orgao">Secretaria Municipal de Educação</span>
+            <a class="marca-sistema" href="{{ route('schools.index', $parametrosMunicipio) }}">
+                <svg class="marca-sistema-simbolo" viewBox="0 0 52 52" width="46" height="46" aria-hidden="true" focusable="false"><path d="M12.5 41 26 12l13.5 29" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.8 31.6c5.5-2.5 10.9-2.5 16.4 0" fill="none" stroke="var(--ouro-vivo)" stroke-width="3.6" stroke-linecap="round"/><circle cx="40" cy="13.5" r="3.1" fill="var(--ouro-vivo)"/></svg>
+                <span class="marca-sistema-texto">
+                    <span class="marca-sistema-nome">Astuti</span>
+                    <span class="marca-sistema-produto">Gestão Escolar</span>
                 </span>
+                <span class="sr-only"> - escolas</span>
+            </a>
+            <span class="divisor-marca" aria-hidden="true"></span>
+            <a class="municipio-aberto" href="{{ route('schools.index', $parametrosMunicipio) }}" title="{{ $municipality->legal_name }} - Secretaria Municipal de Educação">
+                @if ($temBrasao)
+                    <img class="municipio-aberto-brasao" src="{{ asset($brasao) }}" alt="" width="34" height="33">
+                @else
+                    <span class="municipio-aberto-monograma" aria-hidden="true">{{ $monograma }}</span>
+                @endif
+                <span class="municipio-aberto-texto">
+                    <span class="municipio-aberto-nome">{{ $nomeCurto }}</span>
+                    <span class="municipio-aberto-orgao">Secretaria de Educação</span>
+                </span>
+                <span class="sr-only">: {{ $municipality->legal_name }}, Secretaria Municipal de Educação</span>
             </a>
 
-            @if ($navegacao['escola'])
-                <div class="nav-contexto">
-                    <h2 id="nav-contexto-titulo"><span class="sr-only">Escola aberta: </span>{{ $navegacao['escola'] }}</h2>
-                    @if ($navegacao['trocarEscola'] ?? null)
-                        @include('navigation.item', ['item' => $navegacao['trocarEscola'], 'grupoDireto' => null, 'trocaEscola' => true])
-                    @endif
-                </div>
+            <button type="button" class="barra-menu-movel" data-nav-toggle aria-controls="menu-principal" aria-expanded="true" hidden>
+                <x-icon name="menu" :size="18" /><span>Menu</span>
+            </button>
+
+            @if (collect($navegacao['menu'])->except('Conta')->isNotEmpty())
+                @include('navigation.barra', ['navegacao' => $navegacao])
             @endif
 
             <div class="cabecalho-ferramentas">
                 @include('navigation.search', ['navegacao' => $navegacao])
-                <button type="button" class="barra-menu-movel" data-nav-toggle aria-controls="menu-principal" aria-expanded="true" hidden>
-                    <x-icon name="menu" :size="18" /><span>Menu</span>
-                </button>
                 @if ($usuario)
                     <div class="usuario-area">
                         <button type="button" class="usuario-gatilho" aria-expanded="false" aria-controls="menu-usuario" data-barra-gatilho>
                             <span class="usuario-iniciais" aria-hidden="true">{{ $iniciaisUsuario }}</span>
-                            <span class="usuario-texto"><span class="usuario-nome">{{ $usuario->name }}</span><small>{{ $papelUsuario ? $papelUsuario.', '.$nomeCurto : $nomeCurto }}</small></span>
+                            <span class="usuario-texto"><span class="usuario-nome">{{ $usuario->name }}</span><small>{{ $papelUsuario ?? $nomeCurto }}</small></span>
                             <x-icon name="seta-baixo" :size="15" class="barra-seta" />
                             <span class="sr-only">: opções da conta</span>
                         </button>
                         <div id="menu-usuario" class="barra-submenu submenu-usuario" hidden>
+                            <p class="barra-submenu-titulo">{{ $papelUsuario ? $papelUsuario.', '.$nomeCurto : $nomeCurto }}</p>
                             @if (! empty($navegacao['menu']['Conta']))
                                 @foreach ($navegacao['menu']['Conta'] as $item)
                                     @include('navigation.item', ['item' => $item, 'grupoDireto' => null, 'trocaEscola' => false])
@@ -157,14 +163,10 @@
                 @endif
             </div>
         </div>
-        @if (collect($navegacao['menu'])->except('Conta')->isNotEmpty())
-            <div class="cabecalho-menu">
-                @include('navigation.barra', ['navegacao' => $navegacao])
-            </div>
-        @endif
     </header>
 
     <div class="area">
+        {{-- Uma faixa fina só: onde a pessoa está, a escola aberta e o Voltar. O conteúdo começa logo abaixo. --}}
         <div class="topo topo-trilha">
             <nav class="trilha" aria-label="Você está em">
                 @hasSection('trilha')
@@ -175,17 +177,22 @@
                     <span aria-current="page">{{ $navegacao['ativo'] ?? $nomeCurto }}</span>
                 @endif
             </nav>
+            <div class="topo-trilha-acoes">
+                @if ($navegacao['escola'])
+                    <div class="nav-contexto">
+                        <h2 id="nav-contexto-titulo"><x-icon name="escola" :size="16" /><span class="sr-only">Escola aberta: </span>{{ $navegacao['escola'] }}</h2>
+                        @if ($navegacao['trocarEscola'] ?? null)
+                            @include('navigation.item', ['item' => $navegacao['trocarEscola'], 'grupoDireto' => null, 'trocaEscola' => true])
+                        @endif
+                    </div>
+                @endif
+                @unless ($ocultarVoltar ?? false)
+                    <x-voltar-anterior :fallback="$voltarFallback" :municipio="$municipality->slug" />
+                @endunless
+            </div>
         </div>
 
         <main class="conteudo" id="conteudo">
-            @if (app()->environment('local'))
-                <div class="aviso-demo" role="note"><x-icon name="alerta" /><span><strong>Ambiente de desenvolvimento.</strong> Use somente dados fictícios.</span></div>
-            @endif
-
-            @unless ($ocultarVoltar ?? false)
-                <x-voltar-anterior :fallback="$voltarFallback" :municipio="$municipality->slug" />
-            @endunless
-
             {{-- Qualquer tela impressa sai com o timbre oficial (brasão, Prefeitura e Secretaria).
                  Documentos com timbre próprio declaram @section('timbre-proprio'). --}}
             @unless (View::hasSection('timbre-proprio'))
@@ -202,7 +209,7 @@
                 <div class="so-impressao timbre-impressao-rodape"><x-documento.rodape :municipality="$municipality" :aviso="false" :school="isset($school) && $school instanceof \App\Models\Tenant\School ? $school : null" /></div>
             @endunless
 
-            <footer class="rodape"><span class="rodape-marca"><x-astuti-marca /> <span>© {{ date('Y') }} Astuti Gestão Escolar</span></span><span>Acesso restrito às unidades autorizadas para a sua conta. As permissões são conferidas a cada acesso.</span></footer>
+            <footer class="rodape"><span class="rodape-marca"><x-astuti-marca /> <span>© {{ date('Y') }} Astuti Gestão Escolar</span></span><span>Acesso restrito às unidades autorizadas para a sua conta. As permissões são conferidas a cada acesso.</span>@if (app()->environment('local'))<span class="rodape-ambiente" role="note"><x-icon name="alerta" :size="15" /> Ambiente de desenvolvimento: use somente dados fictícios.</span>@endif</footer>
             @php
                 $versao = \App\Support\SystemInfo::version();
             @endphp

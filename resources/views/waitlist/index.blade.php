@@ -75,7 +75,7 @@
             <p class="texto-ajuda lista-espera-ajuda">Posição 1 é a primeira da fila para aquela escola, etapa e ano. Mais critérios comprovados têm precedência. No empate, vale o pedido mais antigo. Convocados continuam na fila até serem atendidos ou desistirem.</p>
         </div>
 
-        <form class="busca" role="search" method="GET" action="{{ route('waitlist.index', ['municipio' => $municipality->slug]) }}">
+        <form class="busca" role="search" method="GET" action="{{ route('waitlist.index', ['municipio' => $municipality->slug]) }}" data-pesquisa-viva="resultados-lista-espera">
             <div class="campo">
                 <x-icon name="busca" :size="18" />
                 <label class="sr-only" for="busca-lista-espera">Buscar por criança, responsável ou protocolo</label>
@@ -85,9 +85,10 @@
                 @if (filled($filters[$key] ?? null))<input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">@endif
             @endforeach
             <input type="hidden" name="ano" value="{{ $year }}">
-            <button class="botao" type="submit"><x-icon name="busca" :size="16" /> Pesquisar</button>
+            <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
+        <div id="resultados-lista-espera" data-lista-resultados data-resumo="{{ $items->total() }} {{ $items->total() === 1 ? 'pedido encontrado' : 'pedidos encontrados' }}.">
         @if ($items->isEmpty())
             <div class="folha-corpo"><p>Nenhum pedido encontrado para os filtros selecionados.</p></div>
         @else
@@ -125,6 +126,7 @@
                 {{ $items->links('pagination.astuti', ['rotulo' => 'Páginas da lista de espera']) }}
             @endif
         @endif
+        </div>
     </section>
     <div class="nota"><x-icon name="escudo" /><div><strong>Dados protegidos</strong><p>A justificativa de prioridade fica restrita à gestão autorizada e não aparece na tabela da fila, nas exportações ou na auditoria.</p></div></div>
 @endsection
