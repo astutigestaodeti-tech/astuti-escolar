@@ -75,7 +75,7 @@
             <div class="vazio">Nenhum aluno ativo {{ $search !== '' || $transport !== '' ? 'encontrado com esses filtros.' : 'cadastrado nesta escola.' }}</div>
         @else
             <div class="rolagem">
-                <table class="tabela">
+                <table class="tabela lista-numerada">
                     <thead><tr><th scope="col">Aluno</th><th scope="col">Data de nascimento</th><th scope="col">Transporte escolar</th></tr></thead>
                     <tbody>
                     @foreach ($students as $student)
@@ -89,6 +89,7 @@
                     @endforeach
                     </tbody>
                 </table>
+                <x-lista-impressa-total :total="$students->total()" singular="aluno" plural="alunos" :filtros="['Transporte escolar' => $transport !== '' ? ($transportFilters[$transport]['label'] ?? $transport) : null, 'Busca' => $search !== '' ? '“'.$search.'”' : null]" />
             </div>
         @endif
 

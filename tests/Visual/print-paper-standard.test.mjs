@@ -22,9 +22,12 @@ test('todos os estilos de página impressa usam A4 e margens institucionais', ()
             if (size[1] === 'landscape') {
                 assert.match(rule[2], /\bmargin:\s*25mm\s+15mm\s+15mm\s+15mm\s*;/, file);
                 assert.match(rule[2], FUROS_PAISAGEM, file);
+                // A regra geral de retrato vale para todas as folhas: em paisagem, apagar os furos da esquerda.
+                assert.match(rule[2], /@left-middle\s*\{content:none\}/, file);
             } else {
                 assert.match(rule[2], /\bmargin:\s*15mm\s+15mm\s+15mm\s+25mm\s*;/, file);
                 assert.match(rule[2], FUROS_RETRATO, file);
+                assert.match(rule[2], /@top-left\s*\{content:none\}/, file);
             }
             assert.doesNotMatch(rule[2].replace(/\{[^{}]*\}/g, ''), /\bmargin-(?:top|right|bottom|left)\s*:/, file);
         }
@@ -48,4 +51,13 @@ test('texto corrido dos relatórios é justificado e sem recuo de parágrafo (ga
         const css = readFileSync(new URL(file, cssDir), 'utf8');
         assert.doesNotMatch(css, /text-indent:\s*1[.,]5cm/, file);
     }
+});
+
+test('rodapé institucional cabe numa linha por item no papel', () => {
+    const css = readFileSync(new URL('documento-oficial.css', cssDir), 'utf8');
+    // Fonte proporcional à largura da folha e ao tamanho do texto, entre 6,5 e 8,5 pt, sem quebrar a linha.
+    assert.match(css, /\.doc-rodape p\[style\*="--caracteres"\]\{white-space:nowrap;font-size:clamp\(6\.5pt, calc\(100cqw \/ \(var\(--caracteres, 100\) \* \.56\)\), 8\.5pt\)/);
+    assert.match(css, /\.doc-rodape\{[^}]*container-type:inline-size/);
+    const blade = readFileSync(new URL('../../resources/views/components/documento/rodape.blade.php', import.meta.url), 'utf8');
+    assert.equal((blade.match(/--caracteres:/g) || []).length, 3);
 });

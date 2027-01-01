@@ -94,7 +94,7 @@
             <div class="vazio">Nenhuma matrícula {{ $transfers ? 'transferida' : ($completed ? 'concluída' : 'ativa') }} {{ $search !== '' || $selectedYear !== null ? 'encontrada para os filtros informados.' : 'cadastrada nesta escola.' }}</div>
         @else
             <div class="rolagem">
-                <table class="tabela">
+                <table class="tabela lista-numerada">
                     <thead><tr><th scope="col">Aluno</th><th scope="col">Ano letivo</th><th scope="col">Situação</th><th scope="col">Início</th></tr></thead>
                     <tbody>
                     @foreach ($enrollments as $enrollment)
@@ -115,6 +115,7 @@
                     @endforeach
                     </tbody>
                 </table>
+                <x-lista-impressa-total :total="$enrollments->total()" singular="matrícula" plural="matrículas" :filtros="['Situação' => $transfers ? 'Transferidas' : ($completed ? 'Concluídas' : 'Ativas'), 'Ano letivo' => $selectedYear, 'Busca' => $search !== '' ? '“'.$search.'”' : null]" />
             </div>
         @endif
 

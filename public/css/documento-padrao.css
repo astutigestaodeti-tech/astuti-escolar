@@ -19,12 +19,12 @@
     size:A4 portrait;
     margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}
     @bottom-center{content:"Página " counter(page) " de " counter(pages);font:9pt Arial,sans-serif;color:#333}
-}
+@top-left{content:none}}
 @page documento-paisagem{
     size:A4 landscape;
     margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}
     @bottom-center{content:"Página " counter(page) " de " counter(pages);font:9pt Arial,sans-serif;color:#333}
-}
+@left-middle{content:none}}
 @media print{
     html:has(body.documento-padrao){background:#fff!important;margin:0!important;padding:0!important}
     body.documento-padrao{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;font:10pt/1.4 Arial,sans-serif}
