@@ -134,3 +134,19 @@
         window.addEventListener('load', () => window.setTimeout(() => window.print(), 250), {once: true});
     }
 })();
+
+// Orientação A4 das listas impressas (padrão do Astuti Contábil e do Primeira Infância): retrato por padrão;
+// tabela com 8 colunas ou mais vai para paisagem, com margem de 25 mm em cima e 15 mm nos outros lados e os
+// furos da pasta AZ e a setinha na margem de cima (centros a 106,5 e 186,5 mm da borda esquerda, seta a 146,5 mm).
+(() => {
+    'use strict';
+    const corpo = document.body;
+    if (!corpo?.classList.contains('impressao-municipal-comum') || !('adoptedStyleSheets' in document)) return;
+    if (!document.querySelector('main .tabela > thead > tr > th:nth-child(8), main table > thead > tr > th:nth-child(8)')) return;
+    const furos = 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27267mm%27 height=%2725mm%27 viewBox=%270 0 267 25%27%3E%3Ccircle cx=%2791.5%27 cy=%2712%27 r=%273%27 fill=%27%23c4c4c4%27/%3E%3Ccircle cx=%27171.5%27 cy=%2712%27 r=%273%27 fill=%27%23c4c4c4%27/%3E%3Cpolygon points=%27131.5,3 129.5,8 133.5,8%27 fill=%27%23999999%27/%3E%3C/svg%3E';
+    const estilo = new CSSStyleSheet();
+    estilo.replaceSync('@page { size: A4 landscape; margin: 25mm 15mm 15mm 15mm; @left-middle { content: none; } '
+        + '@top-left { content: url("' + furos + '"); width: 267mm; height: 25mm; margin: 0; padding: 0; font-size: 0; line-height: 0; vertical-align: top; text-align: left; } }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, estilo];
+    document.documentElement.classList.add('impressao-paisagem');
+})();

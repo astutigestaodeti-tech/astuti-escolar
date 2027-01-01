@@ -764,7 +764,7 @@ select.entrada{cursor:pointer}
 .relatorio-mensal-assinaturas>div{border-top:1px solid var(--tinta);padding-top:5px}
 @media(max-width:760px){.relatorio-frequencia{padding:12px}.relatorio-mensal-cabecalho dl{grid-template-columns:1fr}.relatorio-mensal-assinaturas{gap:16px;margin:48px 0 8px}}
 
-@page frequencia-mensal{size:A4 landscape;margin:20mm 20mm 20mm 30mm}
+@page frequencia-mensal{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
 @media print{
     body.impressao-frequencia .relatorio-frequencia{page:frequencia-mensal;border:0;padding:0;border-radius:0}
     body.impressao-frequencia .lateral,body.impressao-frequencia .topo,body.impressao-frequencia .conteudo>:not(.relatorio-frequencia){display:none!important}
@@ -919,7 +919,7 @@ select.entrada{cursor:pointer}
     .verificacao-publica{padding:20px 12px}
     .verificacao-dados>div{grid-template-columns:95px minmax(0,1fr)}
 }
-@page declaracao-matricula{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@page declaracao-matricula{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
 @media print{
     body.impressao-declaracao{page:declaracao-matricula;background:#fff;color:#111;font-family:Arial,sans-serif}
     body.impressao-declaracao .lateral,body.impressao-declaracao .topo,body.impressao-declaracao .declaracao-acoes,
@@ -977,7 +977,7 @@ select.entrada{cursor:pointer}
 }
 
 /* Padrão institucional A4, inclusive documentos sem regra específica. */
-@page{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@page{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
 
 /* Ajustes de toque sem alterar a impressão ou esconder colunas. */
 @media screen and (pointer:coarse){

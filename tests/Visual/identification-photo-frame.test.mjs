@@ -26,7 +26,7 @@ test('moldura impressa mantém área 30 por 40 mm e encaixe integral', () => {
     assert.match(frame, /(?:^|;)border:0(?:;|$)/);
     assert.match(frame, /outline:1px solid #c5ced9/);
     assert.match(print, /\.ficha-print-foto img\{[^}]*width:100%;height:100%;object-fit:contain/);
-    assert.match(documentStyles, /@page documento-retrato\s*\{\s*size:A4 portrait;\s*margin:20mm 20mm 20mm 30mm;/);
+    assert.match(documentStyles, /@page documento-retrato\s*\{\s*size:A4 portrait;\s*margin:15mm 15mm 15mm 25mm;/);
 });
 
 test('ficha compacta mantém margens, conteúdo visível e fonte legível na impressão', () => {

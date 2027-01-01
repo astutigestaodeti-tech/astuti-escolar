@@ -26,7 +26,7 @@ test('impressão da declaração usa botão ligado a arquivo externo pela CSP', 
 
 test('layout de impressão mantém página A4 retrato e QR Code local', () => {
     const padrao = readFileSync(new URL('../../public/css/documento-padrao.css', import.meta.url), 'utf8');
-    assert.match(padrao, /@page documento-retrato\s*\{\s*size:\s*A4 portrait;\s*margin:\s*20mm 20mm 20mm 30mm;/);
+    assert.match(padrao, /@page documento-retrato\s*\{\s*size:\s*A4 portrait;\s*margin:\s*15mm 15mm 15mm 25mm;/);
     assert.match(view, /@extends\('layouts\.documento'\)/);
     assert.match(view, /\{!! \$qrSvg !!\}/);
     assert.match(view, /Assinatura da direção/);
