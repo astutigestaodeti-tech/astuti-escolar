@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>Orientações alimentares do dia</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('css/cozinha-operacional.css') }}?v={{ filemtime(public_path('css/cozinha-operacional.css')) }}">
     <script src="{{ asset('js/cozinha-operacional.js') }}?v={{ filemtime(public_path('js/cozinha-operacional.js')) }}" defer></script>
     @include('navigation.assets')
