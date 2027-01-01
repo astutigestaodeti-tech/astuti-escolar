@@ -18,7 +18,7 @@
         <div>
             <span class="contexto">{{ $consulta['titulo_escopo'] }}</span>
             <h1>Indicadores protegidos de alimentação escolar</h1>
-            <p>Diagnóstico provisório N02/N06: não representa pessoas alimentadas, prescrição ou repasse.</p>
+            <p>Registros da alimentação escolar na rede, para acompanhamento. Não representam o número de alunos que comeram.</p>
         </div>
     </div>
     @if ($errors->any())<div class="erro" role="alert">{{ $errors->first() }}</div>@endif
