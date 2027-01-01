@@ -24,8 +24,8 @@ class SchoolCalendarTest extends TwoMunicipalityTestCase
     {
         parent::setUp();
         $this->yearId = $this->inMunicipality(fn (): string => SchoolYear::query()->create([
-            'id' => (string) Str::uuid(), 'year' => 2027,
-            'start_date' => '2027-02-01', 'end_date' => '2027-12-18', 'status' => 'active',
+            'id' => (string) Str::uuid(), 'year' => 2038,
+            'start_date' => '2038-02-01', 'end_date' => '2038-12-18', 'status' => 'active',
         ])->id);
     }
 
@@ -59,7 +59,7 @@ class SchoolCalendarTest extends TwoMunicipalityTestCase
     {
         return array_replace([
             'school_year_id' => $this->yearId,
-            'date' => '2027-05-03',
+            'date' => '2038-05-03',
             'kind' => 'holiday',
             'description' => 'Feriado fictício',
             'scope' => 'school',
@@ -131,10 +131,10 @@ class SchoolCalendarTest extends TwoMunicipalityTestCase
         $this->get($this->url('?ano='.$this->yearId, self::ESCOLA_A2))->assertForbidden();
 
         $this->post($this->url(), $this->data([
-            'date' => '2027-05-04', 'scope' => 'municipality',
+            'date' => '2038-05-04', 'scope' => 'municipality',
         ]))->assertForbidden();
 
-        $network = $this->inMunicipality(fn (): SchoolCalendarDay => $this->entry('2027-05-05', 'recess', null));
+        $network = $this->inMunicipality(fn (): SchoolCalendarDay => $this->entry('2038-05-05', 'recess', null));
         $this->delete($this->url('/'.$network->id))->assertForbidden();
 
         $this->delete($this->url('/'.$schoolEntry->id))->assertRedirect();
@@ -183,7 +183,7 @@ class SchoolCalendarTest extends TwoMunicipalityTestCase
 
     public function test_apenas_gestor_municipal_remove_data_da_rede_com_segundo_fator(): void
     {
-        $entry = $this->inMunicipality(fn (): SchoolCalendarDay => $this->entry('2027-08-12', 'holiday', null));
+        $entry = $this->inMunicipality(fn (): SchoolCalendarDay => $this->entry('2038-08-12', 'holiday', null));
         $manager = $this->userWithRole('municipal_manager');
 
         $this->actingAs($manager)->delete($this->url('/'.$entry->id))
@@ -203,18 +203,18 @@ class SchoolCalendarTest extends TwoMunicipalityTestCase
     public function test_indices_unicos_cobrem_data_igual_da_rede_e_de_uma_escola(): void
     {
         $this->inMunicipality(function (): void {
-            $this->entry('2027-06-08', 'holiday', null);
-            $this->entry('2027-06-08', 'event', self::ESCOLA_A1);
+            $this->entry('2038-06-08', 'holiday', null);
+            $this->entry('2038-06-08', 'event', self::ESCOLA_A1);
 
             foreach ([null, self::ESCOLA_A1] as $scope) {
                 try {
-                    $this->entry('2027-06-08', 'recess', $scope);
+                    $this->entry('2038-06-08', 'recess', $scope);
                     $this->fail('O banco deveria recusar datas duplicadas na abrangência.');
                 } catch (QueryException $error) {
                     $this->assertSame('23505', $error->errorInfo[0]);
                 }
             }
-            $this->entry('2027-06-08', 'holiday', self::ESCOLA_A2);
+            $this->entry('2038-06-08', 'holiday', self::ESCOLA_A2);
             $this->assertSame(3, SchoolCalendarDay::query()->count());
         });
     }
