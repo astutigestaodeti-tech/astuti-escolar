@@ -194,6 +194,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
 
     // Lista de espera: somente gestão municipal e unidades autorizadas. Sem acesso público.
     Route::get('/lista-de-espera', [WaitlistController::class, 'index'])->name('waitlist.index');
+    Route::get('/lista-de-espera/publicacao', [WaitlistController::class, 'publication'])->name('waitlist.publication');
     Route::get('/lista-de-espera/novo', [WaitlistController::class, 'create'])->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.create');
     Route::post('/lista-de-espera', [WaitlistController::class, 'store'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.store');
