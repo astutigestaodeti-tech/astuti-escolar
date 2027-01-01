@@ -20,9 +20,12 @@
             <h1>Lista de espera de vagas</h1>
             <p>Fila por etapa e escola de preferência. A posição considera os critérios justificados de prioridade e, depois, o horário do protocolo.</p>
         </div>
-        @if ($canCreate)
-            <a class="botao" href="{{ route('waitlist.create', ['municipio' => $municipality->slug]) }}">Novo pedido de vaga</a>
-        @endif
+        <div class="acoes-titulo">
+            <x-imprimir-lista completa />
+            @if ($canCreate)
+                <a class="botao" href="{{ route('waitlist.create', ['municipio' => $municipality->slug]) }}">Novo pedido de vaga</a>
+            @endif
+        </div>
     </div>
 
     @if (session('status'))
@@ -88,7 +91,8 @@
             <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
-        <div id="resultados-lista-espera" data-lista-resultados data-resumo="{{ $items->total() }} {{ $items->total() === 1 ? 'pedido encontrado' : 'pedidos encontrados' }}.">
+        <div id="resultados-lista-espera" data-lista-resultados data-resumo="{{ $items->
+            <x-imprimir-lista-aviso :paginador="$items" />total() }} {{ $items->total() === 1 ? 'pedido encontrado' : 'pedidos encontrados' }}.">
         @if ($items->isEmpty())
             <div class="folha-corpo"><p>Nenhum pedido encontrado para os filtros selecionados.</p></div>
         @else

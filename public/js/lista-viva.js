@@ -113,3 +113,24 @@
         });
     }
 })();
+
+// "Imprimir lista" (padrão das telas): imprime a tela atual, ou abre a lista inteira
+// da busca em andamento numa aba própria, que chama a impressão ao abrir.
+(() => {
+    'use strict';
+    for (const botao of document.querySelectorAll('[data-imprimir-lista]')) {
+        botao.addEventListener('click', () => window.print());
+    }
+    for (const link of document.querySelectorAll('a[data-imprimir-completa]')) {
+        link.addEventListener('click', () => {
+            // A pesquisa enquanto digita muda o endereço sem recarregar: parte do endereço atual.
+            const url = new URL(window.location.href);
+            url.searchParams.delete('page');
+            url.searchParams.set('imprimir', '1');
+            link.href = url.toString();
+        });
+    }
+    if (document.querySelector('[data-imprimir-ao-abrir]')) {
+        window.addEventListener('load', () => window.setTimeout(() => window.print(), 250), {once: true});
+    }
+})();

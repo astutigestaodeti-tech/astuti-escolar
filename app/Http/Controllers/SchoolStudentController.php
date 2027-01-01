@@ -87,7 +87,7 @@ class SchoolStudentController extends Controller
         StudentSelection::filterTransport($query, $school, $transport);
         $students = StudentSelection::ordered($query)
             ->with(['enrollments' => fn ($enrollments) => StudentSelection::matchingTransport($enrollments, $school, $transport)])
-            ->paginate(25)->withQueryString();
+            ->paginate($request->boolean('imprimir') ? 1000 : 25)->withQueryString();
 
         $canManage = Gate::allows('manageStudents', [$school, $municipality]);
         $transportFilters = self::TRANSPORT_FILTERS;

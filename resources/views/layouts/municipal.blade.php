@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="{{ asset('css/documento-oficial.css') }}?v={{ filemtime(public_path('css/documento-oficial.css')) }}">
     @include('navigation.assets')
     <link rel="stylesheet" href="{{ asset('css/barra-superior.css') }}?v={{ filemtime(public_path('css/barra-superior.css')) }}">
+    {{-- Sem defer: aplica as preferências de acessibilidade antes de a tela aparecer, sem piscar. --}}
+    <script src="{{ asset('js/acessibilidade.js') }}?v={{ filemtime(public_path('js/acessibilidade.js')) }}"></script>
     <script src="{{ asset('js/barra-superior.js') }}?v={{ filemtime(public_path('js/barra-superior.js')) }}" defer></script>
     <script src="{{ asset('js/lista-viva.js') }}?v={{ filemtime(public_path('js/lista-viva.js')) }}" defer></script>
     @stack('head')
@@ -137,6 +139,7 @@
 
             <div class="cabecalho-ferramentas">
                 @include('navigation.search', ['navegacao' => $navegacao])
+                @include('navigation.acessibilidade')
                 @if ($usuario)
                     <div class="usuario-area">
                         <button type="button" class="usuario-gatilho" aria-expanded="false" aria-controls="menu-usuario" data-barra-gatilho>

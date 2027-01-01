@@ -21,9 +21,12 @@
             <h1>Servidores da escola</h1>
             <p>Profissionais cadastrados nesta unidade. Atribuições às turmas são feitas na ficha de cada turma.</p>
         </div>
-        @if ($canManage)
-            <a class="botao primario" href="{{ route('school.staff.create', $params) }}">Novo servidor</a>
-        @endif
+        <div class="acoes-titulo">
+            <x-imprimir-lista />
+            @if ($canManage)
+                <a class="botao primario" href="{{ route('school.staff.create', $params) }}">Novo servidor</a>
+            @endif
+        </div>
     </div>
 
     @if (session('status'))
