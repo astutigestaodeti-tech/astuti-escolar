@@ -314,7 +314,11 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->login('school_secretary');
         $url = $this->url().'/'.$id.'/situacao';
         $this->post($url, ['status' => 'convocado', 'reason' => ''])->assertSessionHasErrors('reason');
-        $this->post($url, ['status' => 'convocado', 'reason' => 'Convocação manual de teste.'])->assertRedirect();
+        $this->post($url, ['status' => 'convocado', 'reason' => 'Convocação manual de teste.'])
+            ->assertSessionHasErrors(['escola_convocada', 'prazo', 'canal']);
+        $this->post($url, ['status' => 'convocado', 'reason' => 'Convocação manual de teste.',
+            'escola_convocada' => self::ESCOLA_A1, 'prazo' => today()->addDays(5)->toDateString(), 'canal' => 'telefone'])
+            ->assertRedirect()->assertSessionHasNoErrors();
 
         $this->travelTo(now()->addMinutes(20));
         $this->post($url, ['status' => 'atendido', 'reason' => 'Conclusão fictícia registrada.'])
@@ -346,5 +350,47 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->assertStringContainsString('[REDACTED]', json_encode($data['snapshots']));
         $this->assertStringNotContainsString('Pedido duplicado confirmado', json_encode($data['snapshots']));
         $this->get($this->url().'/'.$id)->assertNotFound();
+    }
+
+    public function test_convocacao_com_prazo_desistencia_com_motivo_e_alerta_da_pre_escola(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-23 10:00:00'));
+        $id = $this->requestFixture('Elisa Criança Fictícia', 'ABCDEFG240');
+        $this->login('school_secretary');
+        $url = $this->url().'/'.$id.'/situacao';
+
+        // A escola da convocação precisa ser uma das escolas do pedido.
+        $this->post($url, ['status' => 'convocado', 'reason' => 'Vaga aberta na turma fictícia.',
+            'escola_convocada' => self::ESCOLA_A2, 'prazo' => '2026-11-28', 'canal' => 'telefone'])->assertSessionHasErrors('escola_convocada');
+        $this->post($url, ['status' => 'convocado', 'reason' => 'Vaga aberta na turma fictícia.',
+            'escola_convocada' => self::ESCOLA_A1, 'prazo' => '2026-11-28', 'canal' => 'whatsapp'])->assertSessionHasNoErrors();
+        $this->get($this->url().'/'.$id)->assertOk()->assertSee('Convocação')->assertSee('28/11/2026')
+            ->assertSee('Aviso por whatsapp, prazo até 28/11/2026');
+        $this->get($this->url())->assertOk()->assertSee('Prazo até 28/11/2026');
+
+        // Prazo vencido aparece em destaque.
+        $this->travelTo(Carbon::parse('2026-11-30 09:00:00'));
+        $this->login('school_secretary');
+        $this->get($this->url().'/'.$id)->assertOk()->assertSee('venceu em 28/11/2026');
+        $this->get($this->url())->assertOk()->assertSee('Prazo venceu 28/11/2026');
+
+        // Desistência exige o motivo padronizado.
+        $this->post($url, ['status' => 'desistiu', 'reason' => 'Família não compareceu no prazo.'])->assertSessionHasErrors('motivo_codigo');
+        $this->post($url, ['status' => 'desistiu', 'reason' => 'Família não compareceu no prazo.', 'motivo_codigo' => 'nao_compareceu'])
+            ->assertSessionHasNoErrors();
+        $this->inMunicipality(function () use ($id): void {
+            $this->assertSame('nao_compareceu', DB::connection('tenant')->table('waitlist_status_changes')
+                ->where('waitlist_request_id', $id)->orderByDesc('changed_at')->value('reason_code'));
+            $this->assertSame('desistiu', WaitlistRequest::query()->findOrFail($id)->status);
+        });
+        $this->get($this->url().'/'.$id)->assertOk()->assertSee('Não compareceu no prazo da convocação');
+
+        // Pré-escola esperando vaga gera alerta na lista.
+        $this->get($this->url().'?ano=2027')->assertOk()->assertDontSee('crianças de pré-escola');
+        $pre = $this->requestFixture('Fabio Criança Fictícia', 'ABCDEFG241');
+        $this->inMunicipality(fn () => DB::connection('tenant')->statement('ALTER TABLE waitlist_requests DISABLE TRIGGER waitlist_registration_immutable'));
+        $this->inMunicipality(fn () => DB::connection('tenant')->table('waitlist_requests')->where('id', $pre)->update(['stage' => 'pre_1']));
+        $this->inMunicipality(fn () => DB::connection('tenant')->statement('ALTER TABLE waitlist_requests ENABLE TRIGGER waitlist_registration_immutable'));
+        $this->get($this->url().'?ano=2027')->assertOk()->assertSee('1 criança de pré-escola aguarda vaga em 2027');
     }
 }

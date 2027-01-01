@@ -33,6 +33,13 @@
         <div class="status-sucesso" role="status">{{ session('status') }}</div>
     @endif
 
+    @if ($preschoolWaiting > 0)
+        <div class="lista-espera-alerta-pre" role="status">
+            <x-icon name="alerta" :size="20" />
+            <p><strong>{{ $preschoolWaiting }} {{ $preschoolWaiting === 1 ? 'criança de pré-escola aguarda' : 'crianças de pré-escola aguardam' }} vaga em {{ $year }}.</strong> A pré-escola (4 e 5 anos) é obrigatória (LDB, arts. 4º, I, e 6º): essas crianças precisam ser atendidas primeiro. <a href="{{ route('waitlist.index', ['municipio' => $municipality->slug, 'ano' => $year, 'etapa' => 'pre_1']) }}">Ver Pré I</a> ou <a href="{{ route('waitlist.index', ['municipio' => $municipality->slug, 'ano' => $year, 'etapa' => 'pre_2']) }}">Pré II</a>.</p>
+        </div>
+    @endif
+
     <section class="folha" aria-labelledby="titulo-fila-espera">
         <div class="folha-cabecalho">
             <div>
@@ -144,7 +151,7 @@
                                     $diasEspera = (int) \Illuminate\Support\Carbon::parse($item->requested_at)->startOfDay()->diffInDays(today());
                                 @endphp
                                 <td class="numero {{ $diasEspera > 90 && in_array($item->status, ['aguardando', 'convocado'], true) ? 'espera-longa' : '' }}">{{ $diasEspera }} {{ $diasEspera === 1 ? 'dia' : 'dias' }}</td>
-                                <td>{{ $statuses[$item->status] ?? $item->status }}</td>
+                                <td>{{ $statuses[$item->status] ?? $item->status }}@if ($item->status === 'convocado' && $item->call_deadline)<br><small class="{{ $item->call_deadline < today()->toDateString() ? 'prazo-vencido' : '' }}">{{ $item->call_deadline < today()->toDateString() ? 'Prazo venceu' : 'Prazo até' }} {{ \Illuminate\Support\Carbon::parse($item->call_deadline)->format('d/m/Y') }}</small>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>

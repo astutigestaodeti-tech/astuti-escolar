@@ -43,3 +43,14 @@
 .lista-espera-publicacao .lista-publicada-criterios{margin-top:18px;font-size:.95em}
 .lista-espera-publicacao .lista-publicada-criterios ul{padding-left:18px}
 .lista-espera-tabela .espera-longa{color:#943f23;font-weight:700}
+
+/* Parte 2: convocação com prazo, campos por situação e alerta da pré-escola. */
+.lista-espera-convocacao{margin:0 0 18px;padding:14px 18px;border-radius:10px;background:#eef6ff;border:1px solid #bcd6f5;border-left:5px solid var(--foco,#2563eb)}
+.lista-espera-convocacao.vencida{background:#fde4e1;border-color:#efc5bf;border-left-color:#b42318}
+.lista-espera-convocacao h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:16px}
+.lista-espera-convocacao p{margin:0}
+.lista-espera-campos-situacao{border:1px solid var(--linha);border-radius:var(--raio-controle,6px);padding:10px 14px 12px;margin:0 0 12px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.lista-espera-campos-situacao legend{font-weight:700;padding:0 6px}
+.lista-espera-campos-situacao label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.lista-espera-alerta-pre{display:flex;gap:12px;align-items:flex-start;margin:0 0 18px;padding:12px 16px;border-radius:10px;background:#fff8ec;border:1px solid #ead7a6;border-left:5px solid var(--ouro,#8a6420);color:#5f4410}
+.lista-espera-tabela .prazo-vencido{color:#b42318;font-weight:700}
