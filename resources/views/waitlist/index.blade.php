@@ -22,6 +22,7 @@
         </div>
         <div class="acoes-titulo">
             <x-imprimir-lista completa />
+            <a class="botao secundario" href="{{ route('waitlist.publication', ['municipio' => $municipality->slug, 'ano' => request('ano')]) }}"><x-icon name="documentos" :size="16" /> Lista para publicação</a>
             @if ($canCreate)
                 <a class="botao" href="{{ route('waitlist.create', ['municipio' => $municipality->slug]) }}">Novo pedido de vaga</a>
             @endif
@@ -70,6 +71,24 @@
                     </select>
                 </div>
                 <div>
+                    <label for="filtro-criterio">Prioridade</label>
+                    <select name="criterio" id="filtro-criterio">
+                        <option value="">Qualquer prioridade</option>
+                        @foreach ($criteriaFilter as $key => $criterio)
+                            <option value="{{ $key }}" @selected(($filters['criterio'] ?? '') === $key)>{{ $criterio['rotulo'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="filtro-espera">Tempo de espera</label>
+                    <select name="espera" id="filtro-espera">
+                        <option value="">Qualquer tempo</option>
+                        @foreach (['30' => 'Mais de 30 dias', '60' => 'Mais de 60 dias', '90' => 'Mais de 90 dias', '180' => 'Mais de 6 meses'] as $dias => $rotulo)
+                            <option value="{{ $dias }}" @selected(($filters['espera'] ?? '') === $dias)>{{ $rotulo }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
                     <label for="filtro-ano">Ano de ingresso</label>
                     <input type="number" id="filtro-ano" name="ano" min="2020" max="2100" value="{{ $year }}">
                 </div>
@@ -107,6 +126,7 @@
                         <th scope="col">Etapa</th>
                         <th scope="col">Prioridades</th>
                         <th scope="col">Pedido</th>
+                        <th scope="col">Espera</th>
                         <th scope="col">Situação</th>
                     </tr></thead>
                     <tbody>
@@ -120,6 +140,10 @@
                                 <td>{{ $stages[$item->stage] ?? $item->stage }}</td>
                                 <td class="numero">{{ $item->priority_count }}</td>
                                 <td class="numero">{{ \Illuminate\Support\Carbon::parse($item->requested_at)->format('d/m/Y H:i') }}</td>
+                                @php
+                                    $diasEspera = (int) \Illuminate\Support\Carbon::parse($item->requested_at)->startOfDay()->diffInDays(today());
+                                @endphp
+                                <td class="numero {{ $diasEspera > 90 && in_array($item->status, ['aguardando', 'convocado'], true) ? 'espera-longa' : '' }}">{{ $diasEspera }} {{ $diasEspera === 1 ? 'dia' : 'dias' }}</td>
                                 <td>{{ $statuses[$item->status] ?? $item->status }}</td>
                             </tr>
                         @endforeach

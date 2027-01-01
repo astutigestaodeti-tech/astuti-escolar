@@ -32,3 +32,14 @@
 .pagina-lista-espera .lista-espera-mudanca select{width:100%;min-height:42px;padding:8px;background:#fff;border:1px solid var(--linha);border-radius:var(--raio-controle)}
 .pagina-lista-espera .lista-espera-mudanca textarea{width:100%}
 @media(max-width:520px){.pagina-lista-espera .lista-espera-filtros>div,.pagina-lista-espera .lista-espera-filtros>.botao{width:100%;flex:1 1 100%}.pagina-lista-espera .lista-espera-grupo{padding:12px}}
+
+/* Lista para publicação (LDB art. 5º, § 1º, IV; Lei 14.851/2024): um quadro por escola e etapa. */
+.lista-espera-publicacao .lista-publicada-grupo{margin:0 0 16px;break-inside:auto}
+.lista-espera-publicacao .lista-publicada-grupo h2{font-size:14pt;margin:14px 0 6px;break-after:avoid}
+.lista-espera-publicacao .tabela-documento{width:100%;border-collapse:collapse}
+.lista-espera-publicacao .tabela-documento th,.lista-espera-publicacao .tabela-documento td{border:1px solid #9aa5b1;padding:5px 8px;text-align:left}
+.lista-espera-publicacao .tabela-documento .numero{text-align:right;width:12%}
+.lista-espera-publicacao .tabela-documento tr{break-inside:avoid}
+.lista-espera-publicacao .lista-publicada-criterios{margin-top:18px;font-size:.95em}
+.lista-espera-publicacao .lista-publicada-criterios ul{padding-left:18px}
+.lista-espera-tabela .espera-longa{color:#943f23;font-weight:700}

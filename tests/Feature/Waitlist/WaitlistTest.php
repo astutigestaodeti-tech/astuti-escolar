@@ -223,6 +223,43 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->assertCount(1, $impressao->viewData('items')->items());
         $this->get($this->url().'?escola='.self::ESCOLA_A2)->assertOk()->assertSee('Carla Criança Fictícia')
             ->assertDontSee('Bruno Criança Fictícia');
+
+        // Filtros por critério (só os não sigilosos) e por tempo de espera.
+        $porCriterio = $this->get($url.'&criterio=sibling')->assertOk()->viewData('items')->items();
+        $this->assertSame([$first, $second], array_column($porCriterio, 'id'));
+        $this->get($url.'&criterio=protective')->assertSessionHasErrors('criterio');
+        $this->travelTo(Carbon::parse('2027-01-22 09:00:00'));
+        $this->login('municipal_manager', []);
+        $this->assertCount(3, $this->get($url.'&espera=30')->assertOk()->viewData('items')->items());
+        $this->assertCount(0, $this->get($url.'&espera=90')->assertOk()->viewData('items')->items());
+        $this->get($url)->assertOk()->assertSee('60 dias');
+    }
+
+    public function test_lista_para_publicacao_mostra_ordem_protocolo_e_responsavel_sem_nome_da_crianca(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-23 10:00:00'));
+        $this->requestFixture('Bruno Criança Fictícia', 'ABCDEFG234');
+        $this->travelTo(Carbon::parse('2026-11-23 11:00:00'));
+        $this->requestFixture('Carla Criança Fictícia', 'ABCDEFG235', 1);
+        $this->login('municipal_manager', []);
+
+        $this->get($this->url())->assertOk()->assertSee('Lista para publicação');
+        $response = $this->get($this->url().'/publicacao?ano=2027')->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertViewIs('waitlist.publication')
+            // LDB art. 5º, § 1º, IV e Lei 14.851/2024, art. 3º, § 2º: ordem, protocolo e responsável.
+            ->assertSeeInOrder(['ABCDEFG235', 'ABCDEFG234'])
+            ->assertSee('Responsável Fictício')
+            ->assertSee('Lei 14.851/2024')
+            ->assertSee('Irmão matriculado na escola')
+            // Nome da criança nunca aparece; critério sigiloso fica fora da legenda.
+            ->assertDontSee('Bruno Criança Fictícia')->assertDontSee('Carla Criança Fictícia')
+            ->assertDontSee('Medida protetiva')->assertDontSee('Mãe em situação de violência');
+        $this->assertStringContainsString('1º', $response->getContent());
+        $this->inMunicipality(fn () => $this->assertSame(1, AuditLog::query()->where('action', 'waitlist.publication.viewed')->count()));
+
+        $this->login('teacher');
+        $this->get($this->url().'/publicacao')->assertForbidden();
     }
 
     public function test_duplicidade_por_nome_nascimento_ou_cpf_pede_confirmacao(): void

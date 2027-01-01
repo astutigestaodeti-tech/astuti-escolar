@@ -24,6 +24,7 @@ use App\Validation\SedRa;
 use App\Waitlist\StageCalculator;
 use App\Waitlist\WaitlistAdmission;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,9 @@ class WaitlistController extends Controller
             'situacao' => ['nullable', Rule::in(['abertos', 'todos', ...array_keys(WaitlistRequest::STATUSES)])],
             'busca' => ['nullable', 'string', 'max:120'],
             'ano' => ['nullable', 'integer', 'between:2020,2100'],
+            // Só critérios não sigilosos podem virar filtro: filtrar por um sigiloso revelaria quem o tem.
+            'criterio' => ['nullable', Rule::in(array_keys(array_filter(WaitlistRequest::criteria(), fn (array $c): bool => ! $c['sigiloso'])))],
+            'espera' => ['nullable', Rule::in(['30', '60', '90', '180'])],
         ]);
 
         $year = (int) ($filters['ano'] ?? $calculator->cutoff()->year);
@@ -70,6 +74,9 @@ class WaitlistController extends Controller
             ->when(isset($filters['etapa']), fn ($q) => $q->where('fila.stage', $filters['etapa']))
             ->when($status === 'abertos', fn ($q) => $q->whereIn('fila.status', self::OPEN_STATUSES))
             ->when($status !== 'abertos' && $status !== 'todos', fn ($q) => $q->where('fila.status', $status))
+            ->when(isset($filters['criterio']), fn ($q) => $q->whereRaw(
+                'jsonb_exists((SELECT r.priority_criteria FROM waitlist_requests r WHERE r.id = fila.id), ?)', [$filters['criterio']]))
+            ->when(isset($filters['espera']), fn ($q) => $q->where('fila.requested_at', '<=', now()->subDays((int) $filters['espera'])))
             ->when($search !== '', function ($q) use ($search): void {
                 $pattern = '%'.addcslashes($search, '\\%_').'%';
                 $q->where(function ($q) use ($pattern): void {
@@ -97,6 +104,7 @@ class WaitlistController extends Controller
             'canCreate' => $access->canCreate($user, $municipality),
             'stages' => WaitlistRequest::STAGES,
             'statuses' => WaitlistRequest::STATUSES,
+            'criteriaFilter' => array_filter(WaitlistRequest::criteria(), fn (array $c): bool => ! $c['sigiloso']),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -737,7 +745,7 @@ class WaitlistController extends Controller
      *
      * @param  list<string>  $visible
      */
-    private function rankedQuery(array $visible): \Illuminate\Database\Query\Builder
+    private function rankedQuery(array $visible): Builder
     {
         return DB::connection('tenant')->table('waitlist_requests as pedido')
             ->join('waitlist_preferences as pref', 'pref.waitlist_request_id', '=', 'pedido.id')
