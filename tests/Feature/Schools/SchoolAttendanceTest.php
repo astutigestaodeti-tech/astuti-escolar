@@ -200,8 +200,9 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->post($this->url(), $this->payload())->assertForbidden();
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
 
+        // Plano 2: professor sem atribuição não abre a chamada de turma alheia, nem para consultar.
         $this->login('teacher', [self::ESCOLA_A1], assigned: false);
-        $this->get($this->url())->assertOk()->assertDontSee('Salvar chamada');
+        $this->get($this->url())->assertForbidden();
         $this->post($this->url(), $this->payload())->assertForbidden();
         $this->assertSame(0, $this->tenant(fn (): int => AttendanceSession::query()->count()));
         $this->get($this->url(self::ESCOLA_A2))->assertForbidden();

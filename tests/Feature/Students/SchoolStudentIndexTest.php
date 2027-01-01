@@ -536,6 +536,7 @@ class SchoolStudentIndexTest extends TwoMunicipalityTestCase
 
         $teacher = $this->criarUsuario('professor-transporte@example.invalid');
         $this->vincular($teacher, $this->municipioA, 'teacher', [self::ESCOLA_A1]);
+        $this->atribuirTurmasDaEscola($teacher, self::ESCOLA_A1);
         $this->actingAs($teacher)->get($lista.'?transporte=adaptado')
             ->assertOk()->assertSee('Ana Veículo Adaptado');
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/alunos?transporte=adaptado')->assertForbidden();
