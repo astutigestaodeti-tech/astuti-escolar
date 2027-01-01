@@ -34,3 +34,14 @@
     .doc-rodape .doc-rodape-contatos[style*="--caracteres"]{flex-wrap:nowrap;justify-content:center}
     .doc-rodape .doc-rodape-contatos span+span::before{margin:0 5px}
 }
+
+/* Listas impressas: total no fim, filtros aplicados e linhas numeradas para conferir. */
+.lista-impressa-resumo p{margin:6px 0 0;font-size:10pt}
+.lista-impressa-total{font-weight:700}
+@media print{
+    .lista-numerada tbody{counter-reset:linha}
+    .lista-numerada tbody tr{counter-increment:linha}
+    .lista-numerada tbody tr:not([hidden]) > :first-child::before{content:counter(linha) ". ";font-weight:400;color:#444;font-variant-numeric:tabular-nums}
+    .lista-numerada tbody tr[hidden]{counter-increment:none}
+    .lista-impressa-resumo{break-inside:avoid}
+}

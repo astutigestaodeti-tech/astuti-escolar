@@ -49,7 +49,7 @@
             <div class="vazio">{{ $search !== '' ? 'Nenhum servidor encontrado com esse nome.' : 'Nenhum servidor cadastrado nesta escola.' }}</div>
         @else
             <div class="rolagem">
-                <table class="tabela servidores-tabela">
+                <table class="tabela servidores-tabela lista-numerada">
                     <thead><tr><th scope="col">Nome</th><th scope="col">Função</th><th scope="col">Matrícula funcional</th><th scope="col">Contato</th><th scope="col">Situação</th>@if ($canManage)<th scope="col">Ações</th>@endif</tr></thead>
                     <tbody>
                         @foreach ($staff as $member)
@@ -74,6 +74,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                <x-lista-impressa-total :total="$staff->count()" singular="servidor" plural="servidores" :filtros="['Busca' => $search !== '' ? '“'.$search.'”' : null]" />
             </div>
         @endif
         </div>

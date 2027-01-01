@@ -64,7 +64,7 @@
                 </div>
             </div>
             <div class="rolagem">
-                <table class="tabela" id="tabela-turmas">
+                <table class="tabela lista-numerada" id="tabela-turmas">
                     <thead><tr><th scope="col">Turma</th><th scope="col">Etapa</th><th scope="col">Modalidade</th><th scope="col">Turno</th><th scope="col">Jornada diária</th><th scope="col">Conferência</th><th scope="col">Vagas</th><th scope="col">Ano letivo</th>@if ($canManage)<th scope="col">Ações</th>@endif</tr></thead>
                     <tbody>
                     @foreach ($classes as $class)
@@ -90,6 +90,7 @@
                     @endforeach
                     </tbody>
                 </table>
+                <x-lista-impressa-total :total="$classes->count()" singular="turma" plural="turmas" />
                 <div class="vazio" id="turmas-vazio" hidden>Nenhuma turma na tela com esse filtro.</div>
             </div>
         @endif

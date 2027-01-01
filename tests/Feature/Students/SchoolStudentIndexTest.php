@@ -36,6 +36,9 @@ class SchoolStudentIndexTest extends TwoMunicipalityTestCase
         // "Imprimir lista": o aviso de impressão fica fora do atributo do resumo.
         $impressao = $this->actingAs($user)->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos?imprimir=1')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/data-resumo="1 aluno encontrado\.">\s*<div data-imprimir-ao-abrir hidden><\/div>/u', $impressao);
+        // No papel: total no fim da lista e linhas numeradas.
+        $this->assertStringContainsString('Total: 1 aluno.', $impressao);
+        $this->assertStringContainsString('class="tabela lista-numerada"', $impressao);
 
         $this->assertFalse(app(TenantContext::class)->hasActive());
     }
