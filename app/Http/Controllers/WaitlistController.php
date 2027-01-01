@@ -8,6 +8,7 @@ use App\Auth\WaitlistAccess;
 use App\Documents\VerificationCode;
 use App\Import\Students\ImportedGuardianLinker;
 use App\Models\Tenant\ClassYearClosure;
+use App\Models\Tenant\InstitutionProfile;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
@@ -23,6 +24,7 @@ use App\Validation\Cpf;
 use App\Validation\SedRa;
 use App\Waitlist\StageCalculator;
 use App\Waitlist\WaitlistAdmission;
+use App\Waitlist\WaitlistPublication;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -129,21 +131,16 @@ class WaitlistController extends Controller
         ]);
         $year = (int) ($filters['ano'] ?? $calculator->cutoff()->year);
 
-        $rows = DB::connection('tenant')->query()->fromSub($this->rankedQuery($visible), 'fila')
-            ->where('fila.intake_year', $year)
-            ->whereIn('fila.status', self::OPEN_STATUSES)
-            ->when(isset($filters['escola']), fn ($q) => $q->where('fila.school_id', $filters['escola']))
-            ->when(isset($filters['etapa']), fn ($q) => $q->where('fila.stage', $filters['etapa']))
-            ->orderBy('fila.school_name')->orderBy('fila.stage')->orderBy('fila.queue_position')
-            ->limit(5000)
-            ->get(['fila.school_id', 'fila.school_name', 'fila.stage', 'fila.queue_position', 'fila.protocol', 'fila.guardian_name', 'fila.requested_at', 'fila.status']);
-        $groups = $rows->groupBy(fn ($row): string => $row->school_name.'|'.$row->stage);
+        $publication = app(WaitlistPublication::class)->forYear($visible, $year, $filters['escola'] ?? null, $filters['etapa'] ?? null);
 
         app(AuditTrail::class)->record('tenant', 'waitlist.publication.viewed');
 
         return response()->view('waitlist.publication', [
             'municipality' => $municipality,
-            'groups' => $groups,
+            'groups' => $publication['groups'],
+            'vacancies' => $publication['vacancies'],
+            'shifts' => WaitlistPublication::SHIFTS,
+            'showGuardian' => InstitutionProfile::current()->waitlist_public_guardian !== false,
             'year' => $year,
             'stages' => WaitlistRequest::STAGES,
             'criteria' => WaitlistRequest::criteria(),
@@ -151,6 +148,34 @@ class WaitlistController extends Controller
             'schoolName' => isset($filters['escola']) ? School::query()->whereKey($filters['escola'])->value('name') : null,
             'stageName' => isset($filters['etapa']) ? WaitlistRequest::STAGES[$filters['etapa']] : null,
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Liga ou desliga a lista na internet e escolhe se ela mostra o nome do responsável legal. */
+    public function publicationSettings(Request $request, string $municipio): RedirectResponse
+    {
+        $municipality = $request->attributes->get('astuti.municipality');
+        Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
+        $data = $request->validate([
+            'publicar' => ['required', 'in:0,1'],
+            'responsavel' => ['required', 'in:0,1'],
+        ]);
+        DB::connection('tenant')->transaction(function () use ($request, $data): void {
+            $profile = InstitutionProfile::query()->lockForUpdate()->find(1)
+                ?? new InstitutionProfile(['id' => 1, 'department_name' => 'Secretaria Municipal de Educação']);
+            $before = ['waitlist_public' => (bool) $profile->waitlist_public, 'waitlist_public_guardian' => $profile->waitlist_public_guardian !== false];
+            $after = ['waitlist_public' => $data['publicar'] === '1', 'waitlist_public_guardian' => $data['responsavel'] === '1'];
+            if ($before === $after && $profile->exists) {
+                return;
+            }
+            $profile->fill([...$after, 'updated_by' => $request->user()->id])->save();
+            app(AuditTrail::class)->record('tenant', 'waitlist.publication.settings', InstitutionProfile::class, '1', $before, $after);
+        });
+        app()->forgetInstance(InstitutionProfile::CACHE);
+
+        return redirect()->route('waitlist.index', ['municipio' => $municipality->slug])
+            ->with('status', $data['publicar'] === '1'
+                ? 'Lista de espera publicada na internet. O endereço está logo abaixo, para colocar no site da Prefeitura.'
+                : 'Lista de espera fora da internet.');
     }
 
     public function create(Request $request, string $municipio, WaitlistAccess $access, StageCalculator $calculator): Response
@@ -781,23 +806,6 @@ class WaitlistController extends Controller
      */
     private function rankedQuery(array $visible): Builder
     {
-        return DB::connection('tenant')->table('waitlist_requests as pedido')
-            ->join('waitlist_preferences as pref', 'pref.waitlist_request_id', '=', 'pedido.id')
-            ->join('schools as escola', 'escola.id', '=', 'pref.school_id')
-            ->whereIn('pref.school_id', $visible)
-            ->where('escola.status', 'active')
-            ->whereNull('pedido.deleted_at')
-            ->select([
-                'pedido.id', 'pedido.protocol', 'pedido.child_name', 'pedido.guardian_name',
-                'pedido.stage', 'pedido.intake_year', 'pedido.status',
-                'pedido.priority_count', 'pedido.requested_at', 'pedido.call_deadline',
-                'pref.school_id', 'pref.preference_order', 'escola.name as school_name',
-            ])
-            ->selectRaw("CASE WHEN pedido.status IN ('aguardando', 'convocado')
-                THEN ROW_NUMBER() OVER (
-                    PARTITION BY pref.school_id, pedido.intake_year, pedido.stage,
-                        (pedido.status IN ('aguardando', 'convocado'))
-                    ORDER BY pedido.priority_count DESC, pedido.requested_at, pedido.id
-                ) ELSE NULL END AS queue_position");
+        return WaitlistPublication::rankedQuery($visible);
     }
 }

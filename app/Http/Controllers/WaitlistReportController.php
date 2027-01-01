@@ -81,6 +81,15 @@ final class WaitlistReportController extends Controller
                 COUNT(*) FILTER (WHERE p.status = 'atendido') AS atendida")
             ->groupBy('p.stage')->get()->keyBy('etapa');
 
+        // Para responder à Câmara e planejar vagas: quem ainda espera, por idade e por bairro.
+        $abertos = (clone $base)->whereIn('p.status', ['aguardando', 'convocado']);
+        $porIdade = (clone $abertos)
+            ->selectRaw('LEAST(GREATEST(EXTRACT(YEAR FROM AGE(COALESCE(p.cutoff_date, CURRENT_DATE), p.birth_date))::int, 0), 6) AS idade, COUNT(*) AS quantidade')
+            ->groupByRaw('1')->orderBy('idade')->get();
+        $porBairro = (clone $abertos)
+            ->selectRaw("COALESCE(NULLIF(BTRIM(p.address_district), ''), 'Bairro não informado') AS bairro, COUNT(*) AS quantidade")
+            ->groupByRaw('1')->orderByDesc('quantidade')->orderBy('bairro')->get();
+
         app(AuditTrail::class)->record('tenant', 'waitlist.reports.viewed');
         $imprimir = (bool) ($filters['imprimir'] ?? false);
 
@@ -96,6 +105,8 @@ final class WaitlistReportController extends Controller
             'convocacoes' => $convocacoes,
             'desistencias' => $desistencias,
             'levantamento' => $levantamento,
+            'porIdade' => $porIdade,
+            'porBairro' => $porBairro,
             'creche' => $creche,
             'withdrawalReasons' => WaitlistRequest::WITHDRAWAL_REASONS,
         ])->header('Cache-Control', 'private, no-store');

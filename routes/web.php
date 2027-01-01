@@ -75,6 +75,7 @@ use App\Http\Controllers\PostalCodeLookupController;
 use App\Http\Controllers\PrimeiraInfanciaController;
 use App\Http\Controllers\PrimeiraInfanciaFollowupController;
 use App\Http\Controllers\PublicDocumentVerificationController;
+use App\Http\Controllers\PublicWaitlistController;
 use App\Http\Controllers\RelatorioPresencaController;
 use App\Http\Controllers\ReportCardPublicationController;
 use App\Http\Controllers\RubricaAlfabetizacaoController;
@@ -144,6 +145,11 @@ Route::get('/verificar/{codigo}', PublicDocumentVerificationController::class)
 Route::post('/verificar/{codigo}', PublicDocumentVerificationController::class)
     ->middleware('throttle:20,1')->name('documents.verify.hash');
 
+// Lista de espera na internet (Lei 14.851/2024; Lei 2.937/2019 de Santa Isabel): só do município
+// desta instalação e só quando a gestão municipal liga a publicação. Sem sessão e sem login.
+Route::get('/lista-de-espera-publica', PublicWaitlistController::class)
+    ->middleware('throttle:30,1')->name('waitlist.public');
+
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:astuti-login')->name('login.attempt');
@@ -202,6 +208,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/lista-de-espera', [WaitlistController::class, 'index'])->name('waitlist.index');
     Route::get('/lista-de-espera/publicacao', [WaitlistController::class, 'publication'])->name('waitlist.publication');
     Route::get('/lista-de-espera/relatorios', [WaitlistReportController::class, 'index'])->name('waitlist.reports');
+    Route::post('/lista-de-espera/publicacao/internet', [WaitlistController::class, 'publicationSettings'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('waitlist.publication.settings');
     Route::get('/lista-de-espera/novo', [WaitlistController::class, 'create'])->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.create');
     Route::post('/lista-de-espera', [WaitlistController::class, 'store'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.store');

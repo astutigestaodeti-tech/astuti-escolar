@@ -11,6 +11,7 @@
     @stack('head')
     <link rel="stylesheet" href="{{ asset('css/documento-padrao.css') }}?v={{ filemtime(public_path('css/documento-padrao.css')) }}">
     <script defer src="{{ asset('js/documento-imprimir.js') }}?v={{ filemtime(public_path('js/documento-imprimir.js')) }}"></script>
+    <script src="{{ asset('js/manter-posicao.js') }}?v={{ filemtime(public_path('js/manter-posicao.js')) }}" defer></script>
 </head>
 <body class="documento-avulso documento-padrao {{ ($orientacaoDocumento ?? 'portrait') === 'landscape' ? 'documento-paisagem' : 'documento-retrato' }} @yield('documento-classe')" data-documento-padrao @isset($documentoExpira) data-cozinha-expira="{{ $documentoExpira }}" @endisset>
 @php
