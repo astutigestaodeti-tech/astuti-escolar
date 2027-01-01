@@ -1,6 +1,7 @@
 @extends('layouts.documento')
 
-@section('title', 'Cardápio versionado da semana')
+@section('title', 'Cardápio da semana')
+@section('documento-classe', 'cardapio-versionado-dia cardapio-impressao')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/alimentacao.css') }}?v={{ filemtime(public_path('css/alimentacao.css')) }}">
@@ -14,6 +15,6 @@
 @endphp
 
 @section('content')
-    <p>Planejamento e confirmação da versão servida são distintos. Sem confirmação não significa ausência de refeição. Nenhuma informação individual de estudante integra este cardápio.</p>
+    <p>O cardápio mostra o que a nutricionista planejou e, depois que a cozinha confirma, o que foi servido. Quando ainda não há confirmação, isso não quer dizer que a refeição faltou. O cardápio não traz nenhum dado de aluno.</p>
     @include('alimentacao.cardapio-dia-dados')
 @endsection

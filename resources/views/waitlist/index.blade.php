@@ -110,8 +110,8 @@
             <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
-        <div id="resultados-lista-espera" data-lista-resultados data-resumo="{{ $items->
-            <x-imprimir-lista-aviso :paginador="$items" />total() }} {{ $items->total() === 1 ? 'pedido encontrado' : 'pedidos encontrados' }}.">
+        <div id="resultados-lista-espera" data-lista-resultados data-resumo="{{ $items->total() }} {{ $items->total() === 1 ? 'pedido encontrado' : 'pedidos encontrados' }}.">
+            <x-imprimir-lista-aviso :paginador="$items" />
         @if ($items->isEmpty())
             <div class="folha-corpo"><p>Nenhum pedido encontrado para os filtros selecionados.</p></div>
         @else
