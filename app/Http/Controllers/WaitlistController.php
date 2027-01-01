@@ -91,10 +91,11 @@ class WaitlistController extends Controller
             ->when($status === 'abertos', fn ($q) => $q->whereIn('fila.status', self::OPEN_STATUSES))
             ->when($status !== 'abertos' && $status !== 'todos', fn ($q) => $q->where('fila.status', $status))
             ->when($search !== '', function ($q) use ($search): void {
-                $pattern = '%'.addcslashes($search, '%_').'%';
+                $pattern = '%'.addcslashes($search, '\\%_').'%';
                 $q->where(function ($q) use ($pattern): void {
-                    $q->where('fila.child_name', 'ilike', $pattern)
-                        ->orWhere('fila.guardian_name', 'ilike', $pattern)
+                    // Sem diferença de acento nem de cedilha: "Joao" acha "João".
+                    $q->whereRaw('public.f_unaccent(lower(fila.child_name)) LIKE public.f_unaccent(lower(?))', [$pattern])
+                        ->orWhereRaw('public.f_unaccent(lower(fila.guardian_name)) LIKE public.f_unaccent(lower(?))', [$pattern])
                         ->orWhere('fila.protocol', 'ilike', $pattern);
                 });
             })

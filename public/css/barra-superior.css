@@ -1,7 +1,8 @@
 /*
- * Barra superior de funções (padrão do Astuti Primeira Infância e do Astuti Contábil).
- * O menu sai da lateral esquerda e ocupa o topo; o conteúdo usa a largura toda.
- * Cores próprias do Escolar: azul-noite com detalhe dourado.
+ * Cabeçalho no padrão do Astuti Primeira Infância e do Astuti Contábil, com as cores do Escolar
+ * (azul-noite e dourado): marca, Prefeitura aberta, menu em cascata com ícones e LEDs,
+ * busca (Ctrl + K) e usuário numa linha só. Logo abaixo, uma faixa fina com a trilha,
+ * a escola aberta e o Voltar. O objetivo é o conteúdo começar o mais alto possível.
  */
 .app.app-barra{display:flex;flex-direction:column;min-height:100vh}
 .app-barra>.area{flex:1}
@@ -9,55 +10,53 @@
 
 .cabecalho-sistema{position:sticky;top:0;z-index:50;background:var(--noite);color:#fff;box-shadow:0 2px 0 #0b1729}
 .cabecalho-sistema :focus-visible{outline-color:var(--ouro-vivo)}
-.cabecalho-linha{display:flex;align-items:center;gap:12px 18px;min-height:64px;padding:8px clamp(16px,2vw,36px)}
+.cabecalho-linha{display:flex;align-items:center;gap:6px 14px;min-height:60px;padding:4px clamp(12px,1.6vw,28px)}
 
-.municipio.municipio-barra{flex-direction:row;align-items:center;gap:12px;padding:0;margin:0;border:0;color:#fff;text-decoration:none;min-width:0;flex:0 1 auto;border-radius:var(--raio-controle)}
-.municipio-barra .municipio-brasao{width:44px;height:43px;filter:drop-shadow(0 2px 4px #0006)}
-.municipio-barra .municipio-monograma{width:42px;height:42px;font-size:16px}
-.municipio-texto{display:flex;flex-direction:column;min-width:0;line-height:1.2}
-.municipio-barra .municipio-nome{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.municipio-barra .municipio-orgao{font-size:13px;margin-top:2px;color:var(--noite-texto)}
-.municipio-barra:hover .municipio-nome{text-decoration:underline;text-underline-offset:3px}
+/* Marca (mesmo desenho do PI: símbolo, "Astuti" forte e o produto embaixo) */
+.marca-sistema{display:inline-flex;align-items:center;gap:9px;flex:none;color:#fff;text-decoration:none;border-radius:var(--raio-controle)}
+.marca-sistema:hover{color:#fff}
+.marca-sistema-simbolo{width:40px;height:40px;flex:none}
+.marca-sistema-texto{display:flex;flex-direction:column;line-height:1}
+.marca-sistema-nome{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.marca-sistema-produto{font-size:13.5px;font-weight:700;margin-top:3px;color:#e6edf6;white-space:nowrap}
+.divisor-marca{width:1px;align-self:stretch;margin:8px 0;background:#ffffff4d}
 
-/* Escola aberta, com "Trocar de escola" ao lado (mesmo papel da empresa aberta no Contábil) */
-.cabecalho-sistema .nav-contexto{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;min-width:0;margin:0;padding:6px 14px;border:1px solid #ffffff38;border-bottom:1px solid #ffffff38;border-radius:10px;background:#ffffff0d}
-.cabecalho-sistema .nav-contexto h2{font-size:15px;font-weight:700;color:#fff;overflow-wrap:anywhere}
-.cabecalho-sistema .nav-contexto .nav-trocar-escola{min-height:32px;padding:2px 0;color:var(--ouro-vivo);font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;background:none}
-.cabecalho-sistema .nav-contexto .nav-trocar-escola:hover{color:#fff;background:none}
+/* Prefeitura aberta (como a empresa aberta do Contábil) */
+.municipio-aberto{display:inline-flex;align-items:center;gap:8px;flex:none;max-width:15rem;min-height:44px;padding:3px 8px 3px 4px;border-radius:var(--raio-controle);color:#fff;text-decoration:none}
+.municipio-aberto:hover{background:#ffffff14;color:#fff}
+.municipio-aberto-brasao{width:32px;height:31px;object-fit:contain;flex:none}
+.municipio-aberto-monograma{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;border:2px solid var(--ouro-vivo);font-size:13px;font-weight:800}
+.municipio-aberto-texto{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.municipio-aberto-nome{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.municipio-aberto-orgao{font-size:12px;color:var(--noite-texto);white-space:nowrap}
 
-.cabecalho-ferramentas{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
-.cabecalho-ferramentas .nav-busca-abrir{display:inline-flex;align-items:center;gap:8px;min-height:40px;background:#ffffff14;border-color:#ffffff5c;color:#fff}
-.cabecalho-ferramentas .nav-busca-abrir:hover{background:#ffffff24}
-.cabecalho-ferramentas .nav-busca-abrir kbd{background:#ffffff1f;border:1px solid #ffffff4d;border-radius:4px;padding:0 5px;color:#e6edf6}
-
-.usuario-area{position:relative;padding-left:10px;border-left:1px solid #ffffff38}
-.usuario-gatilho{display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 6px;border:0;border-radius:var(--raio-controle);background:transparent;color:#fff;text-align:left;cursor:pointer;font-size:14px;line-height:1.25}
-.usuario-gatilho:hover,.usuario-gatilho[aria-expanded="true"]{background:#ffffff14}
-.usuario-gatilho .usuario-iniciais{background:var(--noite-2);color:#fff;box-shadow:0 0 0 2px #ffffffd9}
-.usuario-gatilho .usuario-texto{display:flex;flex-direction:column}
-.usuario-nome{font-weight:700;max-width:13rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.usuario-gatilho small{display:block;color:var(--noite-texto);font-size:12.5px;max-width:15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.barra-seta{opacity:.85;transition:transform .15s}
-[aria-expanded="true"]>.barra-seta{transform:rotate(180deg)}
-
-/* Linha do menu */
-.cabecalho-menu{background:var(--noite-2);border-top:1px solid #ffffff14}
-.barra-menu{display:block;padding:0 clamp(10px,1.6vw,30px)}
-.barra-nivel-1{display:flex;flex-wrap:wrap;align-items:center;gap:2px;list-style:none;margin:0;padding:4px 0}
+/* Menu horizontal em cascata, com ícone, seta e LED */
+.barra-menu{display:block;flex:1 1 auto;min-width:0}
+.barra-nivel-1{display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;list-style:none;margin:0;padding:0}
 .barra-item{position:relative}
-.barra-gatilho,.barra-nivel-1>.barra-item>.menu-item{display:flex;align-items:center;gap:7px;min-height:42px;padding:6px 12px;border:0;border-radius:var(--raio-controle);background:transparent;color:#fff;font-size:15px;font-weight:700;white-space:nowrap;text-decoration:none;cursor:pointer}
-.barra-gatilho:hover,.barra-gatilho[aria-expanded="true"],.barra-nivel-1>.barra-item>.menu-item:hover{background:#ffffff17;color:#fff}
-.barra-gatilho.contem-atual::after,.barra-nivel-1>.barra-item>.menu-item.ativo::after{content:"";position:absolute;left:10px;right:10px;bottom:1px;height:3px;border-radius:3px;background:var(--ouro-vivo)}
-.barra-nivel-1>.barra-item>.menu-item.ativo{background:#ffffff17}
-.barra-nivel-1>.barra-item>.menu-item.ativo::before{display:none}
-.barra-gatilho .contador,.barra-nivel-1>.barra-item>.menu-item .contador{min-width:22px;text-align:center;border-radius:999px;padding:0 7px;font-size:12px;font-weight:700;background:var(--ouro-vivo);color:var(--noite)}
+.barra-gatilho,.barra-direto>.menu-item{position:relative;display:flex;align-items:center;gap:6px;min-height:42px;padding:5px 9px;border:0;border-radius:var(--raio-controle);background:transparent;color:#fff;font-size:14.5px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer}
+.barra-direto{position:relative;display:flex;align-items:center}
+.barra-direto>.barra-icone{position:absolute;left:9px;color:#fff;pointer-events:none;opacity:.92}
+.barra-direto>.menu-item{padding-left:33px}
+.barra-icone{opacity:.92}
+.barra-gatilho:hover,.barra-gatilho[aria-expanded="true"],.barra-direto>.menu-item:hover{background:#ffffff1a;color:#fff}
+.barra-gatilho.contem-atual::after,.barra-direto>.menu-item.ativo::after{content:"";position:absolute;left:9px;right:9px;bottom:2px;height:3px;border-radius:3px;background:var(--ouro-vivo)}
+.barra-direto>.menu-item.ativo{background:#ffffff14}
+.barra-direto>.menu-item.ativo::before{display:none}
+.barra-seta{opacity:.85;transition:transform .14s ease}
+[aria-expanded="true"]>.barra-seta{transform:rotate(180deg)}
+.led{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #ffffff26,0 0 6px currentColor}
+.led-verde{background:#4cc77f;color:#4cc77fb3}
+.led-dourado{background:#f2b53c;color:#f2b53cb3}
+.barra-gatilho .contador,.barra-direto>.menu-item .contador{min-width:20px;text-align:center;border-radius:999px;padding:0 6px;font-size:11.5px;font-weight:800;background:var(--ouro-vivo);color:var(--noite)}
 
 /* Lista suspensa */
-.barra-submenu{position:absolute;top:calc(100% + 6px);left:0;z-index:70;min-width:17rem;max-width:min(36rem,calc(100vw - 24px));max-height:calc(100vh - 150px);overflow-y:auto;padding:6px;background:var(--folha);color:var(--tinta);border:1px solid var(--linha);border-radius:10px;box-shadow:0 14px 32px -12px #13243b66}
+.barra-submenu{position:absolute;top:calc(100% + 5px);left:0;z-index:70;min-width:16rem;max-width:min(36rem,calc(100vw - 24px));max-height:calc(100vh - 110px);overflow-y:auto;padding:5px;background:var(--folha);color:var(--tinta);border:1px solid var(--linha);border-radius:10px;box-shadow:0 10px 28px #0a172a2e,0 2px 6px #0a172a14}
 .barra-item-direita>.barra-submenu,.submenu-usuario{left:auto;right:0}
-.barra-submenu-colunas{columns:2 15rem;column-gap:6px;min-width:min(34rem,calc(100vw - 24px))}
+.barra-submenu-colunas{columns:2 15rem;column-gap:5px;min-width:min(33rem,calc(100vw - 24px))}
+.barra-submenu-titulo{column-span:all;padding:6px 11px 7px;margin:0 0 3px;border-bottom:1px solid var(--linha);color:var(--tinta-3);font-size:12.5px;font-weight:700}
 .barra-submenu .menu-item,.barra-submenu form{break-inside:avoid}
-.barra-submenu .menu-item{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;border-radius:7px;color:var(--tinta);font-size:15px;font-weight:500;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
+.barra-submenu .menu-item{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px 11px;border-radius:7px;color:var(--tinta);font-size:14.5px;font-weight:500;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
 .barra-submenu .menu-item:hover,.barra-submenu .menu-item:focus-visible{background:var(--caneta-clara);color:var(--caneta-escura)}
 .barra-submenu .menu-item.ativo{background:var(--caneta-clara);color:var(--caneta-escura);font-weight:700;box-shadow:inset 3px 0 0 var(--ouro-vivo)}
 .barra-submenu .menu-item.ativo::before{display:none}
@@ -66,37 +65,73 @@
 .barra-submenu .nav-sair{width:100%;border:0;background:transparent;text-align:left;cursor:pointer}
 .submenu-usuario{min-width:15rem}
 
-/* Trilha logo abaixo da barra */
-.topo.topo-trilha{min-height:46px;padding:6px clamp(16px,2vw,36px)}
+/* Busca e usuário */
+.cabecalho-ferramentas{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
+.cabecalho-ferramentas .nav-busca-abrir{display:inline-flex;align-items:center;gap:8px;min-width:10.5rem;min-height:38px;padding:0 10px;border:1px solid #ffffff59;border-radius:var(--raio-controle);background:#ffffff14;color:#e6edf6;font-size:14px;text-align:left}
+.cabecalho-ferramentas .nav-busca-abrir:hover{background:#ffffff24;color:#fff}
+.cabecalho-ferramentas .nav-busca-abrir kbd{margin-left:auto;background:#ffffff1f;border:1px solid #ffffff4d;border-radius:4px;padding:0 5px;color:#e6edf6;font-size:11.5px}
+.usuario-area{position:relative;padding-left:8px;border-left:1px solid #ffffff38}
+.usuario-gatilho{display:flex;align-items:center;gap:8px;min-height:44px;padding:2px 5px;border:0;border-radius:var(--raio-controle);background:transparent;color:#fff;text-align:left;cursor:pointer;font-size:14px;line-height:1.2}
+.usuario-gatilho:hover,.usuario-gatilho[aria-expanded="true"]{background:#ffffff14}
+.usuario-gatilho .usuario-iniciais{width:34px;height:34px;background:var(--noite-2);color:#fff;box-shadow:0 0 0 2px #ffffffd9}
+.usuario-gatilho .usuario-texto{display:flex;flex-direction:column}
+.usuario-nome{font-weight:700;max-width:11rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usuario-gatilho small{display:block;color:var(--noite-texto);font-size:12px;max-width:11rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Faixa fina abaixo do cabeçalho: trilha, escola aberta e Voltar */
+.topo.topo-trilha{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;min-height:40px;padding:3px clamp(12px,1.6vw,28px);background:var(--folha);border-bottom:1px solid var(--linha)}
+.topo-trilha .trilha{font-size:14px;padding:2px 8px}
+.topo-trilha-acoes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.topo-trilha .nav-contexto{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0;margin:0;padding:0;border:0}
+.topo-trilha .nav-contexto h2{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--tinta);overflow-wrap:anywhere}
+.topo-trilha .nav-contexto .nav-trocar-escola{min-height:32px;padding:2px 4px;color:var(--caneta);font-size:13.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px;background:none}
+.topo-trilha .nav-contexto .nav-trocar-escola:hover{color:var(--caneta-escura);background:none}
+.topo-trilha .voltar{min-height:32px;margin:0;padding:4px 10px;font-size:13.5px}
+
+/* Conteúdo mais alto: menos espaço antes do título */
+.app-barra .conteudo{padding-top:14px}
+.app-barra .folha-titulo{margin-bottom:16px}
+
 .rodape-marca{display:inline-flex;align-items:center;gap:12px;color:var(--tinta)}
 .rodape-marca .marca-simbolo{width:26px;height:26px}
 .rodape-marca .marca-texto strong{font-size:16px}
+.rodape-ambiente{display:inline-flex;align-items:center;gap:6px;color:#7a5a12;font-weight:700}
 
-@media (max-width:1280px){
-    .usuario-gatilho .usuario-texto{display:none}
-    .municipio-barra .municipio-orgao{display:none}
-    .barra-gatilho,.barra-nivel-1>.barra-item>.menu-item{padding-inline:9px;font-size:14.5px}
+@media (max-width:1440px){
+    .usuario-gatilho .usuario-texto,.municipio-aberto-orgao{display:none}
+    .cabecalho-ferramentas .nav-busca-abrir{min-width:0}
+    .cabecalho-ferramentas .nav-busca-abrir kbd{display:none}
+    .barra-gatilho,.barra-direto>.menu-item{padding-inline:7px;font-size:14px}
+    .barra-direto>.menu-item{padding-left:30px}
+    .barra-direto>.barra-icone{left:7px}
+}
+@media (max-width:1180px){
+    .divisor-marca,.municipio-aberto-texto{display:none}
+    .barra-icone{display:none}
+    .barra-direto>.menu-item{padding-left:7px}
 }
 /* Menu recolhível em tela pequena (o mesmo limite de 960 px do script da navegação) */
 @media (max-width:960px){
     .cabecalho-sistema{position:static}
     .cabecalho-linha{flex-wrap:wrap}
-    .cabecalho-sistema .nav-contexto{order:3;flex-basis:100%}
-    .barra-menu-movel:not([hidden]){display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid #ffffff73;border-radius:var(--raio-controle);background:transparent;color:#fff;font-weight:700;cursor:pointer}
-    [data-nav-mobile][data-collapsed="true"] .cabecalho-menu{display:none}
-    .barra-nivel-1{flex-direction:column;align-items:stretch;padding:6px 0 10px}
-    .barra-gatilho,.barra-nivel-1>.barra-item>.menu-item{width:100%;white-space:normal}
+    .municipio-aberto-texto{display:flex}
+    .barra-menu-movel:not([hidden]){display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid #ffffff73;border-radius:var(--raio-controle);background:transparent;color:#fff;font-weight:700;cursor:pointer;order:2}
+    .cabecalho-ferramentas{order:3}
+    .barra-menu{order:4;flex-basis:100%}
+    .barra-nivel-1{flex-direction:column;align-items:stretch;padding:4px 0 8px}
+    .barra-icone,.barra-direto>.barra-icone{display:block}
+    .barra-gatilho,.barra-direto>.menu-item{width:100%;white-space:normal}
+    .barra-direto>.menu-item{padding-left:33px}
     .barra-gatilho .barra-seta{margin-left:auto}
     .barra-submenu,.barra-item-direita>.barra-submenu{position:static;max-height:none;max-width:none;min-width:0;columns:auto;margin:2px 0 6px 14px;box-shadow:none}
-    .cabecalho-ferramentas .nav-busca-abrir kbd{display:none}
 }
 @media (max-width:640px){
-    .municipio-barra .municipio-nome{white-space:normal;font-size:16px}
+    .marca-sistema-produto{display:none}
     .cabecalho-ferramentas{flex-basis:100%;justify-content:space-between}
     .usuario-area{border-left:0;padding-left:0}
-    .submenu-usuario{right:0}
+    .topo-trilha-acoes{margin-left:0}
 }
 @media print{
-    .cabecalho-sistema,.topo-trilha,.pular{display:none!important}
+    .cabecalho-sistema,.topo-trilha,.pular,.rodape-ambiente{display:none!important}
     .app.app-barra{display:block;min-height:0}
 }

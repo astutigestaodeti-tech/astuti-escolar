@@ -209,6 +209,11 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $filtered = $this->get($url.'&busca=Diana')->assertOk()->viewData('items')->items();
         $this->assertCount(1, $filtered);
         $this->assertSame(2, (int) $filtered[0]->queue_position);
+        // Busca sem diferença de acento e de cedilha, como em todas as listas.
+        $semAcento = $this->get($url.'&busca=diana+crianca+ficticia')->assertOk()->viewData('items')->items();
+        $this->assertCount(1, $semAcento);
+        $this->assertSame($second, $semAcento[0]->id);
+        $this->get($url.'&busca=%25')->assertOk()->assertDontSee('Diana Criança Fictícia');
         $this->get($this->url().'?escola='.self::ESCOLA_A2)->assertOk()->assertSee('Carla Criança Fictícia')
             ->assertDontSee('Bruno Criança Fictícia');
     }

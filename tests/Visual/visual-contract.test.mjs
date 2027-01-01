@@ -18,6 +18,8 @@ test('o sistema hospeda suas fontes e a identidade visual sem CDN', () => {
     const css = text('public/css/astuti.css');
     assert.match(css, /Atkinson Hyperlegible/);
     assert.match(css, /Source Serif 4/);
+    // Mesma fonte do Astuti Primeira Infância e do Astuti Contábil (Inter ou a do sistema), sem download externo.
+    assert.match(css, /--texto:"Inter","Segoe UI",system-ui/);
     assert.doesNotMatch(css, /@import\s+url\(['"]?https?:/);
     assert.ok(exists('public/fonts/LICENSE-Atkinson-Hyperlegible.txt'));
     assert.ok(exists('public/fonts/LICENSE-Source-Serif-4.txt'));

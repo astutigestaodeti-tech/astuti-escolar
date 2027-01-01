@@ -38,7 +38,7 @@
             </div>
         </div>
 
-        <form class="busca" method="GET" action="{{ route('school.students.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" role="search">
+        <form class="busca" method="GET" action="{{ route('school.students.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" role="search" data-pesquisa-viva="resultados-alunos">
             <div class="campo">
                 <x-icon name="busca" :size="18" />
                 <label class="sr-only" for="busca-aluno">Nome, responsável, RA ou CPF</label>
@@ -47,9 +47,10 @@
             @if ($transport !== '')
                 <input type="hidden" name="transporte" value="{{ $transport }}">
             @endif
-            <button class="botao" type="submit"><x-icon name="busca" :size="16" /> Pesquisar</button>
+            <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
+        <div id="resultados-alunos" data-lista-resultados data-resumo="{{ $students->total() }} {{ $students->total() === 1 ? 'aluno encontrado' : 'alunos encontrados' }}.">
         @php
             $parametrosLista = ['municipio' => $municipality->slug, 'escola' => $school->id];
             $contagemTransporte = [
@@ -106,6 +107,7 @@
                 </div>
             </nav>
         @endif
+        </div>
     </section>
 
     @if ($canManage)
