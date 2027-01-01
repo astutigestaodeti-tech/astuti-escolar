@@ -59,6 +59,8 @@
             <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Data fora do ano letivo. Chamada somente para consulta.</div></div>
         @elseif ($periodClosed)
             <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Período fechado. Somente direção e coordenação podem corrigir com motivo e segundo fator recente.</div></div>
+        @elseif ($attendanceLate)
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">O prazo para lançar a chamada deste período terminou. Somente a direção pode registrar, com motivo e segundo fator recente.</div></div>
         @endif
 
         @if ($historical && $session === null)

@@ -89,7 +89,7 @@ final class AttendanceRecorder
             $calendar = app(DiaryCalendar::class);
             $state = $calendar->state($class, $date, lock: true);
             $reason = $calendar->authorize($state, ! $offline && $permissions['director'], $historical,
-                app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user()), $validated['motivo'] ?? null, 'data');
+                app(TwoFactorSession::class)->isRecentlyVerified($request, $request->user()), $validated['motivo'] ?? null, 'data', 'chamada');
             if ($reason === null && filled($validated['motivo'] ?? null)) {
                 throw ValidationException::withMessages(['motivo' => 'O motivo é permitido somente em correções históricas ou de período fechado.']);
             }

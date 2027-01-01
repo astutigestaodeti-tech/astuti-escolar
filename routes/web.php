@@ -236,6 +236,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('ano')->name('academic.periods.index');
     Route::post('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'updatePeriods'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class)->name('academic.periods.update');
+    Route::post('/avaliacoes/anos/{ano}/periodos/prazos-do-diario', [AcademicConfigController::class, 'updateDiaryDeadlines'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class)->name('academic.periods.deadlines');
     Route::get('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'index'])
         ->whereUuid('ano')->name('academic.assessment-policy.index');
     Route::post('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'store'])

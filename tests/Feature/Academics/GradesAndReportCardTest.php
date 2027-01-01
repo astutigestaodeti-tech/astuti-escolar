@@ -1841,6 +1841,48 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertNotNull($second);
     }
 
+    public function test_prazos_do_diario_bloqueiam_professor_e_deixam_direcao_com_motivo(): void
+    {
+        $period = $this->tenant(fn () => AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->sole());
+        $this->travelTo(Carbon::parse($period->ends_on->copy()->addDays(3)->toDateString().' 09:00:00'));
+        $lessonDate = $period->ends_on->toDateString();
+        $content = ['data' => $lessonDate, 'componente' => $this->componentId(), 'conteudo' => 'Conteúdo fictício em atraso', 'versao' => 0, 'motivo' => 'Registro fictício feito depois da aula'];
+
+        // Sem prazo, o professor ainda registra conteúdo de dia anterior, com motivo.
+        $teacher = $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->post($this->diaryUrl().'/conteudo-da-aula', $content)->assertRedirect()->assertSessionHasNoErrors();
+        $teacherSession = session()->all();
+
+        $config = '/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos';
+        $this->login('municipal_manager', []);
+        $this->get($config)->assertOk()->assertSee('Prazos do diário')->assertSee('Prazo da chamada');
+        $this->post($config.'/prazos-do-diario', ['prazos' => [$period->id => ['chamada' => $period->ends_on->copy()->subDay()->toDateString()]]])
+            ->assertSessionHasErrors('prazos');
+        $due = $period->ends_on->copy()->addDay()->toDateString();
+        $this->post($config.'/prazos-do-diario', ['prazos' => [$period->id => ['chamada' => $due, 'conteudo' => $due]]])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($period, $due): void {
+            $saved = AcademicPeriod::query()->findOrFail($period->id);
+            $this->assertSame($due, $saved->attendance_due_on->toDateString());
+            $this->assertSame($due, $saved->content_due_on->toDateString());
+            $this->assertSame(1, AuditLog::query()->where('action', 'academic.period.diary_deadlines')->count());
+        });
+
+        // Depois do prazo, o professor não lança mais; a direção registra com motivo.
+        $this->withSession($teacherSession)->actingAs($teacher);
+        $this->get($this->diaryUrl().'/diario?periodo='.$period->id)->assertOk()->assertSee('Prazos deste período');
+        $before = $this->diarySnapshot();
+        $this->post($this->diaryUrl().'/conteudo-da-aula', ['versao' => 1, 'conteudo' => 'Correção fictícia em atraso'] + $content)
+            ->assertSessionHasErrors('periodo', null, 'lesson');
+        $this->assertSame($before, $this->diarySnapshot());
+        $this->get($this->diaryUrl().'/chamada?data='.$lessonDate)->assertOk()->assertDontSee('Salvar conteúdo');
+
+        $this->login('school_director');
+        $this->post($this->diaryUrl().'/conteudo-da-aula', ['versao' => 1, 'conteudo' => 'Correção fictícia pela direção'] + $content)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->diaryUrl().'/chamada?data='.$lessonDate)->assertOk()->assertSee('O prazo para lançar a chamada deste período terminou');
+    }
+
     public function test_relatorio_diario_consultas_fixadas_com_alunos_e_dias(): void
     {
         $this->tenant(function (): void {
