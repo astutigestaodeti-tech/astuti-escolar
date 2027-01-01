@@ -38,6 +38,11 @@ class SchoolActiveStudentCountTest extends TwoMunicipalityTestCase
             ->assertDontSee('Outra Unidade A')
             ->assertDontSee('Dora de Outra Escola');
 
+        // Lista A4 das escolas: só as autorizadas, com total.
+        $this->actingAs($user)->get('/m/municipio-a/escolas?imprimir=1')->assertOk()->assertViewIs('schools.print')
+            ->assertSee('Escolas da rede municipal')->assertSee('Unidade A')->assertDontSee('Outra Unidade A')
+            ->assertSee('Total: 1 escola')->assertSee('Não cadastrada')->assertDontSee('Dora de Outra Escola');
+
         $this->assertFalse(app(TenantContext::class)->hasActive());
     }
 
