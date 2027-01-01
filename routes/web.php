@@ -115,6 +115,7 @@ use App\Http\Controllers\TceIndicadoresController;
 use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
 use App\Http\Controllers\WaitlistController;
+use App\Http\Controllers\WaitlistReportController;
 use App\Http\Controllers\WeeklyLessonScheduleController;
 use App\Http\Middleware\RequireConfirmedTwoFactor;
 use App\Http\Middleware\RequireLoginTwoFactor;
@@ -195,7 +196,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     // Lista de espera: somente gestão municipal e unidades autorizadas. Sem acesso público.
     Route::get('/lista-de-espera', [WaitlistController::class, 'index'])->name('waitlist.index');
     Route::get('/lista-de-espera/publicacao', [WaitlistController::class, 'publication'])->name('waitlist.publication');
-    Route::get('/lista-de-espera/relatorios', [\App\Http\Controllers\WaitlistReportController::class, 'index'])->name('waitlist.reports');
+    Route::get('/lista-de-espera/relatorios', [WaitlistReportController::class, 'index'])->name('waitlist.reports');
     Route::get('/lista-de-espera/novo', [WaitlistController::class, 'create'])->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.create');
     Route::post('/lista-de-espera', [WaitlistController::class, 'store'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.store');
