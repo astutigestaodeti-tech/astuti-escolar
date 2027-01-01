@@ -15,7 +15,7 @@ class InstitutionProfile extends TenantModel
     protected $fillable = [
         'id', 'department_name', 'cnpj', 'phone', 'email', 'website', 'postal_code', 'address_street',
         'address_number', 'address_complement', 'address_district', 'address_city', 'address_state',
-        'secretary_name', 'secretary_title', 'updated_by',
+        'secretary_name', 'secretary_title', 'mayor_name', 'mayor_title', 'ibge_code', 'updated_by',
     ];
 
     /** Campos que o rodapé dos documentos usa; os vazios aparecem como pendência para a gestão. */

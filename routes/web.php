@@ -278,6 +278,13 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/dados-da-prefeitura', [InstitutionProfileController::class, 'edit'])->name('institution.edit');
     Route::post('/dados-da-prefeitura', [InstitutionProfileController::class, 'update'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('institution.update');
+    Route::get('/dados-da-prefeitura/imprimir', [InstitutionProfileController::class, 'print'])->name('institution.print');
+    Route::post('/dados-da-prefeitura/brasao', [InstitutionProfileController::class, 'uploadCrest'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('institution.crest.upload');
+    Route::delete('/dados-da-prefeitura/brasao', [InstitutionProfileController::class, 'removeCrest'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('institution.crest.remove');
+    // Brasão enviado: imagem pública do órgão, lida por qualquer tela autenticada do município.
+    Route::get('/brasao', [InstitutionProfileController::class, 'crest'])->name('institution.crest');
     // Busca ativa: ficha restrita, alertas de turma e documento verificável.
     Route::get('/alfabetizacao', [LiteracyController::class, 'network'])->name('literacy.network');
     Route::post('/alfabetizacao/politica', [LiteracyController::class, 'settings'])

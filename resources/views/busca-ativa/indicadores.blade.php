@@ -18,7 +18,7 @@
         <div>
             <span class="contexto">{{ $consulta['titulo_escopo'] }}</span>
             <h1>Indicadores protegidos de busca ativa</h1>
-            <p>Diagnóstico provisório B04: não é frequência oficial, gatilho jurídico nem ausência de risco.</p>
+            <p>Triagens da busca ativa na rede, para acompanhamento. Não substituem a frequência oficial.</p>
         </div>
     </div>
     @if ($errors->any())<div class="erro" role="alert">{{ $errors->first() }}</div>@endif
