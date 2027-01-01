@@ -16,6 +16,9 @@
     <div class="folha-titulo">
         <div><span class="contexto">Gestão municipal</span><h1>Dados da Prefeitura</h1>
             <p>Estes dados formam o timbre e o rodapé de todos os documentos que o sistema emite. Preencha uma vez; as escolas não precisam digitar nada.</p></div>
+        <div class="acoes-titulo">
+            <a class="botao secundario" href="{{ route('institution.print', ['municipio' => $municipality->slug]) }}"><x-icon name="imprimir" :size="16" /> Imprimir (A4)</a>
+        </div>
     </div>
 
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
@@ -37,6 +40,26 @@
                         <input class="entrada numero" id="cnpj" name="cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="{{ old('cnpj', $perfil->formattedCnpj()) }}" data-previa="cnpj" data-mascara="cnpj" aria-describedby="cnpj-ajuda" @error('cnpj') aria-invalid="true" @enderror>
                         <p class="texto-ajuda" id="cnpj-ajuda" data-cnpj-status>Da Prefeitura ou do Fundo Municipal de Educação. Conferimos os dígitos enquanto você digita.</p>
                         @error('cnpj')<p class="campo-erro">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="formulario-campo">
+                        <label class="rotulo" for="ibge_code">Código IBGE do município</label>
+                        <input class="entrada numero" id="ibge_code" name="ibge_code" inputmode="numeric" maxlength="7" placeholder="0000000" value="{{ $campo('ibge_code') }}" aria-describedby="ibge-ajuda" @error('ibge_code') aria-invalid="true" @enderror>
+                        <p class="texto-ajuda" id="ibge-ajuda">7 números. Usado no Educacenso e nos relatórios ao TCE-SP.</p>
+                        @error('ibge_code')<p class="campo-erro">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+            </section>
+
+            <section class="folha" aria-labelledby="titulo-prefeito">
+                <div class="folha-cabecalho"><div><h2 id="titulo-prefeito">Prefeito(a)</h2><p>Aparece no relatório mensal e nos documentos enviados à Câmara.</p></div></div>
+                <div class="folha-corpo formulario-grade">
+                    <div class="formulario-campo">
+                        <label class="rotulo" for="mayor_name">Nome do(a) prefeito(a)</label>
+                        <input class="entrada" id="mayor_name" name="mayor_name" maxlength="160" autocomplete="off" value="{{ $campo('mayor_name') }}">
+                    </div>
+                    <div class="formulario-campo">
+                        <label class="rotulo" for="mayor_title">Cargo</label>
+                        <input class="entrada" id="mayor_title" name="mayor_title" maxlength="120" placeholder="Prefeito Municipal" value="{{ $campo('mayor_title') }}">
                     </div>
                 </div>
             </section>
@@ -130,6 +153,37 @@
         </form>
 
         <aside class="dados-prefeitura-previa" aria-labelledby="titulo-previa">
+            <section class="folha dados-prefeitura-brasao" aria-labelledby="titulo-brasao">
+                <div class="folha-cabecalho"><div><h2 id="titulo-brasao">Brasão</h2><p>Aparece no cabeçalho do sistema e em todos os documentos.</p></div></div>
+                <div class="folha-corpo">
+                    <div class="brasao-atual">
+                        @php
+                            $brasaoAtual = \App\Institution\Brasao::url($municipality);
+                        @endphp
+                        @if ($brasaoAtual)
+                            <img src="{{ $brasaoAtual }}" alt="Brasão atual de {{ $municipality->legal_name }}" width="96" height="96">
+                        @else
+                            <span class="brasao-vazio">Sem brasão</span>
+                        @endif
+                        <p class="texto-ajuda">{{ \App\Institution\Brasao::temEnviado($municipality) ? 'Brasão enviado pela gestão.' : ($brasaoAtual ? 'Brasão da instalação.' : 'Nenhum brasão cadastrado.') }}</p>
+                    </div>
+                    <form method="POST" action="{{ route('institution.crest.upload', ['municipio' => $municipality->slug]) }}" enctype="multipart/form-data" class="brasao-envio">
+                        @csrf
+                        <label class="rotulo" for="brasao">Trocar o brasão</label>
+                        <input class="entrada" id="brasao" name="brasao" type="file" accept="image/png,image/jpeg,image/webp" required aria-describedby="brasao-ajuda" @error('brasao') aria-invalid="true" @enderror>
+                        <p class="texto-ajuda" id="brasao-ajuda">PNG, JPEG ou WebP, com fundo transparente de preferência. O sistema reduz a imagem para até 512 pixels.</p>
+                        @error('brasao')<p class="campo-erro">{{ $message }}</p>@enderror
+                        <div class="formulario-acoes"><button class="botao" type="submit">Enviar brasão</button></div>
+                    </form>
+                    @if (\App\Institution\Brasao::temEnviado($municipality))
+                        <form method="POST" action="{{ route('institution.crest.remove', ['municipio' => $municipality->slug]) }}" class="brasao-remover">
+                            @csrf
+                            @method('DELETE')
+                            <button class="botao secundario" type="submit">Voltar ao brasão da instalação</button>
+                        </form>
+                    @endif
+                </div>
+            </section>
             <section class="folha">
                 <div class="folha-cabecalho"><div><h2 id="titulo-previa">Prévia do papel</h2><p>Atualiza enquanto você digita.</p></div></div>
                 <div class="folha-corpo">
