@@ -81,8 +81,8 @@
             <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
-        <div id="resultados-matriculas" data-lista-resultados data-resumo="{{ $enrollments->
-            <x-imprimir-lista-aviso :paginador="$enrollments" />total() }} {{ $enrollments->total() === 1 ? 'matrícula encontrada' : 'matrículas encontradas' }}.">
+        <div id="resultados-matriculas" data-lista-resultados data-resumo="{{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula encontrada' : 'matrículas encontradas' }}.">
+            <x-imprimir-lista-aviso :paginador="$enrollments" />
         @if ($errors->has('ano_letivo') || $errors->has('busca'))
             <div class="erro erro-matriculas" role="alert">
                 @error('ano_letivo')<p>{{ $message }}</p>@enderror

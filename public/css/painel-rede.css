@@ -27,3 +27,69 @@
     .pagina-painel-rede .painel-rede-tabela{min-width:860px}
     .pagina-painel-rede .painel-rede-filtros label,.pagina-painel-rede .painel-rede-filtros select{width:100%}
 }
+
+/* Painel vivo no padrão do Painel Gerencial do Astuti Primeira Infância: cores por situação,
+   cartões clicáveis, bloco de atenção no alto e gráficos simples. */
+.pagina-painel-rede .tom-azul{--cor:#1d4ed8;--cor-fundo:#dbeafe}
+.pagina-painel-rede .tom-petroleo{--cor:var(--caneta);--cor-fundo:var(--caneta-clara)}
+.pagina-painel-rede .tom-verde{--cor:var(--verde);--cor-fundo:var(--verde-claro)}
+.pagina-painel-rede .tom-ouro{--cor:var(--ouro);--cor-fundo:var(--ouro-claro)}
+.pagina-painel-rede .tom-vermelho{--cor:#b42318;--cor-fundo:#fde4e1}
+.pagina-painel-rede .tom-neutro{--cor:var(--tinta-2);--cor-fundo:#eef1f4}
+
+.pagina-painel-rede .painel-rede-titulo{align-items:flex-end}
+.pagina-painel-rede .painel-rede-barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
+.pagina-painel-rede .painel-rede-ano{display:flex;align-items:center;gap:8px;margin:0}
+.pagina-painel-rede .painel-rede-ano .rotulo{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:700;white-space:nowrap}
+.pagina-painel-rede .painel-rede-ano .entrada{width:auto;min-width:96px}
+.pagina-painel-rede .painel-rede-barra .botao,.pagina-painel-rede .painel-rede-ano .entrada{min-height:40px;height:40px;padding-block:0}
+.pagina-painel-rede .painel-rede-barra .botao{display:inline-flex;align-items:center;gap:6px}
+
+.pagina-painel-rede .painel-rede-atencao-bloco{margin:0 0 20px;padding:16px 20px;border-radius:var(--raio-cartao,10px);background:#fff8ec;border:1px solid #ead7a6;border-left:5px solid var(--ouro)}
+.pagina-painel-rede .painel-rede-atencao-bloco.tudo-certo{background:var(--verde-claro);border-color:#b7dcc6;border-left-color:var(--verde)}
+.pagina-painel-rede .painel-rede-atencao-bloco h2{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:18px}
+.pagina-painel-rede .painel-rede-atencao-bloco.tudo-certo h2{margin-bottom:4px;color:var(--verde)}
+.pagina-painel-rede .painel-rede-atencao-bloco>p{margin:0}
+.pagina-painel-rede .painel-rede-atencao-lista{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.pagina-painel-rede .painel-rede-atencao-lista a{display:flex;align-items:center;gap:12px;height:100%;padding:10px 12px;background:#fff;border:1px solid var(--linha);border-left:4px solid var(--cor);border-radius:var(--raio-controle);color:var(--tinta);text-decoration:none}
+.pagina-painel-rede .painel-rede-atencao-lista a:hover,.pagina-painel-rede .painel-rede-atencao-lista a:focus-visible{background:var(--cor-fundo)}
+.pagina-painel-rede .painel-rede-atencao-lista .numero{min-width:42px;font-size:24px;line-height:1;color:var(--cor);text-align:center}
+.pagina-painel-rede .painel-rede-atencao-lista a>span{flex:1;display:flex;flex-direction:column;min-width:0}
+.pagina-painel-rede .painel-rede-atencao-lista .titulo{font-weight:700}
+.pagina-painel-rede .painel-rede-atencao-lista .detalhe{font-size:13px;color:var(--tinta-2);overflow-wrap:anywhere}
+
+.pagina-painel-rede .painel-rede-cartoes{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.pagina-painel-rede .painel-rede-cartao a{display:flex;align-items:flex-start;gap:12px;height:100%;padding:14px;background:#fff;border:1px solid var(--linha);border-top:4px solid var(--cor);border-radius:10px;box-shadow:0 1px 2px rgb(15 23 42 / .06);color:var(--tinta);text-decoration:none;transition:box-shadow .15s,transform .15s}
+.pagina-painel-rede .painel-rede-cartao a:hover,.pagina-painel-rede .painel-rede-cartao a:focus-visible{box-shadow:0 4px 12px rgb(15 23 42 / .12);transform:translateY(-1px)}
+.pagina-painel-rede .painel-rede-cartao .icone{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:9px;background:var(--cor-fundo);color:var(--cor)}
+.pagina-painel-rede .painel-rede-cartao .corpo{display:flex;flex-direction:column;min-width:0}
+.pagina-painel-rede .painel-rede-cartao .titulo{font-size:13.5px;font-weight:600;color:var(--tinta-2);overflow-wrap:break-word}
+.pagina-painel-rede .painel-rede-cartao .valor{font-size:28px;font-weight:800;line-height:1.15;color:var(--cor)}
+.pagina-painel-rede .painel-rede-cartao .detalhe{font-size:12.5px;color:var(--tinta-3);overflow-wrap:break-word}
+html.pref-reduzir-movimento .pagina-painel-rede .painel-rede-cartao a{transition:none;transform:none}
+
+.pagina-painel-rede .painel-rede-graficos{display:grid;gap:0 20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pagina-painel-rede .grafico-barras-h{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pagina-painel-rede .grafico-barras-h li{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr) auto;align-items:center;gap:10px}
+.pagina-painel-rede .grafico-barras-h .rotulo{font-size:14px;overflow-wrap:anywhere}
+.pagina-painel-rede .grafico-barras-h .trilhos{display:grid;gap:4px}
+.pagina-painel-rede .grafico-barras-h .trilho{display:block;height:14px;background:#eef1f4;border-radius:7px;overflow:hidden}
+.pagina-painel-rede .grafico-barras-h .barra{display:block;height:100%;min-width:2px;background:var(--cor);border-radius:7px}
+.pagina-painel-rede .grafico-barras-h.duplo .trilho{height:10px}
+.pagina-painel-rede .grafico-barras-h .valor{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-width:32px;font-size:14px;line-height:1.25}
+.pagina-painel-rede .grafico-legenda{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 0 12px;font-size:13px;color:var(--tinta-2)}
+.pagina-painel-rede .grafico-legenda .chave{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--cor)}
+
+.pagina-painel-rede .hoje-rede-grade{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.pagina-painel-rede .hoje-rede-unidade,.pagina-painel-rede .hoje-rede-unidade+.hoje-rede-unidade{margin:0;padding:12px 14px;border:1px solid var(--linha);border-left:4px solid var(--ouro);border-radius:var(--raio-controle);background:#fff}
+.pagina-painel-rede .hoje-rede-unidade.em-dia{border-left-color:var(--verde)}
+.pagina-painel-rede .em-dia-texto{display:flex;align-items:center;gap:6px;margin:0;color:var(--verde);font-weight:600}
+
+@media(max-width:1100px){.pagina-painel-rede .painel-rede-graficos{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){
+    .pagina-painel-rede .painel-rede-barra{justify-content:flex-start;margin-top:12px}
+    .pagina-painel-rede .grafico-barras-h li{grid-template-columns:minmax(0,1fr) auto}
+    .pagina-painel-rede .grafico-barras-h .trilho,.pagina-painel-rede .grafico-barras-h .trilhos{grid-column:1/-1;grid-row:2}
+}
+html.pref-contraste .pagina-painel-rede [class*="tom-"]{--cor:#000;--cor-fundo:#fff}
+@media print{.pagina-painel-rede .painel-rede-cartao a{box-shadow:none;transform:none}}

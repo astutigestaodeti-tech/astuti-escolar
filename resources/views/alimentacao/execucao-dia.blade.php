@@ -3,10 +3,9 @@
 @section('registro')
 <section class="folha"><div class="folha-corpo">
     <h2>{{ $categories[$category] }}</h2>
-    <p>Porções coletivas, não alunos alimentados. Campo sem informação não equivale a zero. A confirmação de quantidades não substitui a confirmação técnica da versão servida.</p>
+    <p>Aqui a cozinha registra as porções do dia (planejadas, produzidas, servidas e sobras), não o número de alunos que comeram. Campo em branco quer dizer "não informado", e não zero. Registrar as quantidades não substitui a confirmação do que foi servido, feita no Cardápio da semana.</p>
     @include('alimentacao.execucao-alunos-jornada', ['grupo' => $alunosJornada[$school->id][$category] ?? [], 'categoriaAlunos' => $category])
     <p>As porções e a cobertura do registro das refeições são independentes da quantidade de alunos.</p>
-    @if ($execution && $execution['menu_version_id'])<p>Versão central: {{ $execution['menu_version_id'] }}</p>@endif
 </div></section>
 @forelse ($execution['refeicoes'] ?? [] as $meal)
     @php
@@ -16,14 +15,14 @@
     @endphp
     <section class="folha"><div class="folha-corpo">
         <h2>{{ $meals[$meal['meal_code']] }} - {{ $states[$meal['estado']] }}</h2>
-        <p><strong>Oferta prevista:</strong></p>
-        <ul>@foreach ($details['previsto'] ?? [] as $item)<li>{{ $item['name'] }} (ficha v{{ $item['revision'] }}) @if ($item['exception_id']) - substituição local @endif</li>@endforeach</ul>
+        <p class="cardapio-rotulo">Planejado</p>
+        <ul>@foreach ($details['previsto'] ?? [] as $item)<li>{{ $item['name'] }} <span class="ficha">ficha técnica, revisão {{ $item['revision'] }}</span> @if ($item['exception_id'])<span class="etiqueta-troca">troca nesta escola</span>@endif</li>@endforeach</ul>
         @if ($meal['confirmacao_tecnica_id'] !== null)
-            <p><strong>Versão servida confirmada tecnicamente:</strong> {{ $meal['confirmacao_tecnica_id'] }}</p>
-            <ul>@foreach ($details['servido'] ?? [] as $item)<li>{{ $item['name'] }} (ficha v{{ $item['revision'] }})</li>@endforeach</ul>
-            @if ($meal['confirmacao_tecnica_sem_execucao_servida'])<p>A confirmação técnica não equivale a registro quantitativo de porções servidas.</p>@endif
+            <p class="cardapio-situacao confirmado">Servido, confirmado pela cozinha:</p>
+            <ul>@foreach ($details['servido'] ?? [] as $item)<li>{{ $item['name'] }} <span class="ficha">ficha técnica, revisão {{ $item['revision'] }}</span></li>@endforeach</ul>
+            @if ($meal['confirmacao_tecnica_sem_execucao_servida'])<p class="cardapio-situacao">A confirmação diz o que foi servido, mas não registra as quantidades de porções.</p>@endif
         @else
-            <p>Versão servida não confirmada tecnicamente.</p>
+            <p class="cardapio-situacao pendente">A cozinha ainda não confirmou o que foi servido.</p>
         @endif
         @if ($current)
             <p>Revisão {{ $current['revision'] }} | Registro em {{ \Illuminate\Support\Carbon::parse($current['recorded_at'])->timezone('America/Sao_Paulo')->format('d/m/Y H:i') }}</p>
@@ -50,7 +49,7 @@
                 <label>Versão servida (somente situação Servido) <select class="entrada" name="versao_servida"><option value="">Não se aplica</option>@if ($meal['confirmacao_tecnica_id'] !== null)<option value="{{ $meal['confirmacao_tecnica_id'] }}" @selected(($current['served_version_id'] ?? null) === $meal['confirmacao_tecnica_id'])>Confirmação técnica desta refeição</option>@endif</select></label>
                 <label>Motivo de zero ou cancelamento <select class="entrada" name="motivo"><option value="">Não se aplica</option><optgroup label="Zero">@foreach ($zeroReasons as $code => $label)<option value="{{ $code }}" @selected((int) ($current['reason_code'] ?? 0) === $code)>{{ $label }}</option>@endforeach</optgroup><optgroup label="Cancelamento">@foreach ($cancelReasons as $code => $label)<option value="{{ $code }}" @selected((int) ($current['reason_code'] ?? 0) === $code)>{{ $label }}</option>@endforeach</optgroup></select></label>
                 <label class="cardapio-check"><input type="checkbox" name="confirmacao" value="1" required> Confirmo pessoalmente a situação e as quantidades informadas, sem registrar consumo nominal.</label>
-                <div class="cozinha-acoes"><button type="submit">{{ $current ? 'Salvar revisão' : 'Salvar registro' }}</button></div>
+                <div class="formulario-acoes"><button class="botao" type="submit">{{ $current ? 'Salvar revisão' : 'Salvar registro' }}</button></div>
             </form>
         @endif
         @if ($meal['historico'] !== [])
@@ -69,6 +68,6 @@
         @endif
     </div></section>
 @empty
-    <section class="folha"><div class="folha-corpo"><p>Nenhuma refeição do cardápio vigente nesta categoria e data.</p></div></section>
+    <section class="folha"><div class="folha-corpo"><p class="vazio">Não há refeição no cardápio desta etapa nesta data.</p></div></section>
 @endforelse
 @endsection

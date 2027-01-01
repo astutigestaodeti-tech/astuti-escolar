@@ -176,8 +176,14 @@
                 @hasSection('trilha')
                     @yield('trilha')
                 @else
-                    @if ($navegacao['escola'])<span>{{ $navegacao['escola'] }}</span>@endif
-                    @if ($navegacao['grupo'])<span aria-hidden="true">/</span><span>{{ $navegacao['grupo'] }}</span>@endif
+                    {{-- Separador só entre dois itens, no mesmo desenho das trilhas das telas. --}}
+                    @php
+                        $trilha = array_values(array_filter([$navegacao['escola'] ?? null, $navegacao['grupo'] ?? null]));
+                    @endphp
+                    @foreach ($trilha as $parte)
+                        <span>{{ $parte }}</span>
+                        <x-icon name="seta" :size="16" />
+                    @endforeach
                     <span aria-current="page">{{ $navegacao['ativo'] ?? $nomeCurto }}</span>
                 @endif
             </nav>

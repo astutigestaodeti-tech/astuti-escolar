@@ -1,44 +1,61 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Cardápio versionado - {{ $weekly ? 'semana' : 'dia' }}</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link rel="stylesheet" href="{{ asset('css/cozinha-operacional.css') }}?v={{ filemtime(public_path('css/cozinha-operacional.css')) }}">
+@extends('layouts.municipal')
+
+@section('title', $weekly ? 'Cardápio da semana' : 'Cardápio do dia')
+@section('body-class', 'pagina-alimentacao pagina-cardapio cardapio-versionado-dia')
+
+@push('head')
     <link rel="stylesheet" href="{{ asset('css/alimentacao.css') }}?v={{ filemtime(public_path('css/alimentacao.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/cardapio-versionado.css') }}?v={{ filemtime(public_path('css/cardapio-versionado.css')) }}">
-    @include('components.documento.estilos-avulso')
-    @if (! $print) @include('navigation.assets') @endif
-</head>
-<body class="documento-avulso cozinha-operacional pagina-alimentacao pagina-cardapio cardapio-versionado-dia">
-<main class="cozinha-pagina">
-    @if (! $print) @include('navigation.compact') @endif
-    <div @class(['so-impressao' => ! $print])>
-        <x-documento.timbre :municipality="$municipality" :school-name="$school?->name" :school-inep="$school?->inep_code" />
+@endpush
+
+@section('content')
+    <div class="folha-titulo">
+        <div>
+            <span class="contexto">{{ $school?->name ?? 'Rede municipal' }}</span>
+            <h1>{{ $weekly ? 'Cardápio da semana' : 'Cardápio do dia' }}</h1>
+            <p>{{ $categories[$category] }} | Ano letivo {{ $year?->year ?? 'não selecionado' }}</p>
+        </div>
+        <div class="acoes-titulo">
+            @if ($year)
+                <a class="botao secundario" href="{{ route($route, [...$params, 'ano' => $year->year, 'data' => $day, 'categoria' => $category, 'imprimir' => 1]) }}"><x-icon name="imprimir" :size="16" /> Imprimir para o mural (A4)</a>
+            @endif
+            @if ($canExecution && $year)
+                <a class="botao secundario" href="{{ route('school.meals.execution.index', [...$params, 'ano' => $year->year, 'data' => $day, 'categoria' => $category]) }}"><x-icon name="conferir" :size="16" /> Execução das refeições</a>
+            @endif
+            @if ($rt)
+                <a class="botao secundario" href="{{ route('meals.versioned.index', ['municipio' => $municipality->slug]) }}"><x-icon name="prato" :size="16" /> Cardápio central</a>
+            @elseif ($school && app(\App\AlimentacaoEscolar\CozinhaAccess::class)->mayRead(auth()->user(), $municipality, $school->id))
+                <a class="botao secundario" href="{{ route('school.meals.operational', $params) }}"><x-icon name="prato" :size="16" /> Área da cozinha</a>
+            @elseif ($school)
+                <a class="botao secundario" href="{{ route('school.meals.menu', $params) }}"><x-icon name="prato" :size="16" /> Cardápio simplificado</a>
+            @elseif (Gate::allows('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality]))
+                <a class="botao secundario" href="{{ route('meals.menu', $params) }}"><x-icon name="prato" :size="16" /> Cardápio simplificado</a>
+            @else
+                <a class="botao secundario" href="{{ route('meals.nutritionist.index', $params) }}"><x-icon name="prato" :size="16" /> Área da nutricionista</a>
+            @endif
+        </div>
     </div>
-    <header>@if (! $print)<p class="so-tela">{{ $municipality->legal_name }} | {{ $school?->name ?? 'Rede municipal' }}</p>@endif<h1>Cardápio versionado {{ $weekly ? 'da semana' : 'do dia' }}</h1><p>{{ $categories[$category] }} | Ano letivo {{ $year?->year ?? 'não selecionado' }}</p>
-    <p>Planejamento e confirmação da versão servida são distintos. Sem confirmação não significa ausência de refeição. Nenhuma informação individual de estudante integra este cardápio.</p></header>
+
     @include('alimentacao.cardapio-mensagens')
-    <section class="folha cardapio-controles"><div class="folha-corpo">
-            <form class="cardapio-form" method="GET" action="{{ route($route, $params) }}">
-                <label>Ano letivo <select class="entrada" name="ano" required>@foreach ($years as $option)<option value="{{ $option->year }}" @selected($year?->id === $option->id)>{{ $option->year }}</option>@endforeach</select></label>
-                <label>Data <input class="entrada" type="date" name="data" value="{{ $day }}" required></label>
-                <label>Etapa/modalidade <select class="entrada" name="categoria">@foreach ($categories as $code => $label)<option value="{{ $code }}" @selected($code === $category)>{{ $label }}</option>@endforeach</select></label>
-                <label class="cardapio-check"><input type="checkbox" name="semana" value="1" @checked($weekly)> Consultar semana</label>
-                <div class="cozinha-acoes"><button type="submit">Consultar</button></div>
-            </form>
-            <div class="cozinha-acoes">
-                @if ($year)<a href="{{ route($route, [...$params, 'ano' => $year->year, 'data' => $day, 'categoria' => $category, 'imprimir' => 1]) }}">Versão A4 para o mural</a>@endif
-                @if ($canExecution && $year)<a href="{{ route('school.meals.execution.index', [...$params, 'ano' => $year->year, 'data' => $day, 'categoria' => $category]) }}">Execução das refeições</a>@endif
-                @if ($rt)<a href="{{ route('meals.versioned.index', ['municipio' => $municipality->slug]) }}">Cardápio central</a>
-                @elseif ($school && app(\App\AlimentacaoEscolar\CozinhaAccess::class)->mayRead(auth()->user(), $municipality, $school->id))<a href="{{ route('school.meals.operational', $params) }}">Área da cozinha</a>
-                @elseif ($school)<a href="{{ route('school.meals.menu', $params) }}">Cardápio legado</a>
-                @elseif (Gate::allows('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality]))<a href="{{ route('meals.menu', $params) }}">Cardápio legado</a>
-                @else<a href="{{ route('meals.nutritionist.index', $params) }}">Área da nutricionista</a>@endif
-                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Sair</button></form>
-            </div>
-    </div></section>
+
+    <form class="barra-filtros folha" method="GET" action="{{ route($route, $params) }}" aria-label="Escolher o cardápio">
+        <div class="barra-filtros-campo">
+            <label class="rotulo" for="cardapio-ano">Ano letivo</label>
+            <select class="entrada" id="cardapio-ano" name="ano" required>@foreach ($years as $option)<option value="{{ $option->year }}" @selected($year?->id === $option->id)>{{ $option->year }}</option>@endforeach</select>
+        </div>
+        <div class="barra-filtros-campo">
+            <label class="rotulo" for="cardapio-data">Data</label>
+            <input class="entrada" id="cardapio-data" type="date" name="data" value="{{ $day }}" required>
+        </div>
+        <div class="barra-filtros-campo largo">
+            <label class="rotulo" for="cardapio-categoria">Etapa ou modalidade</label>
+            <select class="entrada" id="cardapio-categoria" name="categoria">@foreach ($categories as $code => $label)<option value="{{ $code }}" @selected($code === $category)>{{ $label }}</option>@endforeach</select>
+        </div>
+        <label class="barra-filtros-opcao"><input type="checkbox" name="semana" value="1" @checked($weekly)> Ver a semana inteira</label>
+        <button class="botao" type="submit"><x-icon name="busca" :size="16" /> Consultar</button>
+    </form>
+
+    <p class="cardapio-explicacao">O cardápio mostra o que a nutricionista planejou e, depois que a cozinha confirma, o que foi servido. Quando ainda não há confirmação, isso não quer dizer que a refeição faltou. O cardápio não traz nenhum dado de aluno.</p>
+
     @include('alimentacao.cardapio-dia-dados')
-</main>
-</body>
-</html>
+@endsection
