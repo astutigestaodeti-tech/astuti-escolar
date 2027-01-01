@@ -103,6 +103,7 @@ use App\Http\Controllers\StudentCensusController;
 use App\Http\Controllers\StudentExitController;
 use App\Http\Controllers\StudentHealthController;
 use App\Http\Controllers\StudentMergeController;
+use App\Http\Controllers\StudentMovementReportController;
 use App\Http\Controllers\StudentPickupAuthorizationController;
 use App\Http\Controllers\StudentPickupRestrictionController;
 use App\Http\Controllers\StudentRecordController;
@@ -251,6 +252,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->name('academic.periods.close');
     Route::get('/painel-da-rede', [NetworkPanelController::class, 'index'])->name('network.panel.index');
     Route::get('/mapa-de-vagas', [VacancyMapController::class, 'index'])->name('reports.vacancies');
+    Route::get('/movimentacao-de-alunos', [StudentMovementReportController::class, 'network'])->name('movements.network');
     Route::get('/tce/indicadores', [TceIndicadoresController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('tce.indicators');
     Route::get('/relatorio-mensal-secretaria', [MonthlySecretariatReportController::class, 'index'])->name('secretariat.monthly.index');
@@ -867,6 +869,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/alunos/{aluno}/localizacao', [GeoLocationController::class, 'updateStudent'])->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.geo.update');
 
     // Saída de alunos (portão): consulta da escola basta; registra a quem o aluno foi entregue.
+    Route::get('/escolas/{escola}/movimentacao-de-alunos', [StudentMovementReportController::class, 'school'])->whereUuid('escola')->name('school.movements.index');
     Route::get('/escolas/{escola}/saida', [StudentExitController::class, 'index'])->whereUuid('escola')->name('school.exits.index');
     Route::post('/escolas/{escola}/saida/{aluno}', [StudentExitController::class, 'store'])->whereUuid('escola')->whereUuid('aluno')->name('school.exits.store');
     // Ficha de saúde: gestão vê e edita (2FA); quem consulta vê só alertas graves na ficha e na chamada.
