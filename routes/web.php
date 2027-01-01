@@ -4,6 +4,7 @@ use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\AcademicYearNavigationController;
 use App\Http\Controllers\ActiveSearchController;
+use App\Http\Controllers\ActiveSearchCouncilListController;
 use App\Http\Controllers\AlimentacaoIndicadoresController;
 use App\Http\Controllers\ApoioEscolarController;
 use App\Http\Controllers\ArchiveConsultaController;
@@ -323,6 +324,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->name('school.active-search.index');
     Route::get('/escolas/{escola}/turmas/{turma}/busca-ativa', [ActiveSearchController::class, 'classAlerts'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.active-search.class');
+    Route::get('/escolas/{escola}/busca-ativa/conselho-tutelar', ActiveSearchCouncilListController::class)
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.council');
     Route::get('/escolas/{escola}/busca-ativa/episodios', [BuscaAtivaEpisodiosController::class, 'index'])
         ->whereUuid('escola')->name('school.active-search.episodes.index');
     Route::get('/escolas/{escola}/busca-ativa/episodios/imprimir', [BuscaAtivaEpisodiosController::class, 'print'])

@@ -172,6 +172,7 @@ final class CatalogoNavegacao
         'school.literacy.classroom' => ['school.classes.index', 'Exige registro selecionado'],
         'school.active-search.class' => ['school.active-search.index', 'Exige registro selecionado'],
         'school.active-search.episodes.print' => ['school.active-search.episodes.index', 'Impressão vinculada'],
+        'school.active-search.council' => ['school.active-search.index', 'Impressão vinculada'],
         'school.students.episodes.show' => ['school.active-search.episodes.index', 'Exige registro selecionado'],
         'school.active-search.detail' => ['school.active-search.index', 'Exige registro selecionado'],
         'school.active-search.document' => ['school.active-search.index', 'Exige registro selecionado'],
