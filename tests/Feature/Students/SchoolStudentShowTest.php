@@ -66,6 +66,7 @@ class SchoolStudentShowTest extends TwoMunicipalityTestCase
             $ids[] = $this->matricularAluno($this->municipioA, self::ESCOLA_A1, 'Aluno Homônimo');
         }
         sort($ids);
+        $this->atribuirTurmasDaEscola($user, self::ESCOLA_A1);
         app(TenantContext::class)->runFor($this->municipioA, function () use ($ids): void {
             $school = School::query()->findOrFail(self::ESCOLA_A1);
             $student = Student::query()->findOrFail($ids[12]);

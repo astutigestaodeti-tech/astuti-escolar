@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Auth\TeacherClassScope;
+use App\Http\Controllers\OfflineAttendanceController;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use Closure;
@@ -22,6 +23,11 @@ class RestrictTeacherToOwnClasses
     public function handle(Request $request, Closure $next): Response
     {
         $route = $request->route();
+        // A sincronização da chamada sem conexão já confere a atribuição no dia de cada operação
+        // e registra a recusa para auditoria; a barreira aqui apagaria esse registro.
+        if ($route?->getActionName() === OfflineAttendanceController::class.'@sync') {
+            return $next($request);
+        }
         $schoolId = $route?->parameter('escola');
         // Só identificadores válidos; os demais seguem para a tela, que responde "não encontrado".
         $uuid = fn (mixed $value): ?string => is_string($value) && Str::isUuid($value) ? $value : null;
