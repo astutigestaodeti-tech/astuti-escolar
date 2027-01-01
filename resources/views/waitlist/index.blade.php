@@ -23,6 +23,7 @@
         <div class="acoes-titulo">
             <x-imprimir-lista completa />
             <a class="botao secundario" href="{{ route('waitlist.publication', ['municipio' => $municipality->slug, 'ano' => request('ano')]) }}"><x-icon name="documentos" :size="16" /> Lista para publicação</a>
+            <a class="botao secundario" href="{{ route('waitlist.reports', ['municipio' => $municipality->slug, 'ano' => request('ano')]) }}"><x-icon name="indicadores" :size="16" /> Relatórios</a>
             @if ($canCreate)
                 <a class="botao" href="{{ route('waitlist.create', ['municipio' => $municipality->slug]) }}">Novo pedido de vaga</a>
             @endif
@@ -31,6 +32,13 @@
 
     @if (session('status'))
         <div class="status-sucesso" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if ($preschoolWaiting > 0)
+        <div class="lista-espera-alerta-pre" role="status">
+            <x-icon name="alerta" :size="20" />
+            <p><strong>{{ $preschoolWaiting }} {{ $preschoolWaiting === 1 ? 'criança de pré-escola aguarda' : 'crianças de pré-escola aguardam' }} vaga em {{ $year }}.</strong> A pré-escola (4 e 5 anos) é obrigatória (LDB, arts. 4º, I, e 6º): essas crianças precisam ser atendidas primeiro. <a href="{{ route('waitlist.index', ['municipio' => $municipality->slug, 'ano' => $year, 'etapa' => 'pre_1']) }}">Ver Pré I</a> ou <a href="{{ route('waitlist.index', ['municipio' => $municipality->slug, 'ano' => $year, 'etapa' => 'pre_2']) }}">Pré II</a>.</p>
+        </div>
     @endif
 
     <section class="folha" aria-labelledby="titulo-fila-espera">
@@ -144,12 +152,19 @@
                                     $diasEspera = (int) \Illuminate\Support\Carbon::parse($item->requested_at)->startOfDay()->diffInDays(today());
                                 @endphp
                                 <td class="numero {{ $diasEspera > 90 && in_array($item->status, ['aguardando', 'convocado'], true) ? 'espera-longa' : '' }}">{{ $diasEspera }} {{ $diasEspera === 1 ? 'dia' : 'dias' }}</td>
-                                <td>{{ $statuses[$item->status] ?? $item->status }}</td>
+                                <td>{{ $statuses[$item->status] ?? $item->status }}@if ($item->status === 'convocado' && $item->call_deadline)<br><small class="{{ $item->call_deadline < today()->toDateString() ? 'prazo-vencido' : '' }}">{{ $item->call_deadline < today()->toDateString() ? 'Prazo venceu' : 'Prazo até' }} {{ \Illuminate\Support\Carbon::parse($item->call_deadline)->format('d/m/Y') }}</small>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+            <x-lista-impressa-total :total="$items->total()" singular="pedido" plural="pedidos" :filtros="[
+                'Ano de ingresso' => $year,
+                'Escola' => $schools->firstWhere('id', $filters['escola'] ?? null)?->name,
+                'Etapa' => isset($filters['etapa']) ? ($stages[$filters['etapa']] ?? $filters['etapa']) : null,
+                'Situação' => $status === 'abertos' ? 'Aguardando e convocados' : ($status === 'todos' ? 'Todas, inclusive encerradas' : ($statuses[$status] ?? $status)),
+                'Busca' => $search !== '' ? '“'.$search.'”' : null,
+            ]" />
             @if ($items->hasPages())
                 {{ $items->links('pagination.astuti', ['rotulo' => 'Páginas da lista de espera']) }}
             @endif

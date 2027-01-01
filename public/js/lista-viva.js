@@ -130,6 +130,18 @@
             link.href = url.toString();
         });
     }
+    // Total da lista impressa: reconta as linhas visíveis quando a tabela tem filtro na própria tela.
+    window.addEventListener('beforeprint', () => {
+        for (const total of document.querySelectorAll('[data-total-lista]')) {
+            const tabela = total.closest('.lista-impressa-resumo')?.previousElementSibling;
+            if (!(tabela instanceof HTMLTableElement)) continue;
+            const todas = [...tabela.tBodies].flatMap(corpo => [...corpo.rows]);
+            if (!todas.some(linha => linha.hidden)) continue;
+            const linhas = todas.filter(linha => !linha.hidden).length;
+            const n = linhas.toLocaleString('pt-BR');
+            total.textContent = 'Total: ' + n + ' ' + (linhas === 1 ? total.dataset.singular : total.dataset.plural) + '.';
+        }
+    });
     if (document.querySelector('[data-imprimir-ao-abrir]')) {
         window.addEventListener('load', () => window.setTimeout(() => window.print(), 250), {once: true});
     }

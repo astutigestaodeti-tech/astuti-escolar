@@ -28,5 +28,20 @@
     .doc-timbre-ente{font-size:17pt}
     .doc-timbre-orgao{font-size:11pt}
     .doc-timbre-unidade{font-size:10.5pt}
-    .doc-rodape{font-size:8.5pt;break-inside:avoid}
+    .doc-rodape{font-size:8.5pt;break-inside:avoid;container-type:inline-size}
+    /* Cada linha numa linha só: a fonte segue a largura da folha e o tamanho do texto, de 6,5 a 8,5 pt. */
+    .doc-rodape p[style*="--caracteres"]{white-space:nowrap;font-size:clamp(6.5pt, calc(100cqw / (var(--caracteres, 100) * .56)), 8.5pt);text-align:center!important;text-indent:0!important}
+    .doc-rodape .doc-rodape-contatos[style*="--caracteres"]{flex-wrap:nowrap;justify-content:center}
+    .doc-rodape .doc-rodape-contatos span+span::before{margin:0 5px}
+}
+
+/* Listas impressas: total no fim, filtros aplicados e linhas numeradas para conferir. */
+.lista-impressa-resumo p{margin:6px 0 0;font-size:10pt}
+.lista-impressa-total{font-weight:700}
+@media print{
+    .lista-numerada tbody{counter-reset:linha}
+    .lista-numerada tbody tr{counter-increment:linha}
+    .lista-numerada tbody tr:not([hidden]) > :first-child::before{content:counter(linha) ". ";font-weight:400;color:#444;font-variant-numeric:tabular-nums}
+    .lista-numerada tbody tr[hidden]{counter-increment:none}
+    .lista-impressa-resumo{break-inside:avoid}
 }

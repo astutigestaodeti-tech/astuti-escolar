@@ -23,7 +23,10 @@
             <h1>Calendário escolar</h1>
             <p>Feriados, recessos, dias não letivos, reposições e eventos da rede e da escola.</p>
         </div>
-        <a class="botao secundario" href="{{ route('schools.show', $params) }}">Voltar à escola</a>
+        <div class="acoes-titulo">
+            @if ($year)<a class="botao secundario" href="{{ route('school.calendar.index', [...$params, 'ano' => $year->id, 'imprimir' => 1]) }}"><x-icon name="imprimir" :size="16" /> Imprimir calendário (A4)</a>@endif
+            <a class="botao secundario" href="{{ route('schools.show', $params) }}">Voltar à escola</a>
+        </div>
     </div>
 
     @if (session('status'))

@@ -36,6 +36,10 @@ class SchoolStudentIndexTest extends TwoMunicipalityTestCase
         // "Imprimir lista": o aviso de impressão fica fora do atributo do resumo.
         $impressao = $this->actingAs($user)->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos?imprimir=1')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/data-resumo="1 aluno encontrado\.">\s*<div data-imprimir-ao-abrir hidden><\/div>/u', $impressao);
+        // No papel: total no fim da lista e linhas numeradas.
+        $this->assertStringContainsString('Total: 1 aluno.', $impressao);
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos?imprimir=1&busca=alice')->assertOk()->assertSee('Filtros: Busca: “alice”.', false);
+        $this->assertStringContainsString('class="tabela lista-numerada"', $impressao);
 
         $this->assertFalse(app(TenantContext::class)->hasActive());
     }
@@ -536,6 +540,7 @@ class SchoolStudentIndexTest extends TwoMunicipalityTestCase
 
         $teacher = $this->criarUsuario('professor-transporte@example.invalid');
         $this->vincular($teacher, $this->municipioA, 'teacher', [self::ESCOLA_A1]);
+        $this->atribuirTurmasDaEscola($teacher, self::ESCOLA_A1);
         $this->actingAs($teacher)->get($lista.'?transporte=adaptado')
             ->assertOk()->assertSee('Ana Veículo Adaptado');
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/alunos?transporte=adaptado')->assertForbidden();

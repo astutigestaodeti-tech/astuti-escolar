@@ -15,7 +15,7 @@
 .pagina-alimentacao .alimentacao-indicadores dd{font-size:1.3rem;font-weight:700;margin:6px 0 0}
 @media(max-width:600px){.pagina-alimentacao .alimentacao-form button{width:100%}}
 @media print{
-@page{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
+@page{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}@left-middle{content:none}}
 .pagina-alimentacao .lateral,.pagina-alimentacao .topo,.pagina-alimentacao .rodape,.pagina-alimentacao .rodape-versao,.pagina-alimentacao .voltar,.pagina-alimentacao form,.pagina-alimentacao .alimentacao-links,.pagina-alimentacao .botao{display:none!important}
 .pagina-alimentacao .app,.pagina-alimentacao .area,.pagina-alimentacao .conteudo{display:block!important;width:100%!important;margin:0!important;padding:0!important;max-width:none!important}
 .pagina-alimentacao .folha{box-shadow:none!important;break-inside:avoid;page-break-inside:avoid;margin-bottom:12mm}
@@ -32,7 +32,7 @@
     .pagina-cardapio-previa .alimentacao-filtro{margin-bottom:20px}
 }
 @media print{
-    @page cardapio-mural{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
+    @page cardapio-mural{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}@left-middle{content:none}}
     .pagina-cardapio{page:cardapio-mural}
     .pagina-cardapio .folha-titulo{margin-bottom:6mm}
     .pagina-cardapio .cardapio-etapa{break-inside:auto;page-break-inside:auto;margin-bottom:6mm}

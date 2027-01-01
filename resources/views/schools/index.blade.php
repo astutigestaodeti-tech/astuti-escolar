@@ -20,6 +20,7 @@
                 <span class="marcador">Ano letivo {{ $schoolYear->year }}</span>
             @endif
             <span class="marcador"><x-icon name="escola" :size="16" /> {{ $schools->count() }} {{ $schools->count() === 1 ? 'unidade' : 'unidades' }}</span>
+            <a class="botao secundario" href="{{ route('schools.index', ['municipio' => $municipality->slug, 'imprimir' => 1]) }}"><x-icon name="imprimir" :size="16" /> Imprimir lista (A4)</a>
         </div>
     </div>
 

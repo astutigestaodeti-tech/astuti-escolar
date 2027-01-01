@@ -70,7 +70,7 @@ final class LessonDiary
         return DB::connection('tenant')->transaction(function () use ($class, $date, $component, $data, $actor, $director, $recent): LessonRecord {
             $calendar = app(DiaryCalendar::class);
             $data['motivo'] = $calendar->authorize($calendar->state($class, $date, lock: true), $director,
-                $director || $date->lt(today()), $recent, $data['motivo'] ?? null, 'conteudo');
+                $director || $date->lt(today()), $recent, $data['motivo'] ?? null, 'conteudo', 'conteudo');
             $record = LessonRecord::query()->where('school_class_id', $class->id)
                 ->where('lesson_date', $date->toDateString())->where('curricular_component_id', $component)
                 ->lockForUpdate()->first();

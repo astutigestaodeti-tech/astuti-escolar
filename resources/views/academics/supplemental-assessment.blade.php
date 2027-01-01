@@ -43,7 +43,7 @@
                 <div><dt>Média anual antes da recuperação final</dt><dd>{{ $display($result['annualOriginal']) }}</dd></div>
                 <div><dt>Média anual calculada</dt><dd>{{ $display($result['mean']) }}</dd></div>
             </dl>
-            <p class="texto-ajuda">Instrumentos com nota compõem a média ponderada. Sem nenhum lançamento de instrumento, vale a nota consolidada. Ausência não é zero. Recuperação não substitui uma nota original ausente. A última revisão de cada lançamento é vigente; as anteriores permanecem no histórico.</p>
+            <p class="texto-ajuda">Instrumentos ativos com nota compõem a média ponderada; o inativo fica fora da média, com as notas guardadas. Sem nenhum lançamento de instrumento, vale a nota consolidada. Ausência não é zero. Recuperação não substitui uma nota original ausente. A última revisão de cada lançamento é vigente; as anteriores permanecem no histórico.</p>
             @if (! $enabled)<p class="texto-ajuda">A política da etapa não habilita lançamentos complementares.</p>@endif
             @include('academics.partials.launch-window')
             @if (! $canWrite)<p class="texto-ajuda">Consulta somente. O lançamento exige atribuição vigente ou direção/coordenação e ano aberto.</p>@endif
@@ -57,8 +57,11 @@
             <div class="folha-corpo politica-avaliacao-form">
                 @foreach ($instruments as $instrument)
                     <div class="politica-avaliacao-form">
-                        <h3>{{ $instrument->name }} · peso {{ number_format((float) $instrument->weight, 2, ',', '.') }}</h3>
-                        <p>Data: {{ $instrument->assessment_date->format('d/m/Y') }}. Nota vigente: {{ $display($latest->get('instrument:'.$instrument->id)?->grade) }}.</p>
+                        <h3>{{ $instrument->name }} · {{ \App\Models\Tenant\AssessmentInstrument::TYPES[$instrument->instrument_type] ?? 'Prova' }} · peso {{ number_format((float) $instrument->weight, 2, ',', '.') }}@if ($instrument->active === false) · <span class="selo">Inativa, fora da média</span>@endif</h3>
+                        <p>Data: {{ $instrument->assessment_date->format('d/m/Y') }}. @php
+                            $vigente = $latest->get('instrument:'.$instrument->id);
+                        @endphp
+                        Nota vigente: {{ in_array($vigente?->student_status, ['nao_compareceu', 'dispensado'], true) ? \App\Models\Tenant\AssessmentAttempt::STUDENT_STATUSES[$vigente->student_status].' (fora da média)' : $display($vigente?->grade) }}.</p>
                         @if ($canWrite && $numeric && $policy['instruments'])
                             @include('academics.partials.supplemental-form', ['kind' => 'instrument', 'instrument' => $instrument, 'key' => 'nota-'.$instrument->id, 'label' => 'Registrar nota do instrumento'])
                             <details>

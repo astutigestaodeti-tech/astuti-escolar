@@ -150,7 +150,7 @@ class WaitlistAdmissionIntegrityTest extends TwoMunicipalityTestCase
         $this->travelTo(now()->addMinutes(20));
         $this->post($detail.'/situacao', ['status' => 'desistiu', 'reason' => 'Desistência fictícia da família'])->assertRedirect(route('two-factor.challenge'));
         $this->actingAs(auth()->user())->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->timestamp)])->assertRedirect();
-        $this->post($detail.'/situacao', ['status' => 'desistiu', 'reason' => 'Desistência fictícia da família'])->assertRedirect();
+        $this->post($detail.'/situacao', ['status' => 'desistiu', 'reason' => 'Desistência fictícia da família', 'motivo_codigo' => 'recusou_vaga'])->assertRedirect();
         $this->get($detail)->assertOk()->assertSee('Desistência fictícia da família')->assertDontSee('Posição 1 na fila');
         $this->post($detail.'/situacao', ['status' => 'aguardando', 'reason' => 'Reabertura justificada de teste'])->assertRedirect();
         $payload = $this->payload($this->get($this->url())->assertOk()->viewData('confirmation'));

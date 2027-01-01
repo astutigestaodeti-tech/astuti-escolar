@@ -6,6 +6,7 @@ use App\Academics\GradeAccess;
 use App\Academics\LessonAccess;
 use App\Academics\LessonConfirmations;
 use App\Academics\LessonDiary;
+use App\Academics\LessonTeachers;
 use App\Academics\SchoolYearWriteGuard;
 use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\CurricularComponent;
@@ -112,18 +113,51 @@ class LessonRecordController extends Controller
         return $return()->with('lesson_status', app(LessonConfirmations::class)->applies($class, $component) ? 'Registro da aula salvo.' : 'Conteúdo da aula salvo.');
     }
 
-    public function report(Request $request, string $municipio, string $escola, string $turma, LessonAccess $access, LessonDiary $diary): Response
+    public function report(Request $request, string $municipio, string $escola, string $turma, LessonAccess $access, LessonDiary $diary, LessonTeachers $teachers): Response
     {
         [$municipality, $school, $class] = $this->context($request, $escola, $turma, $access);
-        $input = $request->validate(['periodo' => ['nullable', 'uuid']]);
+        $input = $request->validate([
+            'periodo' => ['nullable', 'uuid'],
+            'componente' => ['nullable', 'string', 'max:36'],
+            'professor' => ['nullable', 'uuid'],
+        ]);
         $periods = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->orderBy('number')->get();
         $period = isset($input['periodo']) ? $periods->firstWhere('id', $input['periodo'])
             : ($periods->first(fn ($p) => today()->betweenIncluded($p->starts_on, $p->ends_on)) ?? $periods->first());
         abort_if(isset($input['periodo']) && $period === null, 404);
         $records = $period === null ? collect() : $diary->report($class, $period);
+        $assignments = $period === null ? collect()
+            : $teachers->forClass($class, $period->starts_on->toDateString(), $period->ends_on->toDateString());
+        $records = $records->map(function ($record) use ($teachers, $assignments) {
+            $assignment = $teachers->assignmentFor($assignments, $record->curricular_component_id, $record->lesson_date);
+            $record->setAttribute('teacher_id', $assignment?->staff_member_id);
+            $record->setAttribute('teacher_name', $assignment?->staffMember?->full_name);
 
-        return response()->view('classes.lesson-report', compact('municipality', 'school', 'class', 'periods', 'period', 'records'))
-            ->header('Cache-Control', 'private, no-store');
+            return $record;
+        });
+        $components = $records->map(fn ($record): array => [
+            'id' => $record->curricular_component_id ?? 'polivalente',
+            'name' => $record->component?->name ?? 'Polivalente (sem componente)',
+        ])->unique('id')->sortBy('name')->values();
+        $teacherOptions = $assignments->map(fn ($item): array => ['id' => $item->staff_member_id, 'name' => $item->staffMember?->full_name ?? 'Servidor removido'])
+            ->unique('id')->sortBy('name')->values();
+        $component = $input['componente'] ?? null;
+        $teacher = $input['professor'] ?? null;
+        // Filtro que não existe neste período (troca de período com filtro marcado) vale como "Todos".
+        $component = $components->contains('id', $component) ? $component : null;
+        $teacher = $teacherOptions->contains('id', $teacher) ? $teacher : null;
+        $filters = array_filter([
+            'Componente' => $component === null ? null : $components->firstWhere('id', $component)['name'],
+            'Professor(a)' => $teacher === null ? null : $teacherOptions->firstWhere('id', $teacher)['name'],
+        ]);
+        $records = $records
+            ->when($component !== null, fn ($items) => $items->filter(fn ($record): bool => ($record->curricular_component_id ?? 'polivalente') === $component))
+            ->when($teacher !== null, fn ($items) => $items->filter(fn ($record): bool => $record->teacher_id === $teacher))
+            ->values();
+
+        return response()->view('classes.lesson-report', compact(
+            'municipality', 'school', 'class', 'periods', 'period', 'records', 'components', 'teacherOptions', 'component', 'teacher', 'filters',
+        ))->header('Cache-Control', 'private, no-store');
     }
 
     private function context(Request $request, string $schoolId, string $classId, LessonAccess $access): array

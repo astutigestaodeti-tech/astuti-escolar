@@ -102,6 +102,9 @@ final class SupplementalAssessmentController extends Controller
             'instrument_id' => ['nullable', 'uuid'],
             'name' => ['required_if:kind,instrument_definition', 'nullable', 'string', 'max:120'],
             'weight' => ['required_if:kind,instrument_definition', 'nullable', 'numeric', 'decimal:0,2', 'between:0.01,1000'],
+            'tipo' => ['nullable', Rule::in(array_keys(AssessmentInstrument::TYPES))],
+            'ativo' => ['nullable', 'in:0,1'],
+            'situacao' => ['nullable', Rule::in(array_keys(AssessmentAttempt::STUDENT_STATUSES))],
             'data' => ['required', 'date_format:Y-m-d'],
             'grade' => ['present_unless:kind,instrument_definition', 'nullable', 'string', 'max:6'],
             'revision' => ['required_unless:kind,instrument_definition', 'nullable', 'integer', 'min:0'],
@@ -164,6 +167,8 @@ final class SupplementalAssessmentController extends Controller
                 ]);
                 $instrument->fill([
                     'assessment_policy_id' => $policy['id'], 'name' => trim($data['name']),
+                    'instrument_type' => $data['tipo'] ?? $instrument->instrument_type ?? 'prova',
+                    'active' => ($data['ativo'] ?? ($instrument->active === false ? '0' : '1')) === '1',
                     'assessment_date' => $date->toDateString(), 'weight' => $data['weight'], 'updated_by' => $request->user()->id,
                     'change_reason' => $reason,
                 ])->save();
@@ -179,6 +184,12 @@ final class SupplementalAssessmentController extends Controller
                 throw ValidationException::withMessages(['data' => 'Use a data cadastrada no instrumento.']);
             }
             $raw = ($data['grade'] ?? null) === '' ? null : ($data['grade'] ?? null);
+            $status = $kind === 'instrument' ? ($data['situacao'] ?? 'normal') : null;
+            if ($status !== null && $status !== 'normal') {
+                if ($raw !== null) {
+                    throw ValidationException::withMessages(['grade' => 'Quem não compareceu ou foi dispensado fica sem nota nesta avaliação.']);
+                }
+            }
             if (! $calculation->validGrade($raw, $policy)) {
                 throw ValidationException::withMessages(['grade' => 'Nota incompatível com a escala e precisão da etapa.']);
             }
@@ -192,7 +203,7 @@ final class SupplementalAssessmentController extends Controller
             if ($previous !== null && $previous->stage_group !== $group) {
                 throw ValidationException::withMessages(['kind' => 'A etapa da matrícula mudou. Preserve o histórico e solicite revisão da gestão.']);
             }
-            if ($raw === null && $previous === null) {
+            if ($raw === null && $previous === null && ($status ?? 'normal') === 'normal') {
                 return;
             }
             $attempt = AssessmentAttempt::query()->create([
@@ -202,6 +213,7 @@ final class SupplementalAssessmentController extends Controller
                 'target_key' => $target, 'revision' => ($previous?->revision ?? 0) + 1, 'assessment_date' => $date->toDateString(),
                 'grade' => $raw === null ? null : str_replace(',', '.', $raw), 'reason' => $reason,
                 'recorded_by' => $request->user()->id, 'created_at' => now(),
+                'student_status' => $status,
             ]);
             app(AuditTrail::class)->record('tenant', 'academic.assessment.attempt_recorded', AssessmentAttempt::class, $attempt->id,
                 $previous?->toArray(), [...$attempt->toArray(), 'reason_changed' => $reason !== null]);

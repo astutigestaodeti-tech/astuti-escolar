@@ -106,6 +106,12 @@ class SchoolPendenciesTest extends TwoMunicipalityTestCase
 
         $this->get($this->url('?tipo=turma'))->assertOk()->assertSee('Davi Sem Turma')->assertDontSee('Bruno Sem Responsável');
         $this->get($this->url('?tipo=qualquer'))->assertSessionHasErrors('tipo');
+
+        // No papel: todos os alunos com pendência, por turma, com total e coluna para marcar.
+        $this->get($this->url('?imprimir=1'))->assertOk()->assertViewIs('schools.pendencies-print')
+            ->assertSee('Pendências do cadastro por turma')->assertSee('Sem turma')->assertSee('Bruno Sem Responsável')
+            ->assertSee('Sem data de nascimento')->assertSee('Total: 5 alunos com pendência.')->assertDontSee('Ana Completa Fictícia');
+        $this->get($this->url())->assertOk()->assertSee('Imprimir por turma (A4)');
     }
 
     public function test_avisa_possivel_cadastro_repetido_sem_confundir_homonimos(): void

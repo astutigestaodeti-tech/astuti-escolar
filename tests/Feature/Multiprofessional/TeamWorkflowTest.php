@@ -146,7 +146,10 @@ class TeamWorkflowTest extends TwoMunicipalityTestCase
         foreach (['school_secretary', 'teacher'] as $role) {
             $this->login($role, [self::ESCOLA_A1]);
             $this->post($this->openUrl(), $payload)->assertForbidden();
-            $this->get($this->studentUrl())->assertOk()->assertDontSee('Solicitar atendimento');
+            // Plano 2: professor sem a turma do aluno não abre a ficha.
+            $role === 'teacher'
+                ? $this->get($this->studentUrl())->assertForbidden()
+                : $this->get($this->studentUrl())->assertOk()->assertDontSee('Solicitar atendimento');
         }
         $this->login('municipal_manager');
         $this->post($this->openUrl(), $payload)->assertForbidden();

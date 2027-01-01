@@ -18,7 +18,7 @@
     .diario-frequencia-individual th:first-child{width:28%}
     .diario-assinaturas{grid-template-columns:1fr;gap:38px}
 }
-@page diario-classe{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
+@page diario-classe{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}@top-left{content:none}}
 @media print{
     body.impressao-diario .lateral,body.impressao-diario .topo,body.impressao-diario .conteudo>:not(.diario-relatorio){display:none!important}
     body.impressao-diario,body.impressao-diario .app,body.impressao-diario .area,body.impressao-diario .conteudo{display:block;width:auto;max-width:none;min-height:0;margin:0;padding:0;background:white}
@@ -33,4 +33,27 @@
     .impressao-diario .diario-relatorio-tabela thead{display:table-header-group}
     .impressao-diario .diario-relatorio-tabela tr{break-inside:avoid;page-break-inside:avoid}
     .impressao-diario .diario-assinaturas{break-inside:avoid;margin:12mm 0 0}
+}
+.diario-professores{margin:0 0 8px;padding-left:20px}
+.diario-professores li{margin:2px 0}
+.diario-grade{table-layout:auto;margin:0 0 12px;font-size:12px}
+.diario-grade caption{caption-side:top;text-align:left;font-weight:700;padding:4px 0}
+.diario-grade th,.diario-grade td{padding:3px 2px;text-align:center}
+.diario-grade .diario-grade-nome{text-align:left;min-width:150px}
+.diario-grade .diario-grade-nome small{display:block;font-weight:400;font-size:10px}
+.diario-grade-numero{width:28px;text-align:center}
+.diario-grade-dia{width:22px}
+.diario-grade-total{width:24px;font-weight:700}
+.diario-fora{background:#eee;color:#666}
+.diario-observacoes{white-space:pre-wrap;border:1px solid var(--linha);padding:8px;text-align:justify}
+.diario-total{font-weight:700;margin:6px 0 0}
+.diario-opcoes{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.diario-opcoes label{display:flex;flex-direction:column;gap:4px}
+.diario-opcoes-observacoes{flex:1 1 320px}
+@media print{
+    .diario-grade{font-size:8pt;break-inside:auto}
+    .diario-grade th,.diario-grade td{padding:.6mm .4mm}
+    .diario-grade tr{break-inside:avoid}
+    .diario-grade thead{display:table-header-group}
+    .diario-fora{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

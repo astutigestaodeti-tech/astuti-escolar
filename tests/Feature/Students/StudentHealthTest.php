@@ -46,6 +46,12 @@ class StudentHealthTest extends TwoMunicipalityTestCase
     {
         $user = $this->criarUsuario((string) Str::uuid().'@example.invalid');
         $this->vincular($user, $this->municipioA, $role, $schools);
+        if ($role === 'teacher') {
+            // Plano 2: o professor só vê as turmas atribuídas a ele.
+            foreach ($schools as $schoolId) {
+                $this->atribuirTurmasDaEscola($user, $schoolId);
+            }
+        }
         $user->forceFill(['two_factor_secret' => self::SECRET, 'two_factor_confirmed_at' => now()])->save();
         $this->actingAs($user)->post('/seguranca/segundo-fator/desafio', ['code' => app(Totp::class)->at(self::SECRET, now()->getTimestamp())])->assertRedirect();
 

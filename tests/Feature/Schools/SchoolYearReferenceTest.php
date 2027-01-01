@@ -64,6 +64,29 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
         parent::tearDown();
     }
 
+    public function test_relatorios_abrem_no_ultimo_ano_que_ja_comecou_quando_o_novo_ainda_nao_comecou(): void
+    {
+        $this->travelTo(Carbon::parse('2029-01-01 10:00:00'));
+        $this->tenant(function (): void {
+            foreach (SchoolYear::query()->whereIn('year', [2027, 2028])->get() as $anoAntigo) {
+                $anoAntigo->update(['status' => 'completed']);
+            }
+            SchoolYear::query()->create(['id' => (string) Str::uuid(), 'year' => 2029,
+                'start_date' => '2029-02-05', 'end_date' => '2029-12-18', 'status' => 'planned']);
+            $anos = SchoolYear::query()->orderByDesc('year')->get();
+            $ano = SchoolYearReference::forReport($anos);
+            self::assertSame(2028, $ano?->year);
+            self::assertSame('2028-12-17', SchoolYearReference::reportCutoff($ano));
+        });
+        $this->travelTo(Carbon::parse('2027-04-19 10:00:00'));
+        $this->tenant(function (): void {
+            $anos = SchoolYear::query()->orderByDesc('year')->get();
+            $ano = SchoolYearReference::forReport($anos);
+            self::assertSame(2027, $ano?->year);
+            self::assertSame('2027-04-19', SchoolYearReference::reportCutoff($ano));
+        });
+    }
+
     private function tenant(callable $callback): mixed
     {
         return app(TenantContext::class)->runFor($this->municipioA, $callback);

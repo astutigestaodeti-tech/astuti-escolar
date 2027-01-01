@@ -31,6 +31,23 @@
     @error('matricula')
         <div class="status-erro" role="alert"><x-icon name="info" :size="18" /> {{ $message }}</div>
     @enderror
+    @if ($record->status === 'convocado' && $record->call_deadline)
+        @php
+            $diasPrazo = (int) today()->diffInDays($record->call_deadline, false);
+        @endphp
+        <section class="lista-espera-convocacao {{ $diasPrazo < 0 ? 'vencida' : '' }}" aria-labelledby="titulo-convocacao">
+            <h2 id="titulo-convocacao"><x-icon name="{{ $diasPrazo < 0 ? 'alerta' : 'calendario' }}" :size="18" /> Convocação</h2>
+            <p>Vaga oferecida em <strong>{{ $record->calledSchool?->name }}</strong>, em {{ $record->called_at->timezone('America/Sao_Paulo')->format('d/m/Y') }}, por {{ mb_strtolower($callChannels[$record->call_channel] ?? $record->call_channel) }}.
+                @if ($diasPrazo < 0)
+                    O prazo para a família comparecer venceu em {{ $record->call_deadline->format('d/m/Y') }}. Registre a matrícula, a desistência ou a volta à fila.
+                @elseif ($diasPrazo === 0)
+                    O prazo para a família comparecer termina hoje.
+                @else
+                    A família pode comparecer até {{ $record->call_deadline->format('d/m/Y') }} ({{ $diasPrazo }} {{ $diasPrazo === 1 ? 'dia' : 'dias' }}).
+                @endif
+            </p>
+        </section>
+    @endif
     <section class="folha" aria-labelledby="titulo-inscricao">
         <div class="folha-cabecalho"><div><h2 id="titulo-inscricao">Dados da inscrição</h2><p>Consulta restrita à Secretaria Municipal de Educação e às unidades indicadas.</p></div></div>
         <div class="folha-corpo">
@@ -85,6 +102,14 @@
                             {{ $statuses[$change->previous_status] ?? $change->previous_status }}
                             para {{ $statuses[$change->new_status] ?? $change->new_status }}
                             em {{ \Illuminate\Support\Carbon::parse($change->changed_at)->format('d/m/Y H:i') }}.
+                            @if ($change->reason_code && str_starts_with($change->reason_code, 'convocacao:'))
+                                @php
+                                    [, $canalHist, $prazoHist] = array_pad(explode(':', $change->reason_code, 3), 3, null);
+                                @endphp
+                                Aviso por {{ mb_strtolower($callChannels[$canalHist] ?? (string) $canalHist) }}, prazo até {{ $prazoHist ? \Illuminate\Support\Carbon::parse($prazoHist)->format('d/m/Y') : 'não informado' }}.
+                            @elseif ($change->reason_code && isset($withdrawalReasons[$change->reason_code]))
+                                {{ $withdrawalReasons[$change->reason_code] }}.
+                            @endif
                             Motivo: {{ $change->reason }}
                         </li>
                     @endforeach
@@ -122,6 +147,39 @@
                             @endforeach
                         </select>
                     </label>
+                    <fieldset class="lista-espera-campos-situacao" data-situacao="convocado">
+                        <legend>Convocação (quando a nova situação for Convocado)</legend>
+                        <label for="escola_convocada">Escola da vaga
+                            <select id="escola_convocada" name="escola_convocada">
+                                <option value="">Selecione</option>
+                                @foreach ($callSchools as $preferencia)
+                                    <option value="{{ $preferencia->school_id }}" @selected(old('escola_convocada') === $preferencia->school_id)>{{ $preferencia->preference_order }}ª opção: {{ $preferencia->school?->name }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label for="prazo">Comparecer até
+                            <input id="prazo" name="prazo" type="date" class="entrada" min="{{ today()->toDateString() }}" max="{{ today()->addDays(30)->toDateString() }}" value="{{ old('prazo', today()->addDays(5)->toDateString()) }}">
+                        </label>
+                        <label for="canal">Família avisada por
+                            <select id="canal" name="canal">
+                                <option value="">Selecione</option>
+                                @foreach ($callChannels as $chave => $rotulo)
+                                    <option value="{{ $chave }}" @selected(old('canal') === $chave)>{{ $rotulo }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    </fieldset>
+                    <fieldset class="lista-espera-campos-situacao" data-situacao="desistiu">
+                        <legend>Desistência (quando a nova situação for Desistiu)</legend>
+                        <label for="motivo_codigo">Motivo da desistência
+                            <select id="motivo_codigo" name="motivo_codigo">
+                                <option value="">Selecione</option>
+                                @foreach ($withdrawalReasons as $chave => $rotulo)
+                                    <option value="{{ $chave }}" @selected(old('motivo_codigo') === $chave)>{{ $rotulo }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    </fieldset>
                     <label for="status_reason">Motivo da mudança (10 a 500 caracteres)
                         <textarea id="status_reason" name="reason" class="entrada" rows="3" maxlength="500" required>{{ old('reason') }}</textarea>
                     </label>
@@ -148,4 +206,5 @@
             </div>
         </section>
     @endif
+    <script src="{{ asset('js/lista-espera-situacao.js') }}?v={{ filemtime(public_path('js/lista-espera-situacao.js')) }}" defer></script>
 @endsection

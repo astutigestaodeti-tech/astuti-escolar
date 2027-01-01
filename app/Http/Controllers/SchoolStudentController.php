@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Audit\AuditTrail;
 use App\Auth\SchoolAccess;
+use App\Auth\TeacherClassScope;
 use App\Geo\Distance;
 use App\Geo\RouteDistance;
 use App\Models\Tenant\IssuedDocument;
@@ -72,6 +73,13 @@ class SchoolStudentController extends Controller
         }
 
         $query = StudentSelection::query($school, $search);
+        // Perfil só de professor: a lista mostra apenas os alunos das turmas dele.
+        $teacherScope = app(TeacherClassScope::class);
+        if ($teacherScope->isTeacherOnly($request->user(), $municipality)) {
+            $classIds = $teacherScope->classIds($request->user(), $municipality, $school);
+            $query->whereIn('students.id', StudentEnrollment::query()->select('student_id')
+                ->where('school_id', $school->id)->where('status', 'active')->whereIn('school_class_id', $classIds));
+        }
 
         // Contagem por situação do transporte, sempre sobre a busca atual.
         $transportCounts = (clone $query)->join('student_enrollments as transporte_matricula', function ($join) use ($school): void {

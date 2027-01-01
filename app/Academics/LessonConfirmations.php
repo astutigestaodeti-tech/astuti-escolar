@@ -73,7 +73,7 @@ final class LessonConfirmations
         }
 
         $state = $this->calendar->state($class, $date, lock: true);
-        $reason = $this->calendar->authorize($state, $director, $director || $date->lt(today()), $recent, $data['motivo'] ?? null, 'conteudo');
+        $reason = $this->calendar->authorize($state, $director, $director || $date->lt(today()), $recent, $data['motivo'] ?? null, 'conteudo', 'conteudo');
         $current = $this->current($class, $date, $component);
         if (($current?->version ?? 0) !== (int) $data['confirmation_version']) {
             $this->invalid('confirmation_version', 'A confirmação mudou. Reabra o formulário.');

@@ -537,6 +537,70 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame(8, $this->tenant(fn (): int => AssessmentAttempt::query()->count()));
     }
 
+    public function test_instrumento_tem_tipo_e_inativo_sai_da_media_sem_apagar_notas(): void
+    {
+        $this->tenant(fn () => SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]));
+        $period1 = $this->periodId();
+        $component = $this->componentId();
+        $url = $this->gradeUrl().'/complementares';
+        $scope = ['periodo' => $period1, 'componente' => $component, 'matricula' => $this->enrollmentId];
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload([
+            'instruments' => '1', 'parallel_recovery' => '0', 'final_recovery' => '0',
+            'recovery_rule' => 'highest', 'formula' => 'arithmetic', 'rounding' => 'none',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $scope += ['policy_id' => $this->tenant(fn (): string => AssessmentPolicy::query()->where('stage_group', 'early')->sole()->id), 'data' => '2027-04-10'];
+        $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Tipo da avaliação')->assertSee('Apresentação');
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Prova fictícia', 'weight' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Seminário fictício', 'weight' => '3', 'tipo' => 'apresentacao'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Inválido', 'weight' => '1', 'tipo' => 'rifa'])
+            ->assertUnprocessable()->assertJsonValidationErrors('tipo');
+        $instruments = $this->tenant(fn () => AssessmentInstrument::query()->get()->keyBy('name'));
+        $this->assertSame('prova', $instruments['Prova fictícia']->instrument_type);
+        $this->assertSame('apresentacao', $instruments['Seminário fictício']->instrument_type);
+        $this->assertTrue($instruments['Prova fictícia']->active);
+        $record = fn (array $fields) => $this->post($url, [...$scope, ...$fields])->assertRedirect()->assertSessionHasNoErrors();
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Prova fictícia']->id, 'grade' => '0,00', 'revision' => '0']);
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Seminário fictício']->id, 'grade' => '8,00', 'revision' => '0']);
+        $mean = fn (): float => $this->tenant(function () use ($component, $period1): float {
+            $class = SchoolClass::query()->findOrFail($this->classId);
+            $card = app(ReportCard::class)->build(School::query()->findOrFail(self::ESCOLA_A1), $class->schoolYear, StudentEnrollment::query()->findOrFail($this->enrollmentId));
+
+            return $card['rows']->firstWhere('component.id', $component)['marks'][$period1];
+        });
+        $this->assertSame(6.0, $mean());
+
+        $definition = [...$scope, 'kind' => 'instrument_definition', 'instrument_id' => $instruments['Prova fictícia']->id, 'name' => 'Prova fictícia', 'weight' => '1'];
+        $this->post($url, [...$definition, 'ativo' => '0'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(8.0, $mean());
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Inativa, fora da média')->assertSee('Apresentação');
+        $this->assertSame(2, $this->tenant(fn (): int => AssessmentAttempt::query()->count()));
+        // Editar sem informar a situação mantém inativo; reativar volta para a média.
+        $this->post($url, $definition)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(8.0, $mean());
+        $this->post($url, [...$definition, 'ativo' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(6.0, $mean());
+
+        // Situação do aluno na avaliação: quem não compareceu fica sem nota e fora da média dele.
+        $prova = ['kind' => 'instrument', 'instrument_id' => $instruments['Prova fictícia']->id];
+        $this->postJson($url, [...$scope, ...$prova, 'grade' => '3,00', 'situacao' => 'nao_compareceu', 'revision' => '1'])
+            ->assertUnprocessable()->assertJsonValidationErrors('grade');
+        $this->postJson($url, [...$scope, ...$prova, 'grade' => '', 'situacao' => 'faltou', 'revision' => '1'])
+            ->assertUnprocessable()->assertJsonValidationErrors('situacao');
+        $record([...$prova, 'grade' => '', 'situacao' => 'nao_compareceu', 'revision' => '1']);
+        $this->assertSame(8.0, $mean());
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Não compareceu (fora da média)')->assertSee('Situação do aluno');
+        $record([...$prova, 'grade' => '', 'situacao' => 'dispensado', 'revision' => '2']);
+        $this->assertSame(8.0, $mean());
+        $record([...$prova, 'grade' => '4,00', 'situacao' => 'normal', 'revision' => '3']);
+        $this->assertSame(7.0, $mean());
+        $this->assertSame(['normal', 'nao_compareceu', 'dispensado', 'normal'], $this->tenant(fn (): array => AssessmentAttempt::query()
+            ->where('assessment_instrument_id', $instruments['Prova fictícia']->id)->orderBy('revision')->pluck('student_status')->all()));
+    }
+
     public function test_politica_por_inep_calculo_unico_e_versoes_congeladas(): void
     {
         $this->tenant(function (): void {
@@ -765,9 +829,10 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->get($studentUrl.$this->studentId)->assertOk()->assertSee('Abrir boletim');
         $this->get($this->gradeUrl($this->otherClassId))->assertForbidden()->assertDontSee('Estudante de Outra Turma Fictício');
         $this->get($this->reportUrl($otherStudent))->assertForbidden()->assertDontSee('Estudante de Outra Turma Fictício');
-        $this->get($otherClassUrl)->assertOk()->assertDontSee('Notas por período');
-        $this->get($otherClassUrl.'/diario')->assertOk()->assertDontSee('Consultar notas do período')->assertDontSee('Lançar notas do período');
-        $this->get($studentUrl.$otherStudent)->assertOk()->assertDontSee('Abrir boletim');
+        // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+        $this->get($otherClassUrl)->assertForbidden();
+        $this->get($otherClassUrl.'/diario')->assertForbidden();
+        $this->get($studentUrl.$otherStudent)->assertForbidden();
 
         foreach (['school_director', 'school_secretary', 'municipal_manager', 'school_coordinator'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
@@ -1167,6 +1232,15 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
 
         foreach (['teacher', 'school_secretary', 'municipal_manager'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            if ($role === 'teacher') {
+                // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+                foreach (['/chamada', '/notas', '/conteudos-ministrados'] as $suffix) {
+                    $this->get($this->diaryUrl().$suffix)->assertForbidden();
+                }
+                $this->assertDiaryWritesForbidden($payloads);
+
+                continue;
+            }
             $this->get($this->diaryUrl().'/chamada')->assertOk()->assertDontSee('Salvar chamada');
             if ($role === 'teacher') {
                 $this->get($this->diaryUrl().'/notas')->assertForbidden();
@@ -1229,9 +1303,10 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->withSession($session)->actingAs($teacher);
         $this->get($this->gradeUrl())->assertForbidden();
         $this->get($this->reportUrl($this->studentId))->assertForbidden();
-        $this->get($this->diaryUrl())->assertOk()->assertDontSee('Notas por período');
-        $this->get($this->diaryUrl().'/diario')->assertOk()->assertDontSee('Consultar notas do período');
-        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId)->assertOk()->assertDontSee('Abrir boletim');
+        // Plano 2: encerrada a atribuição, o professor deixa de abrir a turma e os alunos dela.
+        $this->get($this->diaryUrl())->assertForbidden();
+        $this->get($this->diaryUrl().'/diario')->assertForbidden();
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId)->assertForbidden();
         $this->assertDiaryWritesForbidden($payloads);
         $past = $this->diaryPayloads('2027-04-14')['/conteudo-da-aula'] + ['motivo' => 'Aula fictícia antes da substituição'];
         $this->assertDiaryWritesForbidden(['/conteudo-da-aula' => $past]);
@@ -1657,6 +1732,12 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
 
         foreach (['teacher', 'school_secretary', 'municipal_manager', 'school_director'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            if ($role === 'teacher') {
+                // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+                $this->get($url)->assertForbidden();
+
+                continue;
+            }
             $response = $this->get($url)->assertOk();
             if ($role === 'teacher') {
                 $response->assertDontSee('Dias com conteúdo registrado')->assertDontSee('Relatório de conteúdos')->assertDontSee('Conteúdo registrado')->assertDontSee('Consultar notas do período');
@@ -1764,6 +1845,12 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame($before, $this->diarySnapshot());
         foreach (['teacher', 'school_secretary', 'school_director', 'municipal_manager'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            if ($role === 'teacher') {
+                // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+                $this->get($url)->assertForbidden();
+
+                continue;
+            }
             $response = $this->get($url)->assertOk()->assertSee('Bruno Estudante Fictício');
             if ($role === 'teacher') {
                 $response->assertDontSee('Conteúdos ministrados')->assertDontSee('EF03MA01')->assertDontSee('Texto fictício privado do conteúdo');
@@ -1786,6 +1873,102 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             ])->save();
         });
         $this->get($url)->assertOk()->assertSee('Ano letivo encerrado')->assertSee('Período fechado');
+    }
+
+    public function test_diario_de_classe_completo_grade_professores_opcoes_e_conteudos_por_professor(): void
+    {
+        [$second, $staffId] = $this->tenant(function (): array {
+            $link = StudentEnrollment::query()->findOrFail($this->secondEnrollmentId);
+            $link->fill(['started_at' => '2027-02-02', 'ended_at' => '2027-02-04', 'status' => 'transferred'])->save();
+            foreach (['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05'] as $date) {
+                $this->addDiaryDay($date, [$this->studentId, $link->student_id], $date === '2027-02-02');
+            }
+            AttendanceMark::query()->where('student_id', $link->student_id)
+                ->whereHas('session', fn ($query) => $query->whereDate('attendance_date', '2027-02-03'))->sole()->update(['status' => 'absent']);
+
+            return [$link->student_id, (string) StaffMember::query()->where('institutional_email', 'professora@escola.invalid')->sole()->id];
+        });
+        $url = $this->diaryUrl().'/diario/relatorio?periodo='.$this->periodId();
+        $this->login('school_director');
+        $response = $this->get($url.'&presenca=p&observacoes='.urlencode('Reunião de pais fictícia em março'))->assertOk()
+            ->assertSee('Registro de frequência')->assertSee('Fevereiro de 2027')->assertSee('Convenções:')
+            ->assertSee('P presença')->assertSee('Professores da turma')->assertSee('Professora de Teste Fictícia')
+            ->assertSee('Transferência em 04/02/2027')->assertSee('Reunião de pais fictícia em março')
+            ->assertSee('Total: 2 alunos.')->assertSee('Componente dos conteúdos');
+        $grid = $response->viewData('data')['grid'];
+        $this->assertCount(1, $grid['months']);
+        $this->assertCount(5, $grid['months'][0]['sessions']);
+        $bruno = collect($grid['rows'])->firstWhere('name', 'Bruno Estudante Fictício');
+        $days = collect($grid['months'][0]['sessions'])->pluck('id', 'day');
+        $this->assertTrue($bruno['outside'][$days['01']]);
+        $this->assertTrue($bruno['outside'][$days['05']]);
+        $this->assertSame('F', $bruno['marks'][$days['03']]);
+        $this->assertSame('Transferência em 04/02/2027', $bruno['ended']);
+        $this->assertSame('Professora de Teste Fictícia', $response->viewData('data')['lessons']->first()['teacher']);
+
+        $matematica = $this->componentId();
+        $lessons = $this->get($url.'&componente='.$matematica)->assertOk()->viewData('data')['lessons'];
+        $this->assertNotEmpty($lessons);
+        $this->assertSame(['Matemática'], $lessons->pluck('component')->unique()->values()->all());
+        $this->get($url.'&componente=polivalente')->assertOk()->assertSee('Nenhum conteúdo registrado para este componente.');
+        $this->get($url.'&componente='.Str::uuid())->assertNotFound();
+        $this->get($url.'&grade=0')->assertOk()->assertDontSee('Registro de frequência')->assertSee('Frequência individual no período');
+        $this->get($url.'&presenca=x')->assertSessionHasErrors('presenca');
+
+        // Plano 2: professor sem atribuição na turma não abre o diário dela.
+        $this->login('teacher', [self::ESCOLA_A1]);
+        $this->get($url)->assertForbidden();
+
+        $report = $this->diaryUrl().'/conteudos-ministrados?periodo='.$this->periodId();
+        $this->login('school_director');
+        $this->get($report)->assertOk()->assertSee('Professora de Teste Fictícia')->assertSee('Total: 2 registros.');
+        $this->get($report.'&professor='.$staffId.'&componente='.$matematica)->assertOk()
+            ->assertSee('Filtros: Componente: Matemática; Professor(a): Professora de Teste Fictícia.')
+            ->assertSee('Total: 1 registro.');
+        $this->get($report.'&professor='.Str::uuid())->assertOk()->assertSee('Total: 2 registros.');
+        $this->assertNotNull($second);
+    }
+
+    public function test_prazos_do_diario_bloqueiam_professor_e_deixam_direcao_com_motivo(): void
+    {
+        $period = $this->tenant(fn () => AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->sole());
+        $this->travelTo(Carbon::parse($period->ends_on->copy()->addDays(3)->toDateString().' 09:00:00'));
+        $lessonDate = $period->ends_on->toDateString();
+        $content = ['data' => $lessonDate, 'componente' => $this->componentId(), 'conteudo' => 'Conteúdo fictício em atraso', 'versao' => 0, 'motivo' => 'Registro fictício feito depois da aula'];
+
+        // Sem prazo, o professor ainda registra conteúdo de dia anterior, com motivo.
+        $teacher = $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->post($this->diaryUrl().'/conteudo-da-aula', $content)->assertRedirect()->assertSessionHasNoErrors();
+        $teacherSession = session()->all();
+
+        $config = '/m/municipio-a/avaliacoes/anos/'.$this->yearId.'/periodos';
+        $this->login('municipal_manager', []);
+        $this->get($config)->assertOk()->assertSee('Prazos do diário')->assertSee('Prazo da chamada');
+        $this->post($config.'/prazos-do-diario', ['prazos' => [$period->id => ['chamada' => $period->ends_on->copy()->subDay()->toDateString()]]])
+            ->assertSessionHasErrors('prazos');
+        $due = $period->ends_on->copy()->addDay()->toDateString();
+        $this->post($config.'/prazos-do-diario', ['prazos' => [$period->id => ['chamada' => $due, 'conteudo' => $due]]])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenant(function () use ($period, $due): void {
+            $saved = AcademicPeriod::query()->findOrFail($period->id);
+            $this->assertSame($due, $saved->attendance_due_on->toDateString());
+            $this->assertSame($due, $saved->content_due_on->toDateString());
+            $this->assertSame(1, AuditLog::query()->where('action', 'academic.period.diary_deadlines')->count());
+        });
+
+        // Depois do prazo, o professor não lança mais; a direção registra com motivo.
+        $this->withSession($teacherSession)->actingAs($teacher);
+        $this->get($this->diaryUrl().'/diario?periodo='.$period->id)->assertOk()->assertSee('Prazos deste período');
+        $before = $this->diarySnapshot();
+        $this->post($this->diaryUrl().'/conteudo-da-aula', ['versao' => 1, 'conteudo' => 'Correção fictícia em atraso'] + $content)
+            ->assertSessionHasErrors('periodo', null, 'lesson');
+        $this->assertSame($before, $this->diarySnapshot());
+        $this->get($this->diaryUrl().'/chamada?data='.$lessonDate)->assertOk()->assertDontSee('Salvar conteúdo');
+
+        $this->login('school_director');
+        $this->post($this->diaryUrl().'/conteudo-da-aula', ['versao' => 1, 'conteudo' => 'Correção fictícia pela direção'] + $content)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->diaryUrl().'/chamada?data='.$lessonDate)->assertOk()->assertSee('O prazo para lançar a chamada deste período terminou');
     }
 
     public function test_relatorio_diario_consultas_fixadas_com_alunos_e_dias(): void

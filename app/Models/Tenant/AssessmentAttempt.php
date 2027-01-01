@@ -16,7 +16,14 @@ class AssessmentAttempt extends TenantModel
         'id', 'school_class_id', 'student_enrollment_id', 'academic_period_id',
         'curricular_component_id', 'assessment_policy_id', 'assessment_instrument_id',
         'stage_group', 'kind', 'target_key', 'revision', 'assessment_date', 'grade',
-        'reason', 'recorded_by', 'created_at',
+        'reason', 'recorded_by', 'created_at', 'student_status',
+    ];
+
+    /** Situação do aluno na avaliação parcial; sem nota quando não é "normal". */
+    public const STUDENT_STATUSES = [
+        'normal' => 'Normal',
+        'nao_compareceu' => 'Não compareceu',
+        'dispensado' => 'Dispensado',
     ];
 
     protected function casts(): array

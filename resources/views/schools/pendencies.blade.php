@@ -35,6 +35,9 @@
             <h1>Pendências do cadastro</h1>
             <p>O que falta completar nos alunos com matrícula ativa em {{ $school->name }}. Cada aluno é contado uma vez. Turma e transporte correspondem ao ano letivo indicado na lista.</p>
         </div>
+        <div class="acoes-titulo">
+            <a class="botao secundario" href="{{ route('school.pendencies.index', array_filter([...$parametrosEscola, 'tipo' => $selectedType, 'imprimir' => 1])) }}"><x-icon name="imprimir" :size="16" /> Imprimir por turma (A4)</a>
+        </div>
     </div>
 
     <section class="folha" aria-labelledby="titulo-progresso">

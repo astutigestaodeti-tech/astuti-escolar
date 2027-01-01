@@ -23,6 +23,9 @@
         </div>
         <div class="acoes-titulo">
             <x-imprimir-lista />
+            @can('manageStudents', [$school, $municipality])
+                <a class="botao secundario" href="{{ route('school.staff.allocation', $params) }}">Quadro e lotação</a>
+            @endcan
             @if ($canManage)
                 <a class="botao primario" href="{{ route('school.staff.create', $params) }}">Novo servidor</a>
             @endif
@@ -49,7 +52,7 @@
             <div class="vazio">{{ $search !== '' ? 'Nenhum servidor encontrado com esse nome.' : 'Nenhum servidor cadastrado nesta escola.' }}</div>
         @else
             <div class="rolagem">
-                <table class="tabela servidores-tabela">
+                <table class="tabela servidores-tabela lista-numerada">
                     <thead><tr><th scope="col">Nome</th><th scope="col">Função</th><th scope="col">Matrícula funcional</th><th scope="col">Contato</th><th scope="col">Situação</th>@if ($canManage)<th scope="col">Ações</th>@endif</tr></thead>
                     <tbody>
                         @foreach ($staff as $member)
@@ -74,6 +77,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                <x-lista-impressa-total :total="$staff->count()" singular="servidor" plural="servidores" :filtros="['Busca' => $search !== '' ? '“'.$search.'”' : null]" />
             </div>
         @endif
         </div>

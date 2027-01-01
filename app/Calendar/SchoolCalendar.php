@@ -52,6 +52,34 @@ class SchoolCalendar
         return $count;
     }
 
+    /**
+     * Situação de cada dia do ano letivo, para o calendário impresso:
+     * letivo, extra (letivo em fim de semana), feriado, recesso, nao_letivo ou fim_de_semana.
+     *
+     * @return array<string, string>
+     */
+    public function dayMap(SchoolYear $year, Collection $entries): array
+    {
+        if ($year->start_date === null || $year->end_date === null) {
+            return [];
+        }
+        $kindsByDate = $entries->groupBy(fn (SchoolCalendarDay $day): string => $day->date->toDateString());
+        $map = [];
+        for ($date = $year->start_date->copy()->startOfDay(); $date->lte($year->end_date); $date->addDay()) {
+            $kinds = $kindsByDate->get($date->toDateString(), collect())->pluck('kind');
+            $map[$date->toDateString()] = match (true) {
+                $kinds->contains('holiday') => 'feriado',
+                $kinds->contains('recess') => 'recesso',
+                $kinds->contains('non_school_day') => 'nao_letivo',
+                $date->isWeekend() && $kinds->contains('extra_school_day') => 'extra',
+                $date->isWeekend() => 'fim_de_semana',
+                default => 'letivo',
+            };
+        }
+
+        return $map;
+    }
+
     /** Último dia letivo já transcorrido; hoje ainda pode receber chamada. */
     public function lastSchoolDay(SchoolYear $year, Collection $entries, Carbon $day): ?Carbon
     {

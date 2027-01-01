@@ -7,6 +7,7 @@ use App\Students\RegistrationPendencies;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /** Lista do que falta completar no cadastro dos alunos, com o atalho para corrigir. */
@@ -21,7 +22,7 @@ class SchoolPendenciesController extends Controller
         Gate::authorize('manageStudents', [$school, $municipality]);
 
         $filters = $request->validate(
-            ['tipo' => ['nullable', Rule::in(array_keys(RegistrationPendencies::TYPES))]],
+            ['tipo' => ['nullable', Rule::in(array_keys(RegistrationPendencies::TYPES))], 'imprimir' => ['nullable', 'boolean']],
             ['tipo.in' => 'Escolha uma pendência da lista.'],
         );
         $type = $filters['tipo'] ?? null;
@@ -31,6 +32,17 @@ class SchoolPendenciesController extends Controller
         $list = $pendencies->prioritized($students->filter(fn (array $student): bool => $type === null
             ? $student['pendencies'] !== []
             : in_array($type, $student['pendencies'], true)));
+
+        if ($request->boolean('imprimir')) {
+            // No papel vai a lista inteira, por turma, para a escola corrigir antes do Censo.
+            $byClass = $list->sortBy(fn (array $s): string => Str::lower(Str::ascii(($s['class'] ?? 'zzz').' '.$s['name'])))
+                ->groupBy(fn (array $s): string => $s['class'] ?? 'Sem turma');
+
+            return view('schools.pendencies-print', [
+                'municipality' => $municipality, 'school' => $school, 'summary' => $summary, 'byClass' => $byClass,
+                'total' => $list->count(), 'types' => RegistrationPendencies::TYPES, 'selectedType' => $type,
+            ]);
+        }
 
         return view('schools.pendencies', [
             'municipality' => $municipality,

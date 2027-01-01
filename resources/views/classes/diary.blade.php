@@ -48,6 +48,9 @@
                         Um dia com vários componentes conta uma vez; a presença de conteúdo não comprova o cumprimento de todos os componentes previstos.
                     @endif
                     Faltas incluem as justificadas.</p>
+                @if ($period->attendance_due_on || $period->content_due_on)
+                    <p class="nota">Prazos deste período: chamada até {{ $period->attendance_due_on?->format('d/m/Y') ?? 'sem prazo' }}{{ $viewContent ? '; conteúdo até '.($period->content_due_on?->format('d/m/Y') ?? 'sem prazo') : '' }}. Depois do prazo, só a direção registra, com motivo.</p>
+                @endif
                 @if ($data['outsideAttendance'] > 0 || ($viewContent && $data['outsideContent'] > 0))
                     <p class="nota">Registros em datas fora dos dias previstos neste período: {{ $data['outsideAttendance'] }} chamada(s){{ $viewContent ? ', '.$data['outsideContent'].' dia(s) com conteúdo' : '' }}. Não entram nos totais acima.</p>
                 @endif

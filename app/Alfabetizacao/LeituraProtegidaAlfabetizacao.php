@@ -44,9 +44,9 @@ final class LeituraProtegidaAlfabetizacao
         $anos = SchoolYear::query()->orderByDesc('year')->get(['id', 'year', 'start_date', 'end_date', 'status']);
         $ano = isset($input['ano'])
             ? $anos->firstWhere('id', $input['ano'])
-            : SchoolYearReference::select($anos)->year ?? $anos->first();
+            : SchoolYearReference::forReport($anos);
         abort_if(isset($input['ano']) && $ano === null, 404);
-        $corte = $input['corte'] ?? today()->toDateString();
+        $corte = $input['corte'] ?? SchoolYearReference::reportCutoff($ano);
         $imprimir = $request->boolean('imprimir');
         $escopo = $escola === null ? 'rede' : 'escola';
         $consulta = [
@@ -107,6 +107,7 @@ final class LeituraProtegidaAlfabetizacao
             unset($projetada['rede']);
         }
         $consulta['indicadores'] = $projetada;
+        $consulta['aviso_indisponivel'] = self::avisoIndisponivel($ano, $corte);
 
         // Fora da transação somente leitura; falha de auditoria impede a
         // entrega. Revalidar 2FA real, tenant, Gate e escopo antes de auditar.
@@ -119,6 +120,19 @@ final class LeituraProtegidaAlfabetizacao
         ], userId: $request->user()->id);
 
         return $consulta;
+    }
+
+    /** Por que o relatório está sem números, em português claro. */
+    public static function avisoIndisponivel(SchoolYear $ano, string $corte): string
+    {
+        if ($ano->status === 'planned' || ($ano->start_date !== null && $ano->start_date->toDateString() > $corte)) {
+            return 'O ano letivo '.$ano->year.' ainda não começou na data escolhida. Escolha outro ano ou outra data acima.';
+        }
+        if ($corte > today()->toDateString()) {
+            return 'A data escolhida ainda não chegou. Escolha a data de hoje ou uma data anterior.';
+        }
+
+        return 'Ainda não há sondagem para este ano e esta data. As escolas lançam a sondagem na tela de Alfabetização de cada turma.';
     }
 
     private function autorizar(Request $request, ?string $escola): array

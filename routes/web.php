@@ -4,6 +4,7 @@ use App\Http\Controllers\AbsenceJustificationController;
 use App\Http\Controllers\AcademicConfigController;
 use App\Http\Controllers\AcademicYearNavigationController;
 use App\Http\Controllers\ActiveSearchController;
+use App\Http\Controllers\ActiveSearchCouncilListController;
 use App\Http\Controllers\AlimentacaoIndicadoresController;
 use App\Http\Controllers\ApoioEscolarController;
 use App\Http\Controllers\ArchiveConsultaController;
@@ -96,12 +97,14 @@ use App\Http\Controllers\SchoolYearLifecycleController;
 use App\Http\Controllers\SessoesAeeController;
 use App\Http\Controllers\SistemaPresencaController;
 use App\Http\Controllers\SondagemVersionadaController;
+use App\Http\Controllers\StaffAllocationReportController;
 use App\Http\Controllers\StaffCensusController;
 use App\Http\Controllers\StaffLinkCensusController;
 use App\Http\Controllers\StudentCensusController;
 use App\Http\Controllers\StudentExitController;
 use App\Http\Controllers\StudentHealthController;
 use App\Http\Controllers\StudentMergeController;
+use App\Http\Controllers\StudentMovementReportController;
 use App\Http\Controllers\StudentPickupAuthorizationController;
 use App\Http\Controllers\StudentPickupRestrictionController;
 use App\Http\Controllers\StudentRecordController;
@@ -114,11 +117,14 @@ use App\Http\Controllers\SupplementalAssessmentController;
 use App\Http\Controllers\TceIndicadoresController;
 use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
+use App\Http\Controllers\VacancyMapController;
 use App\Http\Controllers\WaitlistController;
+use App\Http\Controllers\WaitlistReportController;
 use App\Http\Controllers\WeeklyLessonScheduleController;
 use App\Http\Middleware\RequireConfirmedTwoFactor;
 use App\Http\Middleware\RequireLoginTwoFactor;
 use App\Http\Middleware\ResolveMunicipality;
+use App\Http\Middleware\RestrictTeacherToOwnClasses;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->middleware(RequireLoginTwoFactor::class)->name('home');
@@ -155,7 +161,7 @@ Route::prefix('/seguranca/segundo-fator')->middleware('auth')->group(function ()
     Route::post('/desativar', [TwoFactorController::class, 'disable'])->middleware('throttle:astuti-second-factor')->name('two-factor.disable');
 });
 
-Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::class, ResolveMunicipality::class])->group(function (): void {
+Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::class, ResolveMunicipality::class, RestrictTeacherToOwnClasses::class])->group(function (): void {
     Route::get('/anos-letivos', [SchoolYearLifecycleController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('academic.school-years.index');
     Route::post('/anos-letivos', [SchoolYearLifecycleController::class, 'store'])
@@ -195,6 +201,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     // Lista de espera: somente gestão municipal e unidades autorizadas. Sem acesso público.
     Route::get('/lista-de-espera', [WaitlistController::class, 'index'])->name('waitlist.index');
     Route::get('/lista-de-espera/publicacao', [WaitlistController::class, 'publication'])->name('waitlist.publication');
+    Route::get('/lista-de-espera/relatorios', [WaitlistReportController::class, 'index'])->name('waitlist.reports');
     Route::get('/lista-de-espera/novo', [WaitlistController::class, 'create'])->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.create');
     Route::post('/lista-de-espera', [WaitlistController::class, 'store'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('waitlist.store');
@@ -236,6 +243,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('ano')->name('academic.periods.index');
     Route::post('/avaliacoes/anos/{ano}/periodos', [AcademicConfigController::class, 'updatePeriods'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class)->name('academic.periods.update');
+    Route::post('/avaliacoes/anos/{ano}/periodos/prazos-do-diario', [AcademicConfigController::class, 'updateDiaryDeadlines'])
+        ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class)->name('academic.periods.deadlines');
     Route::get('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'index'])
         ->whereUuid('ano')->name('academic.assessment-policy.index');
     Route::post('/avaliacoes/anos/{ano}/politica-avaliacao', [AssessmentPolicyController::class, 'store'])
@@ -249,6 +258,9 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('academic.periods.close');
     Route::get('/painel-da-rede', [NetworkPanelController::class, 'index'])->name('network.panel.index');
+    Route::get('/mapa-de-vagas', [VacancyMapController::class, 'index'])->name('reports.vacancies');
+    Route::get('/movimentacao-de-alunos', [StudentMovementReportController::class, 'network'])->name('movements.network');
+    Route::get('/quadro-de-servidores', [StaffAllocationReportController::class, 'network'])->name('staff.allocation.network');
     Route::get('/tce/indicadores', [TceIndicadoresController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('tce.indicators');
     Route::get('/relatorio-mensal-secretaria', [MonthlySecretariatReportController::class, 'index'])->name('secretariat.monthly.index');
@@ -322,6 +334,8 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('escola')->name('school.active-search.index');
     Route::get('/escolas/{escola}/turmas/{turma}/busca-ativa', [ActiveSearchController::class, 'classAlerts'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.active-search.class');
+    Route::get('/escolas/{escola}/busca-ativa/conselho-tutelar', ActiveSearchCouncilListController::class)
+        ->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('school.active-search.council');
     Route::get('/escolas/{escola}/busca-ativa/episodios', [BuscaAtivaEpisodiosController::class, 'index'])
         ->whereUuid('escola')->name('school.active-search.episodes.index');
     Route::get('/escolas/{escola}/busca-ativa/episodios/imprimir', [BuscaAtivaEpisodiosController::class, 'print'])
@@ -527,6 +541,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/calendario', [SchoolCalendarController::class, 'store'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.calendar.store');
     Route::post('/escolas/{escola}/calendario/feriados-nacionais', [SchoolCalendarController::class, 'addNationalHolidays'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.calendar.national-holidays');
     Route::delete('/escolas/{escola}/calendario/{dia}', [SchoolCalendarController::class, 'destroy'])->whereUuid('escola')->whereUuid('dia')->middleware(RequireConfirmedTwoFactor::class)->name('school.calendar.destroy');
+    Route::get('/escolas/{escola}/servidores/quadro-e-lotacao', [StaffAllocationReportController::class, 'school'])->whereUuid('escola')->name('school.staff.allocation');
     Route::get('/escolas/{escola}/servidores', [SchoolStaffController::class, 'index'])->whereUuid('escola')->name('school.staff.index');
     Route::get('/escolas/{escola}/servidores/novo', [SchoolStaffController::class, 'create'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.staff.create');
     Route::post('/escolas/{escola}/servidores', [SchoolStaffController::class, 'store'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.staff.store');
@@ -863,6 +878,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/alunos/{aluno}/localizacao', [GeoLocationController::class, 'updateStudent'])->whereUuid('escola')->whereUuid('aluno')->middleware(RequireConfirmedTwoFactor::class)->name('school.students.geo.update');
 
     // Saída de alunos (portão): consulta da escola basta; registra a quem o aluno foi entregue.
+    Route::get('/escolas/{escola}/movimentacao-de-alunos', [StudentMovementReportController::class, 'school'])->whereUuid('escola')->name('school.movements.index');
     Route::get('/escolas/{escola}/saida', [StudentExitController::class, 'index'])->whereUuid('escola')->name('school.exits.index');
     Route::post('/escolas/{escola}/saida/{aluno}', [StudentExitController::class, 'store'])->whereUuid('escola')->whereUuid('aluno')->name('school.exits.store');
     // Ficha de saúde: gestão vê e edita (2FA); quem consulta vê só alertas graves na ficha e na chamada.

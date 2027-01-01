@@ -60,6 +60,8 @@
                 <button class="botao secundario" type="submit">Consultar</button>
             </form>
             @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
+                <a class="botao secundario" href="{{ route('network.panel.index', array_filter(['municipio' => $slug, 'ano' => $year?->id, 'ordenar' => $order, 'imprimir' => 1])) }}"><x-icon name="imprimir" :size="16" /> Resumo numa folha (A4)</a>
+                <a class="botao secundario" href="{{ route('reports.vacancies', ['municipio' => $slug, 'ano' => $year?->id]) }}"><x-icon name="turmas" :size="16" /> Mapa de vagas</a>
                 <a class="botao secundario" href="{{ route('tce.indicators', ['municipio' => $slug, 'ano' => $year?->id]) }}"><x-icon name="escudo" :size="16" /> Indicadores para o TCE-SP</a>
             @endcan
             <span class="marcador">{{ $year ? 'Ano letivo '.$year->year.' - ' : '' }}{{ $reference->label() }}</span>

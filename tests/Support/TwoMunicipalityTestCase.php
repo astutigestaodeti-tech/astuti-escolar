@@ -164,6 +164,60 @@ abstract class TwoMunicipalityTestCase extends TestCase
         ]);
     }
 
+    /**
+     * Atribui a turma ao professor pelo e-mail institucional do servidor (Plano 2: o perfil
+     * só de professor vê apenas as turmas atribuídas a ele).
+     */
+    protected function atribuirTurma(User $teacher, string $classId, ?string $schoolId = null, string $startsOn = '2000-01-01'): void
+    {
+        app(TenantContext::class)->runFor($this->municipioA, function () use ($teacher, $classId, $schoolId, $startsOn): void {
+            $db = DB::connection('tenant');
+            $schoolId ??= (string) $db->table('school_classes')->where('id', $classId)->value('school_id');
+            $staff = $db->table('staff_members')->where('school_id', $schoolId)->where('role', 'teacher')
+                ->whereRaw('lower(btrim(institutional_email)) = ?', [mb_strtolower(trim($teacher->email))])->value('id');
+            if ($staff === null) {
+                $staff = (string) Str::uuid();
+                $db->table('staff_members')->insert([
+                    'id' => $staff, 'school_id' => $schoolId, 'full_name' => 'Docente fictício atribuído', 'role' => 'teacher',
+                    'institutional_email' => $teacher->email, 'status' => 'active',
+                ]);
+            }
+            $db->table('class_teacher_assignments')->insert([
+                'id' => (string) Str::uuid(), 'school_class_id' => $classId, 'staff_member_id' => $staff,
+                'subject' => 'Polivalente', 'starts_on' => $startsOn,
+                // Só a primeira atribuição aberta da turma é a principal (índice único do banco).
+                'is_main' => ! $db->table('class_teacher_assignments')->where('school_class_id', $classId)
+                    ->where('is_main', true)->whereNull('ends_on')->exists(),
+            ]);
+        });
+    }
+
+    /**
+     * Para testes em que o professor age sobre os alunos da escola: põe numa turma fictícia
+     * as matrículas que ainda não têm turma e atribui ao professor todas as turmas da escola.
+     */
+    protected function atribuirTurmasDaEscola(User $teacher, string $schoolId): void
+    {
+        $classIds = app(TenantContext::class)->runFor($this->municipioA, function () use ($schoolId): array {
+            $db = DB::connection('tenant');
+            foreach ($db->table('student_enrollments')->where('school_id', $schoolId)->whereNull('school_class_id')
+                ->distinct()->pluck('school_year_id') as $yearId) {
+                $classId = (string) Str::uuid();
+                $db->table('school_classes')->insert([
+                    'id' => $classId, 'school_id' => $schoolId, 'school_year_id' => $yearId, 'name' => 'Turma fictícia do professor '.substr($classId, 0, 4),
+                    'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active',
+                ]);
+                $db->table('student_enrollments')->where('school_id', $schoolId)->where('school_year_id', $yearId)
+                    ->whereNull('school_class_id')->update(['school_class_id' => $classId]);
+            }
+
+            return $db->table('school_classes')->where('school_id', $schoolId)->pluck('id')->map(fn ($id): string => (string) $id)->all();
+        });
+        foreach ($classIds as $classId) {
+            $this->atribuirTurma($teacher, $classId, $schoolId);
+        }
+    }
+
     protected function vincular(User $user, Municipality $municipio, string $role, array $schoolIds = [], string $status = 'active'): Membership
     {
         $membership = Membership::query()->create([

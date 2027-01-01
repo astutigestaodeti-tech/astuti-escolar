@@ -16,11 +16,33 @@
             <label class="rotulo" for="peso-{{ $key }}">Peso
                 <input class="entrada" type="number" id="peso-{{ $key }}" name="weight" min="0.01" max="1000" step="0.01" required value="{{ $instrument?->weight ?? 1 }}">
             </label>
+            <label class="rotulo" for="tipo-{{ $key }}">Tipo da avaliação
+                <select class="entrada" id="tipo-{{ $key }}" name="tipo">
+                    @foreach (\App\Models\Tenant\AssessmentInstrument::TYPES as $valor => $rotulo)
+                        <option value="{{ $valor }}" @selected(($instrument?->instrument_type ?? 'prova') === $valor)>{{ $rotulo }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="rotulo" for="ativo-{{ $key }}">Situação
+                <select class="entrada" id="ativo-{{ $key }}" name="ativo">
+                    <option value="1" @selected($instrument?->active !== false)>Ativa (entra na média)</option>
+                    <option value="0" @selected($instrument?->active === false)>Inativa (fora da média, notas guardadas)</option>
+                </select>
+            </label>
         @else
             <input type="hidden" name="revision" value="{{ $previous?->revision ?? 0 }}">
             <label class="rotulo" for="nota-{{ $key }}">Nota (vazio para retirar do cálculo)
                 <input class="entrada" id="nota-{{ $key }}" name="grade" inputmode="decimal" maxlength="6" value="{{ $previous?->grade === null ? '' : number_format((float) $previous->grade, $policy['decimals'], ',', '') }}">
             </label>
+            @if ($kind === 'instrument')
+                <label class="rotulo" for="situacao-{{ $key }}">Situação do aluno
+                    <select class="entrada" id="situacao-{{ $key }}" name="situacao">
+                        @foreach (\App\Models\Tenant\AssessmentAttempt::STUDENT_STATUSES as $valor => $rotulo)
+                            <option value="{{ $valor }}" @selected(($previous?->student_status ?? 'normal') === $valor)>{{ $rotulo }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endif
         @endif
         @if ($kind === 'instrument')
             <input type="hidden" name="data" value="{{ $instrument->assessment_date->toDateString() }}">

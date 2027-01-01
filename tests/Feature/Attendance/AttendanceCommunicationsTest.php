@@ -204,4 +204,23 @@ class AttendanceCommunicationsTest extends TwoMunicipalityTestCase
         $this->get($docUrl)->assertForbidden();
         $this->postJson($delivery, $receipt)->assertForbidden();
     }
+
+    public function test_relacao_a4_para_o_conselho_tutelar_lista_quem_passou_do_limite(): void
+    {
+        $lista = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/busca-ativa/conselho-tutelar';
+        $this->login('teacher');
+        $this->get($lista)->assertForbidden();
+        $this->login('school_director');
+        $this->get($lista)->assertOk()->assertSee('Alunos com faltas acima do limite - Conselho Tutelar')
+            ->assertSee('Lei nº 13.803/2019')->assertSee('Aluno fictício F14')->assertSee('Turma fictícia F13')
+            ->assertSee('Responsável fictício authorized')->assertDontSee('Responsável fictício restricted')
+            ->assertSee('Não emitido')->assertSee('Total: 1 aluno.')->assertSee('Assinatura e carimbo da direção')
+            ->assertDontSee('Texto clínico')->assertHeader('Cache-Control', 'no-store, private');
+        $this->post($this->url().'/comunicacao-legal', ['confirmar' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($lista)->assertOk()->assertSee('Emitido em 01/03/2027');
+        $this->get($lista.'?turma='.$this->ids['class'])->assertOk()->assertSee('Aluno fictício F14');
+        $this->get($lista.'?turma='.Str::uuid())->assertNotFound();
+        $this->login('school_director', [self::ESCOLA_A2]);
+        $this->get($lista)->assertForbidden();
+    }
 }

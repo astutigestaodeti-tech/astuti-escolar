@@ -13,6 +13,7 @@ use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
+use App\Models\Tenant\StaffMember;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Multiprofessional\TeamAccess;
@@ -50,7 +51,7 @@ class SchoolController extends Controller
             ->when($year !== null, fn (Builder $query) => $query->where('school_classes.school_year_id', $year->id));
 
         $query = School::query()->where('status', 'active')
-            ->select('id', 'name', 'inep_code', 'latitude', 'longitude')
+            ->select('id', 'name', 'inep_code', 'latitude', 'longitude', ...School::ADDRESS_FIELDS)
             ->addSelect(['active_students_count' => $activeStudents, 'classes_count' => $classes]);
 
         if ($visibleSchoolIds !== null) {
@@ -58,6 +59,15 @@ class SchoolController extends Controller
         }
 
         $schools = $query->orderBy('name')->get();
+        if ($request->boolean('imprimir')) {
+            // Lista das escolas para ofícios e licitações: endereço, INEP, direção, alunos e turmas.
+            $directors = StaffMember::query()->where('role', 'director')->where('status', 'active')
+                ->whereIn('school_id', $schools->pluck('id'))->orderBy('full_name')->get(['school_id', 'full_name'])->groupBy('school_id');
+
+            return response()->view('schools.print', [
+                'municipality' => $municipality, 'schools' => $schools, 'directors' => $directors, 'year' => $year,
+            ])->header('Cache-Control', 'private, no-store');
+        }
         $todayRows = [];
         // A tela inicial já apresenta o trabalho diário das unidades liberadas.
         // Para gestão municipal o resumo fica no painel da rede.

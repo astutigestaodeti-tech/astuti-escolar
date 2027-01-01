@@ -130,6 +130,8 @@ class AcademicConfigController extends Controller
             $start = $year->start_date->toDateString();
             $end = $year->end_date->toDateString();
             $previousEnd = null;
+            // Trocar o formato recria os períodos (os prazos somem junto); só a mudança de datas confere os prazos.
+            $changeTypeEarly = fn (AcademicPeriod $period): bool => $old->count() !== $count || $period->kind !== $data['kind'];
 
             for ($number = 1; $number <= $count; $number++) {
                 $range = $data['periods'][$number];
@@ -143,6 +145,13 @@ class AcademicConfigController extends Controller
                 $previousEnd = $range['ends_on'];
             }
 
+            $dueConflict = $old->first(fn (AcademicPeriod $period): bool => ! $changeTypeEarly($period)
+                && collect([$period->attendance_due_on, $period->content_due_on])->filter()
+                    ->contains(fn ($due): bool => $due->toDateString() < ($data['periods'][$period->number]['ends_on'] ?? ''))
+            );
+            if ($dueConflict !== null) {
+                throw ValidationException::withMessages(['periods' => 'O '.$dueConflict->number.'º '.$dueConflict->kind.' tem prazo do diário antes do novo fim. Ajuste antes os prazos da chamada e do conteúdo.']);
+            }
             if ($old->contains(fn (AcademicPeriod $period): bool => $period->closed_at !== null)) {
                 throw ValidationException::withMessages(['periods' => 'Período fechado não pode ter datas nem formato alterados.']);
             }
@@ -216,6 +225,48 @@ class AcademicConfigController extends Controller
 
         return redirect()->route('academic.periods.index', ['municipio' => $municipality->slug, 'ano' => $ano])
             ->with('status', 'Períodos avaliativos atualizados e auditados.');
+    }
+
+    /** Prazos do diário: data limite para a chamada e para o conteúdo das aulas de cada período. */
+    public function updateDiaryDeadlines(Request $request, string $municipio, string $ano, GradeAccess $access): RedirectResponse
+    {
+        $municipality = $this->municipality($request, $access);
+        $data = $request->validate([
+            'prazos' => ['required', 'array'],
+            'prazos.*.chamada' => ['nullable', 'date_format:Y-m-d'],
+            'prazos.*.conteudo' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        DB::connection('tenant')->transaction(function () use ($ano, $data): void {
+            $year = app(SchoolYearWriteGuard::class)->lock($ano, allowPlanned: true, field: 'prazos');
+            $periods = AcademicPeriod::query()->where('school_year_id', $year->id)->orderBy('number')->lockForUpdate()->get();
+            foreach ($periods as $period) {
+                if ($period->closed_at !== null || ! array_key_exists($period->id, $data['prazos'])) {
+                    continue;
+                }
+                $values = [
+                    'attendance_due_on' => $data['prazos'][$period->id]['chamada'] ?? null,
+                    'content_due_on' => $data['prazos'][$period->id]['conteudo'] ?? null,
+                ];
+                foreach ($values as $due) {
+                    if ($due !== null && $due < $period->ends_on->toDateString()) {
+                        throw ValidationException::withMessages(['prazos' => 'O prazo do '.$period->number.'º '.$period->kind.' deve ser no último dia do período ou depois ('.$period->ends_on->format('d/m/Y').').']);
+                    }
+                }
+                $before = [
+                    'attendance_due_on' => $period->attendance_due_on?->toDateString(),
+                    'content_due_on' => $period->content_due_on?->toDateString(),
+                ];
+                if ($before === $values) {
+                    continue;
+                }
+                $period->fill($values)->save();
+                app(AuditTrail::class)->record('tenant', 'academic.period.diary_deadlines', AcademicPeriod::class, $period->id, $before, $values);
+            }
+        });
+
+        return redirect()->route('academic.periods.index', ['municipio' => $municipality->slug, 'ano' => $ano])
+            ->with('status', 'Prazos do diário salvos. Depois do prazo, só a direção registra chamada ou conteúdo, com motivo.');
     }
 
     public function closePeriod(

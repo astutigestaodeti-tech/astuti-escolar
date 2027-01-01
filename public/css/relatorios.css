@@ -1,0 +1,48 @@
+/* Relatórios gerenciais: resumo em cartões, tabelas com subtotal e versão A4. */
+.relatorio-resumo{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.relatorio-resumo li{display:flex;flex-direction:column;padding:12px 14px;background:#fff;border:1px solid var(--linha,#d5dde3);border-top:4px solid var(--cor,#0b5c6b);border-radius:10px}
+.relatorio-resumo .valor{font-size:28px;font-weight:800;color:var(--cor,#0b5c6b);line-height:1.1;font-variant-numeric:tabular-nums}
+.relatorio-resumo .tom-azul{--cor:#1d4ed8}.relatorio-resumo .tom-verde{--cor:#1b7a4b}.relatorio-resumo .tom-ouro{--cor:#8a6420}.relatorio-resumo .tom-vermelho{--cor:#a12b2b}.relatorio-resumo .tom-neutro{--cor:#44515e}
+.relatorio-corpo section{margin:22px 0 0}
+.relatorio-corpo h2{font-size:17px;margin:0 0 8px}
+.relatorio-corpo h3{font-size:15px;margin:16px 0 6px}
+.relatorio-tabela td.numero,.relatorio-tabela th.numero{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.relatorio-tabela tfoot th,.relatorio-tabela tfoot td{font-weight:700;border-top:2px solid var(--linha,#d5dde3)}
+.relatorio-tabela tr.lotada td,.relatorio-tabela tr.lotada th{color:#a12b2b}
+.relatorio-tabela .selo{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e8f3ee;color:#1b7a4b}
+.relatorio-tabela .selo.alerta{background:#fbeaea;color:#a12b2b}
+.relatorio-tabela .selo.neutro{background:#eef1f4;color:#44515e}
+.relatorio-filtros-aplicados{margin:8px 0 0;font-size:13px;color:#44515e}
+.relatorio-corpo .vazio{padding:14px;border:1px dashed var(--linha,#d5dde3);border-radius:10px;background:#fafbfc}
+@media print{
+    .relatorio-resumo{gap:2mm;grid-template-columns:repeat(6,1fr)}
+    .relatorio-resumo li{padding:2mm 2.5mm;border-top-width:2px;break-inside:avoid}
+    .relatorio-resumo .valor{font-size:15pt}
+    .relatorio-resumo li span:last-child{font-size:8pt}
+    .relatorio-corpo section{margin-top:4mm}
+    .relatorio-corpo h2{font-size:11.5pt;margin:0 0 2mm}
+    .relatorio-corpo h3{font-size:10pt;margin:3mm 0 1.5mm;break-after:avoid}
+    .relatorio-tabela{font-size:8.5pt}
+    .relatorio-tabela .selo{padding:0 4px;font-size:7.5pt}
+    .relatorio-filtros-aplicados{font-size:8.5pt}
+}
+
+/* Calendário escolar impresso: 12 meses em grade. */
+.calendario-meses{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:14px}
+.calendario-mes{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.calendario-mes caption{font-weight:700;text-align:left;padding:0 0 3px}
+.calendario-mes caption span{font-weight:400;color:#44515e;float:right}
+.calendario-mes th{font-weight:600;color:#44515e;text-align:center}
+.calendario-mes td{text-align:center;padding:2px 0;border:1px solid #e3e8ec}
+.dia-letivo{background:#fff}.dia-extra{background:#d9f0e3;font-weight:700}
+.dia-feriado{background:#f6d7d7;color:#a12b2b;font-weight:700}.dia-recesso{background:#fbe9c9}
+.dia-nao_letivo{background:#e6e9ee;color:#5b6671}.dia-fim_de_semana{background:#f3f5f7;color:#8a949d}
+.dia-vazio{border-color:transparent!important}
+.calendario-legenda span{display:inline-block;padding:1px 8px;border:1px solid #e3e8ec;margin-right:4px;font-size:12px}
+@media print{
+    .calendario-meses{grid-template-columns:repeat(4,1fr);gap:2.5mm;margin-top:3mm}
+    .calendario-mes{font-size:7pt}
+    .calendario-mes td{padding:.3mm 0}
+    .calendario-legenda span{font-size:7pt}
+    .calendario-impressao .declaracao-assinatura{margin:10mm auto 2mm}
+}

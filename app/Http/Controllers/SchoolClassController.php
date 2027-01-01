@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Academics\SchoolYearReference;
 use App\Academics\SchoolYearWriteGuard;
 use App\Attendance\AttendanceSummary;
+use App\Auth\TeacherClassScope;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\ClassYearClosure;
@@ -67,16 +68,20 @@ class SchoolClassController extends Controller
         $years = SchoolYear::query()->orderByDesc('year')->get();
         $reference = SchoolYearReference::select($years, $input['ano'] ?? null);
         $year = $reference->year;
+        $teacherOnly = app(TeacherClassScope::class)->isTeacherOnly($request->user(), $municipality);
         $classes = SchoolClass::query()
             ->where('school_id', $school->id)
             ->where('status', 'active')
             ->when($year !== null, fn (Builder $query) => $query->where('school_year_id', $year->id), fn (Builder $query) => $query->whereRaw('1 = 0'))
+            // Perfil só de professor: apenas as turmas atribuídas a ele.
+            ->when($teacherOnly,
+                fn (Builder $query) => $query->whereIn('id', app(TeacherClassScope::class)->classIds($request->user(), $municipality, $school)))
             ->with('schoolYear')
             ->orderBy('name')
             ->get();
         $canManage = Gate::allows('manageStudents', [$school, $municipality]);
 
-        return view('classes.index', compact('municipality', 'school', 'classes', 'canManage', 'years', 'year', 'reference'));
+        return view('classes.index', compact('municipality', 'school', 'classes', 'canManage', 'years', 'year', 'reference', 'teacherOnly'));
     }
 
     public function show(Request $request, string $municipio, string $escola, string $turma): View

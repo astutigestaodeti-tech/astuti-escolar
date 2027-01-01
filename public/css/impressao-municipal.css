@@ -37,9 +37,9 @@
     body.impressao-municipal-comum .doc-timbre{break-inside:avoid}
 }
 
-/* Mesmo padrão dos documentos: texto corrido impresso justificado, com parágrafo de 1,5 cm. */
+/* Mesmo padrão dos documentos: texto corrido impresso justificado, sem recuo de parágrafo. */
 @media print{
     body.impressao-municipal-comum .conteudo p:not(:is(table, ul, ol, dl, header, footer, figure, nav, form, fieldset, .doc-rodape, .doc-timbre, .timbre-impressao, .timbre-impressao-rodape, [class*="assinatura"]) p):not([class*="assinatura"]):not([class*="rodape"]):not([class*="centro"]):not([class*="titulo"]){
-        text-align:justify;text-indent:1.5cm;hyphens:auto;-webkit-hyphens:auto
+        text-align:justify;hyphens:auto;-webkit-hyphens:auto
     }
 }

@@ -11,7 +11,7 @@
 .cardapio-versionado-dia .cozinha-acoes form{margin:0}
 .cardapio-versionado-dia .status-sucesso,.cardapio-versionado-dia .erro{padding:10px;border:1px solid currentColor;border-radius:5px}
 @media print{
-    @page cardapio-versionado{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
+    @page cardapio-versionado{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}@left-middle{content:none}}
     .cardapio-versionado-dia{page:cardapio-versionado}
     .cardapio-versionado-dia .cardapio-controles{display:none!important}
     .cardapio-versionado-dia .cozinha-pagina{width:auto;padding:0;margin:0}
@@ -40,9 +40,18 @@
 .cardapio-dia-cartao .cardapio-form h4{margin:0;font-size:14px}
 .cardapio-dia-cartao .vazio{margin:0;color:var(--tinta-3)}
 @media print{
-    .cardapio-semana{display:block}
-    .cardapio-dia-cartao{box-shadow:none;border:1px solid #999;border-top-width:2px;break-inside:avoid;margin-bottom:6mm}
-    .cardapio-dia-cartao .cardapio-form{display:none}
+    /* Mural: a semana inteira numa folha A4 paisagem, três dias por linha. */
+    .cardapio-semana{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm;align-items:stretch}
+    .cardapio-dia-cartao{box-shadow:none;border:.6pt solid #888;border-top:2pt solid #0b5c6b;border-radius:2mm;padding:2.5mm 3mm;break-inside:avoid;margin:0}
+    .cardapio-dia-cartao.hoje{box-shadow:none}
+    .cardapio-dia-cabecalho{margin-bottom:1.5mm}
+    .cardapio-dia-cabecalho h2{font-size:11pt}
+    .cardapio-dia-cabecalho .dia-data{font-size:9pt}
+    .cardapio-dia-cartao .cardapio-row{background:none;border-left-width:2pt;padding:1mm 2mm;margin:0 0 1.5mm;gap:1mm}
+    .cardapio-dia-cartao .cardapio-row h3{font-size:10pt}
+    .cardapio-dia-cartao,.cardapio-dia-cartao p,.cardapio-dia-cartao li{font-size:9pt;line-height:1.3;text-indent:0!important;text-align:left!important}
+    .cardapio-dia-cartao .vazio{font-size:9pt}
+    .cardapio-dia-cartao .cardapio-form,.etiqueta-hoje{display:none}
 }
 
 .cozinha-unidades-lista{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}

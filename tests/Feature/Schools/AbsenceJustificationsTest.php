@@ -151,7 +151,11 @@ class AbsenceJustificationsTest extends TwoMunicipalityTestCase
         $this->get($this->url())->assertForbidden();
         $this->login('municipal_manager', []);
         $this->get($this->url())->assertForbidden();
-        $this->get('/m/municipio-a/justificativas-faltas')->assertOk()->assertDontSee('FICT-0001')->assertDontSee('Aluno fictício protocolo');
+        $rede = $this->get('/m/municipio-a/justificativas-faltas')->assertOk()->assertDontSee('FICT-0001')->assertDontSee('Aluno fictício protocolo')
+            ->assertSee('Total da rede')->assertSee('Imprimir (A4)');
+        $this->assertSame(1, $rede->viewData('bySchool')->sum('total'));
+        $this->get('/m/municipio-a/justificativas-faltas?de=2027-05-01&ate=2027-05-31')->assertOk()->assertSee('Nenhuma justificativa recebida');
+        $this->get('/m/municipio-a/justificativas-faltas?imprimir=1')->assertOk()->assertSee('Imprimir / salvar PDF A4')->assertDontSee('FICT-0001');
     }
 
     public function test_f23_periodo_fechado_exige_perfil_motivo_e_segundo_fator(): void

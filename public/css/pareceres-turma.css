@@ -1,5 +1,5 @@
 /* Documento institucional, sem modificar a folha de estilo global. */
-@page{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
+@page{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}@top-left{content:none}}
 .pareceres-turma-impressao{margin:0;color:#18212b;background:#fff;font-size:11pt;line-height:1.35}
 .pareceres-voltar,.parecer-pagina{box-sizing:border-box;max-width:160mm;margin:12px auto;padding:12px;overflow-wrap:anywhere}
 .parecer-pagina h1{font-size:16pt;text-align:center;margin:12px 0}
