@@ -48,7 +48,7 @@ test('indicador de foco fica visível também em fundo claro', () => {
   assert.match(css, /\.entrada:focus,[^{]*\{\s*background-color:var\(--foco-fundo\);border-color:var\(--foco\)/);
   assert.match(css, /\.campo:focus-within\{border-color:var\(--foco\);background:var\(--foco-fundo\)/);
     // Campo com lupa: o input de dentro não ganha a segunda moldura (caixa dentro de caixa).
-    assert.match(css, /\.app \.campo input:is\([^)]*\):focus\{\s*background:transparent;border:0;border-radius:0;box-shadow:none;outline:0/);
+    assert.match(css, /\.app \.campo input:is\([^{]*:focus\{\s*background:transparent;border:0;border-radius:0;box-shadow:none;outline:0/);
 
     const color = (name) => {
         const result = css.match(new RegExp(`--${name}:(#[a-fA-F0-9]{6})`));
