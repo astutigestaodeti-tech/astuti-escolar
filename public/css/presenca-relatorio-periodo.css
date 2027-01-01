@@ -160,7 +160,7 @@
         font: 8pt Arial, sans-serif;
         color: #333;
     }
-}
+@top-left{content:none}}
 
 @media print {
     /*

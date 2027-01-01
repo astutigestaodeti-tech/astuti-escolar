@@ -22,9 +22,12 @@ test('todos os estilos de página impressa usam A4 e margens institucionais', ()
             if (size[1] === 'landscape') {
                 assert.match(rule[2], /\bmargin:\s*25mm\s+15mm\s+15mm\s+15mm\s*;/, file);
                 assert.match(rule[2], FUROS_PAISAGEM, file);
+                // A regra geral de retrato vale para todas as folhas: em paisagem, apagar os furos da esquerda.
+                assert.match(rule[2], /@left-middle\s*\{content:none\}/, file);
             } else {
                 assert.match(rule[2], /\bmargin:\s*15mm\s+15mm\s+15mm\s+25mm\s*;/, file);
                 assert.match(rule[2], FUROS_RETRATO, file);
+                assert.match(rule[2], /@top-left\s*\{content:none\}/, file);
             }
             assert.doesNotMatch(rule[2].replace(/\{[^{}]*\}/g, ''), /\bmargin-(?:top|right|bottom|left)\s*:/, file);
         }
