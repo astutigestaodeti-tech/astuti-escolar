@@ -44,3 +44,8 @@
     .cardapio-dia-cartao{box-shadow:none;border:1px solid #999;border-top-width:2px;break-inside:avoid;margin-bottom:6mm}
     .cardapio-dia-cartao .cardapio-form{display:none}
 }
+
+.cozinha-unidades-lista{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.cozinha-unidades-lista li{background:var(--folha);border:1px solid var(--linha);border-top:4px solid var(--caneta);border-radius:10px;padding:14px 16px}
+.cozinha-unidades-lista h2{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:16px}
+.cozinha-unidades-lista .acoes{display:flex;flex-wrap:wrap;gap:8px}

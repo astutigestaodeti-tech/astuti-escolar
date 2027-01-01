@@ -27,7 +27,7 @@
                             <label>Preparação que entra <select class="entrada" name="ficha" required><option value="">Selecione</option>@foreach ($recipes as $recipe)<option value="{{ $recipe->id }}">{{ $recipe->name }} (revisão {{ $recipe->revision }})</option>@endforeach</select></label>
                             <label>Motivo <select class="entrada" name="motivo" required><option value="">Selecione</option>@foreach ($reasons as $code => $reason)<option value="{{ $code }}">{{ $reason }}</option>@endforeach</select></label>
                             <label class="cardapio-check"><input type="checkbox" name="confirmacao" value="1" required> Confirmo a troca por uma preparação já aprovada pela nutricionista responsável.</label>
-                            <div class="cozinha-acoes"><button class="botao secundario" type="submit">Registrar a troca</button></div>
+                            <div class="formulario-acoes"><button class="botao secundario" type="submit">Registrar a troca</button></div>
                         </form>
                     @endif
                     @if ($canConfirm && $meal['servido'] === null && $row['dia'] <= $today)
@@ -35,7 +35,7 @@
                             @csrf<input type="hidden" name="versao" value="{{ $row['menu_version_id'] }}"><input type="hidden" name="dia" value="{{ $row['dia'] }}"><input type="hidden" name="refeicao" value="{{ $meal['meal_code'] }}">
                             @foreach ($meal['previsto'] as $item)<input type="hidden" name="fichas[]" value="{{ $item['recipe_id'] }}">@endforeach
                             <label class="cardapio-check"><input type="checkbox" name="confirmacao" value="1" required> Confirmo que as preparações planejadas acima foram servidas. Não é preciso informar quantidades.</label>
-                            <div class="cozinha-acoes"><button class="botao" type="submit"><x-icon name="conferir" :size="16" /> Confirmar o que foi servido</button></div>
+                            <div class="formulario-acoes"><button class="botao" type="submit"><x-icon name="conferir" :size="16" /> Confirmar o que foi servido</button></div>
                         </form>
                     @endif
                 </article>
