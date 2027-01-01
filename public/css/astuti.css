@@ -333,7 +333,12 @@ a.cartao:hover .cartao-acao{text-decoration:underline}
     background-color:var(--foco-fundo);border-color:var(--foco);color:var(--tinta);
     box-shadow:0 0 0 1px var(--foco),0 0 0 4px rgb(37 99 235 / .25);outline:2px solid transparent
 }
-.campo input:focus{background:transparent;box-shadow:none;border:0}
+/* Campo composto (lupa, botão de limpar): a moldura azul fica só no contêiner (.campo:focus-within);
+   o input de dentro fica sem borda, sem fundo e sem anel, como na busca do PI. */
+.app .campo input:is([type="text"],[type="email"],[type="search"],[type="number"],[type="date"],[type="tel"],:not([type])),
+.app .campo input:is([type="text"],[type="email"],[type="search"],[type="number"],[type="date"],[type="tel"],:not([type])):focus{
+    background:transparent;border:0;border-radius:0;box-shadow:none;outline:0;padding-inline:0
+}
 .acesso-caixa .botao{width:100%;margin-top:24px;min-height:48px;font-size:16px}
 .erro{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--raio-controle);border:1px solid #efc5bf;background:#fdf1ef;color:#8a2c22;font-size:14.5px;margin-bottom:6px}
 .erro-matriculas{margin:0 22px 18px}
