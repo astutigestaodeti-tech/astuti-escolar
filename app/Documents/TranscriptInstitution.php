@@ -24,13 +24,7 @@ final class TranscriptInstitution
             $signatories[] = ['name' => $candidates->count() === 1 ? $candidates->first()->full_name : null, 'title' => $title];
         }
 
-        $crest = null;
-        if (preg_match('/\\A[a-z0-9-]+\\z/D', $slug) === 1) {
-            $file = public_path('images/brasao-'.$slug.'.webp');
-            if (is_file($file) && filesize($file) <= 262144) {
-                $crest = base64_encode((string) file_get_contents($file));
-            }
-        }
+        $crest = \App\Institution\Brasao::base64PorSlug($slug);
 
         return [
             'crest_webp' => $crest,

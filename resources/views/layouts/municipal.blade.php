@@ -21,9 +21,9 @@
 </head>
 <body class="@yield('body-class') @unless(View::hasSection('timbre-proprio')) impressao-municipal-comum @endunless">
 @php
-    // Brasão próprio do município, quando existir em public/images/brasao-{slug}.webp.
-    $brasao = 'images/brasao-'.$municipality->slug.'.webp';
-    $temBrasao = preg_match('/\A[a-z0-9-]+\z/', (string) $municipality->slug) === 1 && is_file(public_path($brasao));
+    // Brasão enviado em Dados da Prefeitura ou, na falta dele, o da instalação.
+    $brasaoUrl = \App\Institution\Brasao::url($municipality);
+    $temBrasao = $brasaoUrl !== null;
     $nomeCurto = trim(preg_replace('/^Prefeitura Municipal de\s+/iu', '', (string) $municipality->legal_name));
     $partes = preg_split('/\s+/u', $nomeCurto) ?: [];
     $monograma = mb_strtoupper(mb_substr($partes[0] ?? '', 0, 1).mb_substr($partes[count($partes) - 1] ?? '', 0, 1));
@@ -119,7 +119,7 @@
             <span class="divisor-marca" aria-hidden="true"></span>
             <a class="municipio-aberto" href="{{ route('schools.index', $parametrosMunicipio) }}" title="{{ $municipality->legal_name }} - Secretaria Municipal de Educação">
                 @if ($temBrasao)
-                    <img class="municipio-aberto-brasao" src="{{ asset($brasao) }}" alt="" width="34" height="33">
+                    <img class="municipio-aberto-brasao" src="{{ $brasaoUrl }}" alt="" width="34" height="33">
                 @else
                     <span class="municipio-aberto-monograma" aria-hidden="true">{{ $monograma }}</span>
                 @endif
