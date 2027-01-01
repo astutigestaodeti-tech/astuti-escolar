@@ -171,5 +171,5 @@
         @endif
         </div>
     </section>
-    <div class="nota"><x-icon name="escudo" /><div><strong>Dados protegidos</strong><p>A justificativa de prioridade fica restrita à gestão autorizada e não aparece na tabela da fila, nas exportações ou na auditoria.</p></div></div>
+    <div class="nota nota-uma-linha"><x-icon name="escudo" /><p><strong>Dados protegidos:</strong> a justificativa de prioridade fica restrita à gestão autorizada e não aparece na tabela da fila, nas exportações ou na auditoria.</p></div>
 @endsection

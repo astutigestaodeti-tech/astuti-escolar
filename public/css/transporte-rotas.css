@@ -37,7 +37,7 @@
     .pagina-transporte-rotas .transporte-rota-corpo{padding:0!important}
     .pagina-transporte-rotas .transporte-rota .rolagem{overflow:visible!important}
     .pagina-transporte-rotas .transporte-tabela{font-size:7.4pt!important;width:100%!important;min-width:0!important;border-collapse:collapse;table-layout:fixed}
-    .pagina-transporte-rotas .transporte-tabela th,.pagina-transporte-rotas .transporte-tabela td{padding:4px 3px!important;border:1px solid #888!important;min-width:0!important;overflow-wrap:anywhere}
+    .pagina-transporte-rotas .transporte-tabela th,.pagina-transporte-rotas .transporte-tabela td{padding:4px 3px!important;border:1px solid #888!important;min-width:0!important;overflow-wrap:break-word;word-break:normal}
     .pagina-transporte-rotas .transporte-tabela th:nth-child(1){width:17%}
     .pagina-transporte-rotas .transporte-tabela th:nth-child(2){width:10%}
     .pagina-transporte-rotas .transporte-tabela th:nth-child(3){width:9%}

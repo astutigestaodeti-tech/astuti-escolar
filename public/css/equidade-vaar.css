@@ -29,7 +29,7 @@
 .equidade-indicadores-protegidos .equidade-bloco-indicador h4{margin:16px 0 8px;font-size:15px}
 .equidade-indicadores-protegidos .equidade-tabela-projetada{width:100%;border-collapse:collapse;min-width:520px;table-layout:fixed}
 .equidade-indicadores-protegidos .equidade-tabela-projetada caption{text-align:left;font-weight:600;padding:8px 0}
-.equidade-indicadores-protegidos .equidade-tabela-projetada th,.equidade-indicadores-protegidos .equidade-tabela-projetada td{padding:8px 10px;text-align:left;vertical-align:top;white-space:normal!important;overflow-wrap:anywhere;border:1px solid var(--linha,#b9c2cc)}
+.equidade-indicadores-protegidos .equidade-tabela-projetada th,.equidade-indicadores-protegidos .equidade-tabela-projetada td{padding:8px 10px;text-align:left;vertical-align:top;white-space:normal!important;overflow-wrap:break-word;word-break:normal;border:1px solid var(--linha,#b9c2cc)}
 .equidade-indicadores-protegidos .equidade-tabela-projetada th[scope=rowgroup]{font-weight:700}
 .equidade-indicadores-protegidos .equidade-tabela-projetada th:first-child{width:27%}
 .equidade-indicadores-protegidos .equidade-filtros input[type=date]{min-width:0;width:100%;max-width:100%;font:inherit}

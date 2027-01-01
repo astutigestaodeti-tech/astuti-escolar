@@ -13,7 +13,7 @@
     .pagina-presenca .presenca-lista .rolagem{max-width:100%;overflow-x:auto}
     .pagina-presenca .presenca-lista .tabela{width:100%;min-width:900px;table-layout:fixed}
     .pagina-presenca .presenca-lista .tabela th,
-    .pagina-presenca .presenca-lista .tabela td{white-space:normal;overflow-wrap:anywhere;padding-inline:10px}
+    .pagina-presenca .presenca-lista .tabela td{white-space:normal;overflow-wrap:break-word;word-break:normal;padding-inline:10px}
     .pagina-presenca .presenca-lista .tabela th:first-child,
     .pagina-presenca .presenca-lista .tabela td:first-child{width:20%;padding-left:var(--recuo-folha)}
     .pagina-presenca .presenca-lista .tabela th:nth-child(2){width:7%}

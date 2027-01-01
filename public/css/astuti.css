@@ -784,7 +784,7 @@ select.entrada{cursor:pointer}
     body.impressao-frequencia .relatorio-mensal-legenda{font-size:8pt;margin:3mm 0}
     body.impressao-frequencia .relatorio-mensal-rolagem{overflow:visible}
     body.impressao-frequencia .relatorio-mensal-tabela{width:100%;min-width:0;table-layout:fixed;font-size:7pt}
-    body.impressao-frequencia .relatorio-mensal-tabela th,body.impressao-frequencia .relatorio-mensal-tabela td{padding:1mm .5mm;border:1px solid #555;overflow-wrap:anywhere}
+    body.impressao-frequencia .relatorio-mensal-tabela th,body.impressao-frequencia .relatorio-mensal-tabela td{padding:1mm .5mm;border:1px solid #555;overflow-wrap:break-word;word-break:normal}
     body.impressao-frequencia .relatorio-mensal-tabela .relatorio-mensal-nome{width:43mm;min-width:0;text-align:left}
     body.impressao-frequencia .relatorio-mensal-tabela .relatorio-mensal-dia{min-width:0}
     body.impressao-frequencia .relatorio-mensal-tabela .relatorio-mensal-percentual{width:13mm;min-width:0}

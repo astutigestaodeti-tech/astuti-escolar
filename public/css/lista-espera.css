@@ -67,3 +67,24 @@
 .lista-espera-relatorio-tabela .lista-espera-pre th{color:#943f23}
 .lista-espera-relatorios .espera-longa{color:#943f23;font-weight:700}
 @media print{.lista-espera-resumo li{border-top-width:2px}.lista-espera-relatorios section{break-inside:avoid}}
+
+/* Palavras curtas da fila não se partem: cabeçalhos, posição, etapa (Maternal I, Maternal II), prioridades e situação. */
+.pagina-lista-espera .lista-espera-tabela th,
+.pagina-lista-espera .lista-espera-tabela td:nth-child(1),
+.pagina-lista-espera .lista-espera-tabela td:nth-child(6),
+.pagina-lista-espera .lista-espera-tabela td:nth-child(7),
+.pagina-lista-espera .lista-espera-tabela td:nth-child(10){white-space:nowrap!important}
+.nota-uma-linha p{margin:0}
+@media print{
+    body.impressao-municipal-comum .lista-espera-tabela th,
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(1),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(2),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(6),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(7),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(8),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(9),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(10){white-space:nowrap!important}
+    /* Aviso de dados protegidos numa linha só, sem o ícone. */
+    body.impressao-municipal-comum .nota-uma-linha{display:block!important;padding:1.5mm 2mm!important;font-size:8.5pt!important;white-space:nowrap!important}
+    body.impressao-municipal-comum .nota-uma-linha svg{display:none!important}
+}
