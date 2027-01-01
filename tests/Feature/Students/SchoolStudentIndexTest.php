@@ -33,6 +33,10 @@ class SchoolStudentIndexTest extends TwoMunicipalityTestCase
             ->assertDontSee('Dora com vínculo encerrado')
             ->assertSee('Novo aluno');
 
+        // "Imprimir lista": o aviso de impressão fica fora do atributo do resumo.
+        $impressao = $this->actingAs($user)->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos?imprimir=1')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/data-resumo="1 aluno encontrado\.">\s*<div data-imprimir-ao-abrir hidden><\/div>/u', $impressao);
+
         $this->assertFalse(app(TenantContext::class)->hasActive());
     }
 

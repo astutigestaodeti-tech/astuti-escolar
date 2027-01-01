@@ -14,6 +14,7 @@ use App\Schools\TodayAtSchool;
 use App\Students\RegistrationPendencies;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -101,6 +102,8 @@ class NetworkPanelController extends Controller
             'unmapped' => $rows->filter(fn (array $row): bool => ! $row['mapped'])->count(),
         ];
 
+        $attention = $this->attention($rows, $municipality->slug, $year);
+
         // A auditoria guarda apenas que houve consulta ao painel, sem dados pessoais.
         app(AuditTrail::class)->record('tenant', 'network.panel.viewed');
 
@@ -113,6 +116,54 @@ class NetworkPanelController extends Controller
             'years' => $years,
             'todayReference' => $todayReference,
             'order' => $order,
+            'attention' => $attention,
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * "Precisa de atenção": até 5 pendências da rede, da mais urgente para a menos urgente.
+     * Quando só uma escola tem a pendência, o atalho abre a lista daquela escola; quando
+     * são várias, abre a tabela das escolas já ordenada pela pendência.
+     *
+     * @return list<array{rotulo: string, total: int, tom: string, detalhe: string, url: string}>
+     */
+    private function attention(Collection $rows, string $slug, ?SchoolYear $year): array
+    {
+        $tipos = [
+            ['alerts', 'Alertas de faltas', 'vermelho', 'alertas', 'school.absences.index', true],
+            ['without_guardian', 'Alunos sem responsável', 'vermelho', 'pendencias', 'school.pendencies.index', false],
+            ['repeated', 'Possíveis cadastros repetidos', 'ouro', 'pendencias', 'school.pendencies.index', false],
+            ['without_route', 'Transporte sem rota', 'ouro', 'alertas', 'school.transport.routes.index', false],
+            ['calendar', 'Calendário abaixo de 200 dias', 'ouro', 'alertas', 'school.calendar.index', true],
+            ['pendencies', 'Cadastros com pendência', 'ouro', 'pendencias', 'school.pendencies.index', false],
+            ['unmapped', 'Escola sem localização no mapa', 'neutro', 'nome', 'schools.geo.edit', false],
+        ];
+        $itens = [];
+        foreach ($tipos as [$chave, $rotulo, $tom, $ordem, $rota, $comAno]) {
+            $valor = fn (array $row): int => match ($chave) {
+                'calendar' => $row['planned_days'] !== null && $row['planned_days'] < 200 ? 1 : 0,
+                'unmapped' => $row['mapped'] ? 0 : 1,
+                default => (int) $row[$chave],
+            };
+            $escolas = $rows->filter(fn (array $row): bool => $valor($row) > 0)->values();
+            if ($escolas->isEmpty()) {
+                continue;
+            }
+            $total = $escolas->sum($valor);
+            if ($escolas->count() === 1) {
+                $params = ['municipio' => $slug, 'escola' => $escolas[0]['school']->id];
+                if ($comAno && $year !== null) {
+                    $params['ano'] = $year->id;
+                }
+                $url = route($rota, $params);
+                $detalhe = $escolas[0]['school']->name;
+            } else {
+                $url = route('network.panel.index', array_filter(['municipio' => $slug, 'ano' => $year?->id, 'ordenar' => $ordem])).'#escolas-da-rede';
+                $detalhe = 'Em '.$escolas->count().' escolas';
+            }
+            $itens[] = ['rotulo' => $rotulo, 'total' => $total, 'tom' => $tom, 'detalhe' => $detalhe, 'url' => $url];
+        }
+
+        return array_slice($itens, 0, 5);
     }
 }

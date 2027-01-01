@@ -6,24 +6,24 @@
         'comparacao_protegida' => 'Protegido - comparação protegida',
         'base_nao_comprovada' => 'Indisponível - base não comprovada',
         'base_de_corte_nao_comprovada' => 'Indisponível - base do corte não comprovada',
-        'base_de_comparacao_nao_comprovada' => 'Indisponível - base de comparação não comprovada',
+        'base_de_comparacao_nao_comprovada' => 'Indisponível - comparação sem base',
         'base_de_cobertura_nao_comprovada' => 'Indisponível - base de cobertura não comprovada',
         'sem_registros_de_matricula_no_ano' => 'Indisponível - sem registros de matrícula no ano',
-        'calendario_anual_sem_registro_explicito' => 'Indisponível - calendário anual sem registro explícito',
-        'calendario_ate_corte_sem_registro_explicito' => 'Indisponível - calendário até o corte sem registro explícito',
+        'calendario_anual_sem_registro_explicito' => 'Indisponível - calendário do ano não registrado',
+        'calendario_ate_corte_sem_registro_explicito' => 'Indisponível - calendário até a data não registrado',
         'referencia_anual_nao_comprovada' => 'Indisponível - referência anual não comprovada',
-        'aplicabilidade_minimo_nao_comprovada' => 'Indisponível - aplicabilidade do mínimo não comprovada',
-        'sem_turma_com_alocacao_curricular_comprovada_no_periodo' => 'Indisponível - sem turma com alocação curricular comprovada',
-        'escola_fora_do_escopo_ativo_do_consumidor' => 'Indisponível - escola fora do escopo ativo do consumidor',
-        'exercicio_do_consumidor_distinto_ou_indisponivel' => 'Indisponível - exercício do consumidor distinto ou indisponível',
-        'divergencia_de_contagem' => 'Divergência de contagem',
-        'status_atual_nao_reconstitui_corte' => 'Status atual não reconstitui o corte',
-        'estoque_atual_nao_e_movimento_da_competencia' => 'Estoque atual não é movimento da competência',
-        'referencia_censitaria_distinta_do_corte' => 'Referência censitária distinta do corte',
-        'ativos_e_concluidos_com_turma_atual_antes_da_protecao' => 'Ativos e concluídos com turma atual, antes da proteção',
-        'ano_configurado_sem_cadastro' => 'Ano configurado sem cadastro',
-        'exercicio_configurado_diverge_do_selecionado' => 'Exercício configurado diverge do selecionado',
-        'status_atual_e_referencia_censitaria_distintos_do_corte' => 'Status atual e referência censitária distintos do corte',
+        'aplicabilidade_minimo_nao_comprovada' => 'Indisponível - meta de 200 dias não se aplica ou não foi confirmada',
+        'sem_turma_com_alocacao_curricular_comprovada_no_periodo' => 'Indisponível - nenhuma turma com aulas no período',
+        'escola_fora_do_escopo_ativo_do_consumidor' => 'A escola não entra nesta tela',
+        'exercicio_do_consumidor_distinto_ou_indisponivel' => 'Esta tela usa outro ano',
+        'divergencia_de_contagem' => 'Contagem diferente',
+        'status_atual_nao_reconstitui_corte' => 'Conta a situação de hoje, não a da data de referência',
+        'estoque_atual_nao_e_movimento_da_competencia' => 'Conta quem está matriculado hoje, não as entradas e saídas do mês',
+        'referencia_censitaria_distinta_do_corte' => 'Usa a data do Censo Escolar',
+        'ativos_e_concluidos_com_turma_atual_antes_da_protecao' => 'Inclui matrículas ativas e concluídas',
+        'ano_configurado_sem_cadastro' => 'Ano do Censo sem cadastro',
+        'exercicio_configurado_diverge_do_selecionado' => 'O Censo está em outro ano',
+        'status_atual_e_referencia_censitaria_distintos_do_corte' => 'Usa a situação de hoje e a data do Censo',
     ];
     $valorProtegido = static function (array $celula) use ($motivos): string {
         if ($celula['motivo'] !== null || ! is_int($celula['valor'])) {
@@ -32,122 +32,122 @@
 
         return number_format($celula['valor'], 0, ',', '.');
     };
-    $recortes = [
-        'painel_rede' => ['Painel da rede', 'Matrículas ativas pelo status atual na emissão; não reconstitui o corte.'],
-        'relatorio_mensal' => ['Relatório mensal da Secretaria', 'Matrículas ativas na emissão; estoque atual, não movimentos da competência.'],
-        'conferencia_censo' => ['Conferência do Censo', 'Exercício configurado e referências etária e censitária; status atual distinto do corte.'],
-        'equidade' => ['Equidade', 'Ativos e concluídos com turma atual, antes da proteção.'],
-        'hoje_na_escola' => ['Hoje na escola', 'Referência vigente na emissão e último dia letivo transcorrido.'],
-        'frequencia_mensal' => ['Frequência mensal', 'Competência e turma atual, com fim inclusivo, sem cobertura esperada.'],
-        'presenca' => ['Sistema Presença', 'Mês do exercício civil, com alocação temporal e cobertura própria.'],
-        'tempo_integral' => ['Tempo integral', 'Subuniverso de jornada e pessoas distintas, não comparável ao total de vínculos.'],
-        'alfabetizacao' => ['Alfabetização', 'Subuniverso textual de 1º e 2º anos, não comparável ao total de vínculos.'],
-        'fila' => ['Fila de espera', 'Pedido por ano de ingresso não equivale a matrícula.'],
-        'educacenso' => ['Educacenso', 'Referência oficial e universo de registros distintos do corte.'],
-        'ano_civil' => ['Ano civil', 'Exercício civil não equivale ao ano letivo.'],
-    ];
+    $celula = static fn (array $unidade, string $grupo, string $campo): array => $unidade[$grupo][$campo] ?? ['valor' => null, 'motivo' => 'base_nao_comprovada'];
+    $numero = static fn (array $c): ?int => ($c['motivo'] === null && is_int($c['valor'])) ? $c['valor'] : null;
+    $fmtData = static fn (?string $d): string => $d ? \Illuminate\Support\Carbon::parse($d)->format('d/m/Y') : 'não informado';
     $consumidores = [
         'painel_rede' => 'Painel da rede',
         'relatorio_mensal' => 'Relatório mensal da Secretaria',
         'conferencia_censo' => 'Conferência do Censo',
-        'equidade_universo_bruto' => 'Equidade (universo bruto antes da proteção)',
+        'equidade_universo_bruto' => 'Painel de equidade (antes da proteção)',
     ];
-    $grupos = [
-        'matriculas' => ['Matrículas (vínculos)', [
-            'registros_no_ano' => 'Registros no ano',
-            'candidatos_no_corte' => 'Candidatos no corte',
-            'comprovadas_no_corte' => 'Comprovadas no corte',
-            'curriculares' => 'Curriculares',
-            'adicionais' => 'Adicionais',
-            'indeterminadas' => 'Indeterminadas',
+    // Linhas do resumo: grupo, campo, nome claro, explicação curta e regra de situação.
+    $resumo = [
+        ['Matrículas', [
+            ['matriculas', 'comprovadas_no_corte', 'Matrículas confirmadas na data', 'Alunos com matrícula ativa e comprovada na data de referência (i-Educ: turmas e alunos).', null],
+            ['matriculas', 'candidatos_no_corte', 'Matrículas na data, antes da conferência', 'Matrículas que existiam na data, antes de conferir as datas de início e de saída.', null],
+            ['matriculas', 'registros_no_ano', 'Matrículas registradas no ano', 'Todas as matrículas lançadas no ano letivo, inclusive as já encerradas.', null],
+            ['matriculas', 'curriculares', 'Em turmas regulares', 'Matrículas em turmas do currículo (creche, pré-escola e ensino fundamental).', null],
+            ['matriculas', 'adicionais', 'Em atividades complementares', 'Matrículas extras, como reforço, AEE ou tempo integral, contadas à parte.', null],
+            ['matriculas', 'indeterminadas', 'Sem tipo definido', 'Matrículas em que falta dizer se são regulares ou complementares.', 'zero'],
         ]],
-        'calendario' => ['Calendário', [
-            'dias_planejados_ano' => 'Dias planejados no ano',
-            'dias_planejados_ate_corte' => 'Dias planejados até o corte',
-            'dias_abaixo_referencia' => 'Dias abaixo da referência provisória',
+        ['Calendário escolar', [
+            ['calendario', 'dias_planejados_ano', 'Dias letivos planejados no ano', 'Soma dos dias letivos das escolas (i-Educ: dias letivos).', null],
+            ['calendario', 'dias_planejados_ate_corte', 'Dias letivos até a data', 'Dias letivos previstos do início do ano até a data de referência.', null],
+            ['calendario', 'dias_abaixo_referencia', 'Dias que faltam para os 200', 'Quanto falta para cada escola chegar a 200 dias letivos, somado na rede.', 'zero'],
         ]],
-        'cobertura' => ['Cobertura de chamadas (turmas-dia)', [
-            'turmas_com_alocacao_no_periodo' => 'Turmas com alocação no período',
-            'turmas_sem_calendario_explicito' => 'Turmas sem calendário explícito',
-            'turmas_dia_esperadas' => 'Turmas-dia esperadas',
-            'turmas_dia_com_chamada' => 'Turmas-dia com chamada',
-            'turmas_dia_sem_chamada' => 'Turmas-dia sem chamada',
-            'sessoes_sem_marca' => 'Sessões sem marca',
+        ['Chamadas (frequência)', [
+            ['cobertura', 'turmas_com_alocacao_no_periodo', 'Turmas com aulas no período', 'Turmas que tinham aula até a data de referência.', null],
+            ['cobertura', 'turmas_dia_esperadas', 'Chamadas esperadas', 'Cada turma em cada dia letivo conta como uma chamada esperada.', null],
+            ['cobertura', 'turmas_dia_com_chamada', 'Chamadas feitas', 'Chamadas lançadas pelos professores.', null],
+            ['cobertura', 'turmas_dia_sem_chamada', 'Chamadas em falta', 'Dias de aula sem chamada lançada. Cobre turmas, não a presença de cada aluno.', 'zero'],
+            ['cobertura', 'sessoes_sem_marca', 'Chamadas incompletas', 'Chamadas abertas em que algum aluno ficou sem presença ou falta marcada.', 'zero'],
+            ['cobertura', 'turmas_sem_calendario_explicito', 'Turmas sem calendário', 'Turmas cuja escola não tem calendário registrado no período.', 'zero'],
         ]],
     ];
+    $situacao = static function (array $c, ?string $regra) use ($numero): array {
+        if ($c['motivo'] !== null) {
+            return str_starts_with((string) $c['motivo'], 'grupo_pequeno') || str_contains((string) $c['motivo'], 'supressao') || str_contains((string) $c['motivo'], 'protegida')
+                ? ['Protegido', 'neutro'] : ['Sem dados suficientes', 'neutro'];
+        }
+        if ($regra === 'zero') {
+            return $numero($c) === 0 ? ['Em dia', 'ok'] : ['Pede atenção', 'atencao'];
+        }
+
+        return ['Informado', 'ok'];
+    };
 @endphp
-<div class="equidade-dados-projetados">
-    <p><strong>Validação provisória C04.</strong> Inventário interno de evidências; não resposta, nota, remessa ou conformidade TCE-SP.</p>
-    <p>Ano letivo {{ $consulta['ano'] }}. Corte: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. Rede municipal (escolas ativas).</p>
-    <p>Referência provisória de 200 dias anuais por escola, quando a aplicabilidade é comprovada. Na rede, os dias são somas de escola-dias. A cobertura é de turmas-dia, não de pessoas, e não comprova presença individual nem cumprimento de carga horária.</p>
-    <p>Protegido indica grupo pequeno ou proteção complementar contra dedução. Indisponível indica ausência de base comprovada. Nenhum desses estados equivale a zero. A diferença é a contagem na emissão menos as matrículas comprovadas no corte, quando comparáveis. Não há ranking nem remessa.</p>
+<div class="equidade-dados-projetados tce-relatorio">
+    <p class="tce-introducao">Este relatório reúne, a partir dos registros do sistema, os números que a Secretaria usa para preencher o questionário i-Educ do IEG-M do Tribunal de Contas do Estado de São Paulo (TCE-SP), nas partes de matrículas, dias letivos e frequência. Ele serve para conferência interna: não é enviado ao Tribunal e não substitui a resposta oficial.</p>
     @if (! $indicadores['disponivel'])
-        <p role="status">Indisponível - corte fora da referência do ano letivo ou futuro.</p>
+        <p class="tce-aviso" role="status">Não há dados para a data de referência escolhida ({{ $fmtData($consulta['corte']) }}). Ela fica fora do ano letivo {{ $consulta['ano'] }} ou ainda não chegou. Escolha uma data entre {{ $fmtData($consulta['inicio_ano'] ?? null) }} e {{ $fmtData($consulta['fim_ano'] ?? null) }}.</p>
     @elseif ($indicadores['escolas'] === [])
-        <p role="status">Indisponível - nenhuma escola no escopo autorizado.</p>
+        <p class="tce-aviso" role="status">Nenhuma escola ativa para consultar.</p>
     @else
-        <p>Atributos na emissão: {{ $indicadores['atributos_na_emissao'] ?? 'Indisponível' }}.</p>
-        <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="Recortes dos consumidores">
-            <table class="equidade-tabela-projetada">
-                <caption>Recortes dos consumidores</caption>
-                <thead><tr><th scope="col">Consumidor</th><th scope="col">Regra de recorte</th><th scope="col">Referência</th></tr></thead>
+        @php
+            $rede = $indicadores['rede'];
+        @endphp
+        <h2 class="tce-titulo-secao">Resumo da rede municipal</h2>
+        <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="Resumo da rede municipal">
+            <table class="equidade-tabela-projetada tce-tabela-resumo">
+                <caption class="sr-only">Indicadores da rede municipal na data de referência</caption>
+                <thead><tr><th scope="col">Indicador</th><th scope="col" class="numero">Valor</th><th scope="col">Situação</th><th scope="col">O que significa</th></tr></thead>
+                @foreach ($resumo as [$tituloGrupo, $linhas])
+                    <tbody>
+                        <tr class="tce-grupo"><th scope="rowgroup" colspan="4">{{ $tituloGrupo }}</th></tr>
+                        @foreach ($linhas as [$grupo, $campo, $rotulo, $explicacao, $regra])
+                            @php
+                                $c = $celula($rede, $grupo, $campo);
+                                [$textoSituacao, $tom] = $situacao($c, $regra);
+                            @endphp
+                            <tr><th scope="row">{{ $rotulo }}</th><td class="numero">{{ $valorProtegido($c) }}</td><td><span class="tce-situacao tce-{{ $tom }}">{{ $textoSituacao }}</span></td><td>{{ $explicacao }}</td></tr>
+                        @endforeach
+                    </tbody>
+                @endforeach
+            </table>
+        </div>
+
+        <h2 class="tce-titulo-secao">Por escola</h2>
+        <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="Indicadores por escola">
+            <table class="equidade-tabela-projetada tce-tabela-escolas">
+                <caption class="sr-only">Indicadores por escola na data de referência</caption>
+                <thead><tr><th scope="col">Escola</th><th scope="col" class="numero">Matrículas na data</th><th scope="col" class="numero">Matrículas confirmadas</th><th scope="col" class="numero">Dias letivos no ano</th><th scope="col" class="numero">Faltam para 200 dias</th><th scope="col" class="numero">Chamadas esperadas</th><th scope="col" class="numero">Chamadas em falta</th></tr></thead>
                 <tbody>
-                    @foreach ($recortes as $chave => [$nome, $regra])
-                        @php $recorte = $indicadores['recortes'][$chave]; @endphp
+                    @foreach ($indicadores['escolas'] as $unidade)
                         <tr>
-                            <th scope="row">{{ $nome }}</th><td>{{ $regra }}</td>
-                            <td>
-                                @if (isset($recorte['exercicio'])) Exercício: {{ $recorte['exercicio'] }}. @endif
-                                @if (isset($recorte['competencia'])) Competência: {{ $recorte['competencia'] }}. @endif
-                                @if ($chave === 'conferencia_censo')
-                                    Etária: {{ $recorte['referencia_etaria'] ?? 'Indisponível' }}.
-                                    Censitária: {{ $recorte['referencia_censitaria'] ?? 'Indisponível' }}.
-                                    {{ $motivos[$recorte['motivo']] ?? 'Indisponível - base não comprovada' }}.
-                                @endif
-                            </td>
+                            <th scope="row">{{ $unidade['nome_escola'] }}</th>
+                            <td class="numero">{{ $valorProtegido($celula($unidade, 'matriculas', 'candidatos_no_corte')) }}</td>
+                            <td class="numero">{{ $valorProtegido($celula($unidade, 'matriculas', 'comprovadas_no_corte')) }}</td>
+                            <td class="numero">{{ $valorProtegido($celula($unidade, 'calendario', 'dias_planejados_ano')) }}</td>
+                            <td class="numero">{{ $valorProtegido($celula($unidade, 'calendario', 'dias_abaixo_referencia')) }}</td>
+                            <td class="numero">{{ $valorProtegido($celula($unidade, 'cobertura', 'turmas_dia_esperadas')) }}</td>
+                            <td class="numero">{{ $valorProtegido($celula($unidade, 'cobertura', 'turmas_dia_sem_chamada')) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-        @php
-            $unidades = $indicadores['escolas'];
-            array_unshift($unidades, ['nome_escola' => 'Rede municipal (escolas ativas)', ...$indicadores['rede']]);
-        @endphp
-        @foreach ($unidades as $unidade)
-            <article class="equidade-bloco-indicador">
-                <h3>{{ $unidade['nome_escola'] }}</h3>
-                @foreach ($grupos as $grupo => [$titulo, $campos])
-                    <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - {{ $titulo }}">
-                        <table class="equidade-tabela-projetada">
-                            <caption>{{ $titulo }}</caption>
-                            <thead><tr><th scope="col">Indicador</th><th scope="col">Valor protegido</th></tr></thead>
-                            <tbody>
-                                @foreach ($campos as $campo => $rotulo)
-                                    <tr><th scope="row">{{ $rotulo }}</th><td>{{ $valorProtegido($unidade[$grupo][$campo]) }}</td></tr>
-                                @endforeach
-                                @if ($grupo === 'calendario')
-                                    <tr><th scope="row">Mínimo anual provisório por escola</th><td>{{ $valorProtegido($unidade[$grupo]['minimo_anual_provisorio_por_escola'] ?? $unidade[$grupo]['minimo_anual_provisorio']) }}</td></tr>
-                                @endif
-                            </tbody>
-                        </table>
-                    </div>
-                    @if ($grupo === 'matriculas')
-                        <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - Comparação dos consumidores">
-                            <table class="equidade-tabela-projetada">
-                                <caption>Comparação dos consumidores</caption>
-                                <thead><tr><th scope="col">Consumidor</th><th scope="col">Contagem na emissão</th><th scope="col">Diferença para o corte</th><th scope="col">Motivo</th></tr></thead>
-                                <tbody>
-                                    @foreach ($consumidores as $chave => $nome)
-                                        @php $consumidor = $unidade['consumidores'][$chave]; @endphp
-                                        <tr><th scope="row">{{ $nome }}</th><td>{{ $valorProtegido($consumidor['contagem_na_emissao']) }}</td><td>{{ $valorProtegido($consumidor['diferenca_para_corte']) }}</td><td>{{ $motivos[$consumidor['motivo']] ?? 'Indisponível - base de comparação não comprovada' }}</td></tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @endif
-                @endforeach
-            </article>
-        @endforeach
+
+        <section class="tce-notas" aria-labelledby="tce-notas-titulo">
+            <h2 id="tce-notas-titulo" class="tce-titulo-secao">Notas sobre os números</h2>
+            <p>A data de referência é o dia em que as matrículas foram contadas: {{ $fmtData($consulta['corte']) }}, no ano letivo {{ $consulta['ano'] }}. Entram só as escolas ativas da rede municipal.</p>
+            <p>"Protegido" aparece quando o grupo tem poucos alunos, ou quando o número permitiria descobrir outro número protegido. É uma proteção de dados pessoais (LGPD). "Sem dados suficientes" quer dizer que o sistema ainda não tem o registro necessário. Nenhum dos dois significa zero.</p>
+            <p>A meta de 200 dias letivos por escola é a da LDB (art. 24, I). Na linha da rede, os dias são somados escola por escola. A contagem de chamadas mostra se o professor lançou a chamada da turma; ela não prova a presença de cada aluno nem o cumprimento da carga horária.</p>
+            <p>Outras telas do sistema contam as matrículas de jeitos diferentes. A tabela abaixo mostra quanto cada uma conta hoje e a diferença em relação às matrículas confirmadas na data de referência.</p>
+            <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="Comparação com outras telas">
+                <table class="equidade-tabela-projetada tce-tabela-notas">
+                    <thead><tr><th scope="col">Tela do sistema</th><th scope="col" class="numero">Contagem hoje</th><th scope="col" class="numero">Diferença</th><th scope="col">Observação</th></tr></thead>
+                    <tbody>
+                        @foreach ($consumidores as $chave => $nome)
+                            @php $consumidor = $rede['consumidores'][$chave] ?? null; @endphp
+                            @if ($consumidor)
+                                <tr><th scope="row">{{ $nome }}</th><td class="numero">{{ $valorProtegido($consumidor['contagem_na_emissao']) }}</td><td class="numero">{{ $valorProtegido($consumidor['diferenca_para_corte']) }}</td><td>{{ $motivos[$consumidor['motivo']] ?? 'Comparação indisponível' }}</td></tr>
+                            @endif
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p>Emitido com os cadastros de {{ $fmtData($indicadores['atributos_na_emissao'] ?? null) }}. O questionário do IEG-M muda a cada ano; confira os quesitos do exercício no site do TCE-SP antes de preencher.</p>
+        </section>
     @endif
 </div>

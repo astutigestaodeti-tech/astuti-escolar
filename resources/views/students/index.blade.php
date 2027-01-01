@@ -51,8 +51,8 @@
             <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
-        <div id="resultados-alunos" data-lista-resultados data-resumo="{{ $students->
-            <x-imprimir-lista-aviso :paginador="$students" />total() }} {{ $students->total() === 1 ? 'aluno encontrado' : 'alunos encontrados' }}.">
+        <div id="resultados-alunos" data-lista-resultados data-resumo="{{ $students->total() }} {{ $students->total() === 1 ? 'aluno encontrado' : 'alunos encontrados' }}.">
+            <x-imprimir-lista-aviso :paginador="$students" />
         @php
             $parametrosLista = ['municipio' => $municipality->slug, 'escola' => $school->id];
             $contagemTransporte = [
