@@ -221,6 +221,7 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $impressao = $this->get($url.'&busca=diana&imprimir=1')->assertOk()->assertSee('data-imprimir-ao-abrir', false);
         $this->assertSame(1000, $impressao->viewData('items')->perPage());
         $this->assertCount(1, $impressao->viewData('items')->items());
+        $impressao->assertSee('Total: 1 pedido.')->assertSee('Busca: “diana”', false)->assertSee('Situação: Aguardando e convocados', false);
         $this->get($this->url().'?escola='.self::ESCOLA_A2)->assertOk()->assertSee('Carla Criança Fictícia')
             ->assertDontSee('Bruno Criança Fictícia');
 

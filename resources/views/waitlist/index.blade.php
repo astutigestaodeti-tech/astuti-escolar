@@ -158,6 +158,13 @@
                     </tbody>
                 </table>
             </div>
+            <x-lista-impressa-total :total="$items->total()" singular="pedido" plural="pedidos" :filtros="[
+                'Ano de ingresso' => $year,
+                'Escola' => $schools->firstWhere('id', $filters['escola'] ?? null)?->name,
+                'Etapa' => isset($filters['etapa']) ? ($stages[$filters['etapa']] ?? $filters['etapa']) : null,
+                'Situação' => $status === 'abertos' ? 'Aguardando e convocados' : ($status === 'todos' ? 'Todas, inclusive encerradas' : ($statuses[$status] ?? $status)),
+                'Busca' => $search !== '' ? '“'.$search.'”' : null,
+            ]" />
             @if ($items->hasPages())
                 {{ $items->links('pagination.astuti', ['rotulo' => 'Páginas da lista de espera']) }}
             @endif
