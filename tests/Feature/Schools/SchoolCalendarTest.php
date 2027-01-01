@@ -243,4 +243,21 @@ class SchoolCalendarTest extends TwoMunicipalityTestCase
             ->assertOk()->assertSee('não é dia letivo pelo calendário')
             ->assertSee('A chamada continua disponível para registro.');
     }
+
+    public function test_calendario_impresso_mostra_doze_meses_dias_letivos_e_datas(): void
+    {
+        $this->inMunicipality(function (): void {
+            $this->entry('2038-04-21', 'holiday');
+            $this->entry('2038-07-10', 'extra_school_day');
+        });
+        $this->verify($this->userWithRole('school_secretary', [self::ESCOLA_A1]));
+        $resposta = $this->get($this->url('?ano='.$this->yearId.'&imprimir=1'))->assertOk()
+            ->assertViewIs('calendar.print')->assertSee('Calendário escolar 2038')->assertSee('Dias letivos previstos')
+            ->assertSee('Fevereiro')->assertSee('Dezembro')->assertSee('dia-feriado')->assertSee('dia-extra')
+            ->assertSee('21/04/2038')->assertSee('Direção da escola');
+        $this->assertSame('feriado', $resposta->viewData('dayMap')['2038-04-21']);
+        $this->assertSame('extra', $resposta->viewData('dayMap')['2038-07-10']);
+        $this->assertSame('fim_de_semana', $resposta->viewData('dayMap')['2038-07-11']);
+        $this->get($this->url('?ano='.$this->yearId))->assertOk()->assertSee('Imprimir calendário (A4)');
+    }
 }

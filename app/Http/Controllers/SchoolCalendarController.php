@@ -8,6 +8,7 @@ use App\Audit\AuditTrail;
 use App\Calendar\BrazilianHolidays;
 use App\Calendar\SchoolCalendar;
 use App\Models\Platform\Membership;
+use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolCalendarDay;
 use App\Models\Tenant\SchoolYear;
@@ -31,6 +32,7 @@ class SchoolCalendarController extends Controller
         $validated = $request->validate([
             'ano' => ['nullable', 'uuid'],
             'mes' => ['nullable', 'date_format:Y-m'],
+            'imprimir' => ['nullable', 'boolean'],
         ], [
             'ano.uuid' => 'Escolha um ano letivo válido.',
             'mes.date_format' => 'Escolha um mês válido.',
@@ -51,6 +53,16 @@ class SchoolCalendarController extends Controller
         $byDate = $entries->groupBy(fn (SchoolCalendarDay $day): string => $day->date->toDateString());
         $canManage = Gate::allows('manageStudents', [$school, $municipality]);
         $isMunicipalManager = $this->municipalManager($request);
+
+        if ($request->boolean('imprimir')) {
+            abort_if($year === null, 404);
+            $dayMap = $calendar->dayMap($year, $entries);
+            $periods = AcademicPeriod::query()->where('school_year_id', $year->id)->orderBy('starts_on')->get(['kind', 'number', 'starts_on', 'ends_on']);
+            $schoolDaysIn = fn (string $from, string $to): int => collect($dayMap)
+                ->filter(fn (string $kind, string $date): bool => $date >= $from && $date <= $to && in_array($kind, ['letivo', 'extra'], true))->count();
+
+            return view('calendar.print', compact('municipality', 'school', 'year', 'entries', 'plannedDays', 'dayMap', 'periods', 'schoolDaysIn'));
+        }
 
         return view('calendar.index', compact(
             'municipality', 'school', 'years', 'year', 'reference', 'entries', 'plannedDays',

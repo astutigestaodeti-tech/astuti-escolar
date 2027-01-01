@@ -26,3 +26,23 @@
     .relatorio-tabela .selo{padding:0 4px;font-size:7.5pt}
     .relatorio-filtros-aplicados{font-size:8.5pt}
 }
+
+/* Calendário escolar impresso: 12 meses em grade. */
+.calendario-meses{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:14px}
+.calendario-mes{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.calendario-mes caption{font-weight:700;text-align:left;padding:0 0 3px}
+.calendario-mes caption span{font-weight:400;color:#44515e;float:right}
+.calendario-mes th{font-weight:600;color:#44515e;text-align:center}
+.calendario-mes td{text-align:center;padding:2px 0;border:1px solid #e3e8ec}
+.dia-letivo{background:#fff}.dia-extra{background:#d9f0e3;font-weight:700}
+.dia-feriado{background:#f6d7d7;color:#a12b2b;font-weight:700}.dia-recesso{background:#fbe9c9}
+.dia-nao_letivo{background:#e6e9ee;color:#5b6671}.dia-fim_de_semana{background:#f3f5f7;color:#8a949d}
+.dia-vazio{border-color:transparent!important}
+.calendario-legenda span{display:inline-block;padding:1px 8px;border:1px solid #e3e8ec;margin-right:4px;font-size:12px}
+@media print{
+    .calendario-meses{grid-template-columns:repeat(4,1fr);gap:2.5mm;margin-top:3mm}
+    .calendario-mes{font-size:7pt}
+    .calendario-mes td{padding:.3mm 0}
+    .calendario-legenda span{font-size:7pt}
+    .calendario-impressao .declaracao-assinatura{margin:10mm auto 2mm}
+}
