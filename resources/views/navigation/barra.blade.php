@@ -14,6 +14,14 @@
         'Turmas e diário' => 'turmas', 'Acompanhamento' => 'acompanhar', 'Serviços' => 'pasta',
         'Censo da escola' => 'documentos', 'Indicadores' => 'indicadores',
     ];
+    // Rótulos curtos na barra para caber numa linha só, como no PI; o nome completo fica
+    // no título do submenu, na dica do botão e para leitores de tela.
+    $curtos = [
+        'Visão e pendências' => 'Visão geral', 'Alunos e matrículas' => 'Alunos', 'Turmas e diário' => 'Turmas',
+        'Acompanhamento' => 'Acompanhar', 'Censo da escola' => 'Censo', 'Secretaria da rede' => 'Secretaria',
+        'Programas e obrigações' => 'Programas', 'Equipe multiprofissional' => 'Equipe',
+        'Alimentação escolar' => 'Alimentação', 'Console técnico' => 'Técnico',
+    ];
 @endphp
 <nav class="barra-menu nav-tarefas" id="menu-principal" @if ($navegacao['contadoresUrl'] ?? null) data-nav-count-url="{{ $navegacao['contadoresUrl'] }}" @endif aria-label="Funções autorizadas" tabindex="-1">
     <ul class="barra-nivel-1">
@@ -31,9 +39,13 @@
                         @include('navigation.item', ['item' => $itens[0], 'grupoDireto' => $grupo, 'trocaEscola' => false])
                     </span>
                 @else
-                    <button type="button" class="barra-gatilho {{ $contemAtual ? 'contem-atual' : '' }}" aria-expanded="false" aria-controls="{{ $idGrupo }}" data-barra-gatilho data-nav-group="{{ $grupo }}">
+                    <button type="button" class="barra-gatilho {{ $contemAtual ? 'contem-atual' : '' }}" aria-expanded="false" aria-controls="{{ $idGrupo }}" data-barra-gatilho data-nav-group="{{ $grupo }}" title="{{ $grupo }}">
                         <x-icon :name="$icone" :size="18" class="barra-icone" />
-                        <span>{{ $grupo }}</span>
+                        @if (isset($curtos[$grupo]))
+                            <span aria-hidden="true">{{ $curtos[$grupo] }}</span><span class="sr-only">{{ $grupo }}</span>
+                        @else
+                            <span>{{ $grupo }}</span>
+                        @endif
                         @if ($temContador)
                             <span class="contador nav-contador-grupo" data-nav-count-slot="grupo" data-nav-count-group="{{ $grupo }}" data-nav-group-count role="img" hidden></span>
                         @endif

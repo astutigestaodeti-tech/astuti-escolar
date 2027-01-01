@@ -44,7 +44,9 @@ test('indicador de foco fica visível também em fundo claro', () => {
     const css = text('public/css/astuti.css');
     assert.match(css, /:focus-visible\s*\{\s*outline:3px solid var\(--caneta\)/);
     assert.match(css, /\.lateral :focus-visible[^}]+var\(--ouro-vivo\)/);
-    assert.match(css, /\.entrada:focus-visible\s*\{\s*outline:3px solid var\(--caneta\)/);
+    // Campo ativo no padrão do Astuti Primeira Infância: fundo azul-claro, borda e anel azuis.
+  assert.match(css, /\.entrada:focus,[^{]*\{\s*background-color:var\(--foco-fundo\);border-color:var\(--foco\)/);
+  assert.match(css, /\.campo:focus-within\{border-color:var\(--foco\);background:var\(--foco-fundo\)/);
 
     const color = (name) => {
         const result = css.match(new RegExp(`--${name}:(#[a-fA-F0-9]{6})`));

@@ -13,7 +13,7 @@
 @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 900;font-display:swap;src:url("../fonts/source-serif-4-latin-wght-normal.woff2") format("woff2")}
 
 /* ---------- Tokens ---------- */
-:root{
+:root{--foco:#2563eb;--foco-fundo:#e0f2fe;
     /* Padrão visual Astuti: a mesma paleta do Astuti Primeira Infância (azul-petróleo com dourado),
        para os sistemas da família terem a mesma cara. Os nomes antigos continuam, com os valores do PI. */
     --papel:#f5f7f9;          /* PI --fundo */
@@ -172,7 +172,7 @@ button,input,select{font:inherit;color:inherit}
 .botao.secundario{background:var(--folha);color:var(--caneta);border-color:#b9c8e4}
 .botao.secundario:hover{background:var(--caneta-clara)}
 .campo{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:1px solid #c8d2de;border-radius:var(--raio-controle);background:var(--folha);padding:0 12px;color:var(--tinta-3)}
-.campo:focus-within{border-color:var(--caneta);box-shadow:0 0 0 3px var(--caneta-clara)}
+.campo:focus-within{border-color:var(--foco);background:var(--foco-fundo);box-shadow:0 0 0 1px var(--foco),0 0 0 4px rgb(37 99 235 / .25);color:var(--caneta-escura)}
 .campo input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:10px 0;color:var(--tinta)}
 .busca{display:flex;gap:10px;padding:0 22px 18px}
 .busca-matriculas{flex-wrap:wrap}
@@ -323,8 +323,15 @@ a.cartao:hover .cartao-acao{text-decoration:underline}
 .acesso-caixa>p{color:var(--tinta-2);margin:6px 0 26px}
 .rotulo{display:block;font-weight:700;font-size:14.5px;margin:16px 0 6px}
 .entrada{width:100%;min-height:46px;border:1px solid #c3cedb;border-radius:var(--raio-controle);background:var(--folha);padding:10px 13px;color:var(--tinta)}
-.entrada:focus{outline:0;border-color:var(--caneta);box-shadow:0 0 0 3px var(--caneta-clara)}
-.entrada:focus-visible{outline:3px solid var(--caneta);outline-offset:2px}
+.entrada:hover{border-color:#8a99ab}
+/* Campo ativo inequívoco, no padrão do Astuti Primeira Infância: fundo azul-claro, borda e anel azuis.
+   Vale para formulários, filtros, pesquisa e autenticação. */
+.entrada:focus,.app textarea:focus,.app select:focus,
+.app input:is([type="text"],[type="email"],[type="password"],[type="search"],[type="number"],[type="date"],[type="tel"],[type="time"],[type="month"],:not([type])):focus{
+    background-color:var(--foco-fundo);border-color:var(--foco);color:var(--tinta);
+    box-shadow:0 0 0 1px var(--foco),0 0 0 4px rgb(37 99 235 / .25);outline:2px solid transparent
+}
+.campo input:focus{background:transparent;box-shadow:none;border:0}
 .acesso-caixa .botao{width:100%;margin-top:24px;min-height:48px;font-size:16px}
 .erro{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--raio-controle);border:1px solid #efc5bf;background:#fdf1ef;color:#8a2c22;font-size:14.5px;margin-bottom:6px}
 .erro-matriculas{margin:0 22px 18px}
