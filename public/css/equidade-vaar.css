@@ -39,7 +39,7 @@
 .tce-relatorio .tce-introducao{margin:0 0 14px}
 .tce-relatorio .tce-aviso{padding:12px 14px;border-radius:var(--raio-controle,6px);background:var(--ouro-claro,#fbf0dc);border:1px solid #ead7a6;color:#5f4410}
 .tce-relatorio .tce-titulo-secao{margin:18px 0 8px;font-size:16px}
-.tce-relatorio .equidade-tabela-projetada td.numero,.tce-relatorio .equidade-tabela-projetada th.numero{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap!important}
+.tce-relatorio .equidade-tabela-projetada td.numero,.tce-relatorio .equidade-tabela-projetada th.numero{text-align:right;font-variant-numeric:tabular-nums;white-space:normal}
 .tce-relatorio .tce-tabela-resumo th:first-child{width:26%}
 .tce-relatorio .tce-tabela-resumo th:nth-child(2){width:12%}
 .tce-relatorio .tce-tabela-resumo th:nth-child(3){width:16%}

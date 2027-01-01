@@ -18,7 +18,6 @@
    não vale dentro da folha. Conferido por scripts/qualidade/checar-largura-relatorios.py. */
 .documento-padrao .documento-papel table{max-width:100%;min-width:0!important}
 .documento-padrao .documento-papel table :is(th,td){white-space:normal;min-width:0!important;overflow-wrap:break-word;word-break:normal}
-.documento-padrao .documento-papel table :is(th,td).numero{white-space:nowrap}
 .documento-padrao .documento-papel table :is(tbody th,tfoot th,tfoot td){background:transparent;position:static}
 .documento-padrao .documento-papel .tabela :is(th,td){padding:6px 10px}
 .documento-padrao .parecer-corpo{white-space:pre-wrap;overflow-wrap:anywhere}
