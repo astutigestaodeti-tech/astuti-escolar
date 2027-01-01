@@ -105,6 +105,10 @@ class WaitlistController extends Controller
             'stages' => WaitlistRequest::STAGES,
             'statuses' => WaitlistRequest::STATUSES,
             'criteriaFilter' => array_filter(WaitlistRequest::criteria(), fn (array $c): bool => ! $c['sigiloso']),
+            // Pré-escola é obrigatória (LDB, arts. 4º, I, e 6º): pedido de 4 e 5 anos esperando vaga é alerta.
+            'preschoolWaiting' => DB::connection('tenant')->query()->fromSub($this->rankedQuery($visible), 'fila')
+                ->where('fila.intake_year', $year)->where('fila.status', 'aguardando')
+                ->whereIn('fila.stage', WaitlistRequest::PRESCHOOL_STAGES)->distinct()->count('fila.id'),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -420,6 +424,9 @@ class WaitlistController extends Controller
             'statuses' => WaitlistRequest::STATUSES,
             'stages' => WaitlistRequest::STAGES,
             'priorities' => WaitlistRequest::priorities(),
+            'callChannels' => WaitlistRequest::CALL_CHANNELS,
+            'withdrawalReasons' => WaitlistRequest::WITHDRAWAL_REASONS,
+            'callSchools' => $record->preferences->whereIn('school_id', $access->writableSchoolIds($request->user(), $municipality))->values(),
             'shifts' => self::SHIFTS,
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -433,9 +440,24 @@ class WaitlistController extends Controller
         [$municipality, $record, $canChange] = $this->authorizedRequest($request, $pedido, $access);
         abort_unless($canChange, 403);
 
+        $writable = $access->writableSchoolIds($request->user(), $municipality);
+        $preferidas = $record->preferences()->whereIn('school_id', $writable)->pluck('school_id')->all();
         $data = $request->validate([
             'status' => ['required', Rule::in(array_keys(WaitlistRequest::STATUSES))],
             'reason' => ['required', 'string', 'min:10', 'max:500'],
+            // Convocação: escola entre as preferências do pedido, prazo e meio de contato.
+            'escola_convocada' => ['exclude_unless:status,convocado', 'required', 'uuid', Rule::in($preferidas)],
+            'prazo' => ['exclude_unless:status,convocado', 'required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.today()->addDays(30)->toDateString()],
+            'canal' => ['exclude_unless:status,convocado', 'required', Rule::in(array_keys(WaitlistRequest::CALL_CHANNELS))],
+            'motivo_codigo' => ['exclude_unless:status,desistiu', 'required', Rule::in(array_keys(WaitlistRequest::WITHDRAWAL_REASONS))],
+        ], [
+            'escola_convocada.required' => 'Escolha a escola em que a vaga foi oferecida.',
+            'escola_convocada.in' => 'A escola da convocação precisa ser uma das escolas do pedido, no escopo da sua conta.',
+            'prazo.required' => 'Informe até quando a família pode comparecer.',
+            'prazo.after_or_equal' => 'O prazo não pode ser uma data passada.',
+            'prazo.before_or_equal' => 'O prazo pode ser de até 30 dias.',
+            'canal.required' => 'Informe como a família foi avisada.',
+            'motivo_codigo.required' => 'Escolha o motivo da desistência.',
         ]);
 
         DB::connection('tenant')->transaction(function () use ($record, $data, $request): void {
@@ -449,6 +471,15 @@ class WaitlistController extends Controller
             }
 
             $locked->status = $data['status'];
+            if ($data['status'] === 'convocado') {
+                $locked->forceFill([
+                    'called_school_id' => $data['escola_convocada'], 'called_at' => now(),
+                    'call_deadline' => $data['prazo'], 'call_channel' => $data['canal'],
+                ]);
+            } elseif ($data['status'] === 'aguardando') {
+                // Volta à fila: a convocação anterior fica só no histórico.
+                $locked->forceFill(['called_school_id' => null, 'called_at' => null, 'call_deadline' => null, 'call_channel' => null]);
+            }
             $locked->save();
 
             DB::connection('tenant')->table('waitlist_status_changes')->insert([
@@ -457,6 +488,9 @@ class WaitlistController extends Controller
                 'previous_status' => $before,
                 'new_status' => $locked->status,
                 'reason' => trim($data['reason']),
+                'reason_code' => $data['status'] === 'convocado'
+                    ? 'convocacao:'.$data['canal'].':'.$data['prazo']
+                    : ($data['motivo_codigo'] ?? null),
                 'changed_by' => $request->user()->id,
                 'changed_at' => now(),
             ]);
@@ -756,7 +790,7 @@ class WaitlistController extends Controller
             ->select([
                 'pedido.id', 'pedido.protocol', 'pedido.child_name', 'pedido.guardian_name',
                 'pedido.stage', 'pedido.intake_year', 'pedido.status',
-                'pedido.priority_count', 'pedido.requested_at',
+                'pedido.priority_count', 'pedido.requested_at', 'pedido.call_deadline',
                 'pref.school_id', 'pref.preference_order', 'escola.name as school_name',
             ])
             ->selectRaw("CASE WHEN pedido.status IN ('aguardando', 'convocado')

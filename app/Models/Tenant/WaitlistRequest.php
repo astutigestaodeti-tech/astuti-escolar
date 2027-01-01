@@ -2,6 +2,7 @@
 
 namespace App\Models\Tenant;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use LogicException;
@@ -17,6 +18,28 @@ class WaitlistRequest extends TenantModel
         'pre_1' => 'Pré I',
         'pre_2' => 'Pré II',
     ];
+
+    /** Meio de contato da convocação. */
+    public const CALL_CHANNELS = [
+        'telefone' => 'Telefone',
+        'whatsapp' => 'WhatsApp',
+        'email' => 'E-mail',
+        'presencial' => 'Pessoalmente',
+        'carta' => 'Carta ou aviso escrito',
+    ];
+
+    /** Motivo padronizado da desistência, para os relatórios; o texto livre continua obrigatório. */
+    public const WITHDRAWAL_REASONS = [
+        'recusou_vaga' => 'Recusou a vaga oferecida',
+        'outra_escola' => 'Matriculou em outra escola',
+        'mudou_cidade' => 'Mudou de cidade',
+        'nao_compareceu' => 'Não compareceu no prazo da convocação',
+        'nao_localizada' => 'Família não localizada',
+        'outro' => 'Outro motivo',
+    ];
+
+    /** Pré-escola (4 e 5 anos) é obrigatória: LDB, arts. 4º, I, e 6º. */
+    public const PRESCHOOL_STAGES = ['pre_1', 'pre_2'];
 
     public const STATUSES = [
         'aguardando' => 'Aguardando',
@@ -55,12 +78,19 @@ class WaitlistRequest extends TenantModel
         return [
             'birth_date' => 'date',
             'cutoff_date' => 'date',
+            'called_at' => 'datetime',
+            'call_deadline' => 'date',
             'requested_at' => 'datetime',
             'priority_criteria' => 'array',
             'priority_count' => 'integer',
             'intake_year' => 'integer',
             'deleted_at' => 'datetime',
         ];
+    }
+
+    public function calledSchool(): BelongsTo
+    {
+        return $this->belongsTo(School::class, 'called_school_id');
     }
 
     public function preferences(): HasMany
