@@ -7,6 +7,7 @@ use App\Documents\CompletionCertificate;
 use App\Documents\TranscriptFingerprint;
 use App\Documents\VerificationCode;
 use App\EducacaoEspecial\TextoPedagogico;
+use App\Institution\Brasao;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\InstitutionProfile;
 use App\Models\Tenant\IssuedDocument;
@@ -135,7 +136,7 @@ final class CompletionCertificateController extends Controller
                 $code = VerificationCode::generate();
             } while (IssuedDocument::query()->where('verification_code', $code)->exists());
             $issuedAt = now();
-            $crest = public_path('images/brasao-'.$municipality->slug.'.webp');
+            $crest = Brasao::base64($municipality) ?? '';
             $payload = [
                 'kind' => $kind, 'student' => $student->full_name, 'year' => $entry->schoolYear->year,
                 'birth_date' => $student->birth_date?->format('d/m/Y'), 'birthplace' => $student->birthplace_city,
@@ -143,7 +144,7 @@ final class CompletionCertificateController extends Controller
                 'stage' => $kind === 'completion_certificate' ? 'Ensino Fundamental' : 'Educação infantil',
                 'school' => $school->only(['name', 'inep_code', ...School::ADDRESS_FIELDS]),
                 'institution' => $profile->only(['department_name', 'cnpj', 'phone', 'email', 'website', 'postal_code', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state']),
-                'municipality' => $municipality->legal_name, 'crest' => is_file($crest) ? base64_encode(file_get_contents($crest)) : '',
+                'municipality' => $municipality->legal_name, 'crest' => $crest,
                 'issued_at' => $issuedAt->copy()->timezone('America/Sao_Paulo')->format('d/m/Y H:i'),
                 'issuer' => $actor->name, 'code' => $code,
                 'closed_on' => $closure->closed_at->format('d/m/Y'), 'result' => $result->result,
