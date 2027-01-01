@@ -2,6 +2,7 @@
 
 namespace App\Documents;
 
+use App\Institution\Brasao;
 use App\Models\Tenant\InstitutionProfile;
 use App\Models\Tenant\School;
 use App\Models\Tenant\StaffMember;
@@ -24,7 +25,7 @@ final class TranscriptInstitution
             $signatories[] = ['name' => $candidates->count() === 1 ? $candidates->first()->full_name : null, 'title' => $title];
         }
 
-        $crest = \App\Institution\Brasao::base64PorSlug($slug);
+        $crest = Brasao::base64PorSlug($slug);
 
         return [
             'crest_webp' => $crest,

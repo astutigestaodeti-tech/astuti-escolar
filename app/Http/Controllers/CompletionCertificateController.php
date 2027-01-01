@@ -7,6 +7,7 @@ use App\Documents\CompletionCertificate;
 use App\Documents\TranscriptFingerprint;
 use App\Documents\VerificationCode;
 use App\EducacaoEspecial\TextoPedagogico;
+use App\Institution\Brasao;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\InstitutionProfile;
 use App\Models\Tenant\IssuedDocument;
@@ -135,7 +136,7 @@ final class CompletionCertificateController extends Controller
                 $code = VerificationCode::generate();
             } while (IssuedDocument::query()->where('verification_code', $code)->exists());
             $issuedAt = now();
-            $crest = \App\Institution\Brasao::base64($municipality) ?? '';
+            $crest = Brasao::base64($municipality) ?? '';
             $payload = [
                 'kind' => $kind, 'student' => $student->full_name, 'year' => $entry->schoolYear->year,
                 'birth_date' => $student->birth_date?->format('d/m/Y'), 'birthplace' => $student->birthplace_city,

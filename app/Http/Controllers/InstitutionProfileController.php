@@ -118,11 +118,12 @@ class InstitutionProfileController extends Controller
         $arquivo = Brasao::enviado($municipality);
         abort_unless($arquivo !== null && is_file($arquivo), 404);
 
-        return response()->file($arquivo, [
-            'Content-Type' => 'image/webp',
-            'Cache-Control' => 'private, max-age=86400',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        $resposta = response()->file($arquivo, ['Content-Type' => 'image/webp', 'X-Content-Type-Options' => 'nosniff']);
+        // O endereço muda quando o brasão muda (parâmetro v); só o navegador de quem entrou guarda cópia.
+        $resposta->setPrivate();
+        $resposta->setMaxAge(86400);
+
+        return $resposta;
     }
 
     public function uploadCrest(Request $request, string $municipio): RedirectResponse
