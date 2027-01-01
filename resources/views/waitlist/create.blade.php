@@ -160,6 +160,8 @@
                                 <input type="checkbox" name="priority_flags[{{ $code }}]" value="1" @checked((string) old('priority_flags.'.$code) === '1')>
                                 <span>{{ $label }}</span>
                             </label>
+                            @php($criterio = \App\Models\Tenant\WaitlistRequest::criteria()[$code] ?? [])
+                            <p class="texto-ajuda lista-espera-base-legal">{{ $criterio['base_legal'] ?? '' }}@if ($criterio['sigiloso'] ?? false) Dado sigiloso: não aparece na lista publicada.@endif</p>
                             <label class="rotulo" for="priority-{{ $code }}">Justificativa curta se marcado</label>
                             <textarea class="entrada" id="priority-{{ $code }}" name="priority_reasons[{{ $code }}]" rows="2" maxlength="200">{{ old('priority_reasons.'.$code) }}</textarea>
                         </div>

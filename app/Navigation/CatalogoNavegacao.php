@@ -158,6 +158,7 @@ final class CatalogoNavegacao
         'navigation.counts' => 'JSON de contadores do menu, não é tela.',
         'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
+        'waitlist.publication' => 'Lista A4 para publicação, aberta pelo botão da lista de espera.',
         'institution.print' => 'Folha A4 de Dados da Prefeitura, aberta pelo botão Imprimir da tela.',
         'institution.crest' => 'Imagem do brasão enviado, não é tela.',
         'primeira-infancia.create' => 'Registro de lote encaminhado ou recebido.',

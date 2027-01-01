@@ -24,6 +24,7 @@ use App\Validation\SedRa;
 use App\Waitlist\StageCalculator;
 use App\Waitlist\WaitlistAdmission;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,33 +57,16 @@ class WaitlistController extends Controller
             'situacao' => ['nullable', Rule::in(['abertos', 'todos', ...array_keys(WaitlistRequest::STATUSES)])],
             'busca' => ['nullable', 'string', 'max:120'],
             'ano' => ['nullable', 'integer', 'between:2020,2100'],
+            // Só critérios não sigilosos podem virar filtro: filtrar por um sigiloso revelaria quem o tem.
+            'criterio' => ['nullable', Rule::in(array_keys(array_filter(WaitlistRequest::criteria(), fn (array $c): bool => ! $c['sigiloso'])))],
+            'espera' => ['nullable', Rule::in(['30', '60', '90', '180'])],
         ]);
 
         $year = (int) ($filters['ano'] ?? $calculator->cutoff()->year);
         $status = $filters['situacao'] ?? 'abertos';
         $search = trim((string) ($filters['busca'] ?? ''));
 
-        // A posição é calculada ANTES dos filtros e da busca. Pedidos encerrados
-        // ficam em partição separada e jamais alteram a posição dos abertos.
-        // Uma inscrição aparece uma vez em cada escola de preferência.
-        $ranked = DB::connection('tenant')->table('waitlist_requests as pedido')
-            ->join('waitlist_preferences as pref', 'pref.waitlist_request_id', '=', 'pedido.id')
-            ->join('schools as escola', 'escola.id', '=', 'pref.school_id')
-            ->whereIn('pref.school_id', $visible)
-            ->where('escola.status', 'active')
-            ->whereNull('pedido.deleted_at')
-            ->select([
-                'pedido.id', 'pedido.protocol', 'pedido.child_name', 'pedido.guardian_name',
-                'pedido.stage', 'pedido.intake_year', 'pedido.status',
-                'pedido.priority_count', 'pedido.requested_at',
-                'pref.school_id', 'pref.preference_order', 'escola.name as school_name',
-            ])
-            ->selectRaw("CASE WHEN pedido.status IN ('aguardando', 'convocado')
-                THEN ROW_NUMBER() OVER (
-                    PARTITION BY pref.school_id, pedido.intake_year, pedido.stage,
-                        (pedido.status IN ('aguardando', 'convocado'))
-                    ORDER BY pedido.priority_count DESC, pedido.requested_at, pedido.id
-                ) ELSE NULL END AS queue_position");
+        $ranked = $this->rankedQuery($visible);
 
         $items = DB::connection('tenant')->query()->fromSub($ranked, 'fila')
             ->where('fila.intake_year', $year)
@@ -90,6 +74,9 @@ class WaitlistController extends Controller
             ->when(isset($filters['etapa']), fn ($q) => $q->where('fila.stage', $filters['etapa']))
             ->when($status === 'abertos', fn ($q) => $q->whereIn('fila.status', self::OPEN_STATUSES))
             ->when($status !== 'abertos' && $status !== 'todos', fn ($q) => $q->where('fila.status', $status))
+            ->when(isset($filters['criterio']), fn ($q) => $q->whereRaw(
+                'jsonb_exists((SELECT r.priority_criteria FROM waitlist_requests r WHERE r.id = fila.id), ?)', [$filters['criterio']]))
+            ->when(isset($filters['espera']), fn ($q) => $q->where('fila.requested_at', '<=', now()->subDays((int) $filters['espera'])))
             ->when($search !== '', function ($q) use ($search): void {
                 $pattern = '%'.addcslashes($search, '\\%_').'%';
                 $q->where(function ($q) use ($pattern): void {
@@ -117,6 +104,48 @@ class WaitlistController extends Controller
             'canCreate' => $access->canCreate($user, $municipality),
             'stages' => WaitlistRequest::STAGES,
             'statuses' => WaitlistRequest::STATUSES,
+            'criteriaFilter' => array_filter(WaitlistRequest::criteria(), fn (array $c): bool => ! $c['sigiloso']),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * Lista para publicação (LDB, art. 5º, § 1º, IV; Lei 14.851/2024, art. 3º, § 2º): por escola e
+     * etapa, só com posição, protocolo, nome do responsável legal e data do pedido (LGPD). Nenhum
+     * critério de prioridade por pessoa; a legenda mostra os critérios e a base legal.
+     */
+    public function publication(Request $request, string $municipio, WaitlistAccess $access, StageCalculator $calculator): Response
+    {
+        $municipality = $request->attributes->get('astuti.municipality');
+        abort_unless($access->canView($request->user(), $municipality), 403);
+        $visible = $access->visibleSchoolIds($request->user(), $municipality);
+        $filters = $request->validate([
+            'escola' => ['nullable', 'uuid', Rule::in($visible)],
+            'etapa' => ['nullable', Rule::in(array_keys(WaitlistRequest::STAGES))],
+            'ano' => ['nullable', 'integer', 'between:2020,2100'],
+        ]);
+        $year = (int) ($filters['ano'] ?? $calculator->cutoff()->year);
+
+        $rows = DB::connection('tenant')->query()->fromSub($this->rankedQuery($visible), 'fila')
+            ->where('fila.intake_year', $year)
+            ->whereIn('fila.status', self::OPEN_STATUSES)
+            ->when(isset($filters['escola']), fn ($q) => $q->where('fila.school_id', $filters['escola']))
+            ->when(isset($filters['etapa']), fn ($q) => $q->where('fila.stage', $filters['etapa']))
+            ->orderBy('fila.school_name')->orderBy('fila.stage')->orderBy('fila.queue_position')
+            ->limit(5000)
+            ->get(['fila.school_id', 'fila.school_name', 'fila.stage', 'fila.queue_position', 'fila.protocol', 'fila.guardian_name', 'fila.requested_at', 'fila.status']);
+        $groups = $rows->groupBy(fn ($row): string => $row->school_name.'|'.$row->stage);
+
+        app(AuditTrail::class)->record('tenant', 'waitlist.publication.viewed');
+
+        return response()->view('waitlist.publication', [
+            'municipality' => $municipality,
+            'groups' => $groups,
+            'year' => $year,
+            'stages' => WaitlistRequest::STAGES,
+            'criteria' => WaitlistRequest::criteria(),
+            'bases' => (array) config('lista-espera.base_geral', []),
+            'schoolName' => isset($filters['escola']) ? School::query()->whereKey($filters['escola'])->value('name') : null,
+            'stageName' => isset($filters['etapa']) ? WaitlistRequest::STAGES[$filters['etapa']] : null,
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -144,7 +173,7 @@ class WaitlistController extends Controller
             'schools' => $schools,
             'firstChoiceIds' => $access->writableSchoolIds($request->user(), $municipality),
             'cutoff' => $calculator->cutoff(),
-            'priorities' => WaitlistRequest::PRIORITIES,
+            'priorities' => WaitlistRequest::priorities(),
             'shifts' => self::SHIFTS,
             'states' => BrazilianStates::NAMES,
             'pi' => $pi, 'prefill' => $prefill,
@@ -265,13 +294,13 @@ class WaitlistController extends Controller
 
         $reasons = $data['priority_reasons'] ?? [];
         $flags = $data['priority_flags'] ?? [];
-        if (array_diff(array_keys($flags), array_keys(WaitlistRequest::PRIORITIES)) !== []
-            || array_diff(array_keys($reasons), array_keys(WaitlistRequest::PRIORITIES)) !== []) {
+        if (array_diff(array_keys($flags), array_keys(WaitlistRequest::priorities())) !== []
+            || array_diff(array_keys($reasons), array_keys(WaitlistRequest::priorities())) !== []) {
             throw ValidationException::withMessages(['priority_flags' => 'Selecione somente critérios de prioridade disponíveis.']);
         }
 
         $criteria = [];
-        foreach (WaitlistRequest::PRIORITIES as $code => $label) {
+        foreach (WaitlistRequest::priorities() as $code => $label) {
             if (($flags[$code] ?? null) === '1' || ($flags[$code] ?? null) === 1) {
                 $justification = trim((string) ($reasons[$code] ?? ''));
                 if (mb_strlen($justification) < 10) {
@@ -390,7 +419,7 @@ class WaitlistController extends Controller
             'canChange' => $canChange,
             'statuses' => WaitlistRequest::STATUSES,
             'stages' => WaitlistRequest::STAGES,
-            'priorities' => WaitlistRequest::PRIORITIES,
+            'priorities' => WaitlistRequest::priorities(),
             'shifts' => self::SHIFTS,
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -707,5 +736,34 @@ class WaitlistController extends Controller
                     $q->orWhere('cpf', $data['cpf']);
                 }
             })->exists();
+    }
+
+    /**
+     * Fila ranqueada por escola, ano e etapa. A posição é calculada ANTES dos filtros e da busca.
+     * Pedidos encerrados ficam em partição separada e jamais alteram a posição dos abertos.
+     * Uma inscrição aparece uma vez em cada escola de preferência.
+     *
+     * @param  list<string>  $visible
+     */
+    private function rankedQuery(array $visible): Builder
+    {
+        return DB::connection('tenant')->table('waitlist_requests as pedido')
+            ->join('waitlist_preferences as pref', 'pref.waitlist_request_id', '=', 'pedido.id')
+            ->join('schools as escola', 'escola.id', '=', 'pref.school_id')
+            ->whereIn('pref.school_id', $visible)
+            ->where('escola.status', 'active')
+            ->whereNull('pedido.deleted_at')
+            ->select([
+                'pedido.id', 'pedido.protocol', 'pedido.child_name', 'pedido.guardian_name',
+                'pedido.stage', 'pedido.intake_year', 'pedido.status',
+                'pedido.priority_count', 'pedido.requested_at',
+                'pref.school_id', 'pref.preference_order', 'escola.name as school_name',
+            ])
+            ->selectRaw("CASE WHEN pedido.status IN ('aguardando', 'convocado')
+                THEN ROW_NUMBER() OVER (
+                    PARTITION BY pref.school_id, pedido.intake_year, pedido.stage,
+                        (pedido.status IN ('aguardando', 'convocado'))
+                    ORDER BY pedido.priority_count DESC, pedido.requested_at, pedido.id
+                ) ELSE NULL END AS queue_position");
     }
 }
