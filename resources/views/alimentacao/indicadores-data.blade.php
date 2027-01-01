@@ -25,7 +25,7 @@
         return $percentual ? number_format($celula['valor'], 1, ',', '.').'%' : number_format($celula['valor'], 0, ',', '.');
     };
     $grupos = [
-        'calendario' => ['Calendário (escola-dias)', [
+        'calendario' => ['Calendário (dias de aula somados das escolas)', [
             'dias_letivos' => 'Dias letivos', 'dias_letivos_com_registro' => 'Dias letivos com registro',
             'dias_letivos_sem_registro' => 'Dias letivos sem registro', 'dias_nao_letivos_com_registro' => 'Dias não letivos com registro',
             'cobertura_registro_pct' => 'Cobertura de registros (%)',
@@ -93,7 +93,7 @@
     ];
 @endphp
 <div class="equidade-dados-projetados">
-    <p><strong>Diagnóstico provisório N02/N06.</strong> {{ $indicadores['rotulo'] }}</p>
+    <p>Números da alimentação escolar para acompanhamento da rede: presentes sugeridos e quantidades registradas pela cozinha. Não são o número de alunos que comeram, não são prescrição da nutricionista e não servem de base para repasse.</p>
     <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
     <p>Orientação alimentar: {{ $motivos[$indicadores['orientacao_alimentar']['motivo']] ?? 'Indisponível - fonte estruturada não disponível' }}.</p>
     <p>Escola-dias somam dias por escola; pessoas-dia somam presenças por escola e dia, não pessoas distintas no período. Slot é um registro por data, etapa e tipo de refeição. Porções não comprovam consumo. Fontes na emissão; o diagnóstico não reconstrói registros históricos de correção nem substitui a validação do responsável técnico.</p>

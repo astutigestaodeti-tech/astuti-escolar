@@ -72,7 +72,7 @@
             'atividade_global_sem_vigencia_por_oferta' => 'Atividade global sem vigência por oferta',
             'classe_especial_atributo_na_emissao' => 'Classe especial: atributo na emissão',
         ]],
-        'mapeamento' => ['Mapeamento provisório S03', [], [
+        'mapeamento' => ['Correspondência entre cadastro e AEE', [], [
             'registro_30_17_29_desconhecidos' => 'Registro 30: campos 17 e 29 desconhecidos',
             'registro_30_17_2_publico_nao_declarado' => 'Registro 30: público não declarado',
             'categoria_sem_mapeamento_estruturado_v6' => 'Categoria sem mapeamento estruturado V6',
@@ -85,7 +85,7 @@
     ];
 @endphp
 <div class="equidade-dados-projetados">
-    <p><strong>Diagnóstico provisório S03.</strong> {{ $indicadores['rotulo'] }}</p>
+    <p>Compara o cadastro dos alunos da educação especial com as turmas de AEE na data de referência. Serve para acompanhamento: não prova que o atendimento foi feito nem dá direito a repasse.</p>
     <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
     <p>Unidade: vínculos, não pessoas distintas. Cadastro na emissão sem vigência histórica comprovada. Alocação tipo 5 comprova vínculo em turma AEE, não atendimento realizado, necessidade ou receita. Sem oferta comprovada no escopo não significa ausência de atendimento ou direito.</p>
     <p>Protegido indica grupo abaixo do limiar de cinco ou proteção complementar contra dedução. Comparação curricular e oferta podem ser protegidas integralmente. Pendências podem se sobrepor. Indisponível indica falta de base ou corte não disponível. Nenhum desses estados equivale a zero. Sem ranking. Uso institucional restrito; não é relatório externo.</p>

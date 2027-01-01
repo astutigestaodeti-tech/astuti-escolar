@@ -178,8 +178,8 @@ final class PainelAlimentacaoTest extends TwoMunicipalityTestCase
         });
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertViewIs('alimentacao.indicadores')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Protegido - proteção complementar')->assertSee('Diagnóstico provisório N02/N06')
-            ->assertSee('Calendário (escola-dias)')->assertSee('Sugestão de presentes')->assertSee('Porções e serviços registrados')
+            ->assertSee('Protegido - proteção complementar')->assertSee('não são prescrição da nutricionista')->assertDontSee('N02/N06')
+            ->assertSee('Calendário (dias de aula somados das escolas)')->assertSee('Sugestão de presentes')->assertSee('Porções e serviços registrados')
             ->assertSee('Titularidade no corte (vínculos)')->assertSee('Modalidades curriculares no corte (vínculos)')
             ->assertSee('Jornada curricular no corte (vínculos)')->assertSee('Cobertura de marcas no corte (vínculos)')
             ->assertSee('Orientação alimentar: Indisponível - fonte estruturada não disponível')
