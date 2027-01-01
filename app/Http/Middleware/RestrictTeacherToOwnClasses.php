@@ -57,7 +57,7 @@ class RestrictTeacherToOwnClasses
                 'status' => 'refused', 'message' => 'Esta turma não está atribuída a você.',
             ], 403));
             // O acervo responde 404 a toda negativa, para não revelar se o documento existe.
-            abort($request->routeIs('school.students.archive.*') ? 404 : 403);
+            abort($request->routeIs('school.students.archive.index', 'school.students.archive.original') ? 404 : 403);
         }
 
         return $next($request);
