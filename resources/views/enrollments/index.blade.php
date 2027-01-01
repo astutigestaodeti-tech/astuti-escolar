@@ -17,7 +17,10 @@
             <h1>Matrículas {{ $transfers ? 'transferidas' : ($completed ? 'concluídas' : 'ativas') }} de {{ $school->name }}</h1>
             <p>Relação de vínculos desta escola, com ano letivo e situação. Acesso restrito à sua conta.</p>
         </div>
-        <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }} - {{ $allYears ? 'todos os anos (vínculos)' : ($selectedYear ?? 'sem ano') }}</span>
+        <div class="acoes-titulo">
+            <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }} - {{ $allYears ? 'todos os anos (vínculos)' : ($selectedYear ?? 'sem ano') }}</span>
+            <x-imprimir-lista completa />
+        </div>
     </div>
 
     @can('viewEnrollmentDiagnostics', [$school, $municipality])
@@ -78,7 +81,8 @@
             <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
-        <div id="resultados-matriculas" data-lista-resultados data-resumo="{{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula encontrada' : 'matrículas encontradas' }}.">
+        <div id="resultados-matriculas" data-lista-resultados data-resumo="{{ $enrollments->
+            <x-imprimir-lista-aviso :paginador="$enrollments" />total() }} {{ $enrollments->total() === 1 ? 'matrícula encontrada' : 'matrículas encontradas' }}.">
         @if ($errors->has('ano_letivo') || $errors->has('busca'))
             <div class="erro erro-matriculas" role="alert">
                 @error('ano_letivo')<p>{{ $message }}</p>@enderror

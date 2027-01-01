@@ -8,7 +8,7 @@ const view = readFileSync(new URL('../../resources/views/pedagogical/council-min
 const script = readFileSync(new URL('../../public/js/documento-imprimir.js', import.meta.url), 'utf8');
 
 test('ata usa A4 institucional, repete cabeçalho e preserva linhas', () => {
-    assert.match(css, /@page documento-paisagem\s*\{\s*size:A4 landscape;\s*margin:20mm 20mm 20mm 30mm;/);
+    assert.match(css, /@page documento-paisagem\s*\{\s*size:A4 landscape;\s*margin:25mm 15mm 15mm 15mm;/);
     assert.match(view, /@extends\('layouts\.documento'\)/);
     assert.match(view, /\$orientacaoDocumento = 'landscape'/);
     assert.match(css, /thead\{display:table-header-group!important\}/);

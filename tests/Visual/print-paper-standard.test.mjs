@@ -4,15 +4,29 @@ import test from 'node:test';
 
 const cssDir = new URL('../../public/css/', import.meta.url);
 
+// Padrão do Astuti Primeira Infância e do Astuti Contábil (pedido do Jefferson, 01/01/2027):
+// retrato com 25 mm à esquerda e 15 mm nos outros lados, furos da pasta AZ e setinha na margem esquerda
+// (furos a 106,5 e 186,5 mm do topo, seta a 146,5 mm); paisagem com 25 mm em cima e 15 mm nos outros lados,
+// furos e setinha na margem de cima.
+const FUROS_RETRATO = /@left-middle\s*\{content:url\("data:image\/svg\+xml,[^"]*cx='12' cy='91\.5'[^"]*cy='171\.5'[^"]*points='3,131\.5/;
+const FUROS_PAISAGEM = /@top-left\s*\{content:url\("data:image\/svg\+xml,[^"]*cx='91\.5' cy='12'[^"]*cx='171\.5'[^"]*points='131\.5,3/;
+
 test('todos os estilos de página impressa usam A4 e margens institucionais', () => {
     let count = 0;
     for (const file of readdirSync(cssDir).filter(name => name.endsWith('.css'))) {
         const css = readFileSync(new URL(file, cssDir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-        for (const rule of css.matchAll(/@page\s*([^{}]*)\{([^{}]*)/g)) {
+        for (const rule of css.matchAll(/@page\s*([^{}]*)\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
             count++;
-            assert.match(rule[2], /\bsize:\s*A4\s+(portrait|landscape)\s*;/, file);
-            assert.match(rule[2], /\bmargin:\s*20mm\s+20mm\s+20mm\s+30mm\s*(?:;|$)/, file);
-            assert.doesNotMatch(rule[2], /\bmargin-(?:top|right|bottom|left)\s*:/, file);
+            const size = rule[2].match(/\bsize:\s*A4\s+(portrait|landscape)\s*;/);
+            assert.ok(size, file);
+            if (size[1] === 'landscape') {
+                assert.match(rule[2], /\bmargin:\s*25mm\s+15mm\s+15mm\s+15mm\s*;/, file);
+                assert.match(rule[2], FUROS_PAISAGEM, file);
+            } else {
+                assert.match(rule[2], /\bmargin:\s*15mm\s+15mm\s+15mm\s+25mm\s*;/, file);
+                assert.match(rule[2], FUROS_RETRATO, file);
+            }
+            assert.doesNotMatch(rule[2].replace(/\{[^{}]*\}/g, ''), /\bmargin-(?:top|right|bottom|left)\s*:/, file);
         }
     }
     assert.ok(count >= 10, 'As regras de página existentes precisam ser verificadas.');
@@ -20,6 +34,14 @@ test('todos os estilos de página impressa usam A4 e margens institucionais', ()
 
 test('estilo principal oferece A4 retrato como fallback e mantém frequência em paisagem', () => {
     const css = readFileSync(new URL('astuti.css', cssDir), 'utf8');
-    assert.match(css, /@page\s*\{\s*size:A4 portrait;\s*margin:20mm 20mm 20mm 30mm/);
+    assert.match(css, /@page\s*\{\s*size:A4 portrait;\s*margin:15mm 15mm 15mm 25mm;/);
     assert.match(css, /@page frequencia-mensal\s*\{\s*size:A4 landscape;/);
+});
+
+test('texto corrido dos relatórios é justificado e tem parágrafo de 1,5 cm', () => {
+    for (const file of ['documento-padrao.css', 'impressao-municipal.css']) {
+        const css = readFileSync(new URL(file, cssDir), 'utf8');
+        assert.match(css, /\{\s*text-align:justify;text-indent:1\.5cm;hyphens:auto/, file);
+        assert.match(css, /:not\(:is\(table, ul, ol, dl/, file);
+    }
 });

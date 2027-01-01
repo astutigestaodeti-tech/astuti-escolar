@@ -19,6 +19,7 @@
         'engrenagem' => '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/>',
         'pasta' => '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
         'acompanhar' => '<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>',
+        'acessibilidade' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.6" r="1.4"/><path d="M7.5 10.2 12 11l4.5-.8"/><path d="m12 11 0 3.2-2.2 4"/><path d="m12 14.2 2.2 4"/>',
         'seta-baixo' => '<path d="m6 9.5 6 6 6-6"/>',
         'menu' => '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
         'primeiro' => '<path d="M5 5v14"/><path d="m16 6-6 6 6 6"/>',

@@ -101,7 +101,7 @@ class WaitlistController extends Controller
             })
             ->orderBy('fila.school_name')->orderBy('fila.stage')
             ->orderByRaw('fila.queue_position ASC NULLS LAST')
-            ->orderBy('fila.requested_at')->paginate(50)->withQueryString();
+            ->orderBy('fila.requested_at')->paginate($request->boolean('imprimir') ? 1000 : 50)->withQueryString();
 
         $schools = School::query()->whereIn('id', $visible)->where('status', 'active')->orderBy('name')->get(['id', 'name']);
         app(AuditTrail::class)->record('tenant', 'waitlist.list.viewed');

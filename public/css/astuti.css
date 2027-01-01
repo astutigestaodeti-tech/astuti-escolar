@@ -13,7 +13,7 @@
 @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 900;font-display:swap;src:url("../fonts/source-serif-4-latin-wght-normal.woff2") format("woff2")}
 
 /* ---------- Tokens ---------- */
-:root{
+:root{--foco:#2563eb;--foco-fundo:#e0f2fe;
     /* Padrão visual Astuti: a mesma paleta do Astuti Primeira Infância (azul-petróleo com dourado),
        para os sistemas da família terem a mesma cara. Os nomes antigos continuam, com os valores do PI. */
     --papel:#f5f7f9;          /* PI --fundo */
@@ -172,7 +172,7 @@ button,input,select{font:inherit;color:inherit}
 .botao.secundario{background:var(--folha);color:var(--caneta);border-color:#b9c8e4}
 .botao.secundario:hover{background:var(--caneta-clara)}
 .campo{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:1px solid #c8d2de;border-radius:var(--raio-controle);background:var(--folha);padding:0 12px;color:var(--tinta-3)}
-.campo:focus-within{border-color:var(--caneta);box-shadow:0 0 0 3px var(--caneta-clara)}
+.campo:focus-within{border-color:var(--foco);background:var(--foco-fundo);box-shadow:0 0 0 1px var(--foco),0 0 0 4px rgb(37 99 235 / .25);color:var(--caneta-escura)}
 .campo input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:10px 0;color:var(--tinta)}
 .busca{display:flex;gap:10px;padding:0 22px 18px}
 .busca-matriculas{flex-wrap:wrap}
@@ -323,8 +323,15 @@ a.cartao:hover .cartao-acao{text-decoration:underline}
 .acesso-caixa>p{color:var(--tinta-2);margin:6px 0 26px}
 .rotulo{display:block;font-weight:700;font-size:14.5px;margin:16px 0 6px}
 .entrada{width:100%;min-height:46px;border:1px solid #c3cedb;border-radius:var(--raio-controle);background:var(--folha);padding:10px 13px;color:var(--tinta)}
-.entrada:focus{outline:0;border-color:var(--caneta);box-shadow:0 0 0 3px var(--caneta-clara)}
-.entrada:focus-visible{outline:3px solid var(--caneta);outline-offset:2px}
+.entrada:hover{border-color:#8a99ab}
+/* Campo ativo inequívoco, no padrão do Astuti Primeira Infância: fundo azul-claro, borda e anel azuis.
+   Vale para formulários, filtros, pesquisa e autenticação. */
+.entrada:focus,.app textarea:focus,.app select:focus,
+.app input:is([type="text"],[type="email"],[type="password"],[type="search"],[type="number"],[type="date"],[type="tel"],[type="time"],[type="month"],:not([type])):focus{
+    background-color:var(--foco-fundo);border-color:var(--foco);color:var(--tinta);
+    box-shadow:0 0 0 1px var(--foco),0 0 0 4px rgb(37 99 235 / .25);outline:2px solid transparent
+}
+.campo input:focus{background:transparent;box-shadow:none;border:0}
 .acesso-caixa .botao{width:100%;margin-top:24px;min-height:48px;font-size:16px}
 .erro{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--raio-controle);border:1px solid #efc5bf;background:#fdf1ef;color:#8a2c22;font-size:14.5px;margin-bottom:6px}
 .erro-matriculas{margin:0 22px 18px}
@@ -757,7 +764,7 @@ select.entrada{cursor:pointer}
 .relatorio-mensal-assinaturas>div{border-top:1px solid var(--tinta);padding-top:5px}
 @media(max-width:760px){.relatorio-frequencia{padding:12px}.relatorio-mensal-cabecalho dl{grid-template-columns:1fr}.relatorio-mensal-assinaturas{gap:16px;margin:48px 0 8px}}
 
-@page frequencia-mensal{size:A4 landscape;margin:20mm 20mm 20mm 30mm}
+@page frequencia-mensal{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
 @media print{
     body.impressao-frequencia .relatorio-frequencia{page:frequencia-mensal;border:0;padding:0;border-radius:0}
     body.impressao-frequencia .lateral,body.impressao-frequencia .topo,body.impressao-frequencia .conteudo>:not(.relatorio-frequencia){display:none!important}
@@ -912,7 +919,7 @@ select.entrada{cursor:pointer}
     .verificacao-publica{padding:20px 12px}
     .verificacao-dados>div{grid-template-columns:95px minmax(0,1fr)}
 }
-@page declaracao-matricula{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@page declaracao-matricula{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
 @media print{
     body.impressao-declaracao{page:declaracao-matricula;background:#fff;color:#111;font-family:Arial,sans-serif}
     body.impressao-declaracao .lateral,body.impressao-declaracao .topo,body.impressao-declaracao .declaracao-acoes,
@@ -970,7 +977,7 @@ select.entrada{cursor:pointer}
 }
 
 /* Padrão institucional A4, inclusive documentos sem regra específica. */
-@page{size:A4 portrait;margin:20mm 20mm 20mm 30mm}
+@page{size:A4 portrait;margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}}
 
 /* Ajustes de toque sem alterar a impressão ou esconder colunas. */
 @media screen and (pointer:coarse){

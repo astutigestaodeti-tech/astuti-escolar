@@ -17,12 +17,12 @@
 .documento-padrao .parecer-pagina{margin:0 0 16px}
 @page documento-retrato{
     size:A4 portrait;
-    margin:20mm 20mm 20mm 30mm;
+    margin:15mm 15mm 15mm 25mm;@left-middle{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25mm' height='267mm' viewBox='0 0 25 267'%3E%3Ccircle cx='12' cy='91.5' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='12' cy='171.5' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='3,131.5 8,129.5 8,133.5' fill='%23999999'/%3E%3C/svg%3E");width:25mm;height:267mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}
     @bottom-center{content:"Página " counter(page) " de " counter(pages);font:9pt Arial,sans-serif;color:#333}
 }
 @page documento-paisagem{
     size:A4 landscape;
-    margin:20mm 20mm 20mm 30mm;
+    margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}
     @bottom-center{content:"Página " counter(page) " de " counter(pages);font:9pt Arial,sans-serif;color:#333}
 }
 @media print{
@@ -36,7 +36,9 @@
     .documento-padrao .documento-papel,.documento-padrao .documento-papel *,.documento-padrao .documento-papel *::before,.documento-padrao .documento-papel *::after{
         color:#000!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;border-color:#888!important;outline-color:#888!important;text-decoration-color:#555!important;print-color-adjust:exact;-webkit-print-color-adjust:exact
     }
-    .documento-padrao .documento-papel img:not(.doc-timbre-brasao){filter:grayscale(1)!important;max-width:100%;height:auto}
+    .documento-padrao .documento-papel img:not(.doc-timbre-brasao):not(.foto-colorida){filter:grayscale(1)!important;max-width:100%;height:auto}
+    /* Foto de identificação sai colorida, como no Astuti Primeira Infância (pedido do Jefferson, 01/01/2027). */
+    .documento-padrao .documento-papel img.foto-colorida{filter:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
     .documento-padrao .documento-papel svg{filter:grayscale(1)!important}
     .documento-padrao .doc-timbre-brasao{filter:none!important;print-color-adjust:exact}
     .documento-padrao .doc-timbre,.documento-padrao .documento-identificacao,.documento-padrao .doc-rodape{break-inside:avoid}
@@ -107,4 +109,13 @@
     .documento-padrao .ficha-print-papel{font:9.5pt/1.15 Arial,sans-serif;max-width:none!important;width:100%!important;overflow:visible!important}
     .documento-padrao .documento-papel .ficha-print-foto img{width:100%;height:100%;object-fit:contain}
     .documento-padrao .cardapio-row,.documento-padrao .execucao-quantidades>div{break-inside:avoid}
+}
+
+/*
+ * Texto corrido dos relatórios (pedido do Jefferson, 01/01/2027): parágrafos justificados e com recuo
+ * de primeira linha de 1,5 cm. Tabelas, listas, títulos, rótulos, cabeçalho, rodapé, assinaturas,
+ * avisos curtos de tela e textos centralizados ficam como estão.
+ */
+.documento-padrao .documento-conteudo p:not(:is(table, ul, ol, dl, header, footer, figure, nav, form, fieldset, .doc-rodape, .doc-timbre, [class*="assinatura"], [class*="rodape"], .so-tela) p):not([class*="assinatura"]):not([class*="rodape"]):not(.so-tela):not(.documento-emissao):not([class*="centro"]):not([class*="titulo"]):not([class*="restrito"]){
+    text-align:justify;text-indent:1.5cm;hyphens:auto;-webkit-hyphens:auto
 }

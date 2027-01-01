@@ -97,6 +97,13 @@
 .rodape-marca .marca-texto strong{font-size:16px}
 .rodape-ambiente{display:inline-flex;align-items:center;gap:6px;color:#7a5a12;font-weight:700}
 
+/* Cabeçalho numa linha só em telas largas: abaixo de 1700 px some o texto da busca e o perfil do usuário. */
+@media (max-width:1700px){
+    .cabecalho-ferramentas .nav-busca-abrir{min-width:0}
+    .cabecalho-ferramentas .nav-busca-abrir kbd{display:none}
+    .usuario-gatilho small{display:none}
+    .usuario-nome{max-width:8rem}
+}
 @media (max-width:1440px){
     .usuario-gatilho .usuario-texto,.municipio-aberto-orgao{display:none}
     .cabecalho-ferramentas .nav-busca-abrir{min-width:0}
@@ -135,3 +142,36 @@
     .cabecalho-sistema,.topo-trilha,.pular,.rodape-ambiente{display:none!important}
     .app.app-barra{display:block;min-height:0}
 }
+
+/* Recursos de acessibilidade (botão no cabeçalho, padrão do PI) */
+.acessibilidade-area{position:relative}
+.acessibilidade-gatilho{display:inline-grid;place-items:center;width:40px;height:40px;border:1px solid #ffffff59;border-radius:50%;background:#ffffff14;color:#fff;cursor:pointer}
+.acessibilidade-gatilho:hover,.acessibilidade-gatilho[aria-expanded="true"]{background:#ffffff2e}
+.painel-acessibilidade{min-width:18rem;padding:6px 8px 10px}
+.acessibilidade-grupo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;font-weight:600}
+.acessibilidade-botoes{display:inline-flex;gap:4px}
+.acessibilidade-botoes button,.acessibilidade-restaurar{min-width:40px;min-height:36px;padding:2px 8px;border:1px solid var(--linha);border-radius:var(--raio-controle);background:var(--folha);color:var(--tinta);font-weight:800;cursor:pointer}
+.acessibilidade-botoes button[aria-pressed="true"]{background:var(--caneta-clara);border-color:var(--caneta);color:var(--caneta-escura)}
+.acessibilidade-opcao{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px;border-radius:7px;cursor:pointer}
+.acessibilidade-opcao:hover{background:var(--pauta-suave)}
+.acessibilidade-opcao input{width:18px;height:18px;accent-color:var(--caneta)}
+.acessibilidade-atalhos{margin:6px 4px;font-size:14px}
+.acessibilidade-atalhos summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.acessibilidade-atalhos dl{margin:4px 0 0;display:grid;gap:4px}
+.acessibilidade-atalhos dl div{display:flex;justify-content:space-between;gap:12px}
+.acessibilidade-atalhos dd{margin:0;color:var(--tinta-2);text-align:right}
+.acessibilidade-restaurar{width:100%;margin-top:6px;font-weight:600}
+
+/* Preferências aplicadas no <html> */
+html.pref-fonte-menor .app{zoom:.92}
+html.pref-fonte-maior .app{zoom:1.12}
+html.pref-fonte-maior2 .app{zoom:1.25}
+html.pref-espacamento body{letter-spacing:.03em;word-spacing:.1em}
+html.pref-espacamento .app p,html.pref-espacamento .app td,html.pref-espacamento .app li{line-height:1.8}
+html.pref-links .app a{text-decoration:underline!important;text-underline-offset:3px}
+html.pref-movimento *,html.pref-movimento *::before,html.pref-movimento *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+html.pref-contraste{--foco:#000000;--foco-fundo:#fff3c4;--papel:#ffffff;--tinta:#000000;--tinta-2:#000000;--tinta-3:#1a1a1a;--linha:#000000;--pauta:#000000;--caneta:#003d4d;--caneta-escura:#000000;--caneta-clara:#ffe9a8;--noite:#000000;--noite-2:#1a1a1a;--noite-texto:#ffffff}
+html.pref-contraste .app a{text-decoration:underline}
+html.pref-contraste .folha,html.pref-contraste .tabela td,html.pref-contraste .tabela th{border-color:#000!important}
+html.pref-contraste :focus-visible{outline:3px solid #000!important;box-shadow:0 0 0 5px #ffd166!important}
+@media print{.acessibilidade-area{display:none!important}html[class*="pref-fonte"] .app{zoom:1!important}}

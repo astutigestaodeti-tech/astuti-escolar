@@ -141,7 +141,7 @@ final class PainelFundebTest extends TwoMunicipalityTestCase
             ->assertSeeInOrder(['Alfa Fictícia', 'Zeta Fictícia'])
             ->assertDontSee('Condicionalidades I a V do VAAR');
         self::assertSame($f, $print->viewData('fundeb'));
-        self::assertStringContainsString('margin:20mm 20mm 20mm 30mm;', file_get_contents(public_path('css/documento-padrao.css')));
+        self::assertStringContainsString('margin:15mm 15mm 15mm 25mm;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertSame(2, $this->tenant(fn () => AuditLog::query()->where('action', 'fundeb.ponderadas.viewed')->count()));
     }

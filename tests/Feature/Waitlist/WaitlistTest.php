@@ -214,6 +214,13 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->assertCount(1, $semAcento);
         $this->assertSame($second, $semAcento[0]->id);
         $this->get($url.'&busca=%25')->assertOk()->assertDontSee('Diana Criança Fictícia');
+
+        // "Imprimir lista": a tela traz o botão, e a versão de impressão traz a lista inteira da busca.
+        $this->get($url)->assertOk()->assertSee('data-imprimir-completa', false)->assertSee('Imprimir lista')
+            ->assertSee('data-pesquisa-viva', false)->assertDontSee('data-imprimir-ao-abrir', false);
+        $impressao = $this->get($url.'&busca=diana&imprimir=1')->assertOk()->assertSee('data-imprimir-ao-abrir', false);
+        $this->assertSame(1000, $impressao->viewData('items')->perPage());
+        $this->assertCount(1, $impressao->viewData('items')->items());
         $this->get($this->url().'?escola='.self::ESCOLA_A2)->assertOk()->assertSee('Carla Criança Fictícia')
             ->assertDontSee('Bruno Criança Fictícia');
     }

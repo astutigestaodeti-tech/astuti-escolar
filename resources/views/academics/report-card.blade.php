@@ -1,5 +1,7 @@
 @extends('layouts.documento')
 
+@section('documento-classe', 'pagina-boletim')
+
 @section('title', 'Boletim escolar')
 
 @push('head')

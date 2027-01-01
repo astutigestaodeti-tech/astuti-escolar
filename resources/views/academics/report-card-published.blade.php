@@ -1,5 +1,7 @@
 @extends('layouts.documento')
 
+@section('documento-classe', 'pagina-boletim')
+
 @section('title', 'Boletim publicado')
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/notas-boletim.css') }}?v={{ filemtime(public_path('css/notas-boletim.css')) }}">

@@ -162,6 +162,11 @@ class StudentRegistrationPrintTest extends TwoMunicipalityTestCase
             ->assertSee('Telefone:')->assertSee('Turma:')->assertSee('Transporte:');
         $this->assertSame(1, substr_count($combined->getContent(), 'Responsável Fictício'));
         $this->assertSame(1, substr_count($combined->getContent(), 'Ano letivo 2027'));
+        // Uma folha A4 como a ficha do PI: a página usa o estilo compacto de impressão, e a foto sai colorida.
+        $combined->assertSee('impressao-ficha-aluno', false);
+        $css = file_get_contents(public_path('css/documento-padrao.css'));
+        $this->assertStringContainsString('img:not(.doc-timbre-brasao):not(.foto-colorida){filter:grayscale(1)', $css);
+        $this->assertStringContainsString('img.foto-colorida{filter:none!important;print-color-adjust:exact', $css);
         $this->post($this->url(), ['grupos' => ['matricula']])->assertOk()
             ->assertSee('Turma:')->assertDontSee('Transporte:');
         $this->post($this->url(), ['grupos' => ['transporte']])->assertOk()

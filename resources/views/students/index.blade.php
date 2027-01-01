@@ -19,6 +19,7 @@
         </div>
         <div class="acoes-titulo">
             <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $students->total() }} {{ $students->total() === 1 ? 'aluno' : 'alunos' }}</span>
+            <x-imprimir-lista completa />
             @if ($canManage)
                 <a class="botao secundario" href="{{ route('school.census.students.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}"><x-icon name="conferir" :size="16" /> Alunos no Censo</a>
                 <a class="botao" href="{{ route('school.students.create', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}"><x-icon name="alunos" :size="16" /> Novo aluno</a>
@@ -50,7 +51,8 @@
             <button class="botao" type="submit" data-botao-filtrar><x-icon name="busca" :size="16" /> Pesquisar</button>
         </form>
 
-        <div id="resultados-alunos" data-lista-resultados data-resumo="{{ $students->total() }} {{ $students->total() === 1 ? 'aluno encontrado' : 'alunos encontrados' }}.">
+        <div id="resultados-alunos" data-lista-resultados data-resumo="{{ $students->
+            <x-imprimir-lista-aviso :paginador="$students" />total() }} {{ $students->total() === 1 ? 'aluno encontrado' : 'alunos encontrados' }}.">
         @php
             $parametrosLista = ['municipio' => $municipality->slug, 'escola' => $school->id];
             $contagemTransporte = [

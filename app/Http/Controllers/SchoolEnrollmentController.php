@@ -110,7 +110,7 @@ class SchoolEnrollmentController extends Controller
             ->orderByDesc('school_years.year')
             ->orderBy('students.full_name')
             ->orderBy('student_enrollments.id')
-            ->paginate(25)
+            ->paginate($request->boolean('imprimir') ? 1000 : 25)
             ->withQueryString();
         if ($yearFilter === 'todos' || ($selectedYear !== null && in_array($selectedYear, $availableYears, true))) {
             $enrollments->appends(['ano_letivo' => $yearFilter === 'todos' ? 'todos' : $selectedYear]);

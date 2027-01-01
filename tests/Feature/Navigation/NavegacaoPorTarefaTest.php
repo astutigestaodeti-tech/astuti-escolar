@@ -85,7 +85,10 @@ final class NavegacaoPorTarefaTest extends TwoMunicipalityTestCase
             $this->conferir($rede, ['network.panel.index', 'census.readiness.index', 'meals.nutritionists.index', 'school.enrollments.index'], ['meals.confirmation.index', 'team.index', 'school.active-search.episodes.index']);
             $rede->assertSee('Escolher escola primeiro')->assertSee('data-nav-toggle', false)
                 ->assertSee('data-nav-direct="Início"', false)->assertSee('data-nav-direct="Escolas"', false)
-                ->assertDontSee('data-nav-school-switch', false);
+                ->assertDontSee('data-nav-school-switch', false)
+                // Recursos de acessibilidade no cabeçalho (padrão do Astuti Primeira Infância).
+                ->assertSee('aria-controls="painel-acessibilidade"', false)->assertSee('data-acessibilidade-fonte="maior"', false)
+                ->assertSee('data-acessibilidade-opcao="contraste"', false)->assertSee('js/acessibilidade.js', false);
             $this->assertNotContains('school.enrollments.index', $this->rotas($rede, false));
             $this->conferir($this->get($this->url('schools.show', self::ESCOLA_A1)), ['school.students.index', 'school.census.school.edit', 'school.aee.daily'], ['school.active-search.episodes.index', 'school.meals.execution.index']);
             $this->entrarConfirmacao($director);

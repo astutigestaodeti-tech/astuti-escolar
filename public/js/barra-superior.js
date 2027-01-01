@@ -56,10 +56,10 @@
         topo[(posicao + (evento.key === 'ArrowRight' ? 1 : -1) + topo.length) % topo.length].focus();
     });
     document.addEventListener('click', (evento) => {
-        if (!evento.target.closest('.barra-item, .usuario-area')) fechar();
+        if (!evento.target.closest('.barra-item, .usuario-area, .acessibilidade-area')) fechar();
     });
     document.addEventListener('focusin', (evento) => {
-        if (!evento.target.closest('.barra-item, .usuario-area')) fechar();
+        if (!evento.target.closest('.barra-item, .usuario-area, .acessibilidade-area')) fechar();
     });
     document.addEventListener('keydown', (evento) => {
         if (evento.key !== 'Escape') return;
