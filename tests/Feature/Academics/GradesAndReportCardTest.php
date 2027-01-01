@@ -765,9 +765,10 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->get($studentUrl.$this->studentId)->assertOk()->assertSee('Abrir boletim');
         $this->get($this->gradeUrl($this->otherClassId))->assertForbidden()->assertDontSee('Estudante de Outra Turma Fictício');
         $this->get($this->reportUrl($otherStudent))->assertForbidden()->assertDontSee('Estudante de Outra Turma Fictício');
-        $this->get($otherClassUrl)->assertOk()->assertDontSee('Notas por período');
-        $this->get($otherClassUrl.'/diario')->assertOk()->assertDontSee('Consultar notas do período')->assertDontSee('Lançar notas do período');
-        $this->get($studentUrl.$otherStudent)->assertOk()->assertDontSee('Abrir boletim');
+        // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+        $this->get($otherClassUrl)->assertForbidden();
+        $this->get($otherClassUrl.'/diario')->assertForbidden();
+        $this->get($studentUrl.$otherStudent)->assertForbidden();
 
         foreach (['school_director', 'school_secretary', 'municipal_manager', 'school_coordinator'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
@@ -1167,6 +1168,15 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
 
         foreach (['teacher', 'school_secretary', 'municipal_manager'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            if ($role === 'teacher') {
+                // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+                foreach (['/chamada', '/notas', '/conteudos-ministrados'] as $suffix) {
+                    $this->get($this->diaryUrl().$suffix)->assertForbidden();
+                }
+                $this->assertDiaryWritesForbidden($payloads);
+
+                continue;
+            }
             $this->get($this->diaryUrl().'/chamada')->assertOk()->assertDontSee('Salvar chamada');
             if ($role === 'teacher') {
                 $this->get($this->diaryUrl().'/notas')->assertForbidden();
@@ -1229,9 +1239,10 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->withSession($session)->actingAs($teacher);
         $this->get($this->gradeUrl())->assertForbidden();
         $this->get($this->reportUrl($this->studentId))->assertForbidden();
-        $this->get($this->diaryUrl())->assertOk()->assertDontSee('Notas por período');
-        $this->get($this->diaryUrl().'/diario')->assertOk()->assertDontSee('Consultar notas do período');
-        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId)->assertOk()->assertDontSee('Abrir boletim');
+        // Plano 2: encerrada a atribuição, o professor deixa de abrir a turma e os alunos dela.
+        $this->get($this->diaryUrl())->assertForbidden();
+        $this->get($this->diaryUrl().'/diario')->assertForbidden();
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId)->assertForbidden();
         $this->assertDiaryWritesForbidden($payloads);
         $past = $this->diaryPayloads('2027-04-14')['/conteudo-da-aula'] + ['motivo' => 'Aula fictícia antes da substituição'];
         $this->assertDiaryWritesForbidden(['/conteudo-da-aula' => $past]);
@@ -1657,6 +1668,12 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
 
         foreach (['teacher', 'school_secretary', 'municipal_manager', 'school_director'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            if ($role === 'teacher') {
+                // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+                $this->get($url)->assertForbidden();
+
+                continue;
+            }
             $response = $this->get($url)->assertOk();
             if ($role === 'teacher') {
                 $response->assertDontSee('Dias com conteúdo registrado')->assertDontSee('Relatório de conteúdos')->assertDontSee('Conteúdo registrado')->assertDontSee('Consultar notas do período');
@@ -1764,6 +1781,12 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame($before, $this->diarySnapshot());
         foreach (['teacher', 'school_secretary', 'school_director', 'municipal_manager'] as $role) {
             $this->login($role, $role === 'municipal_manager' ? [] : [self::ESCOLA_A1]);
+            if ($role === 'teacher') {
+                // Plano 2: professor sem atribuição não abre turma alheia, nem para consultar.
+                $this->get($url)->assertForbidden();
+
+                continue;
+            }
             $response = $this->get($url)->assertOk()->assertSee('Bruno Estudante Fictício');
             if ($role === 'teacher') {
                 $response->assertDontSee('Conteúdos ministrados')->assertDontSee('EF03MA01')->assertDontSee('Texto fictício privado do conteúdo');

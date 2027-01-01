@@ -119,6 +119,7 @@ use App\Http\Controllers\WeeklyLessonScheduleController;
 use App\Http\Middleware\RequireConfirmedTwoFactor;
 use App\Http\Middleware\RequireLoginTwoFactor;
 use App\Http\Middleware\ResolveMunicipality;
+use App\Http\Middleware\RestrictTeacherToOwnClasses;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->middleware(RequireLoginTwoFactor::class)->name('home');
@@ -155,7 +156,7 @@ Route::prefix('/seguranca/segundo-fator')->middleware('auth')->group(function ()
     Route::post('/desativar', [TwoFactorController::class, 'disable'])->middleware('throttle:astuti-second-factor')->name('two-factor.disable');
 });
 
-Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::class, ResolveMunicipality::class])->group(function (): void {
+Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::class, ResolveMunicipality::class, RestrictTeacherToOwnClasses::class])->group(function (): void {
     Route::get('/anos-letivos', [SchoolYearLifecycleController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class)->name('academic.school-years.index');
     Route::post('/anos-letivos', [SchoolYearLifecycleController::class, 'store'])

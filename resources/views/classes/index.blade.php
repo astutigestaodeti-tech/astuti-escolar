@@ -54,7 +54,7 @@
     <section class="folha" aria-labelledby="titulo-tabela">
         <div class="folha-cabecalho"><div><h2 id="titulo-tabela">Turmas ativas</h2><p>Etapa, modalidade, turno e vagas de cada turma.</p></div></div>
         @if ($classes->isEmpty())
-            <div class="vazio">Nenhuma turma ativa cadastrada nesta escola. Quem tem permissão de gestão pode usar o botão Nova turma.</div>
+            <div class="vazio">{{ ($teacherOnly ?? false) ? 'Nenhuma turma atribuída a você neste ano. A direção faz a atribuição na ficha da turma.' : 'Nenhuma turma ativa cadastrada nesta escola. Quem tem permissão de gestão pode usar o botão Nova turma.' }}</div>
         @else
             <div class="busca filtro-tabela-caixa" data-filtro-caixa hidden>
                 <div class="campo">

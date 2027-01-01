@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Academics\SchoolYearReference;
+use App\Auth\TeacherClassScope;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
@@ -36,6 +37,11 @@ class SchoolEnrollmentController extends Controller
             ->whereNull('students.deleted_at')
             ->whereNull('school_years.deleted_at')
             ->with(['student', 'schoolYear']);
+        // Perfil só de professor: apenas as matrículas das turmas dele.
+        $teacherScope = app(TeacherClassScope::class);
+        if ($teacherScope->isTeacherOnly($request->user(), $municipality)) {
+            $query->whereIn('student_enrollments.school_class_id', $teacherScope->classIds($request->user(), $municipality, $school));
+        }
 
         // As opções têm o mesmo escopo já autorizado, sem revelar anos de outra unidade.
         $availableYears = (clone $query)
