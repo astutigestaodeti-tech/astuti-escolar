@@ -19,6 +19,14 @@ use Illuminate\Support\Facades\Gate;
 
 class ClassDiaryController extends Controller
 {
+    /** Como a presença aparece na grade impressa do diário; falta e falta justificada não mudam. */
+    public const PRESENCA = [
+        'bolinha' => '•',
+        'ponto' => '.',
+        'p' => 'P',
+        'c' => 'C',
+    ];
+
     public function index(Request $request, string $municipio, string $escola, string $turma, ClassDiary $diary, LessonAccess $access, DiaryCalendar $calendar): Response
     {
         [$municipality, $school, $class, $periods, $period] = $this->context($request, $escola, $turma);
@@ -58,10 +66,29 @@ class ClassDiaryController extends Controller
         abort_if($period === null, 404);
         $viewContent = $access->forClass($request->user(), $municipality, $school, $class)['view'];
         $yearClosed = ClassYearClosure::query()->whereKey($class->id)->whereNotNull('closed_at')->exists();
-        $data = $report->forPeriod($class, $period, $viewContent, today());
+        $options = $request->validate([
+            'componente' => ['nullable', 'string', 'max:36'],
+            'presenca' => ['nullable', 'in:'.implode(',', array_keys(self::PRESENCA))],
+            'grade' => ['nullable', 'in:0,1'],
+            'observacoes' => ['nullable', 'string', 'max:600'],
+        ]);
+        $components = $viewContent
+            ? CurricularComponent::query()->where('active', true)->orderBy('name')->get(['id', 'name'])
+            : collect();
+        $component = $options['componente'] ?? null;
+        abort_if($component !== null && $component !== ClassDiaryReport::POLIVALENTE && ! $components->contains('id', $component), 404);
+        $data = $report->forPeriod($class, $period, $viewContent, today(), ['componente' => $component]);
+        $presenca = $options['presenca'] ?? 'bolinha';
+        $symbol = self::PRESENCA[$presenca];
+        $showGrid = ($options['grade'] ?? '1') === '1';
+        $observacoes = trim((string) ($options['observacoes'] ?? ''));
+        $componentName = $component === null ? null
+            : ($component === ClassDiaryReport::POLIVALENTE ? 'Polivalente (sem componente)' : $components->firstWhere('id', $component)?->name);
+        $periods = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->orderBy('number')->get();
 
         return response()->view('classes.diary-report', compact(
-            'municipality', 'school', 'class', 'period', 'viewContent', 'yearClosed', 'data',
+            'municipality', 'school', 'class', 'period', 'periods', 'viewContent', 'yearClosed', 'data',
+            'components', 'component', 'componentName', 'presenca', 'symbol', 'showGrid', 'observacoes',
         ))->header('Cache-Control', 'private, no-store');
     }
 

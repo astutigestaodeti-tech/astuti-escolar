@@ -1811,6 +1811,59 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->get($url)->assertOk()->assertSee('Ano letivo encerrado')->assertSee('Período fechado');
     }
 
+    public function test_diario_de_classe_completo_grade_professores_opcoes_e_conteudos_por_professor(): void
+    {
+        [$second, $staffId] = $this->tenant(function (): array {
+            $link = StudentEnrollment::query()->findOrFail($this->secondEnrollmentId);
+            $link->fill(['started_at' => '2027-02-02', 'ended_at' => '2027-02-04', 'status' => 'transferred'])->save();
+            foreach (['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05'] as $date) {
+                $this->addDiaryDay($date, [$this->studentId, $link->student_id], $date === '2027-02-02');
+            }
+            AttendanceMark::query()->where('student_id', $link->student_id)
+                ->whereHas('session', fn ($query) => $query->whereDate('attendance_date', '2027-02-03'))->sole()->update(['status' => 'absent']);
+
+            return [$link->student_id, (string) StaffMember::query()->where('institutional_email', 'professora@escola.invalid')->sole()->id];
+        });
+        $url = $this->diaryUrl().'/diario/relatorio?periodo='.$this->periodId();
+        $this->login('school_director');
+        $response = $this->get($url.'&presenca=p&observacoes='.urlencode('Reunião de pais fictícia em março'))->assertOk()
+            ->assertSee('Registro de frequência')->assertSee('Fevereiro de 2027')->assertSee('Convenções:')
+            ->assertSee('P presença')->assertSee('Professores da turma')->assertSee('Professora de Teste Fictícia')
+            ->assertSee('Transferência em 04/02/2027')->assertSee('Reunião de pais fictícia em março')
+            ->assertSee('Total: 2 alunos.')->assertSee('Componente dos conteúdos');
+        $grid = $response->viewData('data')['grid'];
+        $this->assertCount(1, $grid['months']);
+        $this->assertCount(5, $grid['months'][0]['sessions']);
+        $bruno = collect($grid['rows'])->firstWhere('name', 'Bruno Estudante Fictício');
+        $days = collect($grid['months'][0]['sessions'])->pluck('id', 'day');
+        $this->assertTrue($bruno['outside'][$days['01']]);
+        $this->assertTrue($bruno['outside'][$days['05']]);
+        $this->assertSame('F', $bruno['marks'][$days['03']]);
+        $this->assertSame('Transferência em 04/02/2027', $bruno['ended']);
+        $this->assertSame('Professora de Teste Fictícia', $response->viewData('data')['lessons']->first()['teacher']);
+
+        $matematica = $this->componentId();
+        $lessons = $this->get($url.'&componente='.$matematica)->assertOk()->viewData('data')['lessons'];
+        $this->assertNotEmpty($lessons);
+        $this->assertSame(['Matemática'], $lessons->pluck('component')->unique()->values()->all());
+        $this->get($url.'&componente=polivalente')->assertOk()->assertSee('Nenhum conteúdo registrado para este componente.');
+        $this->get($url.'&componente='.Str::uuid())->assertNotFound();
+        $this->get($url.'&grade=0')->assertOk()->assertDontSee('Registro de frequência')->assertSee('Frequência individual no período');
+        $this->get($url.'&presenca=x')->assertSessionHasErrors('presenca');
+
+        $this->login('teacher', [self::ESCOLA_A1]);
+        $this->get($url)->assertOk()->assertSee('Registro de frequência')->assertDontSee('Componente dos conteúdos');
+
+        $report = $this->diaryUrl().'/conteudos-ministrados?periodo='.$this->periodId();
+        $this->login('school_director');
+        $this->get($report)->assertOk()->assertSee('Professora de Teste Fictícia')->assertSee('Total: 2 registros.');
+        $this->get($report.'&professor='.$staffId.'&componente='.$matematica)->assertOk()
+            ->assertSee('Filtros: Componente: Matemática; Professor(a): Professora de Teste Fictícia.')
+            ->assertSee('Total: 1 registro.');
+        $this->get($report.'&professor='.Str::uuid())->assertOk()->assertSee('Total: 2 registros.');
+        $this->assertNotNull($second);
+    }
+
     public function test_relatorio_diario_consultas_fixadas_com_alunos_e_dias(): void
     {
         $this->tenant(function (): void {
