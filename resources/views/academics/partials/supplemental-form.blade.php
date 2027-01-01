@@ -34,6 +34,15 @@
             <label class="rotulo" for="nota-{{ $key }}">Nota (vazio para retirar do cálculo)
                 <input class="entrada" id="nota-{{ $key }}" name="grade" inputmode="decimal" maxlength="6" value="{{ $previous?->grade === null ? '' : number_format((float) $previous->grade, $policy['decimals'], ',', '') }}">
             </label>
+            @if ($kind === 'instrument')
+                <label class="rotulo" for="situacao-{{ $key }}">Situação do aluno
+                    <select class="entrada" id="situacao-{{ $key }}" name="situacao">
+                        @foreach (\App\Models\Tenant\AssessmentAttempt::STUDENT_STATUSES as $valor => $rotulo)
+                            <option value="{{ $valor }}" @selected(($previous?->student_status ?? 'normal') === $valor)>{{ $rotulo }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endif
         @endif
         @if ($kind === 'instrument')
             <input type="hidden" name="data" value="{{ $instrument->assessment_date->toDateString() }}">
