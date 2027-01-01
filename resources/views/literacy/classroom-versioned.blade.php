@@ -11,7 +11,7 @@
     $legacyReading = \App\Models\Tenant\LiteracyAssessment::READING;
 @endphp
 @section('content')
-    <div class="folha-titulo"><div><span class="contexto">{{ $school->name }} | {{ $class->schoolYear->year }}</span><h1>Sondagem de alfabetização</h1><p>{{ $class->name }}. Rubrica pedagógica interna provisória da rede municipal. Não equivale ao ICA nem ao Saeb.</p></div></div>
+    <div class="folha-titulo"><div><span class="contexto">{{ $school->name }} | {{ $class->schoolYear->year }}</span><h1>Sondagem de alfabetização</h1><p>{{ $class->name }}. Registro pela rubrica da rede (não é nota).</p></div></div>
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="erro" role="alert">{{ $errors->first() }}</div>@endif
     <section class="folha">
@@ -111,7 +111,7 @@
                             @endif
                         </div>
                     @empty
-                        <p>Sem observação versionada neste bimestre.</p>
+                        <p>Nenhuma observação pela rubrica neste bimestre.</p>
                     @endforelse
                 </div>
             @empty
@@ -120,7 +120,7 @@
         </div>
     </section>
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Sondagem legada</h2><p>A data de lançamento não é a data observada. Registros anteriores, somente leitura e sem recodificação.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Sondagem anterior</h2><p>Registros feitos antes da rubrica, só para consulta.</p></div></div>
         <div class="folha-corpo">
             @forelse($entries->filter(fn ($entry) => $legacy->has($entry->id)) as $entry)
                 @php
@@ -128,7 +128,7 @@
                 @endphp
                 <p><strong>{{ $entry->full_name }}</strong>: {{ $legacyWriting[$record->writing] ?? 'Indisponível' }} / {{ $legacyReading[$record->reading] ?? 'Indisponível' }}</p>
             @empty
-                <p>Nenhum registro legado neste bimestre.</p>
+                <p>Nenhum registro anterior neste bimestre.</p>
             @endforelse
         </div>
     </section>

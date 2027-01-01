@@ -56,6 +56,36 @@ final readonly class SchoolYearReference
         return $years->contains('id', $reference->year?->id) ? $reference : self::forYear(null);
     }
 
+    /**
+     * Ano padrão dos relatórios de indicadores (só leitura): o ano vigente, ou, quando ele
+     * ainda não começou ou não existe, o último ano que já começou, para o relatório abrir
+     * com números em vez de "indisponível".
+     *
+     * @param  Collection<int, SchoolYear>  $years
+     */
+    public static function forReport(Collection $years): ?SchoolYear
+    {
+        $reference = self::select($years);
+        if ($reference->year !== null && in_array($reference->type, [self::CURRENT, self::PREVIOUS], true)) {
+            return $reference->year;
+        }
+        $today = today();
+
+        return $years
+            ->filter(fn (SchoolYear $year): bool => $year->status !== 'planned' && $year->start_date !== null && $year->start_date->lte($today))
+            ->sortByDesc(fn (SchoolYear $year): string => $year->start_date->toDateString())
+            ->first() ?? $reference->year ?? $years->first();
+    }
+
+    /** Data de referência padrão de um relatório: hoje, ou o último dia do ano quando ele já terminou. */
+    public static function reportCutoff(?SchoolYear $year): string
+    {
+        $today = today()->toDateString();
+        $end = $year?->end_date?->toDateString();
+
+        return $end !== null && $end < $today ? $end : $today;
+    }
+
     public static function forYear(?SchoolYear $year, ?Carbon $day = null): self
     {
         $day ??= today();

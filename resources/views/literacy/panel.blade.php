@@ -18,7 +18,7 @@
     @if ($school ? \Illuminate\Support\Facades\Gate::allows('manageStudents', [$school, $municipality]) : \Illuminate\Support\Facades\Gate::allows('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality]))
         <nav class="folha" aria-label="Consultas de alfabetização">
             <div class="folha-corpo">
-                <a class="botao secundario" href="{{ route($school ? 'school.literacy.indicators' : 'literacy.indicators', [...$schoolParams, ...($year ? ['ano' => $year->id] : [])]) }}">Indicadores protegidos de alfabetização</a>
+                <a class="botao secundario" href="{{ route($school ? 'school.literacy.indicators' : 'literacy.indicators', [...$schoolParams, ...($year ? ['ano' => $year->id] : [])]) }}">Indicadores de alfabetização</a>
                 @if (! $school && \Illuminate\Support\Facades\Gate::allows('publishLiteracyRubric', [\App\Models\Tenant\School::class, $municipality]))
                     <div class="acoes-linha">
                         <a class="botao secundario" href="{{ route('literacy.rubrics.index', $params) }}">Gestão de rubricas de alfabetização</a>
@@ -45,10 +45,10 @@
     </section>
     @if ($year)
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>Distribuição e cobertura protegidas</h2><p>Sondagem legada e observações versionadas em seções independentes.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Indicadores de alfabetização</h2><p>Sondagem de escrita e leitura e observações pela rubrica da rede, em partes separadas.</p></div></div>
             <div class="folha-corpo">
-                <p>Consulte os indicadores protegidos por ano letivo, data de corte, etapa e bimestre. As versões da rubrica são apresentadas separadamente, sem conversão das categorias legadas.</p>
-                <p class="texto-ajuda">Rubrica pedagógica interna provisória da rede municipal. Não equivale ao ICA nem ao Saeb. A consulta exige confirmação recente do segundo fator e registra auditoria.</p>
+                <p>Veja quantos alunos do 1º e do 2º ano foram avaliados e o resultado de escrita e leitura, por escola e por bimestre.</p>
+                <p class="texto-ajuda">São números da própria rede, sem ligação com o ICA ou o Saeb. Para abrir, o sistema pede o código de confirmação em duas etapas.</p>
             </div>
         </section>
         <section class="folha">
@@ -71,7 +71,7 @@
         </section>
         @if ($nominal)
             <section class="folha">
-                <div class="folha-cabecalho"><div><h2>Alunos para avaliação de reforço</h2><p>Sondagem legada, triagem do {{ $term }}º bimestre: escrita ainda não alfabética ou leitura ainda sem fluência em textos. Avalie as necessidades de cada estudante. Os níveis das rubricas versionadas não são convertidos para esse critério.</p></div></div>
+                <div class="folha-cabecalho"><div><h2>Alunos para avaliação de reforço</h2><p>Sondagem do {{ $term }}º bimestre: escrita ainda não alfabética ou leitura ainda sem fluência em textos. Avalie as necessidades de cada estudante.</p></div></div>
                 <div class="rolagem alfabetizacao-rolagem"><table class="tabela alfabetizacao-tabela">
                     <thead><tr><th scope="col">Aluno</th><th scope="col">Escrita</th><th scope="col">Leitura</th><th scope="col">Sondagem</th></tr></thead>
                     <tbody>

@@ -128,7 +128,7 @@ final class PainelAlfabetizacaoTest extends TwoMunicipalityTestCase
     {
         $this->login('school_director', [self::ESCOLA_A1]);
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alfabetizacao')
-            ->assertOk()->assertSee('Indicadores protegidos de alfabetização');
+            ->assertOk()->assertSee('Indicadores de alfabetização');
         $r = $this->get($this->escolaUrl(self::ESCOLA_A1))->assertOk()
             ->assertDontSee('Alfa Fictícia')->assertDontSee('Aluno Fictício Sigiloso');
         $dados = $r->viewData('consulta')['indicadores'];
@@ -147,11 +147,11 @@ final class PainelAlfabetizacaoTest extends TwoMunicipalityTestCase
     public function test_rede_projecao_protegida_sem_nomes_de_alunos_e_auditoria_minima(): void
     {
         $this->login('municipal_manager');
-        $this->get('/m/municipio-a/alfabetizacao')->assertOk()->assertSee('Indicadores protegidos de alfabetização');
+        $this->get('/m/municipio-a/alfabetizacao')->assertOk()->assertSee('Indicadores de alfabetização');
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertViewIs('alfabetizacao.indicadores')->assertSee('Sondagem legada')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Protegido - proteção complementar')->assertSee('Indisponível - bimestre ainda não iniciado')
-            ->assertSee('não é ICA nem Saeb')->assertSee('A data de lançamento não é a data observada')
+            ->assertViewIs('alfabetizacao.indicadores')->assertSee('Sondagem de escrita e leitura')->assertSee('Menos de 5')
+            ->assertSee('Oculto')->assertSee('Não começou')
+            ->assertSee('sem ligação com o ICA ou o Saeb')->assertDontSee('coorte')->assertDontSee('legada')
             ->assertSee('Pré-silábica')->assertSee('Lê textos com fluência')->assertDontSee('Aluno Fictício Sigiloso');
         $consulta = $r->viewData('consulta');
         self::assertSame('2027-07-15', $consulta['corte']);
