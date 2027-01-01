@@ -23,6 +23,9 @@
         </div>
         <div class="acoes-titulo">
             <x-imprimir-lista />
+            @can('manageStudents', [$school, $municipality])
+                <a class="botao secundario" href="{{ route('school.staff.allocation', $params) }}">Quadro e lotação</a>
+            @endcan
             @if ($canManage)
                 <a class="botao primario" href="{{ route('school.staff.create', $params) }}">Novo servidor</a>
             @endif

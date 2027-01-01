@@ -97,6 +97,7 @@ use App\Http\Controllers\SchoolYearLifecycleController;
 use App\Http\Controllers\SessoesAeeController;
 use App\Http\Controllers\SistemaPresencaController;
 use App\Http\Controllers\SondagemVersionadaController;
+use App\Http\Controllers\StaffAllocationReportController;
 use App\Http\Controllers\StaffCensusController;
 use App\Http\Controllers\StaffLinkCensusController;
 use App\Http\Controllers\StudentCensusController;
@@ -253,6 +254,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::get('/painel-da-rede', [NetworkPanelController::class, 'index'])->name('network.panel.index');
     Route::get('/mapa-de-vagas', [VacancyMapController::class, 'index'])->name('reports.vacancies');
     Route::get('/movimentacao-de-alunos', [StudentMovementReportController::class, 'network'])->name('movements.network');
+    Route::get('/quadro-de-servidores', [StaffAllocationReportController::class, 'network'])->name('staff.allocation.network');
     Route::get('/tce/indicadores', [TceIndicadoresController::class, 'index'])
         ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT.','.RequireConfirmedTwoFactor::WITHOUT_BYPASS)->name('tce.indicators');
     Route::get('/relatorio-mensal-secretaria', [MonthlySecretariatReportController::class, 'index'])->name('secretariat.monthly.index');
@@ -533,6 +535,7 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/calendario', [SchoolCalendarController::class, 'store'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.calendar.store');
     Route::post('/escolas/{escola}/calendario/feriados-nacionais', [SchoolCalendarController::class, 'addNationalHolidays'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.calendar.national-holidays');
     Route::delete('/escolas/{escola}/calendario/{dia}', [SchoolCalendarController::class, 'destroy'])->whereUuid('escola')->whereUuid('dia')->middleware(RequireConfirmedTwoFactor::class)->name('school.calendar.destroy');
+    Route::get('/escolas/{escola}/servidores/quadro-e-lotacao', [StaffAllocationReportController::class, 'school'])->whereUuid('escola')->name('school.staff.allocation');
     Route::get('/escolas/{escola}/servidores', [SchoolStaffController::class, 'index'])->whereUuid('escola')->name('school.staff.index');
     Route::get('/escolas/{escola}/servidores/novo', [SchoolStaffController::class, 'create'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.staff.create');
     Route::post('/escolas/{escola}/servidores', [SchoolStaffController::class, 'store'])->whereUuid('escola')->middleware(RequireConfirmedTwoFactor::class)->name('school.staff.store');
