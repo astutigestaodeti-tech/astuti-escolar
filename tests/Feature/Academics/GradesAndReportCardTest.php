@@ -1851,8 +1851,9 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->get($url.'&grade=0')->assertOk()->assertDontSee('Registro de frequência')->assertSee('Frequência individual no período');
         $this->get($url.'&presenca=x')->assertSessionHasErrors('presenca');
 
+        // Plano 2: professor sem atribuição na turma não abre o diário dela.
         $this->login('teacher', [self::ESCOLA_A1]);
-        $this->get($url)->assertOk()->assertSee('Registro de frequência')->assertDontSee('Componente dos conteúdos');
+        $this->get($url)->assertForbidden();
 
         $report = $this->diaryUrl().'/conteudos-ministrados?periodo='.$this->periodId();
         $this->login('school_director');
