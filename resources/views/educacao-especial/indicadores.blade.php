@@ -18,7 +18,7 @@
         <div>
             <span class="contexto">{{ $consulta['titulo_escopo'] }}</span>
             <h1>Indicadores protegidos de educação especial</h1>
-            <p>Diagnóstico provisório S03: não prova execução de atendimento nem direito a repasse.</p>
+            <p>Cadastro da educação especial e do AEE na rede, para acompanhamento. Não prova que o atendimento foi feito nem dá direito a repasse.</p>
         </div>
     </div>
     @if ($errors->any())<div class="erro" role="alert">{{ $errors->first() }}</div>@endif

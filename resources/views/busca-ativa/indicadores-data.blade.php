@@ -64,7 +64,7 @@
     ];
 @endphp
 <div class="equidade-dados-projetados">
-    <p><strong>Diagnóstico provisório B04.</strong> {{ $indicadores['rotulo'] }}</p>
+    <p>Números da busca ativa para acompanhamento da rede. Eles mostram as triagens registradas até a data de referência; não são a frequência oficial, não abrem por si só um procedimento legal e não querem dizer que não há risco.</p>
     <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
     <p>Parâmetros e atributos na emissão. Pendências podem se sobrepor. Ausência de chamada ou marca não é falta; ausência de sinalização não comprova ausência de risco.</p>
     <p>Protegido indica grupo abaixo do limiar de cinco ou proteção complementar contra dedução. Indisponível indica falta de base, corte não disponível ou ausência de triagens comparáveis. Nenhum desses estados equivale a zero. Sem ranking. Uso institucional restrito; não é relatório externo.</p>
