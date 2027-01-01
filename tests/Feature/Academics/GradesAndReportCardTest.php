@@ -583,6 +583,22 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame(8.0, $mean());
         $this->post($url, [...$definition, 'ativo' => '1'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(6.0, $mean());
+
+        // Situação do aluno na avaliação: quem não compareceu fica sem nota e fora da média dele.
+        $prova = ['kind' => 'instrument', 'instrument_id' => $instruments['Prova fictícia']->id];
+        $this->postJson($url, [...$scope, ...$prova, 'grade' => '3,00', 'situacao' => 'nao_compareceu', 'revision' => '1'])
+            ->assertUnprocessable()->assertJsonValidationErrors('grade');
+        $this->postJson($url, [...$scope, ...$prova, 'grade' => '', 'situacao' => 'faltou', 'revision' => '1'])
+            ->assertUnprocessable()->assertJsonValidationErrors('situacao');
+        $record([...$prova, 'grade' => '', 'situacao' => 'nao_compareceu', 'revision' => '1']);
+        $this->assertSame(8.0, $mean());
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Não compareceu (fora da média)')->assertSee('Situação do aluno');
+        $record([...$prova, 'grade' => '', 'situacao' => 'dispensado', 'revision' => '2']);
+        $this->assertSame(8.0, $mean());
+        $record([...$prova, 'grade' => '4,00', 'situacao' => 'normal', 'revision' => '3']);
+        $this->assertSame(7.0, $mean());
+        $this->assertSame(['normal', 'nao_compareceu', 'dispensado', 'normal'], $this->tenant(fn (): array => AssessmentAttempt::query()
+            ->where('assessment_instrument_id', $instruments['Prova fictícia']->id)->orderBy('revision')->pluck('student_status')->all()));
     }
 
     public function test_politica_por_inep_calculo_unico_e_versoes_congeladas(): void

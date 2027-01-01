@@ -58,7 +58,10 @@
                 @foreach ($instruments as $instrument)
                     <div class="politica-avaliacao-form">
                         <h3>{{ $instrument->name }} · {{ \App\Models\Tenant\AssessmentInstrument::TYPES[$instrument->instrument_type] ?? 'Prova' }} · peso {{ number_format((float) $instrument->weight, 2, ',', '.') }}@if ($instrument->active === false) · <span class="selo">Inativa, fora da média</span>@endif</h3>
-                        <p>Data: {{ $instrument->assessment_date->format('d/m/Y') }}. Nota vigente: {{ $display($latest->get('instrument:'.$instrument->id)?->grade) }}.</p>
+                        <p>Data: {{ $instrument->assessment_date->format('d/m/Y') }}. @php
+                            $vigente = $latest->get('instrument:'.$instrument->id);
+                        @endphp
+                        Nota vigente: {{ in_array($vigente?->student_status, ['nao_compareceu', 'dispensado'], true) ? \App\Models\Tenant\AssessmentAttempt::STUDENT_STATUSES[$vigente->student_status].' (fora da média)' : $display($vigente?->grade) }}.</p>
                         @if ($canWrite && $numeric && $policy['instruments'])
                             @include('academics.partials.supplemental-form', ['kind' => 'instrument', 'instrument' => $instrument, 'key' => 'nota-'.$instrument->id, 'label' => 'Registrar nota do instrumento'])
                             <details>
