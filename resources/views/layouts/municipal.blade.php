@@ -6,11 +6,14 @@
     <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#13243b">
     <title>@yield('title', 'Escolas') | Astuti Gestão Escolar</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="preload" href="{{ asset('fonts/atkinson-hyperlegible-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ asset('fonts/source-serif-4-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('css/astuti.css') }}?v={{ filemtime(public_path('css/astuti.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/documento-oficial.css') }}?v={{ filemtime(public_path('css/documento-oficial.css')) }}">
     @include('navigation.assets')
+    <link rel="stylesheet" href="{{ asset('css/barra-superior.css') }}?v={{ filemtime(public_path('css/barra-superior.css')) }}">
+    <script src="{{ asset('js/barra-superior.js') }}?v={{ filemtime(public_path('js/barra-superior.js')) }}" defer></script>
     @stack('head')
     <link rel="stylesheet" href="{{ asset('css/impressao-municipal.css') }}?v={{ filemtime(public_path('css/impressao-municipal.css')) }}" media="print">
 </head>
@@ -98,33 +101,71 @@
     };
 @endphp
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+@if (collect($navegacao["menu"])->except("Conta")->isNotEmpty())<a class="pular" href="#menu-principal">Ir para o menu</a>@endif
 
-<div class="app">
-    <aside class="lateral" aria-label="Menu principal" data-nav-mobile>
-        <div class="municipio">
-            @if ($temBrasao)
-                <img class="municipio-brasao" src="{{ asset($brasao) }}" alt="Brasão de {{ $nomeCurto }}" width="64" height="62">
-            @else
-                <span class="municipio-monograma" aria-hidden="true">{{ $monograma }}</span>
+<div class="app app-barra">
+    <header class="cabecalho-sistema" data-nav-mobile>
+        <div class="cabecalho-linha">
+            <a class="municipio municipio-barra" href="{{ route('schools.index', $parametrosMunicipio) }}">
+                @if ($temBrasao)
+                    <img class="municipio-brasao" src="{{ asset($brasao) }}" alt="Brasão de {{ $nomeCurto }}" width="64" height="62">
+                @else
+                    <span class="municipio-monograma" aria-hidden="true">{{ $monograma }}</span>
+                @endif
+                <span class="municipio-texto">
+                    <span class="municipio-nome">{{ $municipality->legal_name }}</span>
+                    <span class="municipio-orgao">Secretaria Municipal de Educação</span>
+                </span>
+            </a>
+
+            @if ($navegacao['escola'])
+                <div class="nav-contexto">
+                    <h2 id="nav-contexto-titulo"><span class="sr-only">Escola aberta: </span>{{ $navegacao['escola'] }}</h2>
+                    @if ($navegacao['trocarEscola'] ?? null)
+                        @include('navigation.item', ['item' => $navegacao['trocarEscola'], 'grupoDireto' => null, 'trocaEscola' => true])
+                    @endif
+                </div>
             @endif
-            <div>
-                <div class="municipio-nome">{{ $municipality->legal_name }}</div>
-                <div class="municipio-orgao">Secretaria Municipal de Educação</div>
+
+            <div class="cabecalho-ferramentas">
+                @include('navigation.search', ['navegacao' => $navegacao])
+                <button type="button" class="barra-menu-movel" data-nav-toggle aria-controls="menu-principal" aria-expanded="true" hidden>
+                    <x-icon name="menu" :size="18" /><span>Menu</span>
+                </button>
+                @if ($usuario)
+                    <div class="usuario-area">
+                        <button type="button" class="usuario-gatilho" aria-expanded="false" aria-controls="menu-usuario" data-barra-gatilho>
+                            <span class="usuario-iniciais" aria-hidden="true">{{ $iniciaisUsuario }}</span>
+                            <span class="usuario-texto"><span class="usuario-nome">{{ $usuario->name }}</span><small>{{ $papelUsuario ? $papelUsuario.', '.$nomeCurto : $nomeCurto }}</small></span>
+                            <x-icon name="seta-baixo" :size="15" class="barra-seta" />
+                            <span class="sr-only">: opções da conta</span>
+                        </button>
+                        <div id="menu-usuario" class="barra-submenu submenu-usuario" hidden>
+                            @if (! empty($navegacao['menu']['Conta']))
+                                @foreach ($navegacao['menu']['Conta'] as $item)
+                                    @include('navigation.item', ['item' => $item, 'grupoDireto' => null, 'trocaEscola' => false])
+                                @endforeach
+                            @else
+                                <a class="menu-item" href="{{ route('two-factor.settings') }}"><span>Segurança da conta</span></a>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button class="menu-item nav-sair" type="submit">Sair</button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
-
-        <button type="button" class="nav-recolher" data-nav-toggle aria-controls="menu-principal" aria-expanded="true" hidden>Menu de funções</button>
-        @include('navigation.menu', ['navegacao' => $navegacao])
-
-
-        <div class="lateral-rodape">
-            <x-astuti-marca />
-            <p>Acesso restrito às unidades autorizadas para a sua conta.</p>
-        </div>
-    </aside>
+        @if (collect($navegacao['menu'])->except('Conta')->isNotEmpty())
+            <div class="cabecalho-menu">
+                @include('navigation.barra', ['navegacao' => $navegacao])
+            </div>
+        @endif
+    </header>
 
     <div class="area">
-        <header class="topo">
+        <div class="topo topo-trilha">
             <nav class="trilha" aria-label="Você está em">
                 @hasSection('trilha')
                     @yield('trilha')
@@ -134,21 +175,7 @@
                     <span aria-current="page">{{ $navegacao['ativo'] ?? $nomeCurto }}</span>
                 @endif
             </nav>
-            <div class="topo-acoes">
-                @include('navigation.search', ['navegacao' => $navegacao])
-                @if ($usuario)
-                    <span class="usuario">
-                        <span class="usuario-iniciais" aria-hidden="true">{{ $iniciaisUsuario }}</span>
-                        <span class="usuario-texto">{{ $usuario->name }}<small>{{ $papelUsuario ? $papelUsuario.', '.$nomeCurto : $nomeCurto }}</small></span>
-                    </span>
-                @endif
-                <a class="botao-sair" href="{{ route('two-factor.settings') }}" aria-label="Segurança da conta"><x-icon name="escudo" :size="17" /><span>Segurança da conta</span></a>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button class="botao-sair" type="submit"><x-icon name="sair" :size="17" /><span>Sair</span></button>
-                </form>
-            </div>
-        </header>
+        </div>
 
         <main class="conteudo" id="conteudo">
             @if (app()->environment('local'))
@@ -175,7 +202,7 @@
                 <div class="so-impressao timbre-impressao-rodape"><x-documento.rodape :municipality="$municipality" :aviso="false" :school="isset($school) && $school instanceof \App\Models\Tenant\School ? $school : null" /></div>
             @endunless
 
-            <footer class="rodape"><span>© {{ date('Y') }} Astuti Gestão Escolar</span><span>As permissões são conferidas a cada acesso.</span></footer>
+            <footer class="rodape"><span class="rodape-marca"><x-astuti-marca /> <span>© {{ date('Y') }} Astuti Gestão Escolar</span></span><span>Acesso restrito às unidades autorizadas para a sua conta. As permissões são conferidas a cada acesso.</span></footer>
             @php
                 $versao = \App\Support\SystemInfo::version();
             @endphp

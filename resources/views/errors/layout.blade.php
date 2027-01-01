@@ -31,6 +31,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#13243b">
     <title>{{ $titulo }} | Astuti Gestão Escolar</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('css/astuti.css') }}">
 </head>
 <body>

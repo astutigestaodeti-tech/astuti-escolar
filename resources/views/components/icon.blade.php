@@ -15,6 +15,8 @@
         'busca' => '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
         'sair' => '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 16 4-4-4-4"/><path d="M14 12H4"/>',
         'seta' => '<path d="m9.5 6 6 6-6 6"/>',
+        'seta-baixo' => '<path d="m6 9.5 6 6 6-6"/>',
+        'menu' => '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
         'primeiro' => '<path d="M5 5v14"/><path d="m16 6-6 6 6 6"/>',
         'ultimo' => '<path d="M19 5v14"/><path d="m8 6 6 6-6 6"/>',
         'lista' => '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h1M3 12h1M3 18h1"/>',

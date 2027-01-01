@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#13243b">
     <title>Proteção da conta | Astuti Gestão Escolar</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('css/astuti.css') }}?v={{ filemtime(public_path('css/astuti.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/codigos-recuperacao.css') }}?v={{ filemtime(public_path('css/codigos-recuperacao.css')) }}">
     <script defer src="{{ asset('js/codigos-recuperacao.js') }}?v={{ filemtime(public_path('js/codigos-recuperacao.js')) }}"></script>
