@@ -37,3 +37,11 @@ test('estilo principal oferece A4 retrato como fallback e mantém frequência em
     assert.match(css, /@page\s*\{\s*size:A4 portrait;\s*margin:15mm 15mm 15mm 25mm;/);
     assert.match(css, /@page frequencia-mensal\s*\{\s*size:A4 landscape;/);
 });
+
+test('texto corrido dos relatórios é justificado e tem parágrafo de 1,5 cm', () => {
+    for (const file of ['documento-padrao.css', 'impressao-municipal.css']) {
+        const css = readFileSync(new URL(file, cssDir), 'utf8');
+        assert.match(css, /\{\s*text-align:justify;text-indent:1\.5cm;hyphens:auto/, file);
+        assert.match(css, /:not\(:is\(table, ul, ol, dl/, file);
+    }
+});

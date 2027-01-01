@@ -1,6 +1,8 @@
 @extends('layouts.documento')
 
 @section('title', 'Ficha cadastral do aluno')
+{{-- A classe liga o estilo compacto de impressão (uma folha A4, como a ficha da criança do PI). --}}
+@section('documento-classe', 'impressao-ficha-aluno')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/navegacao-registros.css') }}?v={{ filemtime(public_path('css/navegacao-registros.css')) }}">
@@ -24,7 +26,7 @@
             @if (in_array('foto', $groups, true))
                 <div class="ficha-print-foto">
                     @if ($student->photo_path)
-                        <img src="{{ route('school.photos.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'tipo' => 'aluno', 'id' => $student->id]) }}" alt="Foto de identificação do aluno" width="113" height="151">
+                        <img src="{{ route('school.photos.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'tipo' => 'aluno', 'id' => $student->id]) }}" alt="Foto de identificação do aluno" width="113" height="151" class="foto-colorida">
                     @else
                         <span>Sem foto</span>
                     @endif

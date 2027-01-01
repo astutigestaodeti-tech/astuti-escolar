@@ -36,7 +36,9 @@
     .documento-padrao .documento-papel,.documento-padrao .documento-papel *,.documento-padrao .documento-papel *::before,.documento-padrao .documento-papel *::after{
         color:#000!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;border-color:#888!important;outline-color:#888!important;text-decoration-color:#555!important;print-color-adjust:exact;-webkit-print-color-adjust:exact
     }
-    .documento-padrao .documento-papel img:not(.doc-timbre-brasao){filter:grayscale(1)!important;max-width:100%;height:auto}
+    .documento-padrao .documento-papel img:not(.doc-timbre-brasao):not(.foto-colorida){filter:grayscale(1)!important;max-width:100%;height:auto}
+    /* Foto de identificação sai colorida, como no Astuti Primeira Infância (pedido do Jefferson, 01/01/2027). */
+    .documento-padrao .documento-papel img.foto-colorida{filter:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
     .documento-padrao .documento-papel svg{filter:grayscale(1)!important}
     .documento-padrao .doc-timbre-brasao{filter:none!important;print-color-adjust:exact}
     .documento-padrao .doc-timbre,.documento-padrao .documento-identificacao,.documento-padrao .doc-rodape{break-inside:avoid}
@@ -107,4 +109,13 @@
     .documento-padrao .ficha-print-papel{font:9.5pt/1.15 Arial,sans-serif;max-width:none!important;width:100%!important;overflow:visible!important}
     .documento-padrao .documento-papel .ficha-print-foto img{width:100%;height:100%;object-fit:contain}
     .documento-padrao .cardapio-row,.documento-padrao .execucao-quantidades>div{break-inside:avoid}
+}
+
+/*
+ * Texto corrido dos relatórios (pedido do Jefferson, 01/01/2027): parágrafos justificados e com recuo
+ * de primeira linha de 1,5 cm. Tabelas, listas, títulos, rótulos, cabeçalho, rodapé, assinaturas,
+ * avisos curtos de tela e textos centralizados ficam como estão.
+ */
+.documento-padrao .documento-conteudo p:not(:is(table, ul, ol, dl, header, footer, figure, nav, form, fieldset, .doc-rodape, .doc-timbre, [class*="assinatura"], [class*="rodape"], .so-tela) p):not([class*="assinatura"]):not([class*="rodape"]):not(.so-tela):not(.documento-emissao):not([class*="centro"]):not([class*="titulo"]):not([class*="restrito"]){
+    text-align:justify;text-indent:1.5cm;hyphens:auto;-webkit-hyphens:auto
 }

@@ -70,4 +70,13 @@
     .ficha-print-item p,.ficha-print-grupo>p,.ficha-print-rodape p{margin:.35mm 0}
     .ficha-print-nota{font-size:8pt;line-height:1.15}
     .ficha-print-rodape{padding-top:1mm;font-size:8pt;line-height:1.15}
+    /* No modelo de documento, o título e a emissão já vêm no cabeçalho: sem repetir, para caber em uma folha. */
+    body.impressao-ficha-aluno .ficha-print-titulo{display:none}
+    body.impressao-ficha-aluno .documento-identificacao h1{font-size:12pt;margin:0 0 1mm}
+    body.impressao-ficha-aluno .documento-identificacao .documento-emissao{font-size:8pt;margin:0 0 2mm}
+    body.impressao-ficha-aluno .documento-papel .doc-timbre{gap:3mm;padding:0 0 1.5mm;margin:0 0 2mm}
+    body.impressao-ficha-aluno .documento-papel .doc-timbre-brasao{width:13mm;height:13mm}
+    body.impressao-ficha-aluno .documento-papel .doc-timbre-ente{font:700 12pt/1.1 Arial,sans-serif}
+    body.impressao-ficha-aluno .documento-papel .doc-rodape{font-size:7.5pt;line-height:1.2;margin-top:2mm;padding-top:1mm}
+    body.impressao-ficha-aluno .ficha-print-foto img.foto-colorida{filter:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }

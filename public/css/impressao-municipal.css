@@ -18,7 +18,8 @@
     body.impressao-municipal-comum .app *::before,body.impressao-municipal-comum .app *::after{
         color:#000!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;border-color:#888!important
     }
-    body.impressao-municipal-comum .app img:not(.doc-timbre-brasao),body.impressao-municipal-comum .app svg{filter:grayscale(1)!important}
+    body.impressao-municipal-comum .app img:not(.doc-timbre-brasao):not(.foto-colorida),body.impressao-municipal-comum .app svg{filter:grayscale(1)!important}
+    body.impressao-municipal-comum .app img.foto-colorida{filter:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
     body.impressao-municipal-comum .app .doc-timbre-brasao{filter:none!important;print-color-adjust:exact}
     body.impressao-municipal-comum{margin:0!important;padding:0!important;background:#fff!important}
     body.impressao-municipal-comum .app,body.impressao-municipal-comum .area,body.impressao-municipal-comum .conteudo{
@@ -34,4 +35,11 @@
     body.impressao-municipal-comum .timbre-impressao h1{font-size:16pt;margin:0 0 4mm}
     body.impressao-municipal-comum .folha-titulo h1{display:none!important}
     body.impressao-municipal-comum .doc-timbre{break-inside:avoid}
+}
+
+/* Mesmo padrão dos documentos: texto corrido impresso justificado, com parágrafo de 1,5 cm. */
+@media print{
+    body.impressao-municipal-comum .conteudo p:not(:is(table, ul, ol, dl, header, footer, figure, nav, form, fieldset, .doc-rodape, .doc-timbre, .timbre-impressao, .timbre-impressao-rodape, [class*="assinatura"]) p):not([class*="assinatura"]):not([class*="rodape"]):not([class*="centro"]):not([class*="titulo"]){
+        text-align:justify;text-indent:1.5cm;hyphens:auto;-webkit-hyphens:auto
+    }
 }
