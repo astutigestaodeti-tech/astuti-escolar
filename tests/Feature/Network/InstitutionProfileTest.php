@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Network;
 
+use App\Institution\Brasao;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\InstitutionProfile;
 use App\Models\Tenant\SchoolYear;
 use App\Security\Totp;
 use App\Support\Cnpj;
 use App\Tenancy\TenantContext;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Tests\Support\TwoMunicipalityTestCase;
 
@@ -94,5 +96,64 @@ class InstitutionProfileTest extends TwoMunicipalityTestCase
         $user = $this->criarUsuario('diretor-dados@example.invalid');
         $this->vincular($user, $this->municipioA, 'school_director', [self::ESCOLA_A1]);
         $this->actingAs($user)->get('/m/municipio-a/dados-da-prefeitura')->assertForbidden();
+    }
+
+    private const WEBP_64 = 'UklGRiQAAABXRUJQVlA4TBcAAAAvP8APAAdQqCoUr/8BICH8f69F9D/1AwA=';
+
+    protected function tearDown(): void
+    {
+        @unlink(storage_path('app/private/brasoes/municipio-a.webp'));
+        parent::tearDown();
+    }
+
+    public function test_prefeito_e_codigo_ibge_salvos_e_folha_a4_de_conferencia(): void
+    {
+        $this->gestao();
+        $this->post('/m/municipio-a/dados-da-prefeitura', $this->dados(['ibge_code' => '123']))->assertSessionHasErrors('ibge_code');
+        $this->post('/m/municipio-a/dados-da-prefeitura', $this->dados([
+            'ibge_code' => '3546 306', 'mayor_name' => 'Prefeito Fictício', 'mayor_title' => 'Prefeito Municipal',
+        ]))->assertSessionHasNoErrors();
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $perfil = InstitutionProfile::query()->find(1);
+            $this->assertSame('3546306', $perfil->ibge_code);
+            $this->assertSame('Prefeito Fictício', $perfil->mayor_name);
+        });
+
+        $this->get('/m/municipio-a/dados-da-prefeitura')->assertOk()->assertSee('Código IBGE do município')
+            ->assertSee('Imprimir (A4)')->assertSee('Trocar o brasão');
+        $this->get('/m/municipio-a/dados-da-prefeitura/imprimir')->assertOk()->assertViewIs('institution.print')
+            ->assertSee('3546306')->assertSee('Prefeito Fictício')->assertSee('data-documento-padrao', false);
+    }
+
+    public function test_brasao_enviado_vale_no_cabecalho_e_nos_documentos_e_pode_voltar_ao_da_instalacao(): void
+    {
+        $this->gestao();
+        $arquivo = UploadedFile::fake()->createWithContent('brasao.webp', base64_decode(self::WEBP_64));
+        $this->post('/m/municipio-a/dados-da-prefeitura/brasao', ['brasao' => $arquivo])
+            ->assertSessionHasNoErrors()->assertSessionHas('status');
+        $this->assertFileExists(storage_path('app/private/brasoes/municipio-a.webp'));
+        $this->assertSame(self::WEBP_64, Brasao::base64PorSlug('municipio-a'));
+
+        // Cabeçalho e timbre apontam para o brasão enviado; a rota entrega a imagem sem cache público.
+        $this->get('/m/municipio-a/dados-da-prefeitura')->assertOk()->assertSee('/m/municipio-a/brasao?v=', false);
+        $imagem = $this->get('/m/municipio-a/brasao')->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->assertStringContainsString('private', $imagem->headers->get('Cache-Control'));
+        app(TenantContext::class)->runFor($this->municipioA, fn () => $this->assertSame(1, AuditLog::query()->where('action', 'institution.crest.updated')->count()));
+
+        // Arquivo que não é imagem não entra.
+        $this->post('/m/municipio-a/dados-da-prefeitura/brasao', ['brasao' => UploadedFile::fake()->createWithContent('brasao.webp', 'nao e imagem')])
+            ->assertSessionHasErrors('brasao');
+
+        $this->delete('/m/municipio-a/dados-da-prefeitura/brasao')->assertSessionHas('status');
+        $this->assertFileDoesNotExist(storage_path('app/private/brasoes/municipio-a.webp'));
+        $this->get('/m/municipio-a/brasao')->assertNotFound();
+    }
+
+    public function test_brasao_exige_segundo_fator_e_gestao_municipal(): void
+    {
+        $this->gestao(false);
+        $arquivo = UploadedFile::fake()->createWithContent('brasao.webp', base64_decode(self::WEBP_64));
+        $this->post('/m/municipio-a/dados-da-prefeitura/brasao', ['brasao' => $arquivo])->assertRedirect(route('two-factor.challenge'));
+        $this->assertFileDoesNotExist(storage_path('app/private/brasoes/municipio-a.webp'));
     }
 }
