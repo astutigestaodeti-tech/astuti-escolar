@@ -27,7 +27,7 @@ final class StudentMergeController extends Controller
         if ($search !== '') {
             $query = Student::query();
             StudentSearch::apply($query, $search);
-            $students = $query->orderBy('full_name')->orderBy('id')->limit(50)->get(['id', 'full_name', 'birth_date']);
+            $students = $query->orderBy('full_name')->orderBy('id')->limit(50)->get(['id', 'full_name', 'birth_date', 'ra']);
         }
         $history = DB::connection('tenant')->table('student_merges as m')
             ->join('students as kept', 'kept.id', '=', 'm.kept_student_id')

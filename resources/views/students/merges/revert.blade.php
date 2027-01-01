@@ -18,7 +18,7 @@
             @if ($plan['blockers'] === [])
                 <form method="POST" action="{{ route('students.merges.revert', ['municipio' => $municipality->slug, 'unificacao' => $plan['record']->id]) }}" class="formulario">
                     @csrf
-                    <div class="campo"><label for="motivo">Motivo da reversão (10 a 500 caracteres, sem dados pessoais ou clínicos)</label><textarea id="motivo" name="motivo" minlength="10" maxlength="500" required></textarea></div>
+                    <div class="formulario-campo largo"><label class="rotulo" for="motivo">Motivo da reversão (10 a 500 caracteres, sem dados pessoais ou clínicos)</label><textarea class="entrada" id="motivo" name="motivo" rows="3" minlength="10" maxlength="500" required></textarea></div>
                     <button class="botao" type="submit">Desfazer unificação</button>
                 </form>
             @else
