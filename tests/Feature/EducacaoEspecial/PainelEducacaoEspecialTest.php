@@ -157,7 +157,7 @@ final class PainelEducacaoEspecialTest extends TwoMunicipalityTestCase
             ->assertOk()->assertSee('Indicadores protegidos de educação especial')->assertSee('Indicadores protegidos da rede');
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertViewIs('educacao-especial.indicadores')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Protegido - proteção complementar')->assertSee('Diagnóstico provisório S03')
+            ->assertSee('Protegido - proteção complementar')->assertSee('Correspondência entre cadastro e AEE')->assertDontSee('S03')
             ->assertSee('Universo de vínculos')->assertSee('Cadastro declarado na emissão')->assertSee('Comparação curricular')->assertSee('Oferta AEE no corte')
             ->assertDontSee('Aluno Fictício Sigiloso')->assertDontSee('Transtorno do espectro autista (TEA)')->assertDontSee('Baixa visão')
             ->assertDontSee('Dislexia')->assertDontSee('Prova ampliada (fonte 18)')->assertDontSee('Tempo adicional');
