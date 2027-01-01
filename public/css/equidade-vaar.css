@@ -33,3 +33,31 @@
 .equidade-indicadores-protegidos .equidade-tabela-projetada th[scope=rowgroup]{font-weight:700}
 .equidade-indicadores-protegidos .equidade-tabela-projetada th:first-child{width:27%}
 .equidade-indicadores-protegidos .equidade-filtros input[type=date]{min-width:0;width:100%;max-width:100%;font:inherit}
+
+/* Relatório para o TCE-SP (IEG-M i-Educ): tabela de resumo com situação, tabela por escola
+   e notas de método no fim, em letra menor. */
+.tce-relatorio .tce-introducao{margin:0 0 14px}
+.tce-relatorio .tce-aviso{padding:12px 14px;border-radius:var(--raio-controle,6px);background:var(--ouro-claro,#fbf0dc);border:1px solid #ead7a6;color:#5f4410}
+.tce-relatorio .tce-titulo-secao{margin:18px 0 8px;font-size:16px}
+.tce-relatorio .equidade-tabela-projetada td.numero,.tce-relatorio .equidade-tabela-projetada th.numero{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap!important}
+.tce-relatorio .tce-tabela-resumo th:first-child{width:26%}
+.tce-relatorio .tce-tabela-resumo th:nth-child(2){width:12%}
+.tce-relatorio .tce-tabela-resumo th:nth-child(3){width:16%}
+.tce-relatorio .tce-grupo th{background:var(--caneta-clara,#dcefed);color:var(--caneta-escura,#01373e);font-weight:700}
+.tce-relatorio .tce-situacao{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:1px 10px}
+.tce-relatorio .tce-ok{color:var(--verde,#1b7a4b);background:var(--verde-claro,#d6efe2)}
+.tce-relatorio .tce-atencao{color:#8a6420;background:var(--ouro-claro,#fbf0dc)}
+.tce-relatorio .tce-neutro{color:var(--tinta-2,#44515e);background:#eef1f4}
+.tce-relatorio .tce-tabela-escolas th:first-child{width:30%}
+.tce-relatorio .tce-notas{margin-top:22px;padding-top:12px;border-top:1px solid var(--linha,#b9c2cc);font-size:13px;color:var(--tinta-2,#44515e)}
+.tce-relatorio .tce-notas .tce-titulo-secao{font-size:14px;margin-top:0}
+.tce-relatorio .tce-notas .equidade-tabela-projetada{font-size:12.5px}
+.pagina-tce .tce-ajuda{margin:-8px 0 18px}
+@media print{
+    .impressao-tce .tce-relatorio .tce-situacao{background:none!important;padding:0;border-radius:0}
+    .impressao-tce .tce-relatorio .tce-grupo th{background:#eee!important;print-color-adjust:exact}
+    .impressao-tce .tce-relatorio .equidade-tabela-projetada{min-width:0;font-size:9.5pt}
+    .impressao-tce .tce-relatorio .tce-notas{font-size:8.5pt}
+    .impressao-tce .tce-relatorio table{break-inside:auto}
+    .impressao-tce .tce-relatorio tr{break-inside:avoid}
+}

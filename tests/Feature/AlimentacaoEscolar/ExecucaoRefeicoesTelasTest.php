@@ -32,7 +32,7 @@ final class ExecucaoRefeicoesTelasTest extends TwoMunicipalityTestCase
             $this->entrarCardapio($director);
             $response = $this->get($url)->assertOk()->assertSee('Não registrado')->assertSee('Preparação fictícia')
                 ->assertSee('Fonte de alunos esperados indisponível.')->assertDontSee('Alunos esperados:')
-                ->assertSee('Versão servida não confirmada tecnicamente.');
+                ->assertSee('A cozinha ainda não confirmou o que foi servido.');
             $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
             $response->assertHeader('Referrer-Policy', 'no-referrer');
             $payload = $this->dadosExecucao($menu->id);
@@ -63,7 +63,7 @@ final class ExecucaoRefeicoesTelasTest extends TwoMunicipalityTestCase
             $technical = $this->tenantCardapio(fn (Connection $db) => $db->table(Cardapio::SERVED)->where('school_id', self::ESCOLA_A1)->sole()->id);
             $this->travel(31)->seconds();
             $this->entrarCardapio($kitchen);
-            $this->get($url)->assertOk()->assertSee('A confirmação técnica não equivale a registro quantitativo de porções servidas.');
+            $this->get($url)->assertOk()->assertSee('A confirmação diz o que foi servido, mas não registra as quantidades de porções.');
             $served = [...$invalid, 'versao_servida' => $technical];
             $this->followingRedirects()->post($url.'/revisar', [...$served, 'sobras' => 5])->assertOk()
                 ->assertSee('Confira a situação, as porções e o motivo: os valores são incompatíveis.');

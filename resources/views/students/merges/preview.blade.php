@@ -51,7 +51,7 @@
                     @if ($plan['requires_acknowledgement'])
                         <label><input type="checkbox" name="ciencia" value="1" required> Estou ciente das diferenças e dos avisos apresentados nesta prévia.</label>
                     @endif
-                    <div class="campo"><label for="motivo">Motivo (10 a 500 caracteres, sem informações pessoais ou clínicas)</label><textarea id="motivo" name="motivo" minlength="10" maxlength="500" required></textarea></div>
+                    <div class="formulario-campo largo"><label class="rotulo" for="motivo">Motivo (10 a 500 caracteres, sem informações pessoais ou clínicas)</label><textarea class="entrada" id="motivo" name="motivo" rows="3" minlength="10" maxlength="500" required></textarea></div>
                     <button class="botao" type="submit">Confirmar unificação</button>
                 </form>
             @else
