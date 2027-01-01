@@ -8,7 +8,7 @@
 .app-barra>.area{flex:1}
 .barra-menu-movel{display:none}
 
-.cabecalho-sistema{position:sticky;top:0;z-index:50;background:var(--noite);color:#fff;box-shadow:0 2px 0 #0b1729}
+.cabecalho-sistema{position:sticky;top:0;z-index:50;background:var(--noite);color:#fff;box-shadow:0 2px 0 #012a30}
 .cabecalho-sistema :focus-visible{outline-color:var(--ouro-vivo)}
 .cabecalho-linha{display:flex;align-items:center;gap:6px 14px;min-height:60px;padding:4px clamp(12px,1.6vw,28px)}
 
@@ -51,7 +51,7 @@
 .barra-gatilho .contador,.barra-direto>.menu-item .contador{min-width:20px;text-align:center;border-radius:999px;padding:0 6px;font-size:11.5px;font-weight:800;background:var(--ouro-vivo);color:var(--noite)}
 
 /* Lista suspensa */
-.barra-submenu{position:absolute;top:calc(100% + 5px);left:0;z-index:70;min-width:16rem;max-width:min(36rem,calc(100vw - 24px));max-height:calc(100vh - 110px);overflow-y:auto;padding:5px;background:var(--folha);color:var(--tinta);border:1px solid var(--linha);border-radius:10px;box-shadow:0 10px 28px #0a172a2e,0 2px 6px #0a172a14}
+.barra-submenu{position:absolute;top:calc(100% + 5px);left:0;z-index:70;min-width:16rem;max-width:min(36rem,calc(100vw - 24px));max-height:calc(100vh - 110px);overflow-y:auto;padding:5px;background:var(--folha);color:var(--tinta);border:1px solid var(--linha);border-radius:10px;box-shadow:0 10px 28px #012a302e,0 2px 6px #012a3014}
 .barra-item-direita>.barra-submenu,.submenu-usuario{left:auto;right:0}
 .barra-submenu-colunas{columns:2 15rem;column-gap:5px;min-width:min(33rem,calc(100vw - 24px))}
 .barra-submenu-titulo{column-span:all;padding:6px 11px 7px;margin:0 0 3px;border-bottom:1px solid var(--linha);color:var(--tinta-3);font-size:12.5px;font-weight:700}

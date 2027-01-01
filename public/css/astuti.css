@@ -14,26 +14,28 @@
 
 /* ---------- Tokens ---------- */
 :root{
-    --papel:#f3f5f2;
-    --folha:#ffffff;
-    --tinta:#172a43;
-    --tinta-2:#3f4f66;
-    --tinta-3:#5a687c;
-    --linha:#dde3e9;
-    --pauta:#d3deec;
-    --pauta-suave:#e9eff7;
-    --margem:#c9574b;
-    --caneta:#1f4fa8;
-    --caneta-escura:#183f88;
-    --caneta-clara:#e8eefa;
-    --verde:#2c6a3c;
-    --verde-claro:#e5f1e7;
-    --ouro:#9a6f17;
-    --ouro-vivo:#d7a743;
-    --ouro-claro:#f8eed6;
-    --noite:#13243b;
-    --noite-2:#1b3150;
-    --noite-texto:#c7d3e3;
+    /* Padrão visual Astuti: a mesma paleta do Astuti Primeira Infância (azul-petróleo com dourado),
+       para os sistemas da família terem a mesma cara. Os nomes antigos continuam, com os valores do PI. */
+    --papel:#f5f7f9;          /* PI --fundo */
+    --folha:#ffffff;          /* PI --superficie */
+    --tinta:#16202a;          /* PI --cinza-900 */
+    --tinta-2:#3c4a59;        /* PI --cinza-700 */
+    --tinta-3:#56636f;        /* PI --cinza-600 */
+    --linha:#e2e8ed;          /* PI --cinza-200 */
+    --pauta:#cfe3e1;
+    --pauta-suave:#eef7f6;    /* PI --petroleo-50 */
+    --margem:#c9973a;         /* PI --dourado-500 */
+    --caneta:#0b5c6b;         /* PI --link */
+    --caneta-escura:#01373e;  /* PI --petroleo-900 */
+    --caneta-clara:#dcefed;   /* PI --petroleo-100 */
+    --verde:#1b7a4b;          /* PI --verde-700 */
+    --verde-claro:#d6efe2;    /* PI --verde-100 */
+    --ouro:#8a6420;           /* PI --dourado-700 */
+    --ouro-vivo:#c9973a;      /* PI --dourado-500 */
+    --ouro-claro:#fbf0dc;     /* PI --dourado-100 */
+    --noite:#01373e;          /* PI --petroleo-900, cabeçalho */
+    --noite-2:#0b4a51;        /* PI --petroleo-800 */
+    --noite-texto:#d5e8e8;
 
     /* Mesma fonte do Astuti Primeira Infância e do Astuti Contábil: Inter, se instalada, senão a do sistema
        (Segoe UI no Windows). Atkinson e Source Serif continuam hospedadas só para documentos antigos. */
@@ -93,12 +95,12 @@ button,input,select{font:inherit;color:inherit}
 
 .area{min-width:0;display:flex;flex-direction:column}
 .topo{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:0 36px;background:var(--folha);border-bottom:1px solid var(--linha)}
-.trilha{display:flex;align-items:center;gap:6px;font-size:15px;line-height:1.4;color:#526e91;min-width:0;padding:4px 8px;background:#eff6ff;border-radius:5px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.trilha{display:flex;align-items:center;gap:6px;font-size:15px;line-height:1.4;color:#56636f;min-width:0;padding:4px 8px;background:#eef7f6;border-radius:5px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 .trilha>*{flex-shrink:0}
-.trilha a{color:#24558a;font-weight:500;text-decoration:none}
-.trilha a:hover,.trilha a:focus-visible{color:#173b65;text-decoration:underline}
-.trilha a:focus-visible{outline:2px solid #24558a;outline-offset:-2px;border-radius:2px}
-.trilha [aria-current]{color:#173b65;font-weight:700}
+.trilha a{color:#0b5c6b;font-weight:500;text-decoration:none}
+.trilha a:hover,.trilha a:focus-visible{color:#01373e;text-decoration:underline}
+.trilha a:focus-visible{outline:2px solid #0b5c6b;outline-offset:-2px;border-radius:2px}
+.trilha [aria-current]{color:#01373e;font-weight:700}
 .topo-acoes{display:flex;align-items:center;gap:14px}
 .ano-letivo{display:inline-flex;align-items:center;gap:7px;font-size:14px;color:var(--tinta-2);padding:6px 11px;border:1px solid var(--linha);border-radius:999px}
 .ano-letivo strong{color:var(--tinta)}

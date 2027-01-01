@@ -8,7 +8,7 @@
 .nav-tarefas .menu-item>span:first-child{min-width:0}
 .nav-grupo-titulo{display:inline-flex;align-items:center;gap:8px;vertical-align:middle;width:calc(100% - 1.5em)}
 .nav-grupo-titulo>span:first-child{min-width:0;overflow-wrap:anywhere}
-.nav-grupo .nav-contador-grupo{flex:none;margin-left:auto;min-width:24px;text-align:center;border-radius:999px;padding:1px 7px;font-size:12.5px;font-weight:700;background:#f6c85f;color:#13243b}
+.nav-grupo .nav-contador-grupo{flex:none;margin-left:auto;min-width:24px;text-align:center;border-radius:999px;padding:1px 7px;font-size:12.5px;font-weight:700;background:#f6c85f;color:#01373e}
 .nav-grupo[open]>summary .nav-contador-grupo{display:none}
 .nav-tarefas [data-nav-count-slot][hidden]{display:none!important}
 .nav-grupo{min-width:0}
@@ -17,12 +17,12 @@
 .nav-grupo .menu-item>span:first-child{min-width:0}
 .nav-sair{border:0;background:transparent;color:inherit;font:inherit;width:100%;text-align:left;cursor:pointer}
 .nav-recolher{display:none}
-.nav-busca-abrir,.nav-recolher{font:inherit;cursor:pointer;border:1px solid #8799ae;border-radius:6px;padding:8px 12px;background:#fff;color:#13243b;min-height:40px}
+.nav-busca-abrir,.nav-recolher{font:inherit;cursor:pointer;border:1px solid #8799ae;border-radius:6px;padding:8px 12px;background:#fff;color:#01373e;min-height:40px}
 .nav-busca-abrir[hidden],.nav-recolher[hidden]{display:none!important}
 .nav-busca-abrir kbd{font-size:12px;margin-left:4px;white-space:nowrap}
-.nav-dialogo{color:#13243b;background:#fff;border:1px solid #a9b7c7;border-radius:10px;padding:20px;width:min(540px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box}
+.nav-dialogo{color:#01373e;background:#fff;border:1px solid #a9b7c7;border-radius:10px;padding:20px;width:min(540px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box}
 .nav-dialogo:not([open]){display:none}
-.nav-dialogo::backdrop{background:#13243bb0}
+.nav-dialogo::backdrop{background:#01373eb0}
 .nav-dialogo-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .nav-dialogo-cabecalho h2{font-size:20px;margin:0}
 .nav-dialogo label{display:block;font-weight:700;margin-bottom:6px}
@@ -31,19 +31,19 @@
 .nav-dica,.nav-dialogo [role=status]{font-size:13px;margin:8px 0}
 .nav-resultados{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .nav-resultados li[hidden]{display:none}
-.nav-resultados a{display:block;text-decoration:none;color:#173b65;border:1px solid #cbd5e1;border-radius:6px;padding:10px;overflow-wrap:anywhere}
-.nav-resultados a:hover,.nav-resultados a:focus-visible{background:#eff6ff;outline:2px solid #24558a;outline-offset:-2px}
+.nav-resultados a{display:block;text-decoration:none;color:#01373e;border:1px solid #cbd5e1;border-radius:6px;padding:10px;overflow-wrap:anywhere}
+.nav-resultados a:hover,.nav-resultados a:focus-visible{background:#eef7f6;outline:2px solid #0b5c6b;outline-offset:-2px}
 .nav-resultados small{display:block;font-size:13px;margin-top:3px}
-.nav-resultados .nav-sinonimo{color:#435b78}
+.nav-resultados .nav-sinonimo{color:#3c4a59}
 .nav-resultados .nav-sinonimo[hidden]{display:none}
 .nav-compacta{margin:0 0 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .nav-compacta-grupo{flex:1 0 100%;border:1px solid #cbd5e1;border-radius:6px}
-.nav-compacta .nav-tarefas .menu-item{display:flex;color:#173b65;padding:8px 12px;align-items:center;gap:8px;text-decoration:none}
-.nav-compacta .nav-tarefas .menu-item.ativo{font-weight:700;background:#eff6ff}
+.nav-compacta .nav-tarefas .menu-item{display:flex;color:#01373e;padding:8px 12px;align-items:center;gap:8px;text-decoration:none}
+.nav-compacta .nav-tarefas .menu-item.ativo{font-weight:700;background:#eef7f6}
 .nav-compacta .contador{margin-left:auto;font-weight:700}
 .nav-compacta .nav-contexto .nav-trocar-escola{padding-inline:0;text-decoration:underline}
 .nav-trilha-compacta{flex:1;display:flex;gap:6px;flex-wrap:wrap;font-size:14px;overflow-wrap:anywhere}
-.nav-trilha-compacta span+span::before{content:"/ ";color:#526e91}
+.nav-trilha-compacta span+span::before{content:"/ ";color:#56636f}
 .nav-trilha-compacta [aria-current]{font-weight:700}
 @media(max-width:960px){
     .lateral .nav-tarefas{flex-direction:column;overflow:visible;white-space:normal}
