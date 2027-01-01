@@ -16,6 +16,19 @@
             <label class="rotulo" for="peso-{{ $key }}">Peso
                 <input class="entrada" type="number" id="peso-{{ $key }}" name="weight" min="0.01" max="1000" step="0.01" required value="{{ $instrument?->weight ?? 1 }}">
             </label>
+            <label class="rotulo" for="tipo-{{ $key }}">Tipo da avaliação
+                <select class="entrada" id="tipo-{{ $key }}" name="tipo">
+                    @foreach (\App\Models\Tenant\AssessmentInstrument::TYPES as $valor => $rotulo)
+                        <option value="{{ $valor }}" @selected(($instrument?->instrument_type ?? 'prova') === $valor)>{{ $rotulo }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="rotulo" for="ativo-{{ $key }}">Situação
+                <select class="entrada" id="ativo-{{ $key }}" name="ativo">
+                    <option value="1" @selected($instrument?->active !== false)>Ativa (entra na média)</option>
+                    <option value="0" @selected($instrument?->active === false)>Inativa (fora da média, notas guardadas)</option>
+                </select>
+            </label>
         @else
             <input type="hidden" name="revision" value="{{ $previous?->revision ?? 0 }}">
             <label class="rotulo" for="nota-{{ $key }}">Nota (vazio para retirar do cálculo)

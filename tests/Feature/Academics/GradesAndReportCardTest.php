@@ -537,6 +537,54 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame(8, $this->tenant(fn (): int => AssessmentAttempt::query()->count()));
     }
 
+    public function test_instrumento_tem_tipo_e_inativo_sai_da_media_sem_apagar_notas(): void
+    {
+        $this->tenant(fn () => SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]));
+        $period1 = $this->periodId();
+        $component = $this->componentId();
+        $url = $this->gradeUrl().'/complementares';
+        $scope = ['periodo' => $period1, 'componente' => $component, 'matricula' => $this->enrollmentId];
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload([
+            'instruments' => '1', 'parallel_recovery' => '0', 'final_recovery' => '0',
+            'recovery_rule' => 'highest', 'formula' => 'arithmetic', 'rounding' => 'none',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $scope += ['policy_id' => $this->tenant(fn (): string => AssessmentPolicy::query()->where('stage_group', 'early')->sole()->id), 'data' => '2027-04-10'];
+        $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Tipo da avaliação')->assertSee('Apresentação');
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Prova fictícia', 'weight' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Seminário fictício', 'weight' => '3', 'tipo' => 'apresentacao'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Inválido', 'weight' => '1', 'tipo' => 'rifa'])
+            ->assertUnprocessable()->assertJsonValidationErrors('tipo');
+        $instruments = $this->tenant(fn () => AssessmentInstrument::query()->get()->keyBy('name'));
+        $this->assertSame('prova', $instruments['Prova fictícia']->instrument_type);
+        $this->assertSame('apresentacao', $instruments['Seminário fictício']->instrument_type);
+        $this->assertTrue($instruments['Prova fictícia']->active);
+        $record = fn (array $fields) => $this->post($url, [...$scope, ...$fields])->assertRedirect()->assertSessionHasNoErrors();
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Prova fictícia']->id, 'grade' => '0,00', 'revision' => '0']);
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Seminário fictício']->id, 'grade' => '8,00', 'revision' => '0']);
+        $mean = fn (): float => $this->tenant(function () use ($component, $period1): float {
+            $class = SchoolClass::query()->findOrFail($this->classId);
+            $card = app(ReportCard::class)->build(School::query()->findOrFail(self::ESCOLA_A1), $class->schoolYear, StudentEnrollment::query()->findOrFail($this->enrollmentId));
+
+            return $card['rows']->firstWhere('component.id', $component)['marks'][$period1];
+        });
+        $this->assertSame(6.0, $mean());
+
+        $definition = [...$scope, 'kind' => 'instrument_definition', 'instrument_id' => $instruments['Prova fictícia']->id, 'name' => 'Prova fictícia', 'weight' => '1'];
+        $this->post($url, [...$definition, 'ativo' => '0'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(8.0, $mean());
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Inativa, fora da média')->assertSee('Apresentação');
+        $this->assertSame(2, $this->tenant(fn (): int => AssessmentAttempt::query()->count()));
+        // Editar sem informar a situação mantém inativo; reativar volta para a média.
+        $this->post($url, $definition)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(8.0, $mean());
+        $this->post($url, [...$definition, 'ativo' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(6.0, $mean());
+    }
+
     public function test_politica_por_inep_calculo_unico_e_versoes_congeladas(): void
     {
         $this->tenant(function (): void {
