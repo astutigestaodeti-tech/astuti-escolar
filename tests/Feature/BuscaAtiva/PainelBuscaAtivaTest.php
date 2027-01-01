@@ -152,7 +152,7 @@ final class PainelBuscaAtivaTest extends TwoMunicipalityTestCase
         $this->get('/m/municipio-a/busca-ativa')->assertOk()->assertSee('Indicadores protegidos de busca ativa');
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertViewIs('busca-ativa.indicadores')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Protegido - proteção complementar')->assertSee('Diagnóstico provisório B04')
+            ->assertSee('Protegido - proteção complementar')->assertSee('não são a frequência oficial')->assertDontSee('B04')
             ->assertSee('Triagens: legado versus atual')->assertSee('Titularidade de casos')->assertSee('Documentos e trilhas de entrega')
             ->assertDontSee('Aluno Fictício Sigiloso')->assertDontSee('Observação Fictícia Sigilosa');
         $consulta = $r->viewData('consulta');

@@ -38,7 +38,7 @@ $brl = fn ($n) => 'R$ '.number_format((float) $n, 2, ',', '.');
 <div><dt>Refeições servidas</dt><dd>{{ number_format($data['totals']['total'], 0, ',', '.') }}</dd></div>
 <div><dt>Média por escola-dia</dt><dd>{{ number_format($data['totals']['average'], 1, ',', '.') }}</dd></div>
 </dl>
-<p class="texto-ajuda">A média da rede divide as refeições pelo total de dias registrados em cada escola (escola-dias). Não é a média de alunos nem de calorias.</p>
+<p class="texto-ajuda">A média da rede divide as refeições pelo total de dias registrados em cada escola (os dias de aula de cada escola, somados). Não é a média de alunos nem de calorias.</p>
 </div></section>
 <section class="folha"><div class="folha-cabecalho"><div><h2>Por escola e etapa</h2><p>Refeições confirmadas por creche, pré-escola e Ensino Fundamental.</p></div></div>
 <div class="rolagem alimentacao-rolagem"><table class="tabela alimentacao-tabela"><thead><tr><th>Escola</th><th>Dias</th>
@@ -48,7 +48,7 @@ $brl = fn ($n) => 'R$ '.number_format((float) $n, 2, ',', '.');
 @foreach($stages as $stage => $label)<td class="numero">{{ $row['byStage'][$stage] }}</td>@endforeach
 <td class="numero">{{ $row['total'] }}</td><td class="numero">{{ number_format($row['average'], 1, ',', '.') }}</td>
 <td class="numero">{{ $brl($row['reference']) }}</td></tr>@endforeach
-<tr><th scope="row">Total</th><td class="numero">{{ $data['schoolDays'] }} escola-dias</td>
+<tr><th scope="row">Total</th><td class="numero">{{ $data['schoolDays'] }} dias de aula (somados)</td>
 @foreach($stages as $stage => $label)<td class="numero">{{ $data['totals']['byStage'][$stage] }}</td>@endforeach
 <td class="numero">{{ $data['totals']['total'] }}</td><td class="numero">{{ number_format($data['totals']['average'], 1, ',', '.') }}</td>
 <td class="numero">{{ $brl($data['totals']['reference']) }}</td></tr>
@@ -56,7 +56,7 @@ $brl = fn ($n) => 'R$ '.number_format((float) $n, 2, ',', '.');
 <section class="folha"><div class="folha-cabecalho"><div><h2>Referência financeira do PNAE</h2><p>Comparação de cobertura de dias, não demonstração de despesas.</p></div></div>
 <div class="folha-corpo"><dl class="alimentacao-indicadores">
 <div><dt>Estimativa anual de repasse ({{ config('censo.pnae_days', 200) }} dias)</dt><dd>{{ $brl($data['totals']['pnae_annual']) }}</dd></div>
-<div><dt>Parcela estimada para escola-dias atendidos</dt><dd>{{ $brl($data['totals']['reference']) }}</dd></div>
+<div><dt>Parcela estimada para os dias de aula atendidos</dt><dd>{{ $brl($data['totals']['reference']) }}</dd></div>
 <div><dt>Matrículas sem classificação para esta estimativa</dt><dd>{{ $data['totals']['unclassified'] }}</dd></div>
 </dl>
 <p class="texto-ajuda">Base: taxas de alimentação por matrícula e dia de config/censo.php, tal como a Conferência do Censo. A estimativa proporcional usa os dias com refeição registrados por unidade. Não representa repasse recebido, gasto real, custo por refeição, prestação de contas oficial nem transferência automática de recursos. Confira valores e censo homologados com o FNDE e o nutricionista responsável técnico.</p>
