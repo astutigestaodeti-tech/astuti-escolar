@@ -8,7 +8,7 @@
 @endphp
 <div class="lista-impressa-resumo so-impressao">
     @if ($filtros !== [])
-        <p class="lista-impressa-filtros">Filtros: @foreach ($filtros as $rotulo => $valor){{ $rotulo }}: {{ $valor }}@if (! $loop->last); @endif @endforeach.</p>
+        <p class="lista-impressa-filtros">Filtros: {{ collect($filtros)->map(fn ($valor, $rotulo) => $rotulo.': '.$valor)->implode('; ') }}.</p>
     @endif
     <p class="lista-impressa-total" data-total-lista data-singular="{{ $singular }}" data-plural="{{ $plural }}">Total: {{ number_format($total, 0, ',', '.') }} {{ $total === 1 ? $singular : $plural }}.</p>
 </div>

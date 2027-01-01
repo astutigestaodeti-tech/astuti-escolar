@@ -38,6 +38,7 @@ class SchoolStudentIndexTest extends TwoMunicipalityTestCase
         $this->assertMatchesRegularExpression('/data-resumo="1 aluno encontrado\.">\s*<div data-imprimir-ao-abrir hidden><\/div>/u', $impressao);
         // No papel: total no fim da lista e linhas numeradas.
         $this->assertStringContainsString('Total: 1 aluno.', $impressao);
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos?imprimir=1&busca=alice')->assertOk()->assertSee('Filtros: Busca: “alice”.', false);
         $this->assertStringContainsString('class="tabela lista-numerada"', $impressao);
 
         $this->assertFalse(app(TenantContext::class)->hasActive());
