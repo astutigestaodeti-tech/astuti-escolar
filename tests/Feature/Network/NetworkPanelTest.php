@@ -213,4 +213,16 @@ class NetworkPanelTest extends TwoMunicipalityTestCase
         $this->assertLessThanOrEqual($baseline, count($queries), 'A quantidade de consultas cresceu por aluno.');
         $this->assertLessThanOrEqual(90, $baseline);
     }
+
+    public function test_resumo_da_rede_numa_folha_a4(): void
+    {
+        $this->login('municipal_manager', []);
+        $this->get($this->url().'?imprimir=1')->assertOk()->assertViewIs('network.panel-print')
+            ->assertSee('Resumo da rede municipal de ensino')->assertSee('Imprimir / salvar PDF A4')
+            ->assertSee('Escolas da rede')->assertSee('Total da rede')->assertSee('Zênite Fictícia')
+            ->assertDontSee('Alice Estudante Fictícia');
+        $this->get($this->url())->assertOk()->assertSee('Resumo numa folha (A4)');
+        $this->login('school_director');
+        $this->get($this->url().'?imprimir=1')->assertForbidden();
+    }
 }

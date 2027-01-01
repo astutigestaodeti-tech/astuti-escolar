@@ -41,6 +41,7 @@ class NetworkPanelController extends Controller
         $validated = $request->validate([
             'ano' => ['nullable', 'uuid'],
             'ordenar' => ['nullable', Rule::in(['alertas', 'nome', 'pendencias'])],
+            'imprimir' => ['nullable', 'boolean'],
         ]);
         $order = $validated['ordenar'] ?? 'alertas';
         $years = SchoolYear::query()->orderByDesc('year')->get();
@@ -107,7 +108,7 @@ class NetworkPanelController extends Controller
         // A auditoria guarda apenas que houve consulta ao painel, sem dados pessoais.
         app(AuditTrail::class)->record('tenant', 'network.panel.viewed');
 
-        return response()->view('network.panel', [
+        return response()->view($request->boolean('imprimir') ? 'network.panel-print' : 'network.panel', [
             'municipality' => $municipality,
             'rows' => $rows,
             'totals' => $totals,
