@@ -47,7 +47,7 @@ final class CozinhaOrientacoesController extends Controller
             && app(TwoFactorSession::class)->isRecentlyVerifiedWithoutBypass($request, $actor)
             && $access->kitchenSchoolIds($actor, $municipality) === $ids, 403);
 
-        return $this->protectedResponse(response()->view('alimentacao.cozinha-unidades', compact('municipio', 'schools')));
+        return $this->protectedResponse(response()->view('alimentacao.cozinha-unidades', compact('municipio', 'schools', 'municipality')));
     }
 
     private function protectedResponse(Response $response): Response

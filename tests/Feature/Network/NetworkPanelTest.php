@@ -154,6 +154,18 @@ class NetworkPanelTest extends TwoMunicipalityTestCase
             ->assertSee('Não marcada')
             ->assertSee('Marcada');
 
+        // Painel vivo: bloco de atenção com atalhos, cartões clicáveis e gráficos por escola.
+        $attention = $response->viewData('attention');
+        $this->assertLessThanOrEqual(5, count($attention));
+        $response->assertSee($attention === [] ? 'Tudo em dia na rede' : 'Precisa de atenção')
+            ->assertSee('id="escolas-da-rede"', false)
+            ->assertSee('class="painel-rede-cartao', false)
+            ->assertSee('Matrículas ativas por escola');
+        foreach ($attention as $item) {
+            $this->assertStringStartsWith('http', $item['url']);
+            $this->assertContains($item['tom'], ['vermelho', 'ouro', 'neutro']);
+        }
+
         $totals = $response->viewData('totals');
         $this->assertSame(3, $totals['schools']);
         $this->assertSame(3, $totals['students']);

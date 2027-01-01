@@ -50,25 +50,25 @@ final class CardapioVersionadoTelasTest extends TwoMunicipalityTestCase
             $this->post($url.'/series/publicar', ['rascunho' => $menuDraft->id, 'confirmacao' => '1'])->assertStatus(303)->assertSessionHasNoErrors();
             $menu = $this->ultimoCardapio(Cardapio::MENUS, $menuDraft->series_id);
             $this->entrarCardapio($director);
-            $this->get($school)->assertOk()->assertSee('Registrar exceção local')->assertDontSee('Confirmar versão servida');
+            $this->get($school)->assertOk()->assertSee('Trocar uma preparação nesta escola')->assertDontSee('Confirmar o que foi servido');
             $this->post($school.'/excecao', [
                 'versao' => $menu->id, 'dia' => '2027-03-01', 'refeicao' => 2, 'posicao' => 1,
                 'ficha' => $substitute->id, 'motivo' => 1, 'confirmacao' => '1',
             ])->assertStatus(303)->assertSessionHasNoErrors();
-            $this->get($school)->assertOk()->assertSee('Preparação substituta fictícia')->assertSee('substituição local')->assertSee('Versão servida não confirmada.');
+            $this->get($school)->assertOk()->assertSee('Preparação substituta fictícia')->assertSee('troca nesta escola')->assertSee('A cozinha ainda não confirmou o que foi servido.');
             $this->travel(31)->seconds();
             $this->entrarCardapio($rt);
-            $this->get($school)->assertOk()->assertSee('Confirmar versão servida');
+            $this->get($school)->assertOk()->assertSee('Confirmar o que foi servido');
             $this->post($school.'/confirmar', [
                 'versao' => $menu->id, 'dia' => '2027-03-01', 'refeicao' => 2, 'fichas' => [$substitute->id], 'confirmacao' => '1',
             ])->assertStatus(303)->assertSessionHasNoErrors();
             $this->publicarCardapioTela($year, $recipe->id, $menu->id, '2027-03-03');
             $this->entrarCardapio($kitchen);
-            $this->get($school)->assertOk()->assertSee('Versão servida confirmada:')->assertSee('Preparação substituta fictícia')
-                ->assertDontSee('Registrar exceção local')->assertDontSee('Confirmar versão servida')->assertDontSee('Nome do estudante');
+            $this->get($school)->assertOk()->assertSee('Servido, confirmado pela cozinha:')->assertSee('Preparação substituta fictícia')
+                ->assertDontSee('Trocar uma preparação nesta escola')->assertDontSee('Confirmar o que foi servido')->assertDontSee('Nome do estudante');
             $preview = $this->get($school.'?ano=2027&data=2027-03-01&categoria=3&imprimir=1')->assertOk()
-                ->assertSee('Versão servida confirmada:')->assertSee('Arroz publicado fictício')->assertSee('Preparação substituta fictícia')
-                ->assertSee('data-action="print-document"', false)->assertSee('class="doc-timbre"', false)->assertDontSee('Registrar exceção local');
+                ->assertSee('Servido, confirmado pela cozinha:')->assertSee('Arroz publicado fictício')->assertSee('Preparação substituta fictícia')
+                ->assertSee('data-action="print-document"', false)->assertSee('class="doc-timbre"', false)->assertDontSee('Trocar uma preparação nesta escola');
             $this->assertStringContainsString('no-store', (string) $preview->headers->get('Cache-Control'));
             $this->get($this->urlCardapioEscola(self::ESCOLA_A2))->assertForbidden();
             $this->get($url)->assertForbidden();

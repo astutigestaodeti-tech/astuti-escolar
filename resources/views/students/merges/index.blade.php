@@ -22,17 +22,34 @@
             @if ($students->count() === 50)
                 <p>Até 50 resultados. Refine a busca, se necessário.</p>
             @endif
-            <form method="GET" action="{{ route('students.merges.preview', ['municipio' => $municipality->slug]) }}" class="formulario">
-                <div class="campo"><label for="mantido">Cadastro mantido (UUID)</label><input id="mantido" name="mantido" list="candidatos" required maxlength="36" autocomplete="off"></div>
-                <div class="campo"><label for="origem">Cadastro duplicado (UUID)</label><input id="origem" name="origem" list="candidatos" required maxlength="36" autocomplete="off"></div>
-                <datalist id="candidatos">
-                    @foreach ($students as $student)
-                        <option value="{{ $student->id }}">{{ $student->full_name }} - {{ $student->birth_date?->format('d/m/Y') ?? 'Nascimento não informado' }}</option>
-                    @endforeach
-                </datalist>
-                <p>Pesquise os alunos e selecione os identificadores. É possível informar os UUIDs diretamente.</p>
-                <button class="botao" type="submit">Conferir prévia</button>
-            </form>
+            @if ($search === '')
+                <p class="texto-ajuda">Pesquise pelo nome, RA ou CPF. Os cadastros encontrados aparecem aqui para você escolher qual fica e qual é o repetido.</p>
+            @elseif ($students->isEmpty())
+                <p class="vazio">Nenhum cadastro encontrado para esta busca.</p>
+            @else
+                {{-- Escolha pela lista (padrão do PI): ninguém digita identificador técnico. --}}
+                <form method="GET" action="{{ route('students.merges.preview', ['municipio' => $municipality->slug]) }}" class="unificacao-escolha">
+                    <div class="rolagem">
+                        <table class="tabela">
+                            <caption class="sr-only">Cadastros encontrados para unificar</caption>
+                            <thead><tr><th>Aluno</th><th>RA</th><th>Nascimento</th><th class="centro">Fica</th><th class="centro">Repetido</th></tr></thead>
+                            <tbody>
+                            @foreach ($students as $student)
+                                <tr>
+                                    <td><strong>{{ $student->full_name }}</strong><details class="detalhe-tecnico"><summary>Detalhe técnico</summary><code>{{ $student->id }}</code></details></td>
+                                    <td class="numero">{{ $student->ra ?? 'Não informado' }}</td>
+                                    <td class="numero">{{ $student->birth_date?->format('d/m/Y') ?? 'Não informado' }}</td>
+                                    <td class="centro"><input type="radio" name="mantido" value="{{ $student->id }}" required aria-label="Manter o cadastro de {{ $student->full_name }}"></td>
+                                    <td class="centro"><input type="radio" name="origem" value="{{ $student->id }}" required aria-label="Marcar como repetido o cadastro de {{ $student->full_name }}"></td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="texto-ajuda">Escolha um cadastro em "Fica" e outro em "Repetido". A prévia mostra tudo antes de qualquer alteração.</p>
+                    <div class="formulario-acoes"><button class="botao" type="submit">Conferir prévia</button></div>
+                </form>
+            @endif
         </div>
     </section>
     <section class="folha">
