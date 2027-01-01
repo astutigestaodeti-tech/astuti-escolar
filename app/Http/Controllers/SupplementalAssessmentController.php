@@ -102,6 +102,8 @@ final class SupplementalAssessmentController extends Controller
             'instrument_id' => ['nullable', 'uuid'],
             'name' => ['required_if:kind,instrument_definition', 'nullable', 'string', 'max:120'],
             'weight' => ['required_if:kind,instrument_definition', 'nullable', 'numeric', 'decimal:0,2', 'between:0.01,1000'],
+            'tipo' => ['nullable', Rule::in(array_keys(AssessmentInstrument::TYPES))],
+            'ativo' => ['nullable', 'in:0,1'],
             'data' => ['required', 'date_format:Y-m-d'],
             'grade' => ['present_unless:kind,instrument_definition', 'nullable', 'string', 'max:6'],
             'revision' => ['required_unless:kind,instrument_definition', 'nullable', 'integer', 'min:0'],
@@ -164,6 +166,8 @@ final class SupplementalAssessmentController extends Controller
                 ]);
                 $instrument->fill([
                     'assessment_policy_id' => $policy['id'], 'name' => trim($data['name']),
+                    'instrument_type' => $data['tipo'] ?? $instrument->instrument_type ?? 'prova',
+                    'active' => ($data['ativo'] ?? ($instrument->active === false ? '0' : '1')) === '1',
                     'assessment_date' => $date->toDateString(), 'weight' => $data['weight'], 'updated_by' => $request->user()->id,
                     'change_reason' => $reason,
                 ])->save();

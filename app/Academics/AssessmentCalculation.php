@@ -192,7 +192,8 @@ final class AssessmentCalculation
             if (($policy['instruments'] ?? false) && self::numeric($policy)) {
                 $sum = 0.0;
                 $weight = 0.0;
-                foreach ($instruments->where('academic_period_id', $period->id) as $instrument) {
+                // Instrumento inativo sai da média; as notas continuam no histórico.
+                foreach ($instruments->where('academic_period_id', $period->id)->filter(fn ($instrument): bool => $instrument->active !== false) as $instrument) {
                     $grade = $latest->get('instrument:'.$instrument->id)?->grade;
                     if ($grade !== null) {
                         $sum += (float) $grade * (float) $instrument->weight;
@@ -234,7 +235,7 @@ final class AssessmentCalculation
 
         return hash('sha256', json_encode([
             $grades->sortBy('id')->map(fn ($grade) => [$grade->id, $grade->grade])->values()->all(),
-            $instruments->whereIn('id', $used)->sortBy('id')->map(fn ($instrument) => [$instrument->id, $instrument->weight, $instrument->assessment_date->toDateString()])->values()->all(),
+            $instruments->whereIn('id', $used)->sortBy('id')->map(fn ($instrument) => [$instrument->id, $instrument->weight, $instrument->assessment_date->toDateString(), ...($instrument->active === false ? ['inativo'] : [])])->values()->all(),
             $attempts->sortBy('id')->pluck('id')->values()->all(),
         ], JSON_THROW_ON_ERROR));
     }
