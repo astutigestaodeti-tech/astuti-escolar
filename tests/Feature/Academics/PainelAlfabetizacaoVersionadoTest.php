@@ -26,16 +26,16 @@ final class PainelAlfabetizacaoVersionadoTest extends TwoMunicipalityTestCase
             $diretor = $this->contaPainelVersionado('school_director', [self::ESCOLA_A1]);
             $this->entrarPainelVersionado($manager);
             $entrada = $this->get(self::REDE.'?ano='.$fixture['ano'])->assertOk()
-                ->assertSee('Indicadores protegidos de alfabetização')->assertSee('Sondagem legada')
-                ->assertSee('observações versionadas')->assertDontSee('Aluno Versionado Sigiloso');
+                ->assertSee('Indicadores de alfabetização')->assertSee('Sondagem de escrita e leitura')
+                ->assertSee('observações pela rubrica')->assertDontSee('Aluno Versionado Sigiloso');
             foreach (['distribution', 'second', 'schoolRows', 'classRows'] as $campo) {
                 self::assertArrayNotHasKey($campo, $entrada->original->getData());
             }
             $url = self::REDE.'/indicadores'.$query;
-            $tela = $this->get($url)->assertOk()->assertSee('Sondagem legada')
-                ->assertSee('Observações versionadas')->assertSee('Rubrica versão 1')->assertSee('Rubrica versão 2')
-                ->assertSee('Não equivale ao ICA nem ao Saeb')->assertSee('Escrita fictícia 1 nível 1')
-                ->assertSee('Escrita fictícia 2 nível 1')->assertSee('Protegido - proteção complementar')
+            $tela = $this->get($url)->assertOk()->assertSee('Sondagem de escrita e leitura')
+                ->assertSee('Observações pela rubrica da rede')->assertSee('rubrica (versão 1)')->assertSee('rubrica (versão 2)')
+                ->assertSee('Não some com a sondagem acima')->assertSee('Escrita fictícia 1 nível 1')
+                ->assertSee('Escrita fictícia 2 nível 1')->assertSee('Oculto')
                 ->assertDontSee('Aluno Versionado Sigiloso');
             $consulta = $tela->viewData('consulta');
             $v = $consulta['indicadores']['versionadas'];
@@ -52,7 +52,7 @@ final class PainelAlfabetizacaoVersionadoTest extends TwoMunicipalityTestCase
             self::assertNull($v['rede']['etapas'][14]['bimestres'][1]['rubricas'][1]['registradas']['valor']);
             self::assertSame('desconhecido', $consulta['indicadores']['estado_data_observada']);
             $impressao = $this->get($url.'&imprimir=1')->assertOk()->assertViewIs('alfabetizacao.indicadores-print')
-                ->assertSee('Rubrica versão 1')->assertSee('Rubrica versão 2')->assertSee('Sondagem legada')
+                ->assertSee('rubrica (versão 1)')->assertSee('rubrica (versão 2)')->assertSee('Sondagem de escrita e leitura')
                 ->assertDontSee('Aluno Versionado Sigiloso');
             self::assertSame($consulta['indicadores'], $impressao->viewData('consulta')['indicadores']);
             foreach ([...$fixture['ids'], 'student_id', 'enrollment_id', 'recorded_by', 'Aluno Versionado Sigiloso'] as $proibido) {
@@ -61,9 +61,9 @@ final class PainelAlfabetizacaoVersionadoTest extends TwoMunicipalityTestCase
             }
             self::assertDoesNotMatchRegularExpression('/<td>\s*0(?:[,.]0)?%?\s*<\/td>/u', $tela->getContent());
             $this->get(self::REDE.'/indicadores?'.http_build_query(['ano' => $fixture['ano'], 'corte' => $fixture['anterior']]))
-                ->assertOk()->assertSee('Nenhuma rubrica publicada até a data de referência')->assertDontSee('Rubrica versão 1');
+                ->assertOk()->assertSee('Nenhuma rubrica publicada até a data de referência')->assertDontSee('rubrica (versão 1)');
             $this->entrarPainelVersionado($diretor);
-            $this->get($this->escola(self::ESCOLA_A1))->assertOk()->assertSee('Indicadores protegidos de alfabetização');
+            $this->get($this->escola(self::ESCOLA_A1))->assertOk()->assertSee('Indicadores de alfabetização');
             $propria = $this->get($this->escola(self::ESCOLA_A1).'/indicadores'.$query)->assertOk()
                 ->assertDontSee('Alfa Versionada Fictícia')->assertDontSee('Aluno Versionado Sigiloso');
             $dados = $propria->viewData('consulta')['indicadores'];

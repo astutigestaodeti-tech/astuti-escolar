@@ -39,7 +39,7 @@ final class SondagemVersionadaAlfabetizacaoTest extends TwoMunicipalityTestCase
             $this->post($url, $legacy)->assertRedirect()->assertSessionHasNoErrors();
             $rubric = $this->publicarSondagem($manager);
             $this->get($url)->assertOk()->assertSee('Rubrica vigente para novos registros: versão 1')
-                ->assertSee('Sondagem legada')->assertSee('Data da observação')->assertSee('Não observado')
+                ->assertSee('Sondagem anterior')->assertSee('Data da observação')->assertSee('Não observado')
                 ->assertDontSee('Aluno Externo Fictício')->assertHeader('Referrer-Policy', 'no-referrer');
             $this->post($url, [...$legacy, 'escrita' => 'pre_syllabic'])->assertStatus(303)->assertSessionHasErrors('sondagem');
             $payload = ['bimestre' => 1, 'rubrica' => $rubric, 'observado_em' => '2003-02-15', 'sondagem' => [

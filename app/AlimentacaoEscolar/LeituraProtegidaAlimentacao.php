@@ -46,9 +46,9 @@ final class LeituraProtegidaAlimentacao
         $anos = SchoolYear::query()->orderByDesc('year')->get(['id', 'year', 'start_date', 'end_date', 'status']);
         $ano = isset($input['ano'])
             ? $anos->firstWhere('id', $input['ano'])
-            : SchoolYearReference::select($anos)->year ?? $anos->first();
+            : SchoolYearReference::forReport($anos);
         abort_if(isset($input['ano']) && $ano === null, 404);
-        $corte = $input['corte'] ?? today()->toDateString();
+        $corte = $input['corte'] ?? SchoolYearReference::reportCutoff($ano);
         $imprimir = $request->boolean('imprimir');
         $escopo = $escola === null ? 'rede' : 'escola';
         $consulta = [

@@ -27,7 +27,7 @@
             @if ($closed)<p class="texto-ajuda">Ano letivo encerrado. Somente consulta.</p>
             @elseif ($periodClosed)<p class="texto-ajuda">Bimestre fechado. Correção exclusiva da gestão com justificativa.</p>
             @endif
-            <p class="texto-ajuda">Sondagem legada: data de observação desconhecida. Sondagem pedagógica, sem nota numérica e sem alteração automática do resultado final.</p>
+            <p class="texto-ajuda">Sondagem pedagógica: não é nota e não muda o resultado final do aluno.</p>
         </div>
     </section>
     <section class="folha">

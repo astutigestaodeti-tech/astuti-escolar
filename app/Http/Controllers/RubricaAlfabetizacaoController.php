@@ -21,7 +21,7 @@ final class RubricaAlfabetizacaoController extends Controller
 {
     private const DOMINIOS = [1 => 'Escrita', 2 => 'Leitura'];
 
-    private const ROTULO = 'Rubrica pedagógica interna provisória da rede municipal. Não equivale ao ICA nem ao Saeb.';
+    private const ROTULO = 'Rubrica de alfabetização da própria rede municipal, sem ligação com o ICA ou o Saeb.';
 
     private const REASONS = [
         'rubrica_origem_nao_publicada' => 'Somente uma versão publicada pode servir de origem para a cópia.',

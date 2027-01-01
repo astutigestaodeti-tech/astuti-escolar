@@ -1,41 +1,39 @@
 @php
     $indicadores = $consulta['indicadores'];
     $motivosAlfabetizacao = [
-        'grupo_pequeno' => 'Protegido - grupo pequeno',
-        'supressao_complementar' => 'Protegido - proteção complementar',
-        'bimestre_nao_comprovado' => 'Indisponível - bimestre não comprovado',
-        'bimestre_ainda_nao_iniciado' => 'Indisponível - bimestre ainda não iniciado',
-        'sem_avaliadas' => 'Indisponível - sem avaliações admissíveis',
-        'base_nao_comprovada' => 'Indisponível - base não comprovada',
-        'data_observada_desconhecida' => 'Indisponível - data observada desconhecida',
+        'grupo_pequeno' => 'Menos de 5',
+        'supressao_complementar' => 'Oculto',
+        'bimestre_nao_comprovado' => 'Sem dados',
+        'bimestre_ainda_nao_iniciado' => 'Não começou',
+        'sem_avaliadas' => 'Sem sondagem',
+        'base_nao_comprovada' => 'Sem dados',
+        'data_observada_desconhecida' => 'Sem data',
     ];
     $valorAlfabetizacao = static function (array $celula, bool $percentual = false) use ($motivosAlfabetizacao): string {
         if ($celula['motivo'] !== null || (! is_int($celula['valor']) && ! is_float($celula['valor']))) {
-            return $motivosAlfabetizacao[$celula['motivo']] ?? 'Indisponível - base não comprovada';
+            return $motivosAlfabetizacao[$celula['motivo']] ?? 'Sem dados';
         }
 
         return $percentual ? number_format($celula['valor'], 1, ',', '.').'%' : number_format($celula['valor'], 0, ',', '.');
     };
     $metricasAlfabetizacao = [
-        'elegiveis' => 'Elegíveis', 'avaliadas' => 'Avaliadas', 'nao_avaliadas' => 'Não avaliadas',
-        'cobertura_pct' => 'Cobertura', 'escrita_alfabetica_pct' => 'Escrita alfabética entre avaliadas',
+        'elegiveis' => 'Alunos da etapa', 'avaliadas' => 'Alunos avaliados', 'nao_avaliadas' => 'Alunos sem sondagem',
+        'cobertura_pct' => 'Alunos avaliados (%)', 'escrita_alfabetica_pct' => 'Escrita alfabética (% dos avaliados)',
     ];
 @endphp
 <div class="equidade-dados-projetados">
-    <h2>Sondagem legada</h2>
-    <p><strong>{{ $indicadores['rotulo'] }}</strong></p>
-    <p>{{ $indicadores['rotulo_escrita_alfabetica'] }} A data de lançamento não é a data observada da avaliação; esta permanece desconhecida.</p>
-    <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
-    <p>Unidade: pessoas distintas. Protegido indica grupo com menos de cinco pessoas ou proteção complementar contra dedução. Indisponível indica falta de base, bimestre não disponível ou ausência de avaliações admissíveis. Nenhum desses estados equivale a zero. Sem ranking.</p>
+    <h2>Sondagem de escrita e leitura</h2>
+    <p>Resultado da sondagem lançada pelas escolas em cada bimestre, no 1º e no 2º ano. Cada aluno conta uma vez.</p>
+    <p class="legenda-indicadores"><strong>Como ler:</strong> "Menos de 5" e "Oculto" escondem números de grupos pequenos, para não identificar as crianças. "Sem sondagem" e "Sem dados" não são zero: a escola ainda não lançou.</p>
     @if (! $indicadores['disponivel'])
-        <p role="status">Consulta indisponível para o ano letivo e a referência selecionados.</p>
+        <p role="status" class="aviso-vazio">{{ $consulta['aviso_indisponivel'] ?? 'Ainda não há sondagem para este ano e esta data. As escolas lançam a sondagem na tela de Alfabetização de cada turma.' }}</p>
     @elseif ($indicadores['escolas'] === [])
-        <p>Nenhuma escola disponível no escopo autorizado.</p>
+        <p class="aviso-vazio">Nenhuma escola ativa para mostrar. Confira o cadastro das escolas em Escolas.</p>
     @else
         @php
             $unidadesAlfabetizacao = $indicadores['escolas'];
             if (isset($indicadores['rede'])) {
-                array_unshift($unidadesAlfabetizacao, ['nome_escola' => 'Rede municipal (escolas ativas)', ...$indicadores['rede']]);
+                array_unshift($unidadesAlfabetizacao, ['nome_escola' => 'Rede municipal (todas as escolas)', ...$indicadores['rede']]);
             }
         @endphp
         @foreach ($unidadesAlfabetizacao as $unidade)
@@ -47,9 +45,9 @@
                     @endphp
                     <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - {{ $titulo }}">
                         <table class="equidade-tabela-projetada">
-                            <caption>{{ $titulo }} - distribuição e cobertura</caption>
+                            <caption>{{ $titulo }} - alunos avaliados e resultado</caption>
                             <thead>
-                                <tr><th scope="col">Indicador</th>@foreach (range(1, 4) as $bimestre)<th scope="col">{{ $bimestre }}º bimestre</th>@endforeach</tr>
+                                <tr><th scope="col">Item</th>@foreach (range(1, 4) as $bimestre)<th scope="col">{{ $bimestre }}º bimestre</th>@endforeach</tr>
                             </thead>
                             <tbody>
                                 @foreach ($metricasAlfabetizacao as $campo => $rotulo)

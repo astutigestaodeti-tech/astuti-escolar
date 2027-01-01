@@ -115,7 +115,7 @@ final class FluxoAlfabetizacaoVersionadaTest extends TwoMunicipalityTestCase
                 ->assertOk()->assertSee('Nenhuma rubrica publicada até a data de referência');
             self::assertSame([], $antes->viewData('consulta')['indicadores']['versionadas']['rubricas']);
             $tela = $this->get($url.'?'.http_build_query(['ano' => $fixture['ano'], 'corte' => $corte]))
-                ->assertOk()->assertSee('Rubrica versão 1')->assertSee('Rubrica versão 2')->assertDontSee('Estudante Fictício Fluxo');
+                ->assertOk()->assertSee('rubrica (versão 1)')->assertSee('rubrica (versão 2)')->assertDontSee('Estudante Fictício Fluxo');
             $r = $tela->viewData('consulta')['indicadores'];
             self::assertSame('desconhecido', $r['estado_data_observada']);
             $b = $r['versionadas']['escolas'][0]['etapas'][14]['bimestres'][1];

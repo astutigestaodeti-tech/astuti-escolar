@@ -112,10 +112,10 @@
 }
 
 /*
- * Texto corrido dos relatórios (pedido do Jefferson, 01/01/2027): parágrafos justificados e com recuo
- * de primeira linha de 1,5 cm. Tabelas, listas, títulos, rótulos, cabeçalho, rodapé, assinaturas,
+ * Texto corrido dos relatórios (pedido do Jefferson, 01/01/2027): parágrafos justificados, sem recuo
+ * de primeira linha (o recuo de 1,5 cm saiu em 01/01/2027, para ganhar espaço). Tabelas, listas, títulos, rótulos, cabeçalho, rodapé, assinaturas,
  * avisos curtos de tela e textos centralizados ficam como estão.
  */
 .documento-padrao .documento-conteudo p:not(:is(table, ul, ol, dl, header, footer, figure, nav, form, fieldset, .doc-rodape, .doc-timbre, [class*="assinatura"], [class*="rodape"], .so-tela) p):not([class*="assinatura"]):not([class*="rodape"]):not(.so-tela):not(.documento-emissao):not([class*="centro"]):not([class*="titulo"]):not([class*="restrito"]){
-    text-align:justify;text-indent:1.5cm;hyphens:auto;-webkit-hyphens:auto
+    text-align:justify;hyphens:auto;-webkit-hyphens:auto
 }

@@ -21,7 +21,7 @@ final class TelaRubricasAlfabetizacaoTest extends TwoMunicipalityTestCase
             $url = $this->urlRubricas();
             $this->get('/m/municipio-a/alfabetizacao')->assertOk()->assertSee('Gestão de rubricas de alfabetização');
             $this->get($url)->assertOk()->assertSee('Nenhuma rubrica cadastrada.')
-                ->assertSee('Rubrica pedagógica interna provisória da rede municipal. Não equivale ao ICA nem ao Saeb.')
+                ->assertSee('Rubrica de alfabetização da própria rede municipal, sem ligação com o ICA ou o Saeb.')
                 ->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Pragma', 'no-cache');
             $id = $this->criarRascunhoRubricas();
             $detalhe = $url.'/'.$id;

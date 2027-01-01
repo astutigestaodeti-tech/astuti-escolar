@@ -1,41 +1,39 @@
 <div class="equidade-dados-projetados">
-    <h2>Observações versionadas</h2>
-    <p><strong>{{ $versionadas['rotulo'] }}</strong></p>
-    <p>Data efetiva da observação e última revisão conhecida no corte. Cada registro pertence a uma única versão de rubrica por pessoa e bimestre. Não somar com a sondagem legada, que pode incluir as mesmas pessoas.</p>
-    <p>O código 0 significa Não observado no domínio, não ausência de registro nem nível inferior de aprendizagem. A cobertura geral usa os elegíveis; a cobertura de cada versão usa seus registros. Os níveis de versões distintas não são equivalentes. A proteção pode ocultar todo um bloco relacionado.</p>
+    <h2>Observações pela rubrica da rede</h2>
+    <p>Registros feitos pelos professores com a rubrica publicada pela Secretaria. Não some com a sondagem acima, porque o mesmo aluno pode estar nas duas. Quando o professor marca "Não observado", o aluno não entra no nível mais baixo.</p>
     @if (! $versionadas['disponivel'])
-        <p role="status">Consulta versionada indisponível para este ano e corte.</p>
+        <p role="status" class="aviso-vazio">Ainda não há observações pela rubrica para este ano e esta data.</p>
     @elseif ($versionadas['rubricas'] === [])
-        <p>Nenhuma rubrica publicada até a data de referência.</p>
+        <p class="aviso-vazio">Nenhuma rubrica publicada até a data de referência. A Secretaria publica a rubrica em Pedagógico, Rubricas de alfabetização.</p>
     @else
         @php
             $unidadesVersionadas = $versionadas['escolas'];
             if (isset($versionadas['rede'])) {
-                array_unshift($unidadesVersionadas, ['nome_escola' => 'Rede municipal (escolas ativas)', ...$versionadas['rede']]);
+                array_unshift($unidadesVersionadas, ['nome_escola' => 'Rede municipal (todas as escolas)', ...$versionadas['rede']]);
             }
             $metricasVersionadas = [
-                'elegiveis' => 'Elegíveis no corte', 'registradas' => 'Com registro', 'nao_registradas' => 'Sem registro admissível',
-                'sem_registro' => 'Sem registro', 'indeterminadas' => 'Registros indeterminados',
+                'elegiveis' => 'Alunos da etapa', 'registradas' => 'Alunos com registro', 'nao_registradas' => 'Alunos sem registro válido',
+                'sem_registro' => 'Alunos sem registro', 'indeterminadas' => 'Registros sem nível definido',
                 'escrita_observada' => 'Escrita observada', 'leitura_observada' => 'Leitura observada',
-                'cobertura_escrita_pct' => 'Cobertura de escrita', 'cobertura_leitura_pct' => 'Cobertura de leitura',
+                'cobertura_escrita_pct' => 'Escrita observada (%)', 'cobertura_leitura_pct' => 'Leitura observada (%)',
             ];
             $dominiosVersionados = ['somente_escrita' => 'Somente escrita', 'somente_leitura' => 'Somente leitura', 'ambos' => 'Ambos os domínios', 'nenhum' => 'Nenhum domínio observado'];
             $metricasRubrica = [
-                'registradas' => 'Registros nesta versão', 'escrita_observada' => 'Escrita observada', 'leitura_observada' => 'Leitura observada',
-                'cobertura_escrita_pct' => 'Cobertura de escrita na versão', 'cobertura_leitura_pct' => 'Cobertura de leitura na versão',
+                'registradas' => 'Alunos com registro nesta versão', 'escrita_observada' => 'Escrita observada', 'leitura_observada' => 'Leitura observada',
+                'cobertura_escrita_pct' => 'Escrita observada (%)', 'cobertura_leitura_pct' => 'Leitura observada (%)',
             ];
         @endphp
         @foreach ($unidadesVersionadas as $unidade)
             <article class="equidade-bloco-indicador">
-                <h3>{{ $unidade['nome_escola'] }} - observações versionadas</h3>
+                <h3>{{ $unidade['nome_escola'] }} - observações pela rubrica</h3>
                 @foreach ([14 => '1º ano', 15 => '2º ano'] as $etapa => $titulo)
                     @php
                         $bimestresVersionados = $unidade['etapas'][$etapa]['bimestres'];
                     @endphp
-                    <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - {{ $titulo }} - cobertura versionada">
+                    <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - {{ $titulo }} - observações pela rubrica">
                         <table class="equidade-tabela-projetada">
-                            <caption>{{ $titulo }} - cobertura da coorte, sem somar níveis de rubricas</caption>
-                            <thead><tr><th scope="col">Indicador</th>@foreach (range(1, 4) as $bimestre)<th scope="col">{{ $bimestre }}º bimestre</th>@endforeach</tr></thead>
+                            <caption>{{ $titulo }} - quantos alunos têm registro</caption>
+                            <thead><tr><th scope="col">Item</th>@foreach (range(1, 4) as $bimestre)<th scope="col">{{ $bimestre }}º bimestre</th>@endforeach</tr></thead>
                             <tbody>
                                 @foreach ($metricasVersionadas as $campo => $rotulo)
                                     <tr><th scope="row">{{ $rotulo }}</th>@foreach ($bimestresVersionados as $dados)<td>{{ $valorAlfabetizacao($dados[$campo], str_ends_with($campo, '_pct')) }}</td>@endforeach</tr>
@@ -49,8 +47,8 @@
                     @foreach ($versionadas['rubricas'] as $numero => $rubrica)
                         <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - {{ $titulo }} - Rubrica versão {{ $numero }}">
                             <table class="equidade-tabela-projetada">
-                                <caption>{{ $titulo }} - Rubrica versão {{ $numero }}</caption>
-                                <thead><tr><th scope="col">Indicador</th>@foreach (range(1, 4) as $bimestre)<th scope="col">{{ $bimestre }}º bimestre</th>@endforeach</tr></thead>
+                                <caption>{{ $titulo }} - rubrica (versão {{ $numero }})</caption>
+                                <thead><tr><th scope="col">Item</th>@foreach (range(1, 4) as $bimestre)<th scope="col">{{ $bimestre }}º bimestre</th>@endforeach</tr></thead>
                                 <tbody>
                                     @foreach ($metricasRubrica as $campo => $rotulo)
                                         <tr><th scope="row">{{ $rotulo }}</th>@foreach ($bimestresVersionados as $dados)<td>{{ $valorAlfabetizacao($dados['rubricas'][$numero][$campo], str_ends_with($campo, '_pct')) }}</td>@endforeach</tr>
