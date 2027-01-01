@@ -154,6 +154,7 @@ final class CatalogoNavegacao
         'navigation.counts' => 'JSON de contadores do menu, não é tela.',
         'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
+        'waitlist.publication' => 'Lista A4 para publicação, aberta pelo botão da lista de espera.',
         'primeira-infancia.create' => 'Registro de lote encaminhado ou recebido.',
         'primeira-infancia.template' => 'Modelo CSV disponível no formulário de envio.',
         'primeira-infancia.print.referral' => 'Impressos individuais da ficha.',
