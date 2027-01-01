@@ -25,12 +25,17 @@ class WaitlistRequest extends TenantModel
         'atendido' => 'Atendido',
     ];
 
-    public const PRIORITIES = [
-        'sibling' => 'Irmão matriculado na escola',
-        'disability' => 'Criança com deficiência',
-        'protective' => 'Medida protetiva ou Conselho Tutelar',
-        'vulnerability' => 'Responsável em situação de vulnerabilidade',
-    ];
+    /** @return array<string, string> Critérios de prioridade (config/lista-espera.php), código => rótulo. */
+    public static function priorities(): array
+    {
+        return array_map(fn (array $criterio): string => (string) $criterio['rotulo'], (array) config('lista-espera.criterios', []));
+    }
+
+    /** @return array<string, array{rotulo: string, base_legal: string, sigiloso: bool}> */
+    public static function criteria(): array
+    {
+        return (array) config('lista-espera.criterios', []);
+    }
 
     protected $keyType = 'string';
 
