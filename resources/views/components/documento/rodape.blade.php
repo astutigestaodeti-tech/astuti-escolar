@@ -12,14 +12,18 @@
     ]);
     $secretaria = $perfil->addressLine();
     $faltam = $perfil->missing();
+    // No papel, cada linha do rodapé cabe numa linha só: a fonte diminui conforme o tamanho do texto
+    // (--caracteres), entre 6,5 e 8,5 pt. Ver documento-oficial.css.
+    $tamanho = fn (string $texto): int => max(40, mb_strlen($texto));
+    $tamanhoContatos = $contatos === [] ? 0 : mb_strlen(implode('', $contatos)) + 5 * (count($contatos) - 1);
     $podeCompletar = $aviso && $faltam !== [] && auth()->user()?->can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality]);
 @endphp
 @if ($sempre || $unidade || $secretaria || $contatos)
     <footer {{ $attributes->class('doc-rodape') }}>
         @if (! $unidade && ! $secretaria && ! $contatos)<p>{{ $school?->name ?? $perfil->department_name }}</p>@endif
-        @if ($unidade)<p><span class="doc-rodape-rotulo">{{ $school->name }}:</span> {{ $unidade }}</p>@endif
-        @if ($secretaria)<p><span class="doc-rodape-rotulo">{{ $perfil->department_name }}:</span> {{ $secretaria }}</p>@endif
-        @if ($contatos)<p class="doc-rodape-contatos">@foreach ($contatos as $contato)<span>{{ $contato }}</span>@endforeach</p>@endif
+        @if ($unidade)<p style="--caracteres: {{ $tamanho($school->name.': '.$unidade) }}"><span class="doc-rodape-rotulo">{{ $school->name }}:</span> {{ $unidade }}</p>@endif
+        @if ($secretaria)<p style="--caracteres: {{ $tamanho($perfil->department_name.': '.$secretaria) }}"><span class="doc-rodape-rotulo">{{ $perfil->department_name }}:</span> {{ $secretaria }}</p>@endif
+        @if ($contatos)<p class="doc-rodape-contatos" style="--caracteres: {{ max(40, $tamanhoContatos) }}">@foreach ($contatos as $contato)<span>{{ $contato }}</span>@endforeach</p>@endif
     </footer>
 @endif
 @if ($podeCompletar)

@@ -48,3 +48,12 @@ test('texto corrido dos relatórios é justificado e tem parágrafo de 1,5 cm', 
         assert.match(css, /:not\(:is\(table, ul, ol, dl/, file);
     }
 });
+
+test('rodapé institucional cabe numa linha por item no papel', () => {
+    const css = readFileSync(new URL('documento-oficial.css', cssDir), 'utf8');
+    // Fonte proporcional à largura da folha e ao tamanho do texto, entre 6,5 e 8,5 pt, sem quebrar a linha.
+    assert.match(css, /\.doc-rodape p\[style\*="--caracteres"\]\{white-space:nowrap;font-size:clamp\(6\.5pt, calc\(100cqw \/ \(var\(--caracteres, 100\) \* \.56\)\), 8\.5pt\)/);
+    assert.match(css, /\.doc-rodape\{[^}]*container-type:inline-size/);
+    const blade = readFileSync(new URL('../../resources/views/components/documento/rodape.blade.php', import.meta.url), 'utf8');
+    assert.equal((blade.match(/--caracteres:/g) || []).length, 3);
+});
