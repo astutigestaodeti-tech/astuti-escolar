@@ -23,6 +23,7 @@
         <div class="acoes-titulo">
             <x-imprimir-lista completa />
             <a class="botao secundario" href="{{ route('waitlist.publication', ['municipio' => $municipality->slug, 'ano' => request('ano')]) }}"><x-icon name="documentos" :size="16" /> Lista para publicação</a>
+            <a class="botao secundario" href="{{ route('waitlist.reports', ['municipio' => $municipality->slug, 'ano' => request('ano')]) }}"><x-icon name="indicadores" :size="16" /> Relatórios</a>
             @if ($canCreate)
                 <a class="botao" href="{{ route('waitlist.create', ['municipio' => $municipality->slug]) }}">Novo pedido de vaga</a>
             @endif

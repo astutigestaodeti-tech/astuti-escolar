@@ -393,4 +393,35 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->inMunicipality(fn () => DB::connection('tenant')->statement('ALTER TABLE waitlist_requests ENABLE TRIGGER waitlist_registration_immutable'));
         $this->get($this->url().'?ano=2027')->assertOk()->assertSee('1 criança de pré-escola aguarda vaga em 2027');
     }
+
+    public function test_relatorios_agregados_sem_nomes_com_filtros_e_impressao(): void
+    {
+        $this->travelTo(Carbon::parse('2026-08-01 10:00:00'));
+        $a = $this->requestFixture('Gabi Criança Fictícia', 'ABCDEFG250');
+        $this->travelTo(Carbon::parse('2026-11-20 10:00:00'));
+        $b = $this->requestFixture('Hugo Criança Fictícia', 'ABCDEFG251', 1, [self::ESCOLA_A1, self::ESCOLA_A2]);
+        $this->login('school_secretary');
+        $this->post($this->url().'/'.$b.'/situacao', ['status' => 'desistiu', 'reason' => 'Família mudou de cidade.', 'motivo_codigo' => 'mudou_cidade'])
+            ->assertSessionHasNoErrors();
+        $this->login('municipal_manager', []);
+
+        $this->get($this->url())->assertOk()->assertSee('/lista-de-espera/relatorios', false);
+        $r = $this->get($this->url().'/relatorios?ano=2027')->assertOk()->assertViewIs('waitlist.reports')
+            ->assertSee('Demanda por escola e etapa')->assertSee('Mudou de cidade')
+            ->assertSee('Levantamento anual da demanda por creche')
+            ->assertDontSee('Gabi Criança Fictícia')->assertDontSee('Responsável Fictício')->assertDontSee('ABCDEFG250');
+        // Cada pedido conta uma vez (pela 1ª opção): 2 pedidos, 1 aguardando e 1 desistência.
+        $demanda = $r->viewData('demanda');
+        $this->assertSame(2, (int) $demanda->sum('total'));
+        $this->assertSame(1, (int) $demanda->sum('aguardando'));
+        $this->assertSame(1, (int) $demanda->sum('desistiu'));
+        $this->assertSame(111, (int) $r->viewData('espera')['maternal_1']->maior);
+        $this->assertSame(1, (int) $r->viewData('espera')['maternal_1']->acima_90);
+
+        $this->get($this->url().'/relatorios?ano=2027&escola='.self::ESCOLA_A2)->assertOk()->assertViewHas('demanda', fn ($d) => $d->isEmpty());
+        $this->get($this->url().'/relatorios?ano=2027&imprimir=1')->assertOk()->assertSee('data-documento-padrao', false)
+            ->assertSee('Ano de ingresso');
+        $this->login('teacher');
+        $this->get($this->url().'/relatorios')->assertForbidden();
+    }
 }
