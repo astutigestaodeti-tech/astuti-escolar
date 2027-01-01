@@ -2,6 +2,7 @@
 
 namespace App\Documents;
 
+use App\Institution\Brasao;
 use App\Models\Tenant\InstitutionProfile;
 use App\Models\Tenant\School;
 use App\Models\Tenant\StaffMember;
@@ -24,13 +25,7 @@ final class TranscriptInstitution
             $signatories[] = ['name' => $candidates->count() === 1 ? $candidates->first()->full_name : null, 'title' => $title];
         }
 
-        $crest = null;
-        if (preg_match('/\\A[a-z0-9-]+\\z/D', $slug) === 1) {
-            $file = public_path('images/brasao-'.$slug.'.webp');
-            if (is_file($file) && filesize($file) <= 262144) {
-                $crest = base64_encode((string) file_get_contents($file));
-            }
-        }
+        $crest = Brasao::base64PorSlug($slug);
 
         return [
             'crest_webp' => $crest,

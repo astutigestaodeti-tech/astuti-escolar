@@ -23,3 +23,14 @@
     .dados-prefeitura-grade{grid-template-columns:1fr}
     .dados-prefeitura-previa{position:static;order:-1}
 }
+
+/* Brasão: imagem atual, envio e volta ao brasão da instalação. */
+.dados-prefeitura-brasao .brasao-atual{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.dados-prefeitura-brasao .brasao-atual img{width:96px;height:96px;object-fit:contain;background:#fff;border:1px solid var(--linha);border-radius:10px;padding:6px}
+.dados-prefeitura-brasao .brasao-vazio{display:grid;place-items:center;width:96px;height:96px;border:1px dashed var(--linha);border-radius:10px;font-size:13px;color:var(--tinta-3)}
+.dados-prefeitura-brasao .brasao-envio{display:flex;flex-direction:column;gap:6px}
+.dados-prefeitura-brasao .brasao-remover{margin-top:10px}
+.impressao-dados-prefeitura .dados-prefeitura-tabela{width:100%;border-collapse:collapse;margin:0 0 10px}
+.impressao-dados-prefeitura .dados-prefeitura-tabela caption{text-align:left;font-weight:700;padding:6px 0 4px}
+.impressao-dados-prefeitura .dados-prefeitura-tabela th,.impressao-dados-prefeitura .dados-prefeitura-tabela td{border:1px solid #9aa5b1;padding:5px 8px;text-align:left;vertical-align:top}
+.impressao-dados-prefeitura .dados-prefeitura-tabela th{width:38%;font-weight:600}
