@@ -171,5 +171,39 @@
         @endif
         </div>
     </section>
-    <div class="nota"><x-icon name="escudo" /><div><strong>Dados protegidos</strong><p>A justificativa de prioridade fica restrita à gestão autorizada e não aparece na tabela da fila, nas exportações ou na auditoria.</p></div></div>
+    @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
+        @php
+            $perfilLista = \App\Models\Tenant\InstitutionProfile::current();
+        @endphp
+        <section class="folha so-tela" aria-labelledby="titulo-publicacao-internet">
+            <div class="folha-cabecalho"><div>
+                <h2 id="titulo-publicacao-internet">Publicação na internet</h2>
+                <p>A LDB (art. 5º, § 1º, IV) e a Lei 14.851/2024 pedem a lista de espera publicada, por escola, na ordem de colocação. A lista pública mostra protocolo, posição, turno, data do pedido e o total de vagas de cada unidade; nunca o nome ou a data de nascimento da criança.</p>
+            </div></div>
+            <div class="folha-corpo">
+                <form class="lista-espera-filtros" method="POST" action="{{ route('waitlist.publication.settings', ['municipio' => $municipality->slug]) }}">
+                    @csrf
+                    <div>
+                        <label for="publicar-lista">Lista na internet</label>
+                        <select id="publicar-lista" name="publicar">
+                            <option value="0" @selected(! $perfilLista->waitlist_public)>Não publicar</option>
+                            <option value="1" @selected($perfilLista->waitlist_public)>Publicar, sem login</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="responsavel-lista">Nome do responsável legal</label>
+                        <select id="responsavel-lista" name="responsavel">
+                            <option value="1" @selected($perfilLista->waitlist_public_guardian !== false)>Mostrar (Lei 14.851/2024)</option>
+                            <option value="0" @selected($perfilLista->waitlist_public_guardian === false)>Só o protocolo</option>
+                        </select>
+                    </div>
+                    <button class="botao secundario" type="submit">Salvar publicação</button>
+                </form>
+                @if ($perfilLista->waitlist_public)
+                    <p>Endereço para colocar no site da Prefeitura: <a href="{{ route('waitlist.public') }}">{{ route('waitlist.public') }}</a></p>
+                @endif
+            </div>
+        </section>
+    @endcan
+    <div class="nota nota-uma-linha"><x-icon name="escudo" /><p><strong>Dados protegidos:</strong> a justificativa de prioridade fica restrita à gestão autorizada e não aparece na tabela da fila, nas exportações ou na auditoria.</p></div>
 @endsection

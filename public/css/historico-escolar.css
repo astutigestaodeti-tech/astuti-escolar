@@ -82,5 +82,5 @@
     .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(4){width:35%}
     .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(5){width:10%}
     .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(6){width:12%}
-    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela td,.pagina-historico-emitido .historico-modelo-v1 .historico-tabela th{overflow-wrap:anywhere!important}
+    .pagina-historico-emitido .historico-modelo-v1 .historico-tabela td,.pagina-historico-emitido .historico-modelo-v1 .historico-tabela th{overflow-wrap:break-word;word-break:normal!important}
 }

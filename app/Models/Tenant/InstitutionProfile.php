@@ -16,14 +16,20 @@ class InstitutionProfile extends TenantModel
         'id', 'department_name', 'cnpj', 'phone', 'email', 'website', 'postal_code', 'address_street',
         'address_number', 'address_complement', 'address_district', 'address_city', 'address_state',
         'secretary_name', 'secretary_title', 'mayor_name', 'mayor_title', 'ibge_code', 'updated_by',
+        'waitlist_public', 'waitlist_public_guardian',
     ];
+
+    protected function casts(): array
+    {
+        return ['waitlist_public' => 'boolean', 'waitlist_public_guardian' => 'boolean'];
+    }
 
     /** Campos que o rodapé dos documentos usa; os vazios aparecem como pendência para a gestão. */
     public const FOOTER_FIELDS = [
         'cnpj' => 'CNPJ', 'phone' => 'telefone', 'email' => 'e-mail', 'website' => 'site', 'address_street' => 'endereço',
     ];
 
-    private const CACHE = 'astuti.institution_profile';
+    public const CACHE = 'astuti.institution_profile';
 
     protected static function booted(): void
     {

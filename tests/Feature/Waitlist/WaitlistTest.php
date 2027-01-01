@@ -275,6 +275,52 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->get($this->url().'/publicacao')->assertForbidden();
     }
 
+    public function test_lista_publica_na_internet_so_quando_ligada_com_vagas_turno_e_sem_dados_da_crianca(): void
+    {
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $this->travelTo(Carbon::parse('2026-11-23 10:00:00'));
+        $this->requestFixture('Bruno Criança Fictícia', 'ABCDEFG234');
+        $this->requestFixture('Carla Criança Fictícia', 'ABCDEFG235', 1);
+
+        // Desligada por padrão: ninguém de fora vê a fila.
+        $this->get('/lista-de-espera-publica')->assertNotFound();
+
+        $this->login('school_director', [self::ESCOLA_A1]);
+        $this->post($this->url().'/publicacao/internet', ['publicar' => '1', 'responsavel' => '1'])->assertForbidden();
+
+        $this->login('municipal_manager', []);
+        $this->get($this->url())->assertOk()->assertSee('Publicação na internet')->assertDontSee('target="_blank"', false);
+        $this->post($this->url().'/publicacao/internet', ['publicar' => '1', 'responsavel' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->inMunicipality(fn () => $this->assertSame(1, AuditLog::query()->where('action', 'waitlist.publication.settings')->count()));
+        $this->get($this->url())->assertOk()->assertSee('/lista-de-espera-publica');
+
+        auth()->logout();
+        $response = $this->get('/lista-de-espera-publica?ano=2027')->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSeeInOrder(['ABCDEFG235', 'ABCDEFG234'])
+            ->assertSee('Responsável Fictício')->assertSee('Manhã')
+            ->assertSee('Vagas totais da unidade em 2027')
+            ->assertSee('Irmão matriculado na escola')
+            ->assertDontSee('Bruno Criança Fictícia')->assertDontSee('Carla Criança Fictícia')
+            ->assertDontSee('01/10/2024')->assertDontSee('Medida protetiva')->assertDontSee('Irmão na unidade fictícia.');
+        $this->assertStringNotContainsString('Bairro Teste', $response->getContent());
+
+        // Município que prefere só o protocolo (Lei 2.937/2019 de Santa Isabel).
+        $this->login('municipal_manager', []);
+        $this->post($this->url().'/publicacao/internet', ['publicar' => '1', 'responsavel' => '0'])->assertRedirect()->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get('/lista-de-espera-publica?ano=2027')->assertOk()->assertSee('ABCDEFG234')->assertDontSee('Responsável Fictício')->assertDontSee('Responsável legal');
+
+        $this->login('municipal_manager', []);
+        $this->get($this->url().'/publicacao?ano=2027')->assertOk()->assertDontSee('Responsável Fictício')->assertSee('Vagas totais da unidade');
+        $this->get($this->url().'/relatorios?ano=2027')->assertOk()->assertSee('Quem espera vaga, por bairro')->assertSee('Bairro Teste')
+            ->assertSee('Quem espera vaga, por idade')->assertSee('2 anos');
+        $this->post($this->url().'/publicacao/internet', ['publicar' => '0', 'responsavel' => '1'])->assertRedirect();
+        auth()->logout();
+        $this->get('/lista-de-espera-publica')->assertNotFound();
+    }
+
     public function test_duplicidade_por_nome_nascimento_ou_cpf_pede_confirmacao(): void
     {
         $this->login('municipal_manager', []);

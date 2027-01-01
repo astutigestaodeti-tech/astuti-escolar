@@ -28,7 +28,7 @@ final class ApoioEscolarTelasTest extends TwoMunicipalityTestCase
             $this->get('/m/municipio-a/escolas/'.$f['school'])->assertOk()->assertSee('Cobertura diária de apoio PAE/AVE');
             $this->get($url)->assertOk()->assertSee('Necessidade não registrada')->assertSee('A falta de profissional atribuído não bloqueia matrícula, frequência nem atendimento.')
                 ->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Pragma', 'no-cache');
-            $this->get($daily.$day)->assertOk()->assertSee('Nenhum vínculo com necessidade registrada');
+            $this->get($daily.$day)->assertOk()->assertSee('Nenhum estudante tem necessidade de apoio PAE/AVE registrada');
             $need = $this->registrarNecessidadeApoio($f);
             $this->get($url.$day)->assertOk()->assertSee('Decisão pendente');
             $decision = $this->decidirApoio($f, $need);

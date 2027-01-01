@@ -9,7 +9,7 @@
 .apuracao-turma h3{margin:20px 0 8px}
 .apuracao-datas-omitidas{font-size:.85em;margin:6px 0;break-after:avoid}
 .apuracao-tabela{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0 16px}
-.apuracao-tabela th,.apuracao-tabela td{border:1px solid var(--linha);padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.apuracao-tabela th,.apuracao-tabela td{border:1px solid var(--linha);padding:6px;text-align:left;vertical-align:top;overflow-wrap:break-word;word-break:normal}
 .apuracao-tabela th:first-child{width:16%}
 .apuracao-tabela th:last-child{width:29%}
 .apuracao-tabela small{display:block}

@@ -81,7 +81,7 @@
     .pagina-boletim .boletim-pareceres { display:block; }
     .pagina-boletim .boletim-pareceres > * { margin-bottom:8px; }
     .pagina-boletim .boletim-folha, .pagina-boletim .boletim-folha .folha-corpo, .pagina-boletim .boletim-folha .folha-cabecalho { padding-left:0!important; padding-right:0!important; }
-    .pagina-boletim .boletim-tabela th,.pagina-boletim .boletim-tabela td { overflow-wrap:anywhere; white-space:normal!important; }
+    .pagina-boletim .boletim-tabela th,.pagina-boletim .boletim-tabela td { overflow-wrap:break-word;word-break:normal; white-space:normal!important; }
     .pagina-boletim .so-tela { display:none!important; }
 }
 

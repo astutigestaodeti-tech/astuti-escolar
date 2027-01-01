@@ -49,7 +49,7 @@
 .relatorio-presenca-tabela td,
 .relatorio-presenca-tabela th {
     vertical-align: top;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .relatorio-presenca-tabela tbody th {
@@ -193,7 +193,7 @@
     .documento-relatorio-presenca .relatorio-presenca-tabela td {
         font-size: 8pt;
         line-height: 1.3;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
     }
 
     .documento-relatorio-presenca .relatorio-col-escola {

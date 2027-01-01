@@ -5,7 +5,7 @@
 .diario-identificacao dd{margin:2px 0 0;overflow-wrap:anywhere}
 .diario-relatorio h3{margin:20px 0 8px}
 .diario-relatorio-tabela{width:100%;border-collapse:collapse;table-layout:fixed}
-.diario-relatorio-tabela th,.diario-relatorio-tabela td{border:1px solid var(--linha);text-align:left;vertical-align:top;padding:8px 6px;overflow-wrap:anywhere}
+.diario-relatorio-tabela th,.diario-relatorio-tabela td{border:1px solid var(--linha);text-align:left;vertical-align:top;padding:8px 6px;overflow-wrap:break-word;word-break:normal}
 .diario-frequencia-individual th:first-child{width:33%}
 .diario-conteudos th:first-child{width:15%}
 .diario-conteudos th:nth-child(2){width:21%}

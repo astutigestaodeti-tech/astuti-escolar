@@ -115,7 +115,7 @@
 })();
 
 // "Imprimir lista" (padrão das telas): imprime a tela atual, ou abre a lista inteira
-// da busca em andamento numa aba própria, que chama a impressão ao abrir.
+// da busca em andamento na mesma aba, que chama a impressão e depois volta para a lista.
 (() => {
     'use strict';
     for (const botao of document.querySelectorAll('[data-imprimir-lista]')) {
@@ -143,6 +143,17 @@
         }
     });
     if (document.querySelector('[data-imprimir-ao-abrir]')) {
+        // Veio do botão "Imprimir lista" desta mesma aba: terminada a impressão, volta para a lista.
+        let origem = null;
+        try {
+            origem = document.referrer ? new URL(document.referrer) : null;
+        } catch (erro) {
+            origem = null;
+        }
+        const voltar = origem !== null && origem.origin === window.location.origin && window.history.length > 1;
+        if (voltar) {
+            window.addEventListener('afterprint', () => window.history.back(), {once: true});
+        }
         window.addEventListener('load', () => window.setTimeout(() => window.print(), 250), {once: true});
     }
 })();

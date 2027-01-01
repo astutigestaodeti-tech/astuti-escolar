@@ -131,6 +131,21 @@ jobs:
           php artisan test --profile
           echo '::endgroup::'
 
+      - name: Gravar telas e relatorios ficticios para o navegador
+        run: |
+          mkdir -p /tmp/telas
+          ASTUTI_DUMP_TELAS=/tmp/telas php artisan test --filter='AllSchoolPagesOpenTest|RelatoriosDaRedeImpressosTest'
+
+      - name: Conferir no navegador se alguma tabela passa da folha A4
+        run: |
+          python3 -m venv /tmp/pw
+          /tmp/pw/bin/pip install --quiet playwright==1.66.1
+          /tmp/pw/bin/python scripts/qualidade/checar-largura-relatorios.py /tmp/telas /tmp/largura-relatorios.md
+
+      - name: Resumo da largura dos relatorios
+        if: always()
+        run: test -f /tmp/largura-relatorios.md && cat /tmp/largura-relatorios.md >> "$GITHUB_STEP_SUMMARY" || true
+
       - name: Preparar Node 24
         uses: actions/setup-node@v6
         with:

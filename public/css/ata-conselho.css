@@ -8,7 +8,7 @@
 .ata-reuniao p{margin:0 0 12px;overflow-wrap:anywhere;white-space:pre-line}
 .ata-rolagem{max-width:100%;overflow-x:auto}
 .ata-deliberacoes{width:100%;min-width:600px;border-collapse:collapse;table-layout:fixed}
-.ata-deliberacoes th,.ata-deliberacoes td{border:1px solid var(--linha);padding:8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.ata-deliberacoes th,.ata-deliberacoes td{border:1px solid var(--linha);padding:8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:break-word;word-break:normal}
 .ata-deliberacoes thead tr:last-child th:first-child{width:21%}
 .ata-deliberacoes thead tr:last-child th:nth-child(3){width:19%}
 .ata-deliberacoes .ata-contexto th{font-weight:700}

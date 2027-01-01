@@ -39,7 +39,7 @@
     .pagina-cardapio .cardapio-etapa .folha-cabecalho{break-after:avoid}
     .pagina-cardapio .alimentacao-tabela{table-layout:fixed;width:100%;min-width:0}
     .pagina-cardapio .alimentacao-tabela th,
-    .pagina-cardapio .alimentacao-tabela td{overflow-wrap:anywhere;min-width:0;white-space:normal}
+    .pagina-cardapio .alimentacao-tabela td{overflow-wrap:break-word;word-break:normal;min-width:0;white-space:normal}
     .pagina-cardapio .alimentacao-tabela th:first-child{width:16%}
     .pagina-cardapio .alimentacao-tabela thead{display:table-header-group}
     .pagina-cardapio .alimentacao-tabela tr{break-inside:avoid;page-break-inside:avoid}

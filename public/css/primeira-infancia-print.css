@@ -8,7 +8,7 @@
     border: 1px solid #888;
     padding: 5px;
     vertical-align: top;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 .pi-print-sheet p {
     overflow-wrap: anywhere;
@@ -48,7 +48,7 @@
     padding: 4px 6px;
     vertical-align: top;
     text-align: left;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 .pi-print-fields th {
     width: 29%;

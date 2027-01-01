@@ -8,6 +8,7 @@
 
 @php
     $voltarDocumento = route('presence.conference', $parametros);
+    $dataEmissaoDocumento = $emissao;
     $identificacaoDocumento = [
         'Escola' => $tituloEscopo,
         'Exercício' => $ano ?? 'Sem ano letivo',
@@ -18,5 +19,4 @@
 @section('content')
     <h2>Frequência mensal para conferência</h2>
     @include('presence.conference-data')
-    <p>Emissão: {{ $emissao }}. Uso institucional restrito.</p>
 @endsection

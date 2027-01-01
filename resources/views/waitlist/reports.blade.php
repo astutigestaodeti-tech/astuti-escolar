@@ -132,6 +132,42 @@
             @endif
         </section>
 
+        <section aria-labelledby="rel-idade">
+            <h2 id="rel-idade">Quem espera vaga, por idade</h2>
+            <p>Idade na data de corte do ano de ingresso {{ $year }}. Conta cada criança uma vez, pela escola de 1ª opção.</p>
+            @if ($porIdade->isEmpty())
+                <p>Nenhuma criança esperando vaga com estes filtros.</p>
+            @else
+                <table class="tabela lista-espera-relatorio-tabela">
+                    <thead><tr><th scope="col">Idade</th><th scope="col" class="numero">Crianças</th></tr></thead>
+                    <tbody>
+                        @foreach ($porIdade as $linha)
+                            <tr><th scope="row">{{ (int) $linha->idade >= 6 ? '6 anos ou mais' : ((int) $linha->idade === 0 ? 'Menos de 1 ano' : $linha->idade.' '.((int) $linha->idade === 1 ? 'ano' : 'anos')) }}</th><td class="numero">{{ $linha->quantidade }}</td></tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot><tr><th scope="row">Total</th><td class="numero">{{ (int) $porIdade->sum('quantidade') }}</td></tr></tfoot>
+                </table>
+            @endif
+        </section>
+
+        <section aria-labelledby="rel-bairro">
+            <h2 id="rel-bairro">Quem espera vaga, por bairro</h2>
+            <p>Bairro do endereço informado no pedido. Ajuda a ver onde falta vaga.</p>
+            @if ($porBairro->isEmpty())
+                <p>Nenhuma criança esperando vaga com estes filtros.</p>
+            @else
+                <table class="tabela lista-espera-relatorio-tabela">
+                    <thead><tr><th scope="col">Bairro</th><th scope="col" class="numero">Crianças</th></tr></thead>
+                    <tbody>
+                        @foreach ($porBairro as $linha)
+                            <tr><th scope="row">{{ $linha->bairro }}</th><td class="numero">{{ $linha->quantidade }}</td></tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot><tr><th scope="row">Total</th><td class="numero">{{ (int) $porBairro->sum('quantidade') }}</td></tr></tfoot>
+                </table>
+            @endif
+        </section>
+
         <section aria-labelledby="rel-levantamento">
             <h2 id="rel-levantamento">Levantamento anual da demanda por creche (0 a 3 anos)</h2>
             <p>Lei 14.851/2024, art. 2º: o município faz o levantamento anual da demanda manifesta por creche. Os números abaixo vêm dos pedidos da lista de espera do ano de ingresso {{ $year }}.</p>

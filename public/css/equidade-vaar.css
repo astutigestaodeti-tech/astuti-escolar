@@ -29,7 +29,7 @@
 .equidade-indicadores-protegidos .equidade-bloco-indicador h4{margin:16px 0 8px;font-size:15px}
 .equidade-indicadores-protegidos .equidade-tabela-projetada{width:100%;border-collapse:collapse;min-width:520px;table-layout:fixed}
 .equidade-indicadores-protegidos .equidade-tabela-projetada caption{text-align:left;font-weight:600;padding:8px 0}
-.equidade-indicadores-protegidos .equidade-tabela-projetada th,.equidade-indicadores-protegidos .equidade-tabela-projetada td{padding:8px 10px;text-align:left;vertical-align:top;white-space:normal!important;overflow-wrap:anywhere;border:1px solid var(--linha,#b9c2cc)}
+.equidade-indicadores-protegidos .equidade-tabela-projetada th,.equidade-indicadores-protegidos .equidade-tabela-projetada td{padding:8px 10px;text-align:left;vertical-align:top;white-space:normal!important;overflow-wrap:break-word;word-break:normal;border:1px solid var(--linha,#b9c2cc)}
 .equidade-indicadores-protegidos .equidade-tabela-projetada th[scope=rowgroup]{font-weight:700}
 .equidade-indicadores-protegidos .equidade-tabela-projetada th:first-child{width:27%}
 .equidade-indicadores-protegidos .equidade-filtros input[type=date]{min-width:0;width:100%;max-width:100%;font:inherit}
@@ -39,7 +39,7 @@
 .tce-relatorio .tce-introducao{margin:0 0 14px}
 .tce-relatorio .tce-aviso{padding:12px 14px;border-radius:var(--raio-controle,6px);background:var(--ouro-claro,#fbf0dc);border:1px solid #ead7a6;color:#5f4410}
 .tce-relatorio .tce-titulo-secao{margin:18px 0 8px;font-size:16px}
-.tce-relatorio .equidade-tabela-projetada td.numero,.tce-relatorio .equidade-tabela-projetada th.numero{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap!important}
+.tce-relatorio .equidade-tabela-projetada td.numero,.tce-relatorio .equidade-tabela-projetada th.numero{text-align:right;font-variant-numeric:tabular-nums;white-space:normal}
 .tce-relatorio .tce-tabela-resumo th:first-child{width:26%}
 .tce-relatorio .tce-tabela-resumo th:nth-child(2){width:12%}
 .tce-relatorio .tce-tabela-resumo th:nth-child(3){width:16%}

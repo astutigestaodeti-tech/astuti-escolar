@@ -67,3 +67,38 @@
 .lista-espera-relatorio-tabela .lista-espera-pre th{color:#943f23}
 .lista-espera-relatorios .espera-longa{color:#943f23;font-weight:700}
 @media print{.lista-espera-resumo li{border-top-width:2px}.lista-espera-relatorios section{break-inside:avoid}}
+
+/* Palavras curtas da fila não se partem: cabeçalhos, posição, etapa (Maternal I, Maternal II), prioridades e situação. */
+.pagina-lista-espera .lista-espera-tabela th,
+.pagina-lista-espera .lista-espera-tabela td:nth-child(1),
+.pagina-lista-espera .lista-espera-tabela td:nth-child(6),
+.pagina-lista-espera .lista-espera-tabela td:nth-child(7),
+.pagina-lista-espera .lista-espera-tabela td:nth-child(10){white-space:nowrap!important}
+.nota-uma-linha p{margin:0}
+@media print{
+    body.impressao-municipal-comum .lista-espera-tabela th,
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(1),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(2),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(6),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(7),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(9),
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(10){white-space:nowrap!important}
+    /* Data e hora do pedido podem ir em duas linhas. */
+    body.impressao-municipal-comum .lista-espera-tabela td:nth-child(8){white-space:normal!important}
+    /* Aviso de dados protegidos numa linha só, sem o ícone. */
+    body.impressao-municipal-comum .nota-uma-linha{display:block!important;padding:1.5mm 2mm!important;font-size:8.5pt!important;white-space:nowrap!important}
+    body.impressao-municipal-comum .nota-uma-linha svg{display:none!important}
+}
+
+/* Lista pública (sem login): mesma tabela da publicação, filtros simples e impressão limpa. */
+.lista-espera-publica{margin:0;padding:16px;background:var(--fundo,#f5f7fa)}
+.lista-espera-publica .folha{max-width:980px;margin:0 auto}
+.lista-espera-publica-filtros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:12px 0 18px}
+.lista-espera-publica-filtros label{display:flex;flex-direction:column;gap:6px;font-weight:700;flex:1 1 220px}
+.lista-publicada-vagas{margin:0 0 6px}
+.lista-espera-publicacao .tabela-documento th,.lista-espera-publicacao .tabela-documento td{white-space:nowrap}
+.lista-espera-publicacao .tabela-documento td:nth-child(3){white-space:normal}
+@media print{.lista-espera-publica{padding:0;background:#fff}.lista-espera-publica-filtros{display:none}}
+/* A lista da fila tem dez colunas: sai em paisagem, com os furos em cima. */
+@page lista-espera{size:A4 landscape;margin:25mm 15mm 15mm 15mm;@top-left{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='267mm' height='25mm' viewBox='0 0 267 25'%3E%3Ccircle cx='91.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Ccircle cx='171.5' cy='12' r='3' fill='%23c4c4c4'/%3E%3Cpolygon points='131.5,3 129.5,8 133.5,8' fill='%23999999'/%3E%3C/svg%3E");width:267mm;height:25mm;margin:0;padding:0;font-size:0;line-height:0;vertical-align:top;text-align:left}@left-middle{content:none}}
+@media print{body.pagina-lista-espera{page:lista-espera}}

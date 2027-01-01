@@ -25,13 +25,13 @@
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if ($errors->has('apoio_escolar'))<div class="status-erro" role="alert">{{ $errors->first('apoio_escolar') }}</div>@endif
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Recorte diário</h2><p>Somente vínculos com necessidade registrada no dia. Não é lista de todos os estudantes que podem necessitar de apoio.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Estudantes com apoio no dia</h2><p>Aparecem os estudantes com necessidade de apoio PAE/AVE registrada para o dia.</p></div></div>
         <div class="folha-corpo apoio-corpo">
             <form method="GET" action="{{ route('school.support.daily', $params) }}" class="apoio-form">
                 <label>Dia <input class="entrada" type="date" name="dia" value="{{ $day }}" required></label>
                 <div class="acoes-linha"><button class="botao" type="submit">Consultar cobertura</button></div>
             </form>
-            <p>{{ $total }} vínculo(s) no recorte. Página {{ $currentPage }} de {{ $lastPage }}. Ausência de registro não comprova presença.</p>
+            <p>{{ $total }} {{ $total === 1 ? 'estudante' : 'estudantes' }}.@if ($lastPage > 1) Página {{ $currentPage }} de {{ $lastPage }}.@endif</p>
             @if ($day > today('America/Sao_Paulo')->toDateString())<p role="status">Data futura: somente escala prevista. Ausências e substituições não podem ser registradas.</p>@endif
             <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.support.print', [...$params, 'dia' => $day, 'page' => $currentPage]) }}">Imprimir página da cobertura A4</a></div>
         </div>
@@ -81,12 +81,12 @@
                         @endif
                     </article>
                 @empty
-                    <p role="status">Vínculo fora do recorte na conferência. Refaça a consulta.</p>
+                    <p role="status">A situação deste estudante mudou durante a consulta. Abra a tela de novo.</p>
                 @endforelse
             </div>
         </section>
     @empty
-        <section class="folha"><div class="folha-corpo"><p>Nenhum vínculo com necessidade registrada nesta página e dia. Isso não comprova ausência de necessidade de apoio.</p></div></section>
+        <section class="folha"><div class="folha-corpo"><p>Nenhum estudante tem necessidade de apoio PAE/AVE registrada para {{ \Illuminate\Support\Carbon::parse($day)->format('d/m/Y') }}. Para registrar, abra a ficha do estudante e use o botão Apoio escolar PAE/AVE.</p></div></section>
     @endforelse
     <nav class="acoes-linha" aria-label="Páginas da cobertura">
         @if ($currentPage > 1)<a class="botao secundario" href="{{ route('school.support.daily', [...$params, 'dia' => $day, 'page' => $currentPage - 1]) }}">Página anterior</a>@endif

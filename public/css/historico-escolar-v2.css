@@ -4,7 +4,7 @@
 .historico-modelo-v2 .historico-v2-quadro{min-width:850px;table-layout:fixed}
 .historico-modelo-v2 .historico-v2-escolas{min-width:620px}
 .historico-v2-componente{width:24%}
-.historico-modelo-v2 th,.historico-modelo-v2 td{border:1px solid var(--linha);padding:5px;vertical-align:middle;overflow-wrap:anywhere}
+.historico-modelo-v2 th,.historico-modelo-v2 td{border:1px solid var(--linha);padding:5px;vertical-align:middle;overflow-wrap:break-word;word-break:normal}
 .historico-modelo-v2 th{background:#f4f6f8;text-align:left}
 .historico-v2-quadro td,.historico-v2-quadro thead th:not(:first-child){text-align:center;font-variant-numeric:tabular-nums}
 .historico-v2-quadro thead span,.historico-v2-quadro thead small{display:block}
