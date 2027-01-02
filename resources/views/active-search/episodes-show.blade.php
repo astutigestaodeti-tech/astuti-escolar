@@ -16,7 +16,7 @@
     @if ($transferred)<p role="status" class="apoio-pendencia">Vínculo transferido. O encerramento administrativo não representa resolução.</p>@endif
     @if ($canOpen)
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>Abrir episódio</h2><p>A abertura é uma decisão humana, independente dos alertas e do caso legado.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Abrir episódio</h2><p>A abertura é uma decisão humana, independente dos alertas e dos casos antigos.</p></div></div>
             <div class="folha-corpo">
                 <form class="apoio-form" method="POST" action="{{ route('school.students.episodes.open', $params) }}">
                     @csrf

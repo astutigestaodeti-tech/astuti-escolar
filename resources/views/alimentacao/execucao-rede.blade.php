@@ -10,8 +10,8 @@
     @forelse ($network['linhas'] as $row)
         <section class="folha"><div class="folha-corpo">
             <h2>{{ $row['escola'] }}</h2>
-            <p>Escopo: {{ implode('; ', array_map(fn ($code) => $categories[$code], $row['categorias'])) }}</p>
-            <h3>Alunos esperados e jornada no corte</h3>
+            <p>Etapas atendidas: {{ implode('; ', array_map(fn ($code) => $categories[$code], $row['categorias'])) }}</p>
+            <h3>Alunos esperados e jornada na data</h3>
             @foreach ($row['categorias'] as $codigo)
                 <article class="cardapio-row">
                     <h4>{{ $categories[$codigo] }}</h4>
@@ -28,7 +28,7 @@
             </dl>
         </div></section>
     @empty
-        <section class="folha"><div class="folha-corpo"><p>Nenhuma unidade disponível no escopo técnico vigente.</p></div></section>
+        <section class="folha"><div class="folha-corpo"><p>Nenhuma escola atribuída a você.</p></div></section>
     @endforelse
 @else
     <section class="folha"><div class="folha-corpo"><p>Nenhum ano letivo disponível.</p></div></section>

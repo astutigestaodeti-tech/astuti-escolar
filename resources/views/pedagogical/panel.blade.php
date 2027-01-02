@@ -63,7 +63,7 @@
         </section>
         @php($historical = $data['census_universe'])
         <section class="folha pedagogico-secao">
-            <div class="folha-cabecalho"><div><h2>Distorção idade-série - estimativa na referência do Censo</h2><p>Reconstrução conservadora, não é a taxa oficial do Inep. Referência do universo: {{ $historical['reference']->format('d/m/Y') }}.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Distorção idade-série - estimativa na referência do Censo</h2><p>Cálculo desta rede, não é a taxa oficial do Inep. Matrículas contadas em {{ $historical['reference']->format('d/m/Y') }}.</p></div></div>
             <div class="folha-corpo">
                 @if (! $historical['available'])
                     <p>A data de referência do Censo deste ano ainda não chegou. Não há retrato histórico disponível.</p>

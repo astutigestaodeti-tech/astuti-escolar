@@ -162,7 +162,7 @@
         <div class="folha-cabecalho"><div><h2>7. Lista de espera</h2><p>Pedidos para o ano letivo, sem dados das crianças ou responsáveis.</p></div></div>
         <div class="folha-corpo">
             <dl class="secretaria-indicadores">
-                <div><dt>Aguardando ou convocados no corte do mês</dt><dd>{{ $data['waitlist']['waiting'] }}</dd></div>
+                <div><dt>Aguardando ou convocados no fim do mês</dt><dd>{{ $data['waitlist']['waiting'] }}</dd></div>
                 <div><dt>Pedidos atendidos no mês</dt><dd>{{ $data['waitlist']['served'] }}</dd></div>
             </dl>
             <p class="texto-ajuda">Contagem de pedidos não arquivados, reconstruída pelo histórico de mudanças de situação. Um pedido atendido mais de uma vez no mês é contado uma única vez.</p>

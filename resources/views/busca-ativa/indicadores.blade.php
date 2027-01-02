@@ -39,7 +39,7 @@
                     </label>
                     <button class="botao" type="submit">Consultar</button>
                 </form>
-                <p id="busca-ativa-corte-ajuda" class="texto-ajuda">A data padrão é hoje. O diagnóstico compara a triagem legada e a atual nas matrículas da data escolhida, com parâmetros na emissão. A proteção permanece em qualquer consulta.</p>
+                <p id="busca-ativa-corte-ajuda" class="texto-ajuda">A data padrão é hoje. O diagnóstico compara a triagem antiga e a atual nas matrículas da data escolhida, com parâmetros na emissão. A proteção permanece em qualquer consulta.</p>
                 @if ($consulta['corte'] !== today()->toDateString())
                     <p><a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano' => $consulta['ano_id'], 'corte' => today()->toDateString()]) }}">Consultar com a data de hoje</a></p>
                 @endif

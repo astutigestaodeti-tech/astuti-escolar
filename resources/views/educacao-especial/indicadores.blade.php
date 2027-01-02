@@ -39,7 +39,7 @@
                     </label>
                     <button class="botao" type="submit">Consultar</button>
                 </form>
-                <p id="educacao-especial-corte-ajuda" class="texto-ajuda">A data padrão é hoje. O diagnóstico compara o cadastro declarado na emissão com a alocação AEE no corte. A proteção permanece em qualquer consulta.</p>
+                <p id="educacao-especial-corte-ajuda" class="texto-ajuda">A data padrão é hoje. O diagnóstico compara o cadastro declarado na emissão com a turma de AEE na data. A proteção permanece em qualquer consulta.</p>
                 <div class="acoes-linha">
                     @if ($consulta['corte'] !== today()->toDateString())
                         <a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano' => $consulta['ano_id'], 'corte' => today()->toDateString()]) }}">Consultar com a data de hoje</a>

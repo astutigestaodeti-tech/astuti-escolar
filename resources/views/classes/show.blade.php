@@ -146,7 +146,7 @@
                         @foreach ($assignments as $assignment)
                             <tr>
                                 <td><strong>{{ $assignment->staffMember?->full_name ?? 'Cadastro arquivado' }}</strong></td>
-                                <td>{{ $assignment->component?->name ?? ($assignment->subject ?: 'Não informada') }} @if ($assignment->component === null && $assignment->subject)<small>(texto legado)</small>@endif</td>
+                                <td>{{ $assignment->component?->name ?? ($assignment->subject ?: 'Não informada') }} @if ($assignment->component === null && $assignment->subject)<small>(texto antigo)</small>@endif</td>
                                 <td>{{ $assignment->ends_on ? $assignment->starts_on->format('d/m/Y').' a '.$assignment->ends_on->format('d/m/Y') : 'Desde '.$assignment->starts_on->format('d/m/Y') }}</td>
                                 <td>{{ $assignment->is_main ? 'Principal' : 'Demais docentes' }}</td>
                                 @if ($canManage)

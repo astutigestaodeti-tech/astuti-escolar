@@ -39,7 +39,7 @@
     </section>
     @if ($year && $canManageCases && \Illuminate\Support\Facades\Gate::allows('manageStudents', [$school, $municipality]))
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>Episódios de busca ativa em andamento</h2><p>Acompanhamento operacional separado dos casos legados.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Episódios de busca ativa em andamento</h2><p>Acompanhamento separado dos casos antigos.</p></div></div>
             <div class="folha-corpo apoio-corpo">
                 @include('active-search.episodes-notice')
                 @if ($episodePage === null)

@@ -4,16 +4,16 @@
         'grupo_pequeno' => 'Protegido - grupo pequeno',
         'supressao_complementar' => 'Protegido - proteção complementar',
         'comparacao_protegida' => 'Protegido - comparação protegida',
-        'base_nao_comprovada' => 'Indisponível - base não comprovada',
-        'base_de_corte_nao_comprovada' => 'Indisponível - base do corte não comprovada',
-        'base_de_comparacao_nao_comprovada' => 'Indisponível - comparação sem base',
-        'base_de_cobertura_nao_comprovada' => 'Indisponível - base de cobertura não comprovada',
-        'sem_registros_de_matricula_no_ano' => 'Indisponível - sem registros de matrícula no ano',
-        'calendario_anual_sem_registro_explicito' => 'Indisponível - calendário do ano não registrado',
-        'calendario_ate_corte_sem_registro_explicito' => 'Indisponível - calendário até a data não registrado',
-        'referencia_anual_nao_comprovada' => 'Indisponível - referência anual não comprovada',
-        'aplicabilidade_minimo_nao_comprovada' => 'Indisponível - meta de 200 dias não se aplica ou não foi confirmada',
-        'sem_turma_com_alocacao_curricular_comprovada_no_periodo' => 'Indisponível - nenhuma turma com aulas no período',
+        'base_nao_comprovada' => 'Sem dados',
+        'base_de_corte_nao_comprovada' => 'Sem dados na data',
+        'base_de_comparacao_nao_comprovada' => 'Sem dados para comparar',
+        'base_de_cobertura_nao_comprovada' => 'Sem dados de cobertura',
+        'sem_registros_de_matricula_no_ano' => 'Sem matrículas no ano',
+        'calendario_anual_sem_registro_explicito' => 'Calendário do ano não lançado',
+        'calendario_ate_corte_sem_registro_explicito' => 'Calendário até a data não lançado',
+        'referencia_anual_nao_comprovada' => 'Ano a conferir',
+        'aplicabilidade_minimo_nao_comprovada' => 'Meta de 200 dias não se aplica',
+        'sem_turma_com_alocacao_curricular_comprovada_no_periodo' => 'Nenhuma turma com aulas no período',
         'escola_fora_do_escopo_ativo_do_consumidor' => 'A escola não entra nesta tela',
         'exercicio_do_consumidor_distinto_ou_indisponivel' => 'Esta tela usa outro ano',
         'divergencia_de_contagem' => 'Contagem diferente',
@@ -27,7 +27,7 @@
     ];
     $valorProtegido = static function (array $celula) use ($motivos): string {
         if ($celula['motivo'] !== null || ! is_int($celula['valor'])) {
-            return $motivos[$celula['motivo']] ?? 'Indisponível - base não comprovada';
+            return $motivos[$celula['motivo']] ?? 'Sem dados';
         }
 
         return number_format($celula['valor'], 0, ',', '.');

@@ -8,7 +8,7 @@
     @foreach ($record->revisions as $revision)
         <div class="historico-registro">
             <strong>Revisão {{ $revision->revision_number }}</strong>
-            <p>{{ $revision->author_name ?? 'Autoria legada sem nome identificado' }} - {{ $revision->recorded_at->format('d/m/Y H:i') }}</p>
+            <p>{{ $revision->author_name ?? 'Registro antigo sem nome do autor' }} - {{ $revision->recorded_at->format('d/m/Y H:i') }}</p>
             <p>Motivo: {{ $revision->reason ?? 'Registro inicial' }}</p>
             <p>{{ isset($revision->content['deleted_at']) ? 'Arquivado' : (isset($revision->content['confirmed_at']) ? 'Conferido pela direção' : 'Sem documento de origem conferido') }}</p>
         </div>

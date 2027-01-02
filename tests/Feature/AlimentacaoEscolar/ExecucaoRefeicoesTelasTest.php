@@ -31,7 +31,7 @@ final class ExecucaoRefeicoesTelasTest extends TwoMunicipalityTestCase
             [, $menu, $recipe] = $this->prepararExecucaoTela($rt);
             $this->entrarCardapio($director);
             $response = $this->get($url)->assertOk()->assertSee('Não registrado')->assertSee('Preparação fictícia')
-                ->assertSee('Fonte de alunos esperados indisponível.')->assertDontSee('Alunos esperados:')
+                ->assertSee('Ainda não há matrículas para contar os alunos esperados.')->assertDontSee('Alunos esperados:')
                 ->assertSee('A cozinha ainda não confirmou o que foi servido.');
             $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
             $response->assertHeader('Referrer-Policy', 'no-referrer');

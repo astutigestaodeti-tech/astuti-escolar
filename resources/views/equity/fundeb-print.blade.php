@@ -14,7 +14,7 @@
     $identificacaoDocumento = [
         'Exercício' => $fundeb['exercicio'],
         'Referência do Censo' => \Illuminate\Support\Carbon::parse($fundeb['referencia'])->format('d/m/Y'),
-        'Escopo' => 'Rede municipal',
+        'Abrangência' => 'Rede municipal',
     ];
 @endphp
 
