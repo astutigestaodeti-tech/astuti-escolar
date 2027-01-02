@@ -197,6 +197,8 @@ final class CatalogoNavegacao
         'school.classes.supplemental.index' => ['school.classes.index', 'Exige registro selecionado'],
         'school.classes.renewal.index' => ['school.classes.index', 'Exige registro selecionado'],
         'school.classes.report-publications.index' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.report-publications.review' => ['school.classes.index', 'Exige registro selecionado'],
+        'school.classes.report-publications.print' => ['school.classes.index', 'Exige registro selecionado'],
         'school.classes.year-end.index' => ['school.classes.index', 'Exige registro selecionado'],
         'school.classes.year-end.minutes' => ['school.classes.index', 'Exige registro selecionado'],
         'school.classes.lesson-reconciliation.index' => ['school.classes.index', 'Exige registro selecionado'],
