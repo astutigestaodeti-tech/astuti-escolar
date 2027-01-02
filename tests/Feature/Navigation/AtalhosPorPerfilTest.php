@@ -106,7 +106,7 @@ final class AtalhosPorPerfilTest extends TwoMunicipalityTestCase
                     foreach ($this->links((string) $response->getContent()) as $link) {
                         if (! isset($vistos[$link])) {
                             $vistos[$link] = true;
-                            if ($this->get($link)->status() === 403) {
+                            if ($this->get($link)->getStatusCode() === 403) {
                                 $negados[$link] = 'link em '.$item['titulo'];
                             }
                         }
