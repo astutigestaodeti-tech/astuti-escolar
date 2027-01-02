@@ -9,6 +9,7 @@ use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
+use App\Models\Tenant\StudentGuardian;
 use Illuminate\Validation\ValidationException;
 
 class SchoolDeclarationSnapshot
@@ -17,7 +18,12 @@ class SchoolDeclarationSnapshot
         'attendance_declaration' => 'Declaração de frequência',
         'transfer_declaration' => 'Declaração de transferência',
         'completion_declaration' => 'Declaração de conclusão',
+        'enrollment_receipt' => 'Comprovante de matrícula',
+        'image_authorization' => 'Termo de autorização de uso de imagem',
     ];
+
+    /** E06: saem em duas vias na mesma folha, a da escola em cima. */
+    public const TWO_COPIES = ['enrollment_receipt', 'image_authorization'];
 
     public function build(string $kind, StudentEnrollment $entry, School $school, array $input): array
     {
@@ -35,6 +41,7 @@ class SchoolDeclarationSnapshot
             'attendance_declaration' => $this->attendance($entry, $input, $from, $until),
             'transfer_declaration' => $this->transfer($entry, $from, $until),
             'completion_declaration' => $this->completion($entry),
+            'enrollment_receipt', 'image_authorization' => $this->receipt($entry),
             default => throw ValidationException::withMessages(['kind' => 'Tipo de declaração inválido.']),
         };
 
@@ -99,6 +106,20 @@ class SchoolDeclarationSnapshot
         return [
             'ended_on' => $entry->ended_at->toDateString(),
             'status' => $entry->status,
+        ];
+    }
+
+    /** Matrícula e responsável legal principal, só o nome, como estavam na emissão. */
+    private function receipt(StudentEnrollment $entry): array
+    {
+        $guardian = StudentGuardian::query()->where('student_id', $entry->student_id)->where('is_legal_guardian', true)
+            ->orderByDesc('is_primary_contact')->orderBy('id')->with('guardian')->first()?->guardian;
+
+        return [
+            'started_on' => ($entry->started_at ?? $entry->created_at)?->toDateString(),
+            'birth_date' => $entry->student?->birth_date?->toDateString(),
+            'ra' => $entry->student?->ra,
+            'guardian' => $guardian?->full_name,
         ];
     }
 

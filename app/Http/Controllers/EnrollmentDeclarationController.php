@@ -120,7 +120,7 @@ final class EnrollmentDeclarationController extends Controller
 
         return redirect()->route('school.students.declarations.show', [
             'municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'documento' => $document->id,
-        ])->with('status', 'Declaração emitida com código de verificação e auditoria.');
+        ])->with('status', (in_array($document->kind, SchoolDeclarationSnapshot::TWO_COPIES, true) ? 'Documento emitido em duas vias' : 'Declaração emitida').' com código de verificação e auditoria.');
     }
 
     public function show(Request $request, string $municipio, string $escola, string $aluno, string $documento, VerificationQrCode $qr): Response
@@ -133,7 +133,9 @@ final class EnrollmentDeclarationController extends Controller
             app(AuditTrail::class)->record('tenant', $document->kind.'.viewed', IssuedDocument::class, $document->id);
         }
 
-        return response()->view('documents.show', compact('municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg'))
+        $view = in_array($document->kind, SchoolDeclarationSnapshot::TWO_COPIES, true) ? 'documents.two-copies' : 'documents.show';
+
+        return response()->view($view, compact('municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg'))
             ->header('Cache-Control', 'private, no-store');
     }
 
