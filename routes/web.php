@@ -15,6 +15,7 @@ use App\Http\Controllers\AssessmentRecordsController;
 use App\Http\Controllers\AtribuicoesNutricionistasController;
 use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\AttendanceConsolidatedController;
+use App\Http\Controllers\Auth\AccountAccessController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\BuscaAtivaEpisodiosController;
@@ -118,6 +119,7 @@ use App\Http\Controllers\SupplementalAssessmentController;
 use App\Http\Controllers\TceIndicadoresController;
 use App\Http\Controllers\TeacherDeviceController;
 use App\Http\Controllers\TransportCensusController;
+use App\Http\Controllers\UserAdministrationController;
 use App\Http\Controllers\VacancyMapController;
 use App\Http\Controllers\WaitlistController;
 use App\Http\Controllers\WaitlistReportController;
@@ -157,6 +159,10 @@ Route::middleware('guest')->group(function (): void {
 
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
+// E15: link de primeiro acesso ou de nova senha, gerado pela gestão municipal.
+Route::get('/acesso/{codigo}', [AccountAccessController::class, 'show'])->middleware('throttle:20,1')->name('account-access.show');
+Route::post('/acesso/{codigo}', [AccountAccessController::class, 'store'])->middleware('throttle:10,1')->name('account-access.store');
+
 Route::prefix('/seguranca/segundo-fator')->middleware('auth')->group(function (): void {
     Route::get('/', [TwoFactorController::class, 'show'])->name('two-factor.settings');
     Route::post('/iniciar', [TwoFactorController::class, 'begin'])->middleware('throttle:astuti-second-factor')->name('two-factor.begin');
@@ -178,6 +184,20 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.complete');
     Route::post('/anos-letivos/{ano}/reabrir', [SchoolYearLifecycleController::class, 'reopen'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.reopen');
+
+    // E15: usuários e permissões, só para a gestão municipal.
+    Route::get('/usuarios', [UserAdministrationController::class, 'index'])
+        ->middleware(RequireConfirmedTwoFactor::class)->name('accounts.index');
+    Route::get('/usuarios/nova', [UserAdministrationController::class, 'create'])
+        ->middleware(RequireConfirmedTwoFactor::class)->name('accounts.create');
+    Route::post('/usuarios', [UserAdministrationController::class, 'store'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('accounts.store');
+    Route::get('/usuarios/{usuario}', [UserAdministrationController::class, 'edit'])
+        ->whereUuid('usuario')->middleware(RequireConfirmedTwoFactor::class)->name('accounts.edit');
+    Route::post('/usuarios/{usuario}', [UserAdministrationController::class, 'update'])
+        ->whereUuid('usuario')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('accounts.update');
+    Route::post('/usuarios/{usuario}/link-de-acesso', [UserAdministrationController::class, 'link'])
+        ->whereUuid('usuario')->middleware([RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT, 'throttle:10,1'])->name('accounts.link');
 
     // Console técnico: opt-in local por UUID, 2FA real e auditoria no controlador.
     Route::get('/agente', [DeveloperAgentController::class, 'index'])->middleware('throttle:20,1')->name('developer.agent.index');

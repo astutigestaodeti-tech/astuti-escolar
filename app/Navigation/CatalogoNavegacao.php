@@ -39,6 +39,7 @@ final class CatalogoNavegacao
         ['Secretaria da rede', 'movements.network', 'Movimentação de alunos da rede', 'rede', 'rede', 'transferência abandono entrada saída conclusão fechamento do mês'],
         ['Secretaria da rede', 'staff.allocation.network', 'Quadro de servidores e lotação', 'rede', 'rede', 'professores lotação turmas sem professor recursos humanos vínculo'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
+        ['Secretaria da rede', 'accounts.index', 'Usuários e permissões', 'rede', 'rede', 'contas acesso papéis perfis senha login professor diretor secretária'],
         ['Secretaria da rede', 'students.merges.index', 'Unificação de alunos', 'rede', 'rede', 'duplicidade cadastros repetidos desfazer unificação'],
         ['Secretaria da rede', 'enrollments.diagnostics.network', 'Diagnóstico de matrículas da rede', 'rede', 'rede', 'distorção idade série'],
         ['Pedagógico', 'pedagogical.network', 'Gestão pedagógica', 'rede', 'rede', 'indicadores pedagógicos'],
@@ -158,6 +159,7 @@ final class CatalogoNavegacao
     public const EXCECOES_REDE = [
         'diary.manifest' => 'Manifesto público PWA, não é tela.',
         'developer.agent.snapshot' => 'JSON auxiliar do console técnico, não é tela.',
+        'accounts.create' => 'Cadastro de conta, aberto pelo botão Nova conta da lista de usuários.',
         'navigation.counts' => 'JSON de contadores do menu, não é tela.',
         'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',

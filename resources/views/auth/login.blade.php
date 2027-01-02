@@ -30,6 +30,9 @@
             <h1>Entrar no sistema</h1>
             <p>Use a conta institucional fornecida pela Secretaria de Educação.</p>
 
+            @if (session('status'))
+                <div class="status-sucesso" role="status">{{ session('status') }}</div>
+            @endif
             @if ($errors->any())
                 <div class="erro" role="alert"><x-icon name="alerta" :size="18" /><span>{{ $errors->first() }}</span></div>
             @endif
@@ -43,7 +46,7 @@
                 <button class="botao" type="submit">Acessar</button>
             </form>
 
-            <p class="acesso-rodape">Acesso restrito a servidores autorizados. Esqueceu a senha? Procure a Secretaria Municipal de Educação.</p>
+            <p class="acesso-rodape">Acesso restrito a servidores autorizados. Esqueceu a senha? Peça à gestão da Secretaria Municipal de Educação um link de nova senha.</p>
             @if (\App\Http\Controllers\DemonstrationController::enabled() && ! app()->environment('testing'))
                 <p class="acesso-rodape"><a href="{{ route('demo') }}">Ver a demonstração de Monte Sereno</a></p>
             @endif

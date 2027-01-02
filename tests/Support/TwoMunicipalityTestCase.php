@@ -78,7 +78,7 @@ abstract class TwoMunicipalityTestCase extends TestCase
 
         // Os bancos exclusivos de teste sobrevivem entre execucoes consecutivas
         // no CI; cada cenario precisa comecar sem sessoes ou tentativas antigas.
-        foreach (['teacher_devices', 'platform_audit_logs', 'sessions', 'school_scopes', 'memberships', 'municipality_provision_attempts', 'users'] as $table) {
+        foreach (['teacher_devices', 'platform_audit_logs', 'sessions', 'account_access_links', 'school_scopes', 'memberships', 'municipality_provision_attempts', 'users'] as $table) {
             if (Schema::connection('platform')->hasTable($table)) {
                 if ($table === 'platform_audit_logs') {
                     $this->limparAuditoriaDescartavel('platform', 'platform_audit_logs', 'platform_audit_logs_block_truncate');

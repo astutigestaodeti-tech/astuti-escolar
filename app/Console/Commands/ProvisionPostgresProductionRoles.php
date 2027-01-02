@@ -534,6 +534,12 @@ class ProvisionPostgresProductionRoles extends Command
                         $db->exec('GRANT DELETE ON TABLE public.'.$this->ident($table)." TO {$application}");
                     }
                 }
+                // E15: tirar uma escola do vínculo apaga só a linha de escopo;
+                // o vínculo e a conta seguem sem DELETE, e a troca é auditada.
+                $check->execute(['public.school_scopes']);
+                if ($check->fetchColumn() !== null) {
+                    $db->exec("GRANT DELETE ON TABLE public.school_scopes TO {$application}");
+                }
             }
 
             $db->exec('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC');
