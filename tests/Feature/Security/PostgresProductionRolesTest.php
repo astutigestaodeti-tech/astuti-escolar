@@ -104,9 +104,11 @@ class PostgresProductionRolesTest extends TestCase
             $this->assertSame('astuti_migracao', $owner);
         }
 
-        foreach (['memberships', 'users'] as $table) {
+        foreach (['memberships', 'users', 'account_access_links'] as $table) {
             $this->assertDenied($appPlatform, "DELETE FROM public.{$table} WHERE false");
         }
+        // E15: tirar uma escola de um vínculo apaga só a linha de escopo.
+        $this->assertSame(0, $appPlatform->exec('DELETE FROM public.school_scopes WHERE false'));
         foreach (['students', 'schools'] as $table) {
             $this->assertDenied($appTenant, "DELETE FROM public.{$table} WHERE false");
         }

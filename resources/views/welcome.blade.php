@@ -35,7 +35,9 @@
                 </ul>
             @endif
             <div class="inicio-acoes">
-                <a class="botao secundario" href="{{ route('two-factor.settings') }}"><x-icon name="escudo" :size="18" /> Segurança da conta</a>
+                @if (\App\Security\SegundoFator::exigido())
+                    <a class="botao secundario" href="{{ route('two-factor.settings') }}"><x-icon name="escudo" :size="18" /> Segurança da conta</a>
+                @endif
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button class="botao secundario" type="submit"><x-icon name="sair" :size="18" /> Sair</button>

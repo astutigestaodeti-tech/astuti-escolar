@@ -17,6 +17,7 @@ use App\Models\Tenant\School;
 use App\Models\User;
 use App\Multiprofessional\TeamAccess;
 use App\PrimeiraInfancia\Access;
+use App\Security\SegundoFator;
 use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ final class CatalogoNavegacao
         ['Secretaria da rede', 'movements.network', 'Movimentação de alunos da rede', 'rede', 'rede', 'transferência abandono entrada saída conclusão fechamento do mês'],
         ['Secretaria da rede', 'staff.allocation.network', 'Quadro de servidores e lotação', 'rede', 'rede', 'professores lotação turmas sem professor recursos humanos vínculo'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
+        ['Secretaria da rede', 'accounts.index', 'Usuários e permissões', 'rede', 'rede', 'contas acesso papéis perfis senha login professor diretor secretária'],
         ['Secretaria da rede', 'students.merges.index', 'Unificação de alunos', 'rede', 'rede', 'duplicidade cadastros repetidos desfazer unificação'],
         ['Secretaria da rede', 'enrollments.diagnostics.network', 'Diagnóstico de matrículas da rede', 'rede', 'rede', 'distorção idade série'],
         ['Pedagógico', 'pedagogical.network', 'Gestão pedagógica', 'rede', 'rede', 'indicadores pedagógicos'],
@@ -149,7 +151,7 @@ final class CatalogoNavegacao
         ['Indicadores', 'school.active-search.indicators', 'Indicadores de busca ativa', 'escola', 'gerir', 'evasão'],
         ['Indicadores', 'school.special-education.indicators', 'Indicadores de educação especial', 'escola', 'saude', 'aee inclusão'],
         ['Indicadores', 'school.meals.indicators', 'Indicadores de alimentação', 'escola', 'gerir', 'pnae'],
-        ['Conta', 'two-factor.settings', 'Segurança da conta', 'ambos', 'conta', '2fa senha segundo fator'],
+        ['Conta', 'two-factor.settings', 'Segurança da conta', 'ambos', 'segundoFator', '2fa senha segundo fator'],
         ['Conta', 'logout', 'Sair', 'ambos', 'conta', 'encerrar sessão'],
     ];
 
@@ -159,6 +161,7 @@ final class CatalogoNavegacao
     public const EXCECOES_REDE = [
         'diary.manifest' => 'Manifesto público PWA, não é tela.',
         'developer.agent.snapshot' => 'JSON auxiliar do console técnico, não é tela.',
+        'accounts.create' => 'Cadastro de conta, aberto pelo botão Nova conta da lista de usuários.',
         'navigation.counts' => 'JSON de contadores do menu, não é tela.',
         'diary.reconfirm' => 'Reconfirmação do diário, acionada pelo fluxo de autenticação.',
         'waitlist.create' => 'Formulário de novo pedido, acessível na lista de espera.',
@@ -315,6 +318,7 @@ final class CatalogoNavegacao
             'equipe' => app(TeamAccess::class)->isTeam($actor, $municipality),
             'nutri' => $nutrition, 'tecnica' => $technical, 'tecnicaOuRede' => $technical || $network,
             'rt' => $rt, 'cozinha' => $kitchen !== [], 'agente' => app(AgentAccess::class)->allows($actor), 'conta' => true,
+            'segundoFator' => SegundoFator::exigido(),
         ];
         $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network, $somenteContadores, $has, $coord, $visible, $school): array {
             $gerir = $gate->allows('manageStudents', [$s, $municipality]);

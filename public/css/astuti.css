@@ -1032,3 +1032,4 @@ select.entrada{cursor:pointer}
 .barra-filtros-opcao input{width:18px;height:18px;accent-color:var(--caneta)}
 .barra-filtros>.botao{min-height:42px;display:inline-flex;align-items:center;gap:6px}
 @media(max-width:720px){.barra-filtros-campo,.barra-filtros-campo.largo{flex:1 1 100%}}
+.papel-conta{border:1px solid var(--linha,#d8dce2);border-radius:8px;padding:12px 14px;margin:0 0 12px}.papel-conta legend{padding:0 6px}.papel-escolas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:6px 16px;margin-top:8px}

@@ -52,6 +52,13 @@ class TwoFactorSession
         $request->session()->forget(self::REASON_KEY);
     }
 
+    /** Segundo fator desligado na instalação: vale a senha da própria conta que está na sessão. */
+    private function dispensado(Request $request, User $user): bool
+    {
+        return ! SegundoFator::exigido() && $user->status === 'active'
+            && $request->user()?->getKey() === $user->getKey();
+    }
+
     public function clear(Request $request): void
     {
         $request->session()->forget([self::SESSION_KEY, self::PENDING_INPUT_KEY, self::REASON_KEY, DevelopmentAdminAccess::SESSION_KEY]);
@@ -60,13 +67,18 @@ class TwoFactorSession
     /** Verificação de entrada: vale para consultar e gravar no dia a dia. */
     public function isVerified(Request $request, User $user): bool
     {
-        return app(DevelopmentAdminAccess::class)->active($request, $user)
+        return $this->dispensado($request, $user)
+            || app(DevelopmentAdminAccess::class)->active($request, $user)
             || $this->verifiedWithin($request, $user, self::LOGIN_MAX_AGE_SECONDS);
     }
 
     /** Console técnico: exige confirmação real, sem a exceção de desenvolvimento. */
     public function isVerifiedWithoutBypass(Request $request, User $user): bool
     {
+        if ($this->dispensado($request, $user)) {
+            return true;
+        }
+
         return $request->hasSession()
             && $user->status === 'active'
             && is_string($user->two_factor_secret)
@@ -77,13 +89,18 @@ class TwoFactorSession
     /** Confirmação recente: exigida antes de ações delicadas. */
     public function isRecentlyVerified(Request $request, User $user): bool
     {
-        return app(DevelopmentAdminAccess::class)->active($request, $user)
+        return $this->dispensado($request, $user)
+            || app(DevelopmentAdminAccess::class)->active($request, $user)
             || $this->verifiedWithin($request, $user, self::RECENT_MAX_AGE_SECONDS);
     }
 
     /** Operação crítica sem a exceção de desenvolvimento. */
     public function isRecentlyVerifiedWithoutBypass(Request $request, User $user): bool
     {
+        if ($this->dispensado($request, $user)) {
+            return true;
+        }
+
         return $this->isVerifiedWithoutBypass($request, $user)
             && $this->verifiedWithin($request, $user, self::RECENT_MAX_AGE_SECONDS);
     }

@@ -157,7 +157,9 @@
                                     @include('navigation.item', ['item' => $item, 'grupoDireto' => null, 'trocaEscola' => false])
                                 @endforeach
                             @else
-                                <a class="menu-item" href="{{ route('two-factor.settings') }}"><span>Segurança da conta</span></a>
+                                @if (\App\Security\SegundoFator::exigido())
+                                    <a class="menu-item" href="{{ route('two-factor.settings') }}"><span>Segurança da conta</span></a>
+                                @endif
                                 <form method="POST" action="{{ route('logout') }}">
                                     @csrf
                                     <button class="menu-item nav-sair" type="submit">Sair</button>

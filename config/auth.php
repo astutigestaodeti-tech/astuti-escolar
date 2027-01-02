@@ -116,6 +116,13 @@ return [
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
     // Somente na VPS fictícia, opt-in privado, expirável e por IP individual.
+    // Segundo fator (código do aplicativo no celular) no login e nas ações
+    // delicadas. Desligado por padrão desde 02/01/2027, a pedido do Jefferson;
+    // cada instalação pode ligar com ASTUTI_SEGUNDO_FATOR=true no .env.
+    'two_factor' => [
+        'required' => (bool) env('ASTUTI_SEGUNDO_FATOR', false),
+    ],
+
     'development_admin' => [
         'enabled' => env('DEV_ADMIN_PASSWORD_ONLY', false),
         'ip' => env('DEV_ADMIN_ALLOWED_IP', ''),
