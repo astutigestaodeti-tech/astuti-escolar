@@ -273,7 +273,7 @@ class LessonConfirmationTest extends TwoMunicipalityTestCase
             'subject' => 'Disciplina textual fictícia', 'starts_on' => $this->ids['today'],
             'curricular_component_id' => $this->ids['component'],
         ];
-        $this->get($this->url(''))->assertOk()->assertSee('Componente curricular (opcional)')->assertSee('texto legado');
+        $this->get($this->url(''))->assertOk()->assertSee('Componente curricular (opcional)')->assertSee('texto antigo');
         $this->post($url, [...$payload, 'curricular_component_id' => Str::uuid()->toString()])->assertSessionHasErrors('curricular_component_id');
         $this->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->tenant(function (): void {
