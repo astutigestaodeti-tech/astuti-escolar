@@ -15,6 +15,7 @@ use App\Http\Controllers\AssessmentRecordsController;
 use App\Http\Controllers\AtribuicoesNutricionistasController;
 use App\Http\Controllers\AttendanceConferenceController;
 use App\Http\Controllers\AttendanceConsolidatedController;
+use App\Http\Controllers\AuditConsultationController;
 use App\Http\Controllers\Auth\AccountAccessController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
@@ -184,6 +185,12 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.complete');
     Route::post('/anos-letivos/{ano}/reabrir', [SchoolYearLifecycleController::class, 'reopen'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.reopen');
+
+    // E16: consulta da auditoria, só para a gestão municipal.
+    Route::get('/auditoria', [AuditConsultationController::class, 'index'])
+        ->middleware([RequireConfirmedTwoFactor::class, 'throttle:60,1'])->name('audit.index');
+    Route::get('/auditoria/exportar', [AuditConsultationController::class, 'export'])
+        ->middleware([RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT, 'throttle:10,1'])->name('audit.export');
 
     // E15: usuários e permissões, só para a gestão municipal.
     Route::get('/usuarios', [UserAdministrationController::class, 'index'])
