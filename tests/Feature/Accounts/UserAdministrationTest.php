@@ -42,7 +42,7 @@ final class UserAdministrationTest extends TwoMunicipalityTestCase
 
     public function test_so_a_gestao_municipal_abre_e_a_busca_ignora_acento(): void
     {
-        foreach (['school_director', 'school_secretary', 'teacher'] as $role) {
+        foreach (['school_secretary', 'school_coordinator', 'teacher'] as $role) {
             $this->entrar($role, [self::ESCOLA_A1]);
             $this->get(self::URL)->assertForbidden();
             $this->post(self::URL, ['nome' => 'Qualquer Pessoa', 'email' => 'x@example.invalid'])->assertForbidden();
@@ -135,6 +135,53 @@ final class UserAdministrationTest extends TwoMunicipalityTestCase
         $this->assertSame('inactive', Membership::query()->where('user_id', $colega->id)->where('role', 'municipal_manager')->value('status'));
         $this->assertSame('Colega Fictícia', $colega->fresh()->name);
         $this->get(self::URL.'/'.$colega->id)->assertOk()->assertSee('(inativo)');
+    }
+
+    public function test_direcao_cuida_de_secretaria_coordenacao_e_professor_das_proprias_escolas(): void
+    {
+        $gestora = $this->criarUsuario('gestora.rede@example.invalid');
+        $this->vincular($gestora, $this->municipioA, 'municipal_manager');
+        $daEscola = $this->criarUsuario('sec.a1@example.invalid');
+        $this->vincular($daEscola, $this->municipioA, 'school_secretary', [self::ESCOLA_A1]);
+        $deOutra = $this->criarUsuario('sec.a2@example.invalid');
+        $this->vincular($deOutra, $this->municipioA, 'school_secretary', [self::ESCOLA_A2]);
+        $dupla = $this->criarUsuario('prof.duas@example.invalid');
+        $professorDupla = $this->vincular($dupla, $this->municipioA, 'teacher', [self::ESCOLA_A1, self::ESCOLA_A2]);
+        $diretora = $this->entrar('school_director', [self::ESCOLA_A1]);
+
+        $this->get(self::URL)->assertOk()->assertSee('escolas que você dirige')->assertSee('sec.a1@example.invalid')
+            ->assertSee('prof.duas@example.invalid')->assertDontSee('sec.a2@example.invalid')->assertDontSee('gestora.rede@example.invalid');
+        $this->get(self::URL.'/'.$deOutra->id)->assertNotFound();
+        $this->get(self::URL.'/'.$gestora->id)->assertNotFound();
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1)->assertOk()->assertSee('/m/municipio-a/usuarios');
+
+        // Conta nova: só os papéis da direção, só nas escolas dela.
+        $this->post(self::URL, ['nome' => 'Sem Papel', 'email' => 'sem.papel@example.invalid'])->assertSessionHasErrors('papeis');
+        $this->assertNull(User::query()->where('email', 'sem.papel@example.invalid')->first());
+        $this->post(self::URL, ['nome' => 'Professor Novo', 'email' => 'prof.novo@example.invalid',
+            ...$this->papeis(['teacher' => [self::ESCOLA_A1, self::ESCOLA_A2], 'municipal_manager' => []])])->assertRedirect();
+        $novo = User::query()->where('email', 'prof.novo@example.invalid')->sole();
+        $this->assertSame(['teacher'], Membership::query()->where('user_id', $novo->id)->pluck('role')->all());
+        $vinculo = Membership::query()->where('user_id', $novo->id)->sole();
+        $this->assertSame([self::ESCOLA_A1], DB::connection('platform')->table('school_scopes')->where('membership_id', $vinculo->id)->pluck('school_id')->all());
+        $this->post(self::URL.'/'.$novo->id.'/link-de-acesso')->assertOk()->assertSee('/acesso/');
+
+        // Professor também em outra escola: a direção tira só a escola dela; o resto fica.
+        $this->get(self::URL.'/'.$dupla->id)->assertOk()->assertSee('fica com a Secretaria de Educação');
+        $this->post(self::URL.'/'.$dupla->id.'/link-de-acesso')->assertSessionHasErrors('link');
+        $this->post(self::URL.'/'.$dupla->id, ['nome' => 'Nome Trocado', 'papeis' => ['teacher' => ['ativo' => '0']]])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', $professorDupla->fresh()->status);
+        $this->assertSame([self::ESCOLA_A2], DB::connection('platform')->table('school_scopes')->where('membership_id', $professorDupla->id)->pluck('school_id')->all());
+        $this->assertNotSame('Nome Trocado', $dupla->fresh()->name);
+        // Sem escola da direção, a conta sai da lista dela.
+        $this->get(self::URL.'/'.$dupla->id)->assertNotFound();
+
+        // Tirar o único papel da escola deixa o vínculo inativo, sem apagar.
+        $this->post(self::URL.'/'.$daEscola->id, ['nome' => $daEscola->name, 'papeis' => ['school_secretary' => ['ativo' => '0']]])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('inactive', Membership::query()->where('user_id', $daEscola->id)->value('status'));
+        $this->assertDatabaseHas('platform_audit_logs', ['action' => 'accounts.membership.changed', 'user_id' => $diretora->id], 'platform');
     }
 
     public function test_conta_de_outra_prefeitura_nao_troca_nome_nem_recebe_link(): void

@@ -8,7 +8,7 @@
 
 @php
     $base = ['municipio' => $municipality->slug];
-    $nomesEscolas = $escolas->pluck('name', 'id');
+    $nomesEscolas = $todasEscolas->pluck('name', 'id');
 @endphp
 
 @section('content')
@@ -16,7 +16,7 @@
         <div>
             <span class="contexto">Secretaria de Educação</span>
             <h1>Usuários e permissões</h1>
-            <p>Contas da Prefeitura, os papéis de cada pessoa e as escolas que ela enxerga. Só a gestão municipal muda esta tela.</p>
+            <p>{{ $autoridade['rede'] ? 'Contas da Prefeitura, os papéis de cada pessoa e as escolas que ela enxerga.' : 'Contas de secretaria, coordenação e professores das escolas que você dirige.' }}</p>
         </div>
         <div class="acoes-titulo">
             <x-imprimir-lista />

@@ -22,10 +22,49 @@ final class AdministracaoDeContas
 {
     public const VALIDADE_LINK_HORAS = 72;
 
+    /** Papéis que a direção escolar cuida nas próprias escolas (E15, parte 2). */
+    public const PAPEIS_DA_DIRECAO = ['school_secretary', 'school_coordinator', 'teacher'];
+
     public function pode(?User $actor, Municipality $municipality): bool
     {
-        return $actor !== null && $actor->status === 'active'
-            && app(GradeAccess::class)->isMunicipalManager($actor, $municipality);
+        return $this->autoridade($actor, $municipality) !== null;
+    }
+
+    /**
+     * Até onde a conta pode mexer: a gestão municipal, em tudo; a direção, só
+     * em secretaria, coordenação e professor das escolas que dirige.
+     *
+     * @return array{rede: bool, papeis: list<string>, escolas: ?list<string>}|null
+     */
+    public function autoridade(?User $actor, Municipality $municipality): ?array
+    {
+        if ($actor === null || $actor->status !== 'active' || $municipality->status !== 'active') {
+            return null;
+        }
+        if (app(GradeAccess::class)->isMunicipalManager($actor, $municipality)) {
+            return ['rede' => true, 'papeis' => array_keys(PapeisDeAcesso::ATRIBUIVEIS), 'escolas' => null];
+        }
+        $escolas = DB::connection('platform')->table('memberships as m')
+            ->join('school_scopes as scope', 'scope.membership_id', '=', 'm.id')
+            ->where('m.user_id', $actor->id)->where('m.municipality_id', $municipality->id)
+            ->where('m.status', 'active')->where('m.role', 'school_director')
+            ->orderBy('scope.school_id')->pluck('scope.school_id')->unique()->values()->all();
+
+        return $escolas === [] ? null : ['rede' => false, 'papeis' => self::PAPEIS_DA_DIRECAO, 'escolas' => $escolas];
+    }
+
+    /** A conta aparece para quem administra: tudo para a rede; para a direção, quem tem papel nas escolas dela. */
+    public function visivel(object $linha, array $autoridade): bool
+    {
+        return $autoridade['rede'] || collect($linha->papeis)->contains(fn (array $p): bool => in_array($p['papel'], $autoridade['papeis'], true)
+            && array_intersect($p['escolas'], $autoridade['escolas']) !== []);
+    }
+
+    /** Só a gestão municipal, ou a direção quando todos os papéis ativos da conta estão sob ela. */
+    public function cuidaDaConta(object $linha, array $autoridade): bool
+    {
+        return $autoridade['rede'] || collect($linha->papeis)->where('ativo', true)->every(fn (array $p): bool => in_array($p['papel'], $autoridade['papeis'], true)
+            && array_diff($p['escolas'], $autoridade['escolas']) === []);
     }
 
     /** @return Collection<int, object> uma linha por conta com vínculo nesta Prefeitura */
@@ -89,22 +128,42 @@ final class AdministracaoDeContas
     /**
      * @param  array<string, array{ativo: bool, escolas: list<string>}>  $desejado  papel => situação e escolas
      * @param  list<string>  $escolasValidas
+     * @param  array{rede: bool, papeis: list<string>, escolas: ?list<string>}|null  $autoridade
      */
-    public function salvarPapeis(User $actor, Municipality $municipality, User $user, array $desejado, array $escolasValidas): int
+    public function salvarPapeis(User $actor, Municipality $municipality, User $user, array $desejado, array $escolasValidas, ?array $autoridade = null): int
     {
-        return DB::connection('platform')->transaction(function () use ($actor, $municipality, $user, $desejado, $escolasValidas): int {
+        $autoridade ??= ['rede' => true, 'papeis' => array_keys(PapeisDeAcesso::ATRIBUIVEIS), 'escolas' => null];
+
+        return DB::connection('platform')->transaction(function () use ($actor, $municipality, $user, $desejado, $escolasValidas, $autoridade): int {
             // Trava a Prefeitura para que duas gestões não tirem juntas o último acesso municipal.
             Municipality::query()->whereKey($municipality->id)->lockForUpdate()->first();
             $atuais = Membership::query()->where('user_id', $user->id)->where('municipality_id', $municipality->id)
                 ->lockForUpdate()->get()->keyBy('role');
             $mudancas = 0;
             foreach (PapeisDeAcesso::ATRIBUIVEIS as $papel => $definicao) {
+                if (! in_array($papel, $autoridade['papeis'], true)) {
+                    continue;
+                }
                 $quer = $desejado[$papel] ?? ['ativo' => false, 'escolas' => []];
+                $vinculo = $atuais->get($papel);
                 $escolas = PapeisDeAcesso::porEscola($papel) ? array_values(array_unique(array_intersect($quer['escolas'], $escolasValidas))) : [];
+                if ($autoridade['escolas'] !== null) {
+                    // A direção só mexe nas escolas dela; as outras escolas do vínculo ficam como estão.
+                    $fora = $vinculo === null ? [] : array_values(array_diff($this->escolas($vinculo->id), $autoridade['escolas']));
+                    $minhas = $quer['ativo'] ? array_values(array_intersect($escolas, $autoridade['escolas'])) : [];
+                    if ($vinculo !== null && $vinculo->status !== 'active') {
+                        if ($fora !== [] && $minhas !== []) {
+                            throw ValidationException::withMessages(["papeis.$papel.ativo" => 'Este papel inativo também tem outras escolas. Peça à Secretaria de Educação para reativar.']);
+                        }
+                        $escolas = $minhas;
+                    } else {
+                        $escolas = array_values(array_unique([...$fora, ...$minhas]));
+                    }
+                    $quer['ativo'] = $escolas !== [];
+                }
                 if ($quer['ativo'] && PapeisDeAcesso::porEscola($papel) && $escolas === []) {
                     throw ValidationException::withMessages(["papeis.$papel.escolas" => 'Escolha ao menos uma escola para '.$definicao[0].'.']);
                 }
-                $vinculo = $atuais->get($papel);
                 if ($vinculo === null && ! $quer['ativo']) {
                     continue;
                 }
