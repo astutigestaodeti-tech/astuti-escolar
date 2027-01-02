@@ -18,7 +18,7 @@
 @if ($categoriaAlunos !== 6)
     <p><strong>Chamadas feitas até a data:</strong> só conta dia letivo com chamada lançada.</p>
     <dl class="execucao-quantidades">
-        @foreach (['com_marca' => 'Com marca admissível', 'sem_marca' => 'Sem marca admissível'] as $campo => $rotulo)
+        @foreach (['com_marca' => 'Com chamada lançada', 'sem_marca' => 'Sem chamada lançada'] as $campo => $rotulo)
             <div><dt>{{ $rotulo }}</dt><dd>{{ $grupo[$campo]['valor'] ?? (($grupo[$campo]['motivo'] ?? null) === 'protegido' ? 'Protegido' : 'Indisponível') }}</dd></div>
         @endforeach
     </dl>

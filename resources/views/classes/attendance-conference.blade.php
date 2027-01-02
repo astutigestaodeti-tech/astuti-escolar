@@ -104,7 +104,7 @@
         </section>
         <section class="folha">
             <div class="folha-cabecalho"><h2>Frequência registrada por matrícula</h2></div>
-            <div class="folha-corpo"><p class="texto-ajuda">O percurso anual considera apenas matrículas confirmadas e marcas efetivas até hoje. Origem externa ou fronteira incerta exige conferência; os totais mensais acima não incluem contribuições de outras escolas.</p></div>
+            <div class="folha-corpo"><p class="texto-ajuda">A frequência do ano conta só as matrículas confirmadas e as chamadas lançadas até hoje. Aluno vindo de outra escola, ou com data de entrada ou saída incerta, precisa de conferência. Os totais mensais acima não incluem chamadas de outras escolas.</p></div>
             <div class="rolagem"><table class="tabela">
                 <thead><tr><th scope="col">Aluno</th><th scope="col">Cobertura</th><th scope="col">P / F / J</th><th scope="col">Frequência registrada</th><th scope="col">Referência da etapa</th><th scope="col">Percurso anual registrado</th></tr></thead>
                 <tbody>

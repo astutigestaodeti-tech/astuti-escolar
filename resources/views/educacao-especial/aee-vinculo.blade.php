@@ -79,7 +79,7 @@
         <section class="folha"><div class="folha-corpo"><p>Nenhum atendimento do AEE registrado para este estudante.</p></div></section>
     @endforelse
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Histórico das sessões do AEE</h2><p>Fatos registrados e suas revisões, não ocorrências inferidas. As versões anteriores não representam novas sessões.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Histórico das sessões do AEE</h2><p>Sessões registradas e suas correções. Uma correção não conta como nova sessão.</p></div></div>
         <div class="folha-corpo apoio-corpo">
             <p>{{ \App\Support\Plural::de($total, 'versão registrada', 'versões registradas') }}.@if ($lastPage > 1) Página {{ $currentPage }} de {{ $lastPage }}.@endif</p>
             @forelse ($history as $record)

@@ -92,7 +92,7 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>4. Tempo integral e Fundeb</h2><p>Realizado no cadastro do ano e metas registradas na emissão.</p></div></div>
         <div class="folha-corpo">
-            <p><strong>{{ $data['integral']['total'] }}</strong> matrículas integrais; {{ $data['integral']['inferred'] }} inferidas pelo turno, sem jornada informada; {{ $data['integral']['unclassified'] }} sem etapa classificada.</p>
+            <p><strong>{{ $data['integral']['total'] }}</strong> matrículas integrais; {{ $data['integral']['inferred'] }} deduzidas pelo turno, sem jornada informada; {{ $data['integral']['unclassified'] }} sem etapa classificada.</p>
         </div>
         <div class="rolagem secretaria-rolagem"><table class="tabela secretaria-tabela">
             <thead><tr><th scope="col">Etapa</th><th scope="col">Realizado</th><th scope="col">Meta</th><th scope="col">Faltam</th></tr></thead>
