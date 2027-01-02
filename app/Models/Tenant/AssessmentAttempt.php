@@ -26,6 +26,14 @@ class AssessmentAttempt extends TenantModel
         'dispensado' => 'Dispensado',
     ];
 
+    /** Tipos de lançamento; a recuperação da avaliação parcial usa a chave recovery:<instrumento>. */
+    public const KINDS = [
+        'instrument' => 'Avaliação parcial',
+        'instrument_recovery' => 'Recuperação da avaliação parcial',
+        'parallel' => 'Recuperação paralela',
+        'final' => 'Recuperação final',
+    ];
+
     protected function casts(): array
     {
         return ['assessment_date' => 'date', 'grade' => 'decimal:2', 'revision' => 'integer', 'created_at' => 'datetime'];

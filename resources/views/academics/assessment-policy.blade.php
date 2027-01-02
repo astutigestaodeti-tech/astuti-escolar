@@ -90,11 +90,11 @@
                             <option value="1" @selected(old('instruments', $policy['instruments']))>Instrumentos com pesos</option>
                         </select>
                     </label>
-                    @foreach (['parallel_recovery' => 'Recuperação paralela (por período)', 'final_recovery' => 'Recuperação final (anual)'] as $field => $label)
+                    @foreach (['partial_recovery' => 'Recuperação de cada avaliação parcial', 'parallel_recovery' => 'Recuperação paralela (por período)', 'final_recovery' => 'Recuperação final (anual)'] as $field => $label)
                         <label class="rotulo" for="{{ $field }}">{{ $label }}
                             <select class="entrada" id="{{ $field }}" name="{{ $field }}">
-                                <option value="0" @selected(! old($field, $policy[$field]))>Desligada</option>
-                                <option value="1" @selected(old($field, $policy[$field]))>Ligada</option>
+                                <option value="0" @selected(! old($field, $policy[$field] ?? false))>Desligada</option>
+                                <option value="1" @selected(old($field, $policy[$field] ?? false))>Ligada</option>
                             </select>
                         </label>
                     @endforeach
