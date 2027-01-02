@@ -30,12 +30,14 @@
     @endif
 
     <section class="folha" aria-labelledby="titulo-emissao">
-        <div class="folha-cabecalho"><div><h2 id="titulo-emissao">Dados da declaração</h2>
+        <div class="folha-cabecalho"><div><h2 id="titulo-emissao">Dados do documento</h2>
             <p>
             @switch($kind)
                 @case('attendance_declaration') Escolha uma matrícula e o período registrado na chamada. @break
                 @case('transfer_declaration') Somente transferências já registradas nesta escola. @break
                 @case('completion_declaration') Somente série concluída com aprovação confirmada em turma fechada. @break
+                @case('enrollment_receipt') Sai em duas vias na mesma folha: a da escola em cima, para arquivar, e a do responsável embaixo. @break
+                @case('image_authorization') O responsável marca se autoriza ou não e assina as duas vias. A da escola fica em cima, para arquivar. @break
                 @default Somente uma matrícula ativa desta escola pode ser declarada.
             @endswitch
             </p></div></div>
@@ -74,7 +76,7 @@
                     @endif
                     <p class="texto-suave">A emissão exige segundo fator confirmado, recebe um código único e fica registrada na auditoria.</p>
                     <div class="formulario-acoes">
-                        <button class="botao primario" type="submit">Emitir declaração</button>
+                        <button class="botao primario" type="submit">Emitir {{ mb_strtolower($label) }}</button>
                         <a class="botao secundario" href="{{ $back }}">Cancelar</a>
                     </div>
                 </form>

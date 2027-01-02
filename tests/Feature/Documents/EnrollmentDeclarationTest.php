@@ -7,6 +7,7 @@ use App\Models\Tenant\AttendanceMark;
 use App\Models\Tenant\AttendanceSession;
 use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassYearClosure;
+use App\Models\Tenant\Guardian;
 use App\Models\Tenant\InstitutionProfile;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\School;
@@ -15,6 +16,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
+use App\Models\Tenant\StudentGuardian;
 use App\Models\User;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
@@ -359,5 +361,45 @@ class EnrollmentDeclarationTest extends TwoMunicipalityTestCase
             ->assertDontSee('resultado confirmado de aprovação');
         $this->expectException(QueryException::class);
         $this->inMunicipality(fn () => IssuedDocument::query()->findOrFail($document->id)->update(['snapshot_student_name' => 'Alteração proibida']));
+    }
+
+    public function test_e06_comprovante_de_matricula_e_termo_de_imagem_saem_em_duas_vias(): void
+    {
+        $this->inMunicipality(function (): void {
+            $guardian = Guardian::query()->create(['id' => (string) Str::uuid(), 'full_name' => 'Marta Souza Fictícia', 'phone' => '11999990000']);
+            StudentGuardian::query()->create(['id' => (string) Str::uuid(), 'student_id' => $this->studentId, 'guardian_id' => $guardian->id,
+                'relationship' => 'mother', 'is_legal_guardian' => true, 'is_primary_contact' => true]);
+            StudentEnrollment::query()->findOrFail($this->enrollmentId)->update(['started_at' => '2027-02-03']);
+        });
+        $this->user('school_secretary', [self::ESCOLA_A1]);
+        $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId)->assertOk()
+            ->assertSee('Emitir comprovante de matrícula')->assertSee('Emitir termo de autorização de uso de imagem');
+
+        $this->get($this->baseUrl().'/nova?tipo=enrollment_receipt')->assertOk()->assertSee('duas vias na mesma folha');
+        $this->post($this->baseUrl(), ['matricula' => $this->enrollmentId, 'kind' => 'enrollment_receipt'])->assertRedirect()->assertSessionHasNoErrors();
+        $receipt = $this->inMunicipality(fn () => IssuedDocument::query()->where('kind', 'enrollment_receipt')->sole());
+        $this->assertSame('2027-02-03', $receipt->declaration_snapshot['started_on']);
+        $this->assertSame('Marta Souza Fictícia', $receipt->declaration_snapshot['guardian']);
+        $this->get($this->baseUrl().'/'.$receipt->id)->assertOk()
+            ->assertSee('Via da escola')->assertSee('Via do responsável')->assertSee('duas-vias-furos', false)
+            ->assertSee('Comprovamos que')->assertSee('com matrícula desde 03/02/2027')->assertSee('turno Manhã')
+            ->assertSee($receipt->verification_code)->assertSee('documento-duas-vias.css', false)
+            ->assertSee('Responsável: recebi a via do responsável');
+
+        $this->post($this->baseUrl(), ['matricula' => $this->enrollmentId, 'kind' => 'image_authorization'])->assertRedirect()->assertSessionHasNoErrors();
+        $term = $this->inMunicipality(fn () => IssuedDocument::query()->where('kind', 'image_authorization')->sole());
+        $page = $this->get($this->baseUrl().'/'.$term->id)->assertOk()
+            ->assertSee('Eu, Marta Souza Fictícia, responsável legal')->assertSee('NÃO AUTORIZO')
+            ->assertSee('Lei nº 13.709/2018, art. 14')->assertSee('Vale para o ano letivo de 2027');
+        // Furos e timbre só na via da escola, que vem primeiro.
+        $html = $page->getContent();
+        $this->assertSame(1, substr_count($html, 'class="duas-vias-furos"'));
+        $this->assertLessThan(strpos($html, 'duas-vias-responsavel'), strpos($html, 'duas-vias-escola'));
+
+        $this->assertTrue($this->inMunicipality(fn (): bool => AuditLog::query()->where('action', 'image_authorization.issued')->exists()));
+        auth()->logout();
+        config()->set('tenancy.deployed_db_key', 'municipio_a');
+        $this->get('/verificar/'.$term->verification_code)->assertOk()->assertSee('Termo de autorização de uso de imagem')
+            ->assertSee('Documento válido')->assertDontSee('Marta');
     }
 }

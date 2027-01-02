@@ -26,3 +26,9 @@ Itens que não impedem a publicação. Cada um com a data em que foi anotado.
 
 - 02/01/2027: quem assina, observações padrão da Secretaria e a opção de não listar os anos com retenção entraram na emissão. A via que não lista os anos com retenção avisa isso nas observações; se a Secretaria preferir sem aviso, é uma troca de texto.
 - 02/01/2027: as observações padrão valem para a rede inteira. Observações só de uma escola ficam para quando alguma escola pedir.
+
+## Documentos e certificados (E06)
+
+- 02/01/2027: comprovante de matrícula e termo de autorização de uso de imagem saem em duas vias na mesma folha, com código de autenticidade. O termo é marcado e assinado no papel; guardar no sistema a resposta do responsável (autoriza ou não) fica para uma parte seguinte, com aviso nas listas de turma.
+- 02/01/2027: o texto do termo de imagem cita o ECA (art. 17) e a LGPD (art. 14); pedir a revisão jurídica da Secretaria antes de usar em produção.
+- 02/01/2027: modelos de documento editáveis pela Secretaria e certificados de cursos e eventos ficam para a parte seguinte da E06.
