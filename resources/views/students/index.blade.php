@@ -15,7 +15,7 @@
         <div>
             <span class="contexto">Secretaria escolar</span>
             <h1>Alunos de {{ $school->name }}</h1>
-            <p>Consulta de alunos com vínculo ativo nesta unidade. A lista respeita as permissões da sua conta.</p>
+            <p>Consulta de alunos com matrícula ativa nesta escola. A lista respeita as permissões da sua conta.</p>
         </div>
         <div class="acoes-titulo">
             <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $students->total() }} {{ $students->total() === 1 ? 'aluno' : 'alunos' }}</span>
@@ -34,7 +34,7 @@
     <section class="folha" aria-labelledby="titulo-lista-alunos">
         <div class="folha-cabecalho">
             <div>
-                <h2 id="titulo-lista-alunos">Alunos com vínculo ativo</h2>
+                <h2 id="titulo-lista-alunos">Alunos com matrícula ativa</h2>
                 <p>Procure pelo nome do aluno ou do responsável, pelo RA ou pelo CPF, com ou sem pontuação.</p>
             </div>
         </div>

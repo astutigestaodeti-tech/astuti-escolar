@@ -128,6 +128,6 @@
 
         <p>O lançamento marcado é um controle manual local e não constitui recibo ou confirmação do MEC.</p>
 
-        <p>O percentual considera as marcas de frequência apuradas pelo Sistema Presença local. Ausência de registro ou pendência de vínculo não equivale a frequência de 0%.</p>
+        <p>O percentual considera as marcas de frequência apuradas pelo Sistema Presença local. Ausência de registro ou matrícula a conferir não quer dizer a frequência de 0%.</p>
     </div>
 </div>

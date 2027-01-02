@@ -69,9 +69,9 @@
                     <p>A data de referência do Censo deste ano ainda não chegou. Não há retrato histórico disponível.</p>
                 @else
                     @if ($historical['show_counts'])
-                        <p>Universo de vínculos candidatos: {{ $historical['total'] }} = {{ $historical['eligible'] }} classificados + {{ $historical['unclassified'] }} fora do cálculo.</p>
+                        <p>Matrículas contadas: {{ $historical['total'] }} = {{ $historical['eligible'] }} classificados + {{ $historical['unclassified'] }} fora do cálculo.</p>
                         <p><strong>{{ $historical['distorted'] }} de {{ $historical['eligible'] }}</strong> classificados com distorção ({{ $historical['rate_label'] }}).</p>
-                        <p class="texto-ajuda">Vínculos sem início ou com série não comprovada não entram na taxa. Conflitos são contados como vínculos fora do cálculo, não como alunos classificados.</p>
+                        <p class="texto-ajuda">Matrículas sem data de início ou sem série não entram na taxa. Matrículas em conflito ficam fora do cálculo.</p>
                         @if ($historical['show_reasons'])
                             <ul class="pedagogico-notas">
                                 @foreach (\App\Academics\CensusAgeGradeUniverse::MOTIVOS as $key => $label)
@@ -87,7 +87,7 @@
                         @foreach ($historical['schools'] as $row)
                             @if ($row['show_counts'] && (! $school || $row['total'] !== 0))
                                 <h3>{{ $row['school']->name }}</h3>
-                                <p>{{ $row['total'] }} vínculos candidatos = {{ $row['eligible'] }} classificados + {{ $row['unclassified'] }} fora do cálculo; {{ $row['distorted'] }} com distorção.</p>
+                                <p>{{ $row['total'] }} matrículas = {{ $row['eligible'] }} classificados + {{ $row['unclassified'] }} fora do cálculo; {{ $row['distorted'] }} com distorção.</p>
                                 @if ($row['show_reasons'])
                                     <ul class="pedagogico-notas">
                                         @foreach (\App\Academics\CensusAgeGradeUniverse::MOTIVOS as $key => $label)
@@ -98,7 +98,7 @@
                             @endif
                         @endforeach
                     @else
-                        <p>Universo de vínculos candidatos: {{ $historical['total'] }}. Detalhamento não divulgado para evitar dedução de pequenas contagens.</p>
+                        <p>Matrículas contadas: {{ $historical['total'] }}. O detalhe fica oculto para não identificar grupos pequenos.</p>
                     @endif
                 @endif
             </div>

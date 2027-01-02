@@ -25,7 +25,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
             $ficha = '/m/municipio-a/escolas/'.$f['school'].'/alunos/'.$f['student'];
             $this->get($ficha)->assertOk()->assertSee('Estudo de caso pedagógico')->assertSee('Plano educacional individualizado (PEI)')
                 ->assertDontSee('Ruído durante a atividade coletiva');
-            $this->get($url)->assertOk()->assertSee('Não há versão vigente')->assertSee('Salvar rascunho')
+            $this->get($url)->assertOk()->assertSee('Ainda não há plano vigente')->assertSee('Salvar rascunho')
                 ->assertSee('Não registre CID, diagnóstico, laudo, medicação ou texto clínico.')
                 ->assertSee('A falta de plano não bloqueia matrícula, frequência nem atendimento.')
                 ->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Pragma', 'no-cache');
@@ -66,7 +66,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
 
             $this->post($url.'/encerrar', ['anterior' => $this->cabecaPei($f), 'fim' => '2027-03-01', 'confirmacao' => '1'])
                 ->assertStatus(303)->assertSessionHasNoErrors();
-            $this->get($url)->assertOk()->assertSee('Encerrada')->assertSee('Não há versão vigente')->assertDontSee('Imprimir versão vigente em A4');
+            $this->get($url)->assertOk()->assertSee('Encerrada')->assertSee('Ainda não há plano vigente')->assertDontSee('Imprimir versão vigente em A4');
             $this->get($url.'/imprimir')->assertNotFound();
             $this->get($estudo.'/imprimir')->assertOk();
             $this->get($ficha)->assertOk()->assertDontSee('Objetivo novo reservado ao rascunho');
@@ -107,7 +107,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
                 $this->post($url.'/rascunho', $this->dadosPei(['inicio' => '2027-02-15']))->assertStatus(303)->assertSessionHasNoErrors();
                 $draft = $this->cabecaPei($f, $kind);
                 $this->post($url.'/vigente', ['anterior' => $draft, 'confirmacao' => '1'])->assertStatus(303)->assertSessionHasNoErrors();
-                $this->get($url)->assertOk()->assertSee('Não há versão vigente')->assertSee('Vigência a partir de 15/02/2027')
+                $this->get($url)->assertOk()->assertSee('Ainda não há plano vigente')->assertSee('Vigência a partir de 15/02/2027')
                     ->assertSee('Imprimir versão agendada em A4')->assertDontSee('Imprimir versão vigente em A4');
                 $this->get($url.'/imprimir')->assertOk()->assertSee('class="doc-timbre"', false)
                     ->assertSee('Vigência a partir de 15/02/2027')->assertDontSee('Versão vigente na emissão');
@@ -206,7 +206,7 @@ final class PlanoPedagogicoTelasTest extends TwoMunicipalityTestCase
                 ->assertSessionHasErrors('plano_pedagogico')->assertSessionMissing('_old_input');
             $this->get($url)->assertOk();
             $this->post($url.'/rascunho', $this->dadosPei(['inicio' => '2027-02-28']))->assertStatus(303)
-                ->assertSessionHasErrors(['plano_pedagogico' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje. Salve um rascunho com início hoje ou futuro, dentro do vínculo e do ano letivo.']);
+                ->assertSessionHasErrors(['plano_pedagogico' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje. Salve um rascunho com início hoje ou futuro, dentro da matrícula e do ano letivo.']);
             $this->get($url)->assertOk();
             $this->tenantPei(fn (Connection $db) => $this->assertSame(0, $db->table(PlanoPedagogicoService::TABLE)->count()));
             $this->post($url.'/rascunho', $this->dadosPei(['coordination_participated' => '0']))->assertStatus(303)->assertSessionHasNoErrors();

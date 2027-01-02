@@ -78,7 +78,7 @@
     </section>
 
     <section class="folha presenca-lista" aria-labelledby="titulo-lista">
-        <div class="folha-cabecalho"><div><h2 id="titulo-lista">Frequência por aluno</h2><p>Percentual de presença em cada mês, sobre marcas efetivas desta escola dentro da vigência do vínculo. Mês sem registro ou com fronteira ambígua exige conferência.</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-lista">Frequência por aluno</h2><p>Percentual de presença em cada mês, sobre marcas efetivas desta escola durante a matrícula. Mês sem registro ou com fronteira ambígua exige conferência.</p></div></div>
         <div class="folha-corpo"><p class="texto-ajuda">@if (! $canMark) Consulta somente leitura. @endif Marcar lançado é controle manual local, não é recibo do MEC. Confira a frequência e eventuais pendências diretamente no Sistema Presença. Correção posterior da fonte sinaliza Revisar lançamento.</p></div>
         @error('source_hash')
             <div class="folha-corpo"><p class="status-erro" role="alert">{{ $message }}</p></div>

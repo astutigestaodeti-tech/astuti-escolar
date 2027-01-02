@@ -46,7 +46,7 @@ final class PlanoPedagogicoController extends Controller
         'escopo_alterado_refaca_consulta' => 'O vínculo mudou. Confira a ficha do aluno e refaça a consulta.',
         'vinculo_inativo_ou_encerrado' => 'O vínculo está inativo ou encerrado. Não é possível criar ou tornar vigente um plano.',
         'ano_letivo_indisponivel' => 'O ano letivo não está disponível para esta operação.',
-        'inicio_retroativo_nao_permitido' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje. Salve um rascunho com início hoje ou futuro, dentro do vínculo e do ano letivo.',
+        'inicio_retroativo_nao_permitido' => 'Não é permitido iniciar uma nova versão em data anterior à de hoje. Salve um rascunho com início hoje ou futuro, dentro da matrícula e do ano letivo.',
         'inicio_ou_revisao_fora_da_vigencia' => 'O início e a revisão prevista devem respeitar a vigência do vínculo, do ano letivo e da versão anterior.',
         'versao_desatualizada_refaca_consulta' => 'Há uma versão mais recente. Confira o planejamento atual antes de tentar novamente.',
         'limite_revisoes_plano' => 'O limite de revisões do planejamento foi atingido.',

@@ -39,7 +39,7 @@ final class EpisodiosBuscaAtivaTelasTest extends TwoMunicipalityTestCase
 
                 return $db->table('active_search_cases')->where('id', $id)->sole();
             });
-            $this->get($url)->assertOk()->assertSee('Abrir episódio')->assertSee('Nenhum episódio registrado neste vínculo.')
+            $this->get($url)->assertOk()->assertSee('Abrir episódio')->assertSee('Nenhum episódio registrado nesta matrícula.')
                 ->assertSee('Não há envio automático de mensagens.')->assertSee('Transferência não é resolução da busca ativa.')
                 ->assertSee('Diretor Fictício Episódios')->assertSee('Secretária Fictícia Episódios')->assertDontSee('Responsável Externo Fictício');
             $this->get($school)->assertOk()->assertSee('Episódios de busca ativa em andamento')->assertSee('Nenhum episódio em andamento');

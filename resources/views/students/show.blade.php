@@ -220,7 +220,7 @@
         @endcan
         <section class="folha cartao ficha-historico" aria-labelledby="titulo-vinculos">
             <span class="acao-icone"><x-icon name="turmas" /></span>
-            <h2 id="titulo-vinculos">Histórico de vínculos nesta escola</h2>
+            <h2 id="titulo-vinculos">Histórico de matrículas nesta escola</h2>
             <p>Anos letivos, situações e datas registradas nesta unidade.</p>
             <ul class="documentos vinculos-aluno">
                 @foreach ($enrollments as $enrollment)
@@ -250,7 +250,7 @@
                             <div class="vinculo-datas so-tela"><a href="{{ route('school.students.episodes.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id]) }}">Episódios de busca ativa</a></div>
                         @endif
                         @can('manageHealth', [$school, $municipality])
-                            <div class="vinculo-datas so-tela" role="group" aria-label="Planejamento pedagógico deste vínculo">
+                            <div class="vinculo-datas so-tela" role="group" aria-label="Planejamento pedagógico desta matrícula">
                                 <small><strong>Planejamento pedagógico - PAEE</strong></small>
                                 <div class="formulario-acoes">
                                     <a class="botao secundario" href="{{ route('school.students.support.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id, 'matricula' => $enrollment->id]) }}">Apoio escolar PAE/AVE</a>

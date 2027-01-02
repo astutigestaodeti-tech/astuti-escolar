@@ -29,7 +29,7 @@
     @endif
 
     <section class="folha" aria-labelledby="titulo-ja-aluno">
-        <div class="folha-cabecalho"><div><h2 id="titulo-ja-aluno">{{ $duplicate ? 'Esta criança já está no cadastro' : 'Conferir cadastro existente' }}</h2><p>Localize a criança por identidade mínima antes de criar um vínculo. Nenhuma ficha será mesclada ou sobrescrita. Se a identidade não puder ser confirmada, encaminhe a conferência à gestão.</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-ja-aluno">{{ $duplicate ? 'Esta criança já está no cadastro' : 'Conferir cadastro existente' }}</h2><p>Localize a criança por identidade mínima antes de matricular. Nenhuma ficha será mesclada ou sobrescrita. Se a identidade não puder ser confirmada, encaminhe a conferência à gestão.</p></div></div>
         <div class="folha-corpo">
             @if ($searchMessage)
                 <p role="status">{{ $searchMessage }}</p>
@@ -58,7 +58,7 @@
                         <fieldset class="lista-espera-grupo">
                             <legend>Confirme a criança existente</legend>
                             @foreach ($results as $person)
-                                <label class="lista-espera-confirmacao"><input type="radio" name="confirmation" value="{{ $person['confirmation'] }}" required> {{ $person['name'] }} - {{ $person['birth'] }}. {{ $person['schools'] === [] ? 'Sem vínculo ativo' : 'Vínculo ativo: '.implode(', ', $person['schools']) }}</label>
+                                <label class="lista-espera-confirmacao"><input type="radio" name="confirmation" value="{{ $person['confirmation'] }}" required> {{ $person['name'] }} - {{ $person['birth'] }}. {{ $person['schools'] === [] ? 'Sem matrícula ativa' : 'Matrícula ativa: '.implode(', ', $person['schools']) }}</label>
                             @endforeach
                         </fieldset>
                     @else
