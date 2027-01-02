@@ -11,6 +11,7 @@ use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolYear;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -56,8 +57,14 @@ final class StaffAllocationReportController extends Controller
         $db = DB::connection('tenant');
         $employment = self::employmentLabels();
 
-        // Atribuições abertas no ano (sem data de fim ou com fim depois de hoje).
+        // AU-020: a situação é a de hoje, limitada ao calendário do ano escolhido
+        // (ano terminado usa o último dia; ano em preparação, o primeiro).
         $hoje = today()->toDateString();
+        if ($year !== null && $year->end_date !== null && $hoje > (string) $year->end_date) {
+            $hoje = Carbon::parse($year->end_date)->toDateString();
+        } elseif ($year !== null && $year->start_date !== null && $hoje < (string) $year->start_date) {
+            $hoje = Carbon::parse($year->start_date)->toDateString();
+        }
         $assignments = $year === null ? collect() : $db->table('class_teacher_assignments as t')
             ->join('school_classes as c', 'c.id', '=', 't.school_class_id')
             ->leftJoin('curricular_components as cc', 'cc.id', '=', 't.curricular_component_id')
@@ -88,7 +95,12 @@ final class StaffAllocationReportController extends Controller
         $classesWithoutTeacher = $year === null ? collect() : $db->table('school_classes as c')->join('schools as s', 's.id', '=', 'c.school_id')
             ->where('c.school_year_id', $year->id)->whereIn('c.status', ['active', 'planned'])->whereIn('c.school_id', $schoolIds)
             ->whereNotIn('c.id', $assignments->pluck('school_class_id')->unique()->values()->all() ?: ['00000000-0000-0000-0000-000000000000'])
-            ->orderBy('s.name')->orderBy('c.name')->get(['s.name as escola', 'c.name as turma', 'c.stage as etapa', 'c.shift as turno']);
+            ->selectRaw('EXISTS (SELECT 1 FROM class_teacher_assignments e WHERE e.school_class_id = c.id) AS encerrada')
+            ->addSelect(['s.name as escola', 'c.name as turma', 'c.stage as etapa', 'c.shift as turno'])
+            ->orderBy('s.name')->orderBy('c.name')->get();
+        // Turma que já teve professor e cuja atribuição terminou não é turma sem professor.
+        $classesEnded = $classesWithoutTeacher->filter(fn (object $c): bool => (bool) $c->encerrada)->values();
+        $classesWithoutTeacher = $classesWithoutTeacher->reject(fn (object $c): bool => (bool) $c->encerrada)->values();
 
         $resumo = $staff->groupBy('escola')->map(fn (Collection $g): array => $g->countBy('role')->all() + ['total' => $g->count()]);
 
@@ -106,6 +118,8 @@ final class StaffAllocationReportController extends Controller
             'staff' => $staff,
             'resumo' => $resumo,
             'classesWithoutTeacher' => $classesWithoutTeacher,
+            'classesEnded' => $classesEnded,
+            'referenceDate' => $year === null ? null : Carbon::parse($hoje),
             'roles' => SchoolStaffController::ROLES,
             'imprimir' => (bool) ($filters['imprimir'] ?? false),
         ])->header('Cache-Control', 'no-store, private');

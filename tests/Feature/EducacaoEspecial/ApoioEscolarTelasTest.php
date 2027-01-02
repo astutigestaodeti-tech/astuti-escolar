@@ -29,6 +29,10 @@ final class ApoioEscolarTelasTest extends TwoMunicipalityTestCase
             $this->get($url)->assertOk()->assertSee('Necessidade não registrada')->assertSee('A falta de profissional atribuído não bloqueia matrícula, frequência nem atendimento.')
                 ->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Pragma', 'no-cache');
             $this->get($daily.$day)->assertOk()->assertSee('Nenhum estudante tem necessidade de apoio PAE/AVE registrada');
+            // AU-041: nas férias, a tela avisa que a data está fora do ano letivo e leva ao início do próximo.
+            $this->get($daily.'?dia=2027-01-05')->assertOk()->assertSee('05/01/2027 não está dentro de nenhum ano letivo')
+                ->assertSee('O ano letivo 2027 começa em')->assertSee('início de 2027');
+            $this->get($daily.$day)->assertOk()->assertDontSee('não está dentro de nenhum ano letivo');
             $need = $this->registrarNecessidadeApoio($f);
             $this->get($url.$day)->assertOk()->assertSee('Decisão pendente');
             $decision = $this->decidirApoio($f, $need);

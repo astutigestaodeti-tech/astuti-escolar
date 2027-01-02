@@ -16,19 +16,18 @@
         <div>
             <span class="contexto">Console técnico privativo</span>
             <h1>Agente</h1>
-            <p>Atualização automática a cada 8 segundos com a aba visível. A coleta do servidor ocorre a cada 2 minutos.</p>
+            <p>Versão instalada e atualizações da VPS de desenvolvimento. A página se atualiza sozinha com a aba visível.</p>
         </div>
     </div>
     <section class="folha">
         <div class="folha-corpo">
             <form method="GET" action="{{ route('developer.agent.index', ['municipio' => $municipality->slug]) }}" class="agente-filtro">
                 <div>
-                    <label class="rotulo" for="stage">Etapa do histórico</label>
-                    <select class="entrada" name="stage" id="stage">
-                        <option value="">Todas as etapas</option>
-                        @foreach ($stages as $key => $label)
-                            <option value="{{ $key }}" @selected($stage === $key)>{{ $label }}</option>
-                        @endforeach
+                    <label class="rotulo" for="resultado">Resultado</label>
+                    <select class="entrada" name="resultado" id="resultado">
+                        <option value="">Todos</option>
+                        <option value="ok" @selected($resultado === 'ok')>Concluídas</option>
+                        <option value="falha" @selected($resultado === 'falha')>Com falha</option>
                     </select>
                 </div>
                 <button type="submit" class="botao">Filtrar</button>
@@ -36,7 +35,7 @@
             <p id="agente-atualizacao" role="status">Aguardando próxima atualização.</p>
         </div>
     </section>
-    <div id="agente-dados" data-endpoint="{{ route('developer.agent.snapshot', ['municipio' => $municipality->slug, 'stage' => $stage, 'page' => $page]) }}">
+    <div id="agente-dados" data-endpoint="{{ route('developer.agent.snapshot', ['municipio' => $municipality->slug, 'resultado' => $resultado, 'page' => $page]) }}">
         @include('developer.partials.agent-history')
     </div>
 @endsection

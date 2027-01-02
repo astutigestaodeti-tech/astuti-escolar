@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Operacao;
 
+use App\Developer\UpdateLog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -47,6 +48,22 @@ class ScriptsOperacaoTest extends TestCase
         $this->assertStringContainsString('--untracked-files=no', $script);
         foreach (['migrate:fresh', 'db:wipe', 'migrate:reset', 'DROP ', 'reset --hard', 'push', 'rm -rf'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $script, $forbidden);
+        }
+    }
+
+    public function test_atualizacao_registra_resultado_com_codigo_de_etapa_conhecido(): void
+    {
+        $script = file_get_contents(dirname(__DIR__, 3).'/scripts/operacao/vps/atualizar-desenvolvimento.sh');
+
+        // AU-036 a AU-038: cada execução deixa uma linha para o console do Agente.
+        $this->assertStringContainsString('storage/app/atualizacoes.jsonl', $script);
+        $this->assertStringContainsString('registrar ok', $script);
+        $this->assertStringContainsString('registrar falha', $script);
+        preg_match_all("/^\\s*passo (\\w+) '/m", $script, $codigos);
+        $this->assertNotEmpty($codigos[1]);
+        $this->assertSame(0, preg_match("/^\\s*passo '/m", $script), 'toda etapa precisa de código');
+        foreach ($codigos[1] as $codigo) {
+            $this->assertArrayHasKey($codigo, UpdateLog::REASONS, $codigo);
         }
     }
 

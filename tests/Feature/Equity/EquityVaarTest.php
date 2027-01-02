@@ -179,14 +179,17 @@ class EquityVaarTest extends TwoMunicipalityTestCase
         $this->login('school_director', [self::ESCOLA_A1]);
         $this->get(self::URL)->assertForbidden();
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/equidade-vaar')
-            ->assertOk()->assertSee('Painel de equidade e VAAR')->assertDontSee('Condicionalidades I a V');
+            ->assertOk()->assertSee('Painel de equidade e VAAR')->assertDontSee('Condicionalidades I a V')
+            // AU-046: a direção lê o texto da própria escola, sem citar a rede ou outras escolas.
+            ->assertSee('Compare a escola e as suas turmas')->assertSee('Os números são só da sua escola.')
+            ->assertDontSee('Compare a rede')->assertDontSee('turma de outra escola')->assertDontSee('a direção escolar vê');
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/equidade-vaar')->assertForbidden();
 
         $this->login('municipal_manager');
         $this->get(self::URL)->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Condicionalidades I a V')
-            ->assertSee('Equidade e VAAR');
+            ->assertSee('Equidade e VAAR')->assertSee('Compare a rede, uma escola ou uma turma');
         $this->get(self::URL.'?escola='.self::ESCOLA_A1)->assertOk();
         $this->get(self::URL.'?escola='.self::ESCOLA_A1.'&turma='.$this->classes['nono'])
             ->assertNotFound();

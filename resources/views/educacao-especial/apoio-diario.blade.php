@@ -36,6 +36,7 @@
             <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.support.print', [...$params, 'dia' => $day, 'page' => $currentPage]) }}">Imprimir página da cobertura A4</a></div>
         </div>
     </section>
+    @include('educacao-especial.dia-fora-do-ano', ['rotaDia' => 'school.support.daily'])
     @forelse ($rows as $row)
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>{{ $row['student'] }}</h2><p>Ano letivo {{ $row['year'] }}</p></div></div>

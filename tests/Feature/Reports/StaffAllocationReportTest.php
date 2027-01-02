@@ -76,6 +76,25 @@ class StaffAllocationReportTest extends TwoMunicipalityTestCase
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/servidores')->assertOk()->assertSee('Quadro e lotação');
     }
 
+    public function test_ano_terminado_usa_o_ultimo_dia_e_separa_atribuicao_encerrada(): void
+    {
+        app(TenantContext::class)->runFor($this->municipioA, function (): void {
+            $turma = SchoolClass::query()->where('name', '4º Ano Sem Professor')->sole();
+            ClassTeacherAssignment::query()->create(['id' => (string) Str::uuid(), 'school_class_id' => $turma->id,
+                'staff_member_id' => StaffMember::query()->where('full_name', 'Pedro Professor Sem Turma')->value('id'),
+                'subject' => 'Polivalente', 'is_main' => true, 'starts_on' => '2027-02-01', 'ends_on' => '2027-06-30']);
+        });
+        // AU-020: em janeiro de 2028 o ano 2027 já terminou; a situação é a do último dia letivo.
+        $this->travelTo(Carbon::parse('2028-01-10 10:00:00'));
+        $this->login('school_director', [self::ESCOLA_A1]);
+        $tela = $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/servidores/quadro-e-lotacao')->assertOk()
+            ->assertSee('Situação das atribuições em 17/12/2027')
+            ->assertSee('Turmas com atribuição encerrada em 2027')->assertSee('4º Ano Sem Professor')
+            ->assertSee('3º Ano Com Professor (Polivalente)');
+        self::assertSame(0, $tela->viewData('classesWithoutTeacher')->count());
+        self::assertSame(1, $tela->viewData('classesEnded')->count());
+    }
+
     public function test_rede_soma_servidores_por_escola_e_cargo(): void
     {
         $this->login('school_director', [self::ESCOLA_A1]);

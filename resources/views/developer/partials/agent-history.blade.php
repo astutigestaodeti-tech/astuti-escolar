@@ -1,86 +1,62 @@
 {{-- Componente privado. Somente montar depois da autorização técnica e 2FA. --}}
+{{-- AU-036 a AU-038: versão instalada e atualizações feitas pelo script atual. --}}
 <section class="folha" aria-labelledby="agente-resumo">
     <div class="folha-cabecalho">
         <div>
-            <h2 id="agente-resumo">Resumo da implantação</h2>
-            <p>Acompanhamento das implantações do Astuti Gestão Escolar.</p>
+            <h2 id="agente-resumo">Versão instalada</h2>
+            <p>Gravada pelo script de atualização da VPS ao fim de cada atualização concluída.</p>
         </div>
     </div>
     <div class="folha-corpo">
-        @if (!$snapshot['available'])
-            <p role="status">Monitoramento indisponível. Nenhuma coleta válida recebida.</p>
-        @else
-            <p role="status">
-                Última coleta: {{ $snapshot['collected_at'] }} (Brasília).
-                @if ($snapshot['stale'])
-                    <strong>Dados desatualizados. Não representam o estado atual.</strong>
-                @endif
-            </p>
-            <dl class="agente-resumo">
-                <div>
-                    <dt>Versão instalada na coleta</dt>
-                    <dd>{{ $snapshot['installed'] ? substr($snapshot['installed'], 0, 7) : 'Indisponível' }}</dd>
-                </div>
-                <div>
-                    <dt>Última versão detectada</dt>
-                    <dd>{{ $snapshot['target'] ? substr($snapshot['target'], 0, 7) : 'Indisponível' }}</dd>
-                </div>
-                <div>
-                    <dt>Versão bloqueada</dt>
-                    <dd>{{ $snapshot['blocked'] ? substr($snapshot['blocked'], 0, 7) : 'Não registrada na coleta' }}</dd>
-                </div>
-            </dl>
-        @endif
+        <dl class="agente-resumo">
+            <div>
+                <dt>Versão</dt>
+                <dd>
+                    @if ($versao['commit'])
+                        <a href="https://github.com/astutigestaodeti-tech/astuti-escolar/commit/{{ $versao['commit'] }}" rel="noreferrer">{{ $versao['commit'] }}</a>
+                    @else
+                        Não identificada
+                    @endif
+                </dd>
+            </div>
+            <div>
+                <dt>Instalada em</dt>
+                <dd>{{ $versao['updated_at'] ? $versao['updated_at']->format('d/m/Y').' às '.$versao['updated_at']->format('H:i') : 'Sem registro' }}</dd>
+            </div>
+            <div>
+                <dt>Última atualização registrada</dt>
+                <dd>{{ $entries[0]['label'] ?? 'Nenhuma ainda' }}@isset($entries[0]) em {{ $entries[0]['time'] }}@endisset</dd>
+            </div>
+        </dl>
     </div>
 </section>
 
 <section class="folha" aria-labelledby="agente-historico">
     <div class="folha-cabecalho">
         <div>
-            <h2 id="agente-historico">Histórico de implantações</h2>
-            <p>Tentativas e registros mais recentes primeiro. Abra os detalhes para consultar as etapas. O filtro mantém todas as etapas do registro encontrado.</p>
+            <h2 id="agente-historico">Atualizações da VPS</h2>
+            <p>Mais recentes primeiro. Os registros da antiga implantação automática não aparecem mais.</p>
         </div>
     </div>
     <div class="folha-corpo">
-        @forelse ($groups as $group)
-            <article class="agente-grupo agente-etapa-{{ $group['latest']['stage'] }}">
-                <div class="agente-grupo-cabecalho">
-                    <div>
-                        <h3>{{ count($group['releases']) === 1 ? $group['releases'][0]['title'] : (count($group['releases']) > 1 ? 'Atualização cumulativa' : 'Descrição não disponível') }}</h3>
-                        <p><strong>{{ $group['latest']['label'] }}</strong> · {{ $group['latest']['time'] }}</p>
-                        @if ($group['latest']['target'])
-                            <p><a href="https://github.com/astutigestaodeti-tech/astuti-escolar/commit/{{ $group['latest']['target'] }}" rel="noreferrer">Versão {{ substr($group['latest']['target'], 0, 7) }}</a></p>
-                        @endif
-                        @if ($group['elapsed'] !== null)
-                            <p>Intervalo entre detecção e último evento: {{ intdiv($group['elapsed'], 60) }} min {{ $group['elapsed'] % 60 }} s.</p>
-                        @endif
-                    </div>
-                </div>
-                @foreach ($group['releases'] as $release)
-                    <p>@if (count($group['releases']) > 1)<strong>{{ $release['title'] }}:</strong> @endif{{ $release['description'] }} <a href="https://github.com/astutigestaodeti-tech/astuti-escolar/pull/{{ $release['pr'] }}" rel="noreferrer">PR #{{ $release['pr'] }}</a></p>
-                @endforeach
-                <details class="agente-detalhes">
-                    <summary>Consultar etapas ({{ count($group['events']) }})</summary>
-                    @foreach ($group['events'] as $event)
-                        <div class="agente-evento agente-etapa-{{ $event['stage'] }}">
-                            <div><strong>{{ $event['label'] }}</strong><p>{{ $event['time'] }}</p></div>
-                            @if ($event['ci'])
-                                <a href="https://github.com/astutigestaodeti-tech/astuti-escolar/actions/runs/{{ $event['ci'] }}" rel="noreferrer">Testes CI</a>
-                            @endif
-                        </div>
-                    @endforeach
-                </details>
+        @forelse ($entries as $entry)
+            <article class="agente-grupo agente-resultado-{{ $entry['result'] }}">
+                <h3>{{ $entry['label'] }}</h3>
+                <p>{{ $entry['time'] }} (Brasília)@if ($entry['version']) · versão <a href="https://github.com/astutigestaodeti-tech/astuti-escolar/commit/{{ $entry['version'] }}" rel="noreferrer">{{ substr($entry['version'], 0, 7) }}</a>@endif @if ($entry['previous'] && $entry['previous'] !== $entry['version']) (antes {{ substr($entry['previous'], 0, 7) }})@endif</p>
+                @if ($entry['reason'])
+                    <p><strong>Motivo:</strong> {{ $entry['reason'] }}</p>
+                @endif
             </article>
         @empty
-            <p>Nenhum evento registrado no histórico disponível.</p>
+            <p>Nenhuma atualização registrada ainda. O registro começa na próxima atualização da VPS.</p>
         @endforelse
-        <p>{{ $total }} registros agrupados no filtro. Página {{ $page }} de {{ $pages }}.</p>
+        <p>Total: {{ $total }}. Página {{ $page }} de {{ $pages }}.</p>
         <div class="agente-evento-links">
             @if ($page > 1)
-                <a href="{{ route('developer.agent.index', ['municipio' => $municipality->slug, 'stage' => $stage, 'page' => $page - 1]) }}">Página anterior</a>
+                <a href="{{ route('developer.agent.index', ['municipio' => $municipality->slug, 'resultado' => $resultado, 'page' => $page - 1]) }}">Página anterior</a>
             @endif
             @if ($page < $pages)
-                <a href="{{ route('developer.agent.index', ['municipio' => $municipality->slug, 'stage' => $stage, 'page' => $page + 1]) }}">Próxima página</a>
+                <a href="{{ route('developer.agent.index', ['municipio' => $municipality->slug, 'resultado' => $resultado, 'page' => $page + 1]) }}">Próxima página</a>
             @endif
         </div>
     </div>

@@ -18,6 +18,10 @@
     $identificacaoDocumento = ['Ano letivo' => $enrollment->schoolYear->year, 'Turma' => $enrollment->schoolClass?->name];
 @endphp
 
+@section('documento-acoes-extra')
+    @include('academics.partials.report-card-year-picker')
+@endsection
+
 @section('content')
     <section class="folha boletim-folha" aria-labelledby="titulo-boletim">
 
