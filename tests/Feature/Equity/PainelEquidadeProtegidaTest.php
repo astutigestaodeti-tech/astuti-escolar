@@ -142,7 +142,7 @@ final class PainelEquidadeProtegidaTest extends TwoMunicipalityTestCase
         $this->assertSame(12, $zeta['total']['valor']);
         $this->assertSame(['valor' => null, 'motivo' => 'grupo_pequeno'], $zeta['recortes']['raca']['preta']);
         $secao = $this->secao($response->getContent());
-        foreach (['Universo temporal', 'Frequência mensal', 'Notas e resultados confirmados', 'Cobertura de atributos', 'Atributos na emissão, não é indicador oficial.', 'Protegido - Grupo pequeno', 'scope="col"', 'scope="row"', 'scope="rowgroup"'] as $texto) {
+        foreach (['Alunos da rede', 'Frequência mensal', 'Notas e resultados confirmados', 'Cadastro preenchido', 'Não é indicador oficial.', 'Menos de 5', 'scope="col"', 'scope="row"', 'scope="rowgroup"'] as $texto) {
             $this->assertStringContainsString($texto, $secao);
         }
         $this->assertLessThan(strpos($secao, 'Zeta Fictícia'), strpos($secao, 'Alfa Fictícia'));
@@ -183,7 +183,7 @@ final class PainelEquidadeProtegidaTest extends TwoMunicipalityTestCase
         $this->assertFalse($indicadores['desempenho']['disponivel']);
         $this->assertFalse($indicadores['cobertura']['disponivel']);
         $this->assertSame(4, $indicadores['frequencia']['mes']);
-        $this->assertStringContainsString('Indisponível para a referência selecionada. Não representa zero.', $this->secao($response->getContent()));
+        $this->assertStringContainsString('Não há dados para esta data.', $this->secao($response->getContent()));
         $this->get(self::URL.'?indicadores=1&ano_indicadores=2030')->assertSessionHasErrors('ano_indicadores');
         $this->get(self::URL.'?indicadores=1&mes_indicadores=13')->assertSessionHasErrors('mes_indicadores');
     }
@@ -209,7 +209,7 @@ final class PainelEquidadeProtegidaTest extends TwoMunicipalityTestCase
             foreach ($tabelas as $tabela) {
                 $this->assertCount(1, $xpath->query('./tbody/tr', $tabela));
                 $this->assertCount(0, $xpath->query('.//th[@scope="rowgroup"]', $tabela));
-                $this->assertStringContainsString('Dados desta escola protegidos (menos de 5 pessoas ou proteção complementar)', $tabela->textContent);
+                $this->assertStringContainsString('Números desta escola ocultos: menos de 5 alunos no grupo.', $tabela->textContent);
             }
             $this->assertSemIdentificacao($html);
         }
@@ -225,8 +225,8 @@ final class PainelEquidadeProtegidaTest extends TwoMunicipalityTestCase
                 'valor' => null, 'numerador' => null, 'denominador' => null, 'motivo' => 'sem_chamadas',
             ], $unidade['total']['metricas']['percentual']);
         }
-        $this->assertStringContainsString('Sem chamadas registradas no mês', $this->secao($response->getContent()));
-        $this->get($url.'&imprimir_indicadores=1')->assertOk()->assertSee('Sem chamadas registradas no mês');
+        $this->assertStringContainsString('Sem chamada no mês', $this->secao($response->getContent()));
+        $this->get($url.'&imprimir_indicadores=1')->assertOk()->assertSee('Sem chamada no mês');
     }
 
     public function test_sugestao_de_hoje_nao_altera_referencia_padrao_e_preserva_filtros(): void
@@ -287,7 +287,7 @@ final class PainelEquidadeProtegidaTest extends TwoMunicipalityTestCase
             ->assertViewIs('equity.indicators-print')
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Imprimir / salvar PDF A4')
-            ->assertSee('Protegido - Grupo pequeno')
+            ->assertSee('Menos de 5')
             ->assertSeeInOrder(['Alfa Fictícia', 'Zeta Fictícia'])
             ->assertDontSee('Condicionalidade II: acompanhamento de faltas')
             ->assertDontSee('Condicionalidades I a V do VAAR');
