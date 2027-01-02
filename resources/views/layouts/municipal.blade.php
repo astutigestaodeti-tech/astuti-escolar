@@ -238,6 +238,9 @@
                 @else
                     Versão não identificada
                 @endif
+                @if (isset($municipality) && $municipality && app(\App\Developer\AgentAccess::class)->allows(auth()->user()))
+                    · <a href="{{ route('developer.agent.index', ['municipio' => $municipality->slug]) }}">Registro de atualizações</a>
+                @endif
             </p>
         </main>
     </div>

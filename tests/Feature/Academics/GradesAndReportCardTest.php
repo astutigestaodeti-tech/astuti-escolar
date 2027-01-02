@@ -1220,6 +1220,10 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             $this->assertNotNull(AcademicPeriod::query()->findOrFail($periodId)->closed_at);
             $this->assertSame(1, AuditLog::query()->where('action', 'academic.period.closed')->count());
         });
+        // AU-044: a turma mostra a situação de cada bimestre e o caminho de cada papel.
+        $turma = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->classId;
+        $this->get($turma)->assertOk()->assertSee('Bimestres da turma')->assertSee('Fechado em '.now()->format('d/m/Y'))
+            ->assertSee('Fechar bimestres da rede')->assertSee('A publicação do boletim fica com a direção da escola.');
 
         $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
         $this->get($this->gradeUrl())->assertOk()->assertSee('professores só consultam');
@@ -1228,6 +1232,8 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
             ->assertForbidden();
 
         $manager = $this->login('school_director');
+        $this->get($turma)->assertOk()->assertSee('Bimestres da turma')->assertSee('Publicar boletim da turma')
+            ->assertSee('Para fechar um bimestre, fale com a Secretaria de Educação.')->assertDontSee('Fechar bimestres da rede');
         $before = $this->diarySnapshot();
         foreach (['', '   ', 'curto'] as $reason) {
             $this->postJson($this->gradeUrl().'/corrigir', $this->payload() + ['reason' => $reason])

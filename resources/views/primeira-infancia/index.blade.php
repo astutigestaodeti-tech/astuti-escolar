@@ -14,7 +14,14 @@
         @endif
     </div>
     @if (! $configured)
-        <section class="folha"><div class="folha-corpo"><p>Configuração municipal pendente. Defina os prazos administrativos, a data de corte e a retenção antes de enviar fichas.</p></div></section>
+        {{-- AU-019: diz quem configura e o que falta, já que não há tela de configuração nesta versão. --}}
+        <section class="folha"><div class="folha-corpo">
+            <p role="note"><strong>Configuração municipal pendente.</strong> Antes de enviar ou registrar fichas, é preciso definir os prazos de devolutiva, a data de corte da idade e o tempo de guarda das fichas.</p>
+            <p>{{ $role === 'education' ? 'A Secretaria de Educação informa esses dados' : 'A Secretaria de Educação do município informa esses dados' }} e a equipe técnica do Astuti Gestão Escolar grava a configuração no servidor. Depois disso, o botão {{ $role === 'education' ? 'Registrar lote recebido' : 'Novo lote' }} aparece nesta tela.</p>
+            @if (app(\App\Developer\AgentAccess::class)->allows(auth()->user()))
+                <p class="texto-ajuda">Equipe técnica: comando <code>php artisan astuti:primeira-infancia-politica</code> (confira as opções com <code>--help</code>).</p>
+            @endif
+        </div></section>
     @endif
     @if ($dashboard !== null)
         @include('primeira-infancia.dashboard')

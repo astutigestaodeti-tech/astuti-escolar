@@ -58,7 +58,8 @@
         <div class="folha-cabecalho">
             <div>
                 <h2 id="equidade-filtros">Recorte dos indicadores</h2>
-                <p>Compare a rede, uma escola ou uma turma sem revelar dados individuais sensíveis.</p>
+                {{-- AU-046: o texto segue o perfil; a direção não lê sobre outras escolas. --}}
+                <p>{{ $manager ? 'Compare a rede, uma escola ou uma turma' : 'Compare a escola e as suas turmas' }} sem revelar dados individuais sensíveis.</p>
             </div>
         </div>
         <div class="folha-corpo">
@@ -93,7 +94,9 @@
                 <button type="submit" class="botao">Aplicar filtros</button>
                 <a class="botao secundario" href="{{ $url }}">Limpar filtros</a>
             </form>
-            <p class="texto-ajuda">Para selecionar uma turma de outra escola, escolha primeiro a escola e aplique o filtro.</p>
+            @if ($manager && $school === null)
+                <p class="texto-ajuda">Para selecionar uma turma de outra escola, escolha primeiro a escola e aplique o filtro.</p>
+            @endif
         </div>
     </section>
 
@@ -312,7 +315,7 @@
         <div class="folha-cabecalho"><div><h2 id="equidade-metodologia">Como interpretar os dados</h2></div></div>
         <div class="folha-corpo">
             <p>Os números usam lançamentos escolares existentes e não reproduzem os indicadores oficiais de equidade do Saeb/VAAR. Ocultei grupos com menos de cinco alunos e apliquei supressão complementar para evitar reconstruir sua quantidade pelo total. Se menos de cinco alunos tiverem notas ou chamadas, a respectiva média também não aparece.</p>
-            <p>Educação especial vem só do cadastro estruturado de educação especial da ficha (categorias do Censo), nunca de registros de saúde. Somente a gestão municipal acessa as condicionalidades; a direção escolar vê dados da própria unidade.</p>
+            <p>Educação especial vem só do cadastro estruturado de educação especial da ficha (categorias do Censo), nunca de registros de saúde. {{ $manager ? 'Somente a gestão municipal acessa as condicionalidades; a direção escolar vê dados da própria unidade.' : 'Os números são só da sua escola. As condicionalidades do VAAR ficam com a Secretaria de Educação.' }}</p>
             <p class="texto-ajuda">Referência normativa: Lei 14.113/2020, art. 14, e orientações oficiais do FNDE e do Inep. A avaliação de cumprimento é externa ao sistema.</p>
         </div>
     </section>

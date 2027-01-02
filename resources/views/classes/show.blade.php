@@ -66,7 +66,7 @@
                 <a class="botao secundario" href="{{ route('school.classes.opinions.index', $parametrosTurma) }}">Pareceres por turma</a>
             @endif
             @if (str_contains(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($class->stage)), 'fundamental'))
-                @if (\App\Academics\Literacy::grade($class) !== null && app(\App\Academics\GradeAccess::class)->canWrite(auth()->user(), $municipality, $school, $class))
+                @if (app(\App\Academics\SondagemAccess::class)->canOpen(auth()->user(), $municipality, $school, $class))
                     <a class="botao secundario" href="{{ route('school.literacy.classroom', $parametrosTurma) }}">Sondagem de alfabetização</a>
                 @endif
             @endif
@@ -132,6 +132,8 @@
             </div>
         @endif
     </section>
+
+    @include('classes.partials.bimestres')
 
     @if (session('status'))
         <div class="status-sucesso" role="status">{{ session('status') }}</div>

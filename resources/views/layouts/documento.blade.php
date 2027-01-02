@@ -22,6 +22,7 @@
     <nav class="documento-acoes so-tela" aria-label="Ações do documento">
         <a class="botao secundario" href="{{ $voltarDocumento }}">Voltar</a>
         <button type="button" class="botao" data-action="print-document" @isset($documentoExpira) data-cozinha-print disabled @endisset>Imprimir / salvar PDF A4</button>
+        @yield('documento-acoes-extra')
     </nav>
     <main class="documento-papel">
         @hasSection('documento-timbre')

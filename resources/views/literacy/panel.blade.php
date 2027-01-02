@@ -58,7 +58,12 @@
                     @forelse ($school ? $classes : $schools as $item)
                         <li>
                             @if ($school)
-                                <a href="{{ route('school.literacy.classroom', [...$schoolParams, 'turma' => $item->id, 'bimestre' => $term]) }}">{{ $item->name }}</a>
+                                {{-- AU-039: a sondagem por aluno abre só para quem lança na turma. --}}
+                                @if (app(\App\Academics\SondagemAccess::class)->canOpen(auth()->user(), $municipality, $school, $item))
+                                    <a href="{{ route('school.literacy.classroom', [...$schoolParams, 'turma' => $item->id, 'bimestre' => $term]) }}">{{ $item->name }}</a>
+                                @else
+                                    {{ $item->name }} <small class="texto-ajuda">(a sondagem por aluno fica com a escola)</small>
+                                @endif
                             @else
                                 <a href="{{ route('school.literacy.panel', [...$params, 'escola' => $item->id, 'ano' => $year->id, 'bimestre' => $term]) }}">{{ $item->name }}</a>
                             @endif

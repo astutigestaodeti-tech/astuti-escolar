@@ -86,6 +86,10 @@
         @if ($imprimir && $aplicados !== [])
             <p class="relatorio-filtros-aplicados">Filtros: {{ collect($aplicados)->map(fn ($valor, $rotulo) => $rotulo.': '.$valor)->implode('; ') }}.</p>
         @endif
+        @if ($referenceDate)
+            {{-- AU-020: a data da situação fica à vista; ano terminado mostra o último dia. --}}
+            <p class="relatorio-filtros-aplicados">Situação das atribuições em {{ $referenceDate->format('d/m/Y') }}{{ $referenceDate->toDateString() !== today()->toDateString() ? ' (data dentro do calendário de '.$year->year.')' : '' }}.</p>
+        @endif
         <ul class="relatorio-resumo" aria-label="Resumo">
             <li class="tom-neutro"><span class="valor">{{ $staff->count() }}</span><span>Servidores ativos</span></li>
             <li class="tom-azul"><span class="valor">{{ $professores->count() }}</span><span>Professores</span></li>
@@ -134,6 +138,24 @@
                 <p>Atribua o professor na tela da turma, em Professores da turma.</p>
             @endif
         </section>
+
+        @if ($classesEnded->isNotEmpty())
+            <section aria-labelledby="titulo-atribuicao-encerrada">
+                <h2 id="titulo-atribuicao-encerrada">Turmas com atribuição encerrada{{ $year ? ' em '.$year->year : '' }}</h2>
+                <p>Estas turmas tiveram professor no ano, e a atribuição terminou antes de {{ $referenceDate->format('d/m/Y') }}.</p>
+                <div class="rolagem">
+                    <table class="tabela relatorio-tabela">
+                        <thead><tr><th scope="col" class="numero">Nº</th>@unless ($school)<th scope="col">Escola</th>@endunless<th scope="col">Turma</th><th scope="col">Etapa</th><th scope="col">Turno</th></tr></thead>
+                        <tbody>
+                            @foreach ($classesEnded as $turma)
+                                <tr><td class="numero">{{ $loop->iteration }}</td>@unless ($school)<td>{{ $turma->escola }}</td>@endunless<th scope="row">{{ $turma->turma }}</th><td>{{ $turma->etapa }}</td><td>{{ $turma->turno ?: '-' }}</td></tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <p>Total: {{ $classesEnded->count() }}.</p>
+            </section>
+        @endif
 
         <section aria-labelledby="titulo-lotacao">
             <h2 id="titulo-lotacao">Lotação dos servidores</h2>

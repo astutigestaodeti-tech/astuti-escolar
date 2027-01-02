@@ -125,6 +125,9 @@ final class SondagemVersionadaAlfabetizacaoTest extends TwoMunicipalityTestCase
                 $this->get($url)->assertForbidden();
                 $this->post($store, $payload)->assertForbidden();
             }
+            // AU-039: quem recebe acesso negado na sondagem também não recebe o link.
+            $this->entrarSondagem($manager);
+            $this->get(explode('/turmas/', $url)[0].'/alfabetizacao')->assertOk()->assertDontSee($url, false);
             $assignment = $this->atribuirDocenteSondagem($teacher, $fixture['class'], '2003-02-16');
             $this->entrarSondagem($teacher);
             $this->get($url)->assertOk();

@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Audit\AuditTrail;
 use App\Developer\AgentAccess;
-use App\Developer\DeploymentHistory;
-use App\Developer\DeploymentSnapshot;
+use App\Developer\UpdateLog;
 use App\Models\User;
 use App\Security\TwoFactorSession;
+use App\Support\SystemInfo;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -33,8 +33,8 @@ final class DeveloperAgentController extends Controller
 
         return $this->privateResponse(response()->json([
             'html' => view('developer.partials.agent-history', $data)->render(),
-            'available' => $data['snapshot']['available'],
-            'stale' => $data['snapshot']['stale'],
+            'available' => $data['versao']['commit'] !== null,
+            'stale' => false,
         ]));
     }
 
@@ -74,23 +74,24 @@ final class DeveloperAgentController extends Controller
 
     private function data(Request $request): array
     {
-        $snapshot = app(DeploymentSnapshot::class)->read(now()->getTimestamp());
-        $stages = DeploymentSnapshot::stages();
-        $stage = $request->query('stage');
-        $stage = is_string($stage) && isset($stages[$stage]) ? $stage : '';
-        $groups = app(DeploymentHistory::class)->group($snapshot['events'], $stage);
-        $total = count($groups);
-        $pages = max(1, (int) ceil($total / 10));
+        // AU-036 e AU-037: a implantação automática foi desligada; o console
+        // mostra a versão instalada e as atualizações feitas pelo script atual.
+        $entries = app(UpdateLog::class)->read();
+        $result = $request->query('resultado');
+        $result = is_string($result) && in_array($result, ['ok', 'falha'], true) ? $result : '';
+        if ($result !== '') {
+            $entries = array_values(array_filter($entries, static fn (array $entry): bool => $entry['result'] === $result));
+        }
+        $total = count($entries);
+        $pages = max(1, (int) ceil($total / 20));
         $requested = $request->query('page');
         $page = is_string($requested) && ctype_digit($requested) ? min($pages, max(1, (int) $requested)) : 1;
-        $groups = array_slice($groups, ($page - 1) * 10, 10);
 
         return [
             'municipality' => $request->attributes->get('astuti.municipality'),
-            'snapshot' => $snapshot,
-            'groups' => $groups,
-            'stages' => $stages,
-            'stage' => $stage,
+            'versao' => SystemInfo::version(),
+            'entries' => array_slice($entries, ($page - 1) * 20, 20),
+            'resultado' => $result,
             'total' => $total,
             'pages' => $pages,
             'page' => $page,

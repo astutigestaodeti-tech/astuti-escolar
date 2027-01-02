@@ -17,6 +17,10 @@
 @section('documento-timbre')
     <x-documento.timbre :municipality="$municipality" :school-name="$content['school']" :school-inep="$school->inep_code" />
 @endsection
+@section('documento-acoes-extra')
+    @include('academics.partials.report-card-year-picker')
+@endsection
+
 @section('content')
     @include('academics.partials.report-card-published-body', ['content' => $content, 'publication' => $publication, 'superseded' => $superseded])
 @endsection
