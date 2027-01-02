@@ -97,7 +97,7 @@
     <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
     <p>Orientação alimentar: {{ $motivos[$indicadores['orientacao_alimentar']['motivo']] ?? 'Indisponível - fonte estruturada não disponível' }}.</p>
     <p>Escola-dias somam dias por escola; pessoas-dia somam presenças por escola e dia, não pessoas distintas no período. Slot é um registro por data, etapa e tipo de refeição. Porções não comprovam consumo. Fontes na emissão; o diagnóstico não reconstrói registros históricos de correção nem substitui a validação do responsável técnico.</p>
-    <p>Protegido indica grupo abaixo de cinco ou proteção complementar contra dedução, inclusive nos resultados de comparação por slot. Indisponível indica ausência de base comprovada. Esses estados não equivalem a zero. Dias e quantidades operacionais podem ser zero quando comprovados. Sem ranking. Uso institucional restrito; não é relatório externo.</p>
+    <p><strong>Como ler:</strong> "Protegido" esconde números de grupos com menos de 5 alunos, para não identificar ninguém. "Indisponível" quer dizer que ainda não há dados registrados. Nenhum dos dois é zero. Dias e quantidades registrados como zero aparecem como 0.</p>
     @if (! $indicadores['disponivel'])
         <p role="status">Indisponível - corte fora da referência do ano letivo ou futuro.</p>
     @elseif ($indicadores['escolas'] === [])

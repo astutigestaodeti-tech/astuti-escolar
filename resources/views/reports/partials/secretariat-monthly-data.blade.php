@@ -79,9 +79,9 @@
                 <p><strong>Origem da base VAAF:</strong> ausente para o exercício {{ $data['census']['reference_year'] }}.
                     Valores de outro exercício ou da configuração geral, sem exercício e origem comprovados, não são utilizados nesta simulação.</p>
             @endif
-            <p><strong>Cobertura da simulação:</strong> {{ $data['census']['outside_simulation'] }} matrícula(s) fora da simulação por falta de turma ou etapa reconhecida.
+            <p><strong>Cobertura da simulação:</strong> {{ \App\Support\Plural::de($data['census']['outside_simulation'], 'matrícula ficou', 'matrículas ficaram') }} fora da simulação porque falta a turma ou a etapa.
                 @if ($data['census']['uncertain_shift'] > 0)
-                    {{ $data['census']['uncertain_shift'] }} matrícula(s) com jornada desconhecida e categoria provisória no cálculo atual, sem classificação confirmada.
+                    {{ \App\Support\Plural::de($data['census']['uncertain_shift'], 'matrícula está', 'matrículas estão') }} sem a jornada informada e entram provisoriamente no cálculo.
                     O total mantém a hipótese anterior de turno parcial (ou categoria EJA).
                 @endif
             </p>
@@ -172,7 +172,7 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>8. Alfabetização</h2><p>Sondagens do 1º e 2º ano disponíveis na emissão, em quatro bimestres.</p></div></div>
         <div class="folha-corpo">
-            <p><strong>Escrita alfabética ao fim do 2º ano:</strong> {{ $percent($data['literacy']['second']['alphabetic_pct']) }} entre os avaliados no 4º bimestre. {{ $data['literacy']['second']['assessed'] }} avaliados de {{ $data['literacy']['second']['total'] }} matrículas no recorte.</p>
+            <p><strong>Escrita alfabética ao fim do 2º ano:</strong> {{ $percent($data['literacy']['second']['alphabetic_pct']) }} entre os avaliados no 4º bimestre. {{ $data['literacy']['second']['assessed'] }} avaliados de {{ $data['literacy']['second']['total'] }} matrículas do 2º ano.</p>
             <p class="texto-ajuda">Sondagem interna. Ausência de lançamento não equivale a dificuldade de alfabetização.</p>
         </div>
         <div class="rolagem secretaria-rolagem"><table class="tabela secretaria-tabela">

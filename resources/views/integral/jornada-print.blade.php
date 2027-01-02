@@ -21,7 +21,6 @@
 @endphp
 
 @section('content')
-    <p>Consulta institucional restrita.</p>
     @include('integral.jornada-data')
     @include('integral.jornada-operacional')
 @endsection

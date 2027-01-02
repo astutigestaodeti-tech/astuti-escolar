@@ -86,9 +86,9 @@
                 <p><strong>Fundeb em reais: Não disponível.</strong> Origem da base VAAF: ausente para o exercício {{ $referenceYear }}.
                     Valores de outro exercício ou da configuração geral, sem exercício e origem comprovados, não são utilizados nesta simulação.</p>
             @endif
-            <p><strong>Cobertura da simulação:</strong> {{ $outsideSimulation }} matrícula(s) fora da simulação por falta de turma ou etapa reconhecida.
+            <p><strong>Cobertura da simulação:</strong> {{ \App\Support\Plural::de($outsideSimulation, 'matrícula ficou', 'matrículas ficaram') }} fora da simulação porque falta a turma ou a etapa.
                 @if ($uncertainShift > 0)
-                    {{ $uncertainShift }} matrícula(s) com jornada desconhecida e categoria provisória no cálculo atual, sem classificação confirmada.
+                    {{ \App\Support\Plural::de($uncertainShift, 'matrícula está', 'matrículas estão') }} sem a jornada informada e entram provisoriamente no cálculo.
                     O total mantém a hipótese anterior de turno parcial (ou categoria EJA), não representa cobertura integralmente comprovada.
                 @endif
             </p>

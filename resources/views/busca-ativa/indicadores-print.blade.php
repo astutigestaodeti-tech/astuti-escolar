@@ -18,7 +18,6 @@
 
 @section('content')
     <div class="equidade-indicadores-protegidos">
-        <p>Consulta institucional restrita.</p>
         @include('busca-ativa.indicadores-data')
     </div>
 @endsection

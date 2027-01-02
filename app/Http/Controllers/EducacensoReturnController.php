@@ -7,6 +7,7 @@ use App\Educacenso\RetornoDoEducacenso;
 use App\Educacenso\Tabelas;
 use App\Models\Tenant\InepIdentifier;
 use App\Models\Tenant\School;
+use App\Support\Plural;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -170,8 +171,8 @@ class EducacensoReturnController extends Controller
 
         [$gravados, $ignorados] = $resultado;
         $mensagem = $gravados === 0
-            ? 'Retorno do Educacenso confirmado sem alteração: 0 código(s) gravado(s).'
-            : "Retorno do Educacenso importado: {$gravados} código(s) gravado(s).";
+            ? 'Retorno do Educacenso conferido: nenhum código novo para gravar.'
+            : 'Retorno do Educacenso importado: '.Plural::de($gravados, 'código gravado', 'códigos gravados').'.';
         if ($ignorados > 0) {
             $mensagem .= " {$ignorados} já estavam gravados e foram mantidos.";
         }

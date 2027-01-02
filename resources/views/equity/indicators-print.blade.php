@@ -19,7 +19,6 @@
 
 @section('content')
     <div class="equidade-indicadores-protegidos">
-        <p>Consulta institucional restrita.</p>
         @include('equity.indicators-data')
     </div>
 @endsection

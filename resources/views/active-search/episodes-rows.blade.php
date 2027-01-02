@@ -1,4 +1,4 @@
-<p>{{ $total }} episódio(s) selecionado(s). Página {{ $currentPage }} de {{ $lastPage }}. Ordem alfabética, sem classificação de risco.</p>
+<p>{{ \App\Support\Plural::de($total, 'episódio em andamento', 'episódios em andamento') }}, em ordem alfabética.@if ($lastPage > 1) Página {{ $currentPage }} de {{ $lastPage }}.@endif</p>
 @forelse ($rows as $row)
     <article class="apoio-funcao">
         <h3>{{ $row['student'] }}</h3>

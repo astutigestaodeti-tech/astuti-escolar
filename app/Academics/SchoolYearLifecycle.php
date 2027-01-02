@@ -16,6 +16,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
 use App\Models\Tenant\WaitlistRequest;
+use App\Support\Plural;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -38,7 +39,7 @@ final class SchoolYearLifecycle
         $schoolNames = School::withTrashed()->whereIn('id', $unallocated->pluck('school_id'))->pluck('name', 'id');
         foreach ($unallocated as $row) {
             $schoolName = $schoolNames->get($row->school_id, 'Escola não identificada');
-            $periodBlockers[] = $schoolName.': '.$row->total.' vínculo(s) ativo(s) sem turma vinculada.';
+            $periodBlockers[] = $schoolName.': '.Plural::de($row->total, 'matrícula ativa sem turma', 'matrículas ativas sem turma').'.';
         }
 
         $transferLinks = DB::connection('tenant')->table('enrollment_transfer_links as link')
@@ -123,18 +124,18 @@ final class SchoolYearLifecycle
                 $classBlockers[] = 'Turma com alunos ativos ainda não encerrada.';
             }
             if ($pendingResults > 0) {
-                $classBlockers[] = "{$pendingResults} resultado(s) final(is) pendente(s).";
+                $classBlockers[] = Plural::de($pendingResults, 'resultado final pendente', 'resultados finais pendentes').'.';
             }
             if ($reviewResults > 0) {
-                $classBlockers[] = "{$reviewResults} resultado(s) final(is) em revisão.";
+                $classBlockers[] = Plural::de($reviewResults, 'resultado final em revisão', 'resultados finais em revisão').'.';
             }
             $classTransferPending = $transferPendingByClass[$class->id] ?? 0;
             if ($classTransferPending > 0) {
-                $classBlockers[] = "{$classTransferPending} fronteira(s) de transferência com chamada duplicada ou resultado de destino em revisão.";
+                $classBlockers[] = Plural::de($classTransferPending, 'transferência com chamada repetida ou resultado a revisar na escola de destino', 'transferências com chamada repetida ou resultado a revisar na escola de destino').'.';
             }
             $classOfflinePending = (int) ($offlineByClass[$class->id] ?? 0);
             if ($classOfflinePending > 0) {
-                $classBlockers[] = "{$classOfflinePending} operação(ões) offline recebida(s) aguardando conferência.";
+                $classBlockers[] = Plural::de($classOfflinePending, 'lançamento feito sem internet aguarda conferência', 'lançamentos feitos sem internet aguardam conferência').'.';
             }
 
             $rows[] = [
@@ -155,10 +156,10 @@ final class SchoolYearLifecycle
         }
 
         if ($transferPending > 0) {
-            $blockers[] = "{$transferPending} fronteira(s) de transferência com chamada duplicada ou resultado de destino em revisão.";
+            $blockers[] = Plural::de($transferPending, 'transferência com chamada repetida ou resultado a revisar na escola de destino', 'transferências com chamada repetida ou resultado a revisar na escola de destino').'.';
         }
         if ($offlinePending > 0) {
-            $blockers[] = "{$offlinePending} operação(ões) offline recebida(s) aguardando conferência.";
+            $blockers[] = Plural::de($offlinePending, 'lançamento feito sem internet aguarda conferência', 'lançamentos feitos sem internet aguardam conferência').'.';
         }
 
         $warnings = $this->warnings($year, $classes, $periods, $enrollments, $results);

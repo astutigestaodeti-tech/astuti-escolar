@@ -33,7 +33,7 @@
     @if ($errors->any())<div class="erro" role="alert"><ul>@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>@endif
 
     <section class="folha" aria-labelledby="titulo-resumo-complementar">
-        <div class="folha-cabecalho"><div><h2 id="titulo-resumo-complementar">{{ $enrollment->student->full_name }}</h2><p>Escala 0 a {{ $policy['maximum'] }} · {{ $policy['decimals'] }} casa(s) decimal(is) · {{ $period->closed_at ? 'Período fechado' : 'Período aberto' }}</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-resumo-complementar">{{ $enrollment->student->full_name }}</h2><p>Escala 0 a {{ $policy['maximum'] }} · {{ \App\Support\Plural::de($policy['decimals'], 'casa decimal', 'casas decimais') }} · {{ $period->closed_at ? 'Período fechado' : 'Período aberto' }}</p></div></div>
         <div class="folha-corpo">
             <dl class="boletim-identificacao">
                 <div><dt>Nota consolidada original</dt><dd>{{ $display($current['consolidated']) }}</dd></div>

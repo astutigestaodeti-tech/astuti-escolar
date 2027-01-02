@@ -82,8 +82,8 @@ class SchoolYearBoundaryIntegrityTest extends TwoMunicipalityTestCase
         $this->login('municipal_manager');
         $url = '/m/municipio-a/anos-letivos';
         $page = $this->get($url.'?ano='.$year->id)->assertOk()
-            ->assertSee('Unidade A: 2 vínculo(s) ativo(s) sem turma vinculada.')
-            ->assertSee('Outra Unidade A: 1 vínculo(s) ativo(s) sem turma vinculada.')
+            ->assertSee('Unidade A: 2 matrículas ativas sem turma.')
+            ->assertSee('Outra Unidade A: 1 matrícula ativa sem turma.')
             ->assertDontSee('Aluno Fictício Não Alocado')->assertDontSee('Aluno Fictício Outro Ano');
         $this->assertFalse($page->viewData('preview')['can_complete']);
         $this->assertCount(2, $page->viewData('preview')['blockers']);

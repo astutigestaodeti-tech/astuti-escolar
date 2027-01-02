@@ -81,7 +81,7 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>Histórico das sessões do AEE</h2><p>Fatos registrados e suas revisões, não ocorrências inferidas. As versões anteriores não representam novas sessões.</p></div></div>
         <div class="folha-corpo apoio-corpo">
-            <p>{{ $total }} versão(ões) registrada(s). Página {{ $currentPage }} de {{ $lastPage }}.</p>
+            <p>{{ \App\Support\Plural::de($total, 'versão registrada', 'versões registradas') }}.@if ($lastPage > 1) Página {{ $currentPage }} de {{ $lastPage }}.@endif</p>
             @forelse ($history as $record)
                 <article class="apoio-funcao">
                     <h3>{{ \Illuminate\Support\Carbon::parse($record['day'])->format('d/m/Y') }} | Versão da sessão {{ $record['revision'] }}</h3>

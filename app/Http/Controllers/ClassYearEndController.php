@@ -12,6 +12,7 @@ use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentFinalResult;
+use App\Support\Plural;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -163,7 +164,7 @@ class ClassYearEndController extends Controller
         });
 
         return redirect()->route('school.classes.year-end.index', $this->routeParams($municipality->slug, $school->id, $class->id))
-            ->with('status', $changed === 0 ? 'Nenhum resultado pendente ou alterado.' : $changed.' resultado(s) confirmado(s) pela gestão da escola.');
+            ->with('status', $changed === 0 ? 'Nenhum resultado pendente ou alterado.' : Plural::de($changed, 'resultado confirmado', 'resultados confirmados').' pela gestão da escola.');
     }
 
     public function close(

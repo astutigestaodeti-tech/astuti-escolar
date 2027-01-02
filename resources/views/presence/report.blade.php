@@ -160,7 +160,7 @@
         </div>
 
         <div class="folha-corpo relatorio-presenca-acoes">
-            <p><strong>{{ $total }} registro(s) na seleção.</strong></p>
+            <p><strong>Total: {{ \App\Support\Plural::de($total, 'registro', 'registros') }}.</strong></p>
 
             @if ($ano !== null)
                 <a class="botao secundario" href="{{ $urlImpressao }}">

@@ -31,7 +31,7 @@
                 <label>Dia <input class="entrada" type="date" name="dia" value="{{ $day }}" required></label>
                 <div class="acoes-linha"><button class="botao" type="submit">Consultar sessões</button></div>
             </form>
-            <p>{{ $total }} vínculo(s) selecionado(s). Página {{ $currentPage }} de {{ $lastPage }}.</p>
+            <p>{{ \App\Support\Plural::de($total, 'estudante com atendimento no dia', 'estudantes com atendimento no dia') }}.@if ($lastPage > 1) Página {{ $currentPage }} de {{ $lastPage }}.@endif</p>
             @if ($day > today('America/Sao_Paulo')->toDateString())<p role="status">Data futura: somente agenda prevista. Não é permitido registrar resultado.</p>@endif
             <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.aee.print', [...$params, 'dia' => $day, 'page' => $currentPage]) }}">Imprimir página da agenda A4</a></div>
         </div>

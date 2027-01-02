@@ -99,7 +99,7 @@
                         <div><dt>Pendentes de confirmação, anteriores a hoje</dt><dd>{{ $number($totals['pending_confirmation']) }}</dd></div>
                         <div><dt>Pendentes de hoje</dt><dd>{{ $number($totals['pending_today']) }}</dd></div>
                         <div><dt>Previsão futura</dt><dd>{{ $number($totals['future_planned']) }}</dd></div>
-                        <div><dt>A conferir pela direção</dt><dd>{{ $totals['pending_review'] }} registro(s), {{ $totals['pending_review_given'] }} dadas e {{ $totals['pending_review_not_given'] }} não dadas informadas</dd></div>
+                        <div><dt>A conferir pela direção</dt><dd>{{ \App\Support\Plural::de($totals['pending_review'], 'registro', 'registros') }}: {{ $totals['pending_review_given'] }} aulas dadas e {{ $totals['pending_review_not_given'] }} não dadas</dd></div>
                         <div><dt>Horas-relógio previstas</dt><dd>{{ $hours($totals['planned_minutes']) }}</dd></div>
                         <div><dt>Horas-relógio dadas confirmadas</dt><dd>{{ $hours($totals['given_minutes']) }}</dd></div>
                     </dl>
@@ -107,9 +107,9 @@
                         <p>Soma anual das turmas: previsão {{ $hours($data['annual']['planned_minutes']) }} h; carga das matrizes {{ $data['annual']['matrix_hours'] === null ? 'Desconhecida' : number_format($data['annual']['matrix_hours'], 2, ',', '.').' h' }}; diferença {{ $data['annual']['difference'] === null ? 'Não calculada' : number_format($data['annual']['difference'], 2, ',', '.').' h' }}. Nenhuma carga oficial é alterada.</p>
                     @endif
                     <p>Motivos das não dadas confirmadas: @foreach ($reasons as $code => $label){{ $label }}: {{ $totals['reasons'][$code] }}@unless ($loop->last); @endunless @endforeach.</p>
-                    <p class="texto-ajuda">Reposições e extras já integram as dadas; compensações na origem não aumentam as dadas. Quantidades a conferir não entram nas confirmadas. Pendências de confirmação são a parte da previsão não coberta pelo registro. Sem grade, não há como classificar {{ $totals['unclassified_given'] }} aula(s) dada(s) como regular ou extra; {{ $totals['unknown_confirmation_days'] }} data(s) sem previsão conhecida nem confirmação. Horas-relógio somam minutos pela duração vigente na data; desconhecido não significa zero.</p>
+                    <p class="texto-ajuda">Reposições e aulas extras já estão somadas nas dadas. O que está a conferir ainda não entra nas confirmadas. @if ($totals['unclassified_given'] > 0){{ \App\Support\Plural::de($totals['unclassified_given'], 'aula dada não pode', 'aulas dadas não podem') }} ser separadas em regular ou extra porque a turma não tem grade de horários. @endif @if ($totals['unknown_confirmation_days'] > 0){{ \App\Support\Plural::de($totals['unknown_confirmation_days'], 'dia está', 'dias estão') }} sem aula prevista e sem confirmação. @endif As horas-relógio usam a duração da aula em cada data.</p>
                 @endif
-                @if (! $class)<p>{{ count($data['classes']) }} turma(s) na seleção; {{ $data['excluded'] }} fora desta unidade/componente. Dias-turma não são somados a horas-aula.</p>@endif
+                @if (! $class)<p>{{ \App\Support\Plural::de(count($data['classes']), 'turma', 'turmas') }} na seleção@if ($data['excluded'] > 0); {{ $data['excluded'] }} fora desta escola ou componente@endif.</p>@endif
                 @foreach ($data['classes'] as $report)
                     <section class="apuracao-turma">
                         <h3>{{ $report['class_name'] }}</h3>

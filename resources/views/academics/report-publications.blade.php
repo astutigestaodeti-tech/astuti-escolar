@@ -31,7 +31,7 @@
                 <div class="politica-avaliacao-form">
                     <h3>{{ $period->number }}º {{ $period->kind }} · {{ $period->closed_at ? 'Fechado' : 'Aberto' }}</h3>
                     @forelse ($versions as $version)
-                        <p>Versão {{ $version->version }} · {{ $version->published_at->format('d/m/Y H:i') }} · {{ $version->snapshots_count }} boletim(ns) · {{ $version->id === $latest->id ? 'Vigente' : 'Substituída' }}.</p>
+                        <p>Versão {{ $version->version }} · {{ $version->published_at->format('d/m/Y H:i') }} · {{ \App\Support\Plural::de($version->snapshots_count, 'boletim', 'boletins') }} · {{ $version->id === $latest->id ? 'Vigente' : 'Substituída' }}.</p>
                         @if ($version->id === $latest->id && $attendanceReview->contains($version->id))<p class="texto-ajuda" role="note">A revisar: frequência diária corrigida. Confira e publique nova versão com motivo.</p>@endif
                         @if ($version->id === $latest->id && $allocationReview->contains($version->id))<p class="texto-ajuda" role="note">A revisar: alocação de turma alterada. Confira o vínculo antes de nova publicação.</p>@endif
                         @if ($version->reason)<p class="parecer-texto">Motivo: {{ $version->reason }}</p>@endif

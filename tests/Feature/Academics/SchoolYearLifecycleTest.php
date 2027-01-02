@@ -111,7 +111,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         $preview = $this->tenant(fn () => $lifecycle->preview(SchoolYear::query()->findOrFail($this->yearId)));
         $this->assertContains('Períodos avaliativos ainda abertos: 1, 2, 3, 4.', $preview['blockers']);
         $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'Turma com alunos ativos')));
-        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'resultado(s) final(is) pendente(s)')));
+        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => preg_match('/resultados? fina(l|is) pendentes?/', $item) === 1));
         $this->tenant(fn () => AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 4)->delete());
         $preview = $this->tenant(fn () => $lifecycle->preview(SchoolYear::query()->findOrFail($this->yearId)));
         $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'Períodos avaliativos ausentes: 4')));
@@ -135,8 +135,8 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         });
         $preview = $this->tenant(fn () => $lifecycle->preview(SchoolYear::query()->findOrFail($this->yearId)));
         $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'Turma com alunos ativos ainda não encerrada')));
-        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'resultado(s) final(is) em revisão')));
-        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'operação(ões) offline')));
+        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => preg_match('/resultados? fina(l|is) em revisão/', $item) === 1));
+        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'sem internet')));
         $this->assertSame(1, $preview['classes'][0]['offline_pending']);
     }
 
@@ -155,7 +155,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
             ]);
         });
         $preview = $this->tenant(fn () => app(SchoolYearLifecycle::class)->preview(SchoolYear::query()->findOrFail($this->yearId)));
-        $this->assertFalse(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'fronteira(s) de transferência')));
+        $this->assertFalse(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'escola de destino')));
         $this->assertSame(0, $preview['classes'][0]['transfer_pending']);
     }
 
@@ -180,7 +180,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         });
         $preview = $this->tenant(fn () => app(SchoolYearLifecycle::class)->preview(SchoolYear::query()->findOrFail($this->yearId)));
         $this->assertSame(1, $preview['classes'][0]['transfer_pending']);
-        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'resultado de destino em revisão')));
+        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'resultado a revisar na escola de destino')));
     }
 
     public function test_chamadas_nas_duas_escolas_bloqueiam_somente_as_turmas_da_fronteira(): void
@@ -217,7 +217,7 @@ class SchoolYearLifecycleTest extends TwoMunicipalityTestCase
         $this->assertSame(1, $rows[$affected]['transfer_pending']);
         $this->assertSame(1, $rows[$destinationClass]['transfer_pending']);
         $this->assertSame(0, $rows[$unaffected]['transfer_pending']);
-        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'chamada duplicada')));
+        $this->assertTrue(collect($preview['blockers'])->contains(fn (string $item): bool => str_contains($item, 'chamada repetida')));
     }
 
     public function test_turma_fechada_apos_reabertura_continua_fechada_para_concluir_o_ano(): void

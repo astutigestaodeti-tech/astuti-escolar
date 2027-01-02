@@ -37,7 +37,7 @@
         </div>
     @else
         <section class="folha" aria-labelledby="titulo-resumo">
-            <div class="folha-cabecalho"><div><h2 id="titulo-resumo">Resumo</h2><p>{{ $retorno->escolas }} escola(s) da rede no arquivo.@if ($retorno->escolasDeFora !== []) {{ count($retorno->escolasDeFora) }} escola(s) de fora da rede foram ignoradas.@endif</p></div></div>
+            <div class="folha-cabecalho"><div><h2 id="titulo-resumo">Resumo</h2><p>{{ \App\Support\Plural::de($retorno->escolas, 'escola da rede', 'escolas da rede') }} no arquivo.@if ($retorno->escolasDeFora !== []) {{ \App\Support\Plural::de(count($retorno->escolasDeFora), 'escola de fora da rede foi ignorada', 'escolas de fora da rede foram ignoradas') }}.@endif</p></div></div>
             <div class="folha-corpo">
                 <dl class="censo-lote">
                     @foreach (RetornoDoEducacenso::SITUACOES as $situacao => $rotulo)
@@ -82,7 +82,7 @@
                     <form method="POST" action="{{ route('census.return.store', ['municipio' => $municipality->slug]) }}">
                         @csrf
                         <input type="hidden" name="token" value="{{ $token }}">
-                        <button class="botao" type="submit">Gravar {{ $contagem[RetornoDoEducacenso::NOVO] }} código(s)</button>
+                        <button class="botao" type="submit">Gravar {{ \App\Support\Plural::de($contagem[RetornoDoEducacenso::NOVO], 'código', 'códigos') }}</button>
                     </form>
                 @else
                     <p class="texto-suave">Não há código novo para gravar neste arquivo.</p>

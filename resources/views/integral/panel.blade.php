@@ -174,7 +174,7 @@
                 <div><h2 id="integral-matriculas">Matrículas integrais</h2><p>Consulta nominal restrita à gestão autorizada para acompanhar cada matrícula.</p></div>
             </div>
             @if ($data['rows']->isEmpty())
-                <div class="folha-corpo"><p>Nenhuma matrícula integral ativa no recorte.</p></div>
+                <div class="folha-corpo"><p>Nenhum aluno em tempo integral com os filtros escolhidos.</p></div>
             @else
                 <div class="rolagem integral-rolagem">
                     <table class="tabela integral-tabela">

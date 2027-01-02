@@ -55,7 +55,7 @@
         <section class="folha formulario-aluno" aria-labelledby="restricao-{{ $restriction->id }}">
             <div class="folha-cabecalho"><div><h2 id="restricao-{{ $restriction->id }}">{{ $active ? 'Restrição vigente' : 'Restrição encerrada' }}</h2><p>{{ $restriction->blocked_type === null ? 'Identidade não confirmada' : ($target['name'] ?? 'Cadastro original não vinculado') }}</p></div></div>
             <div class="folha-corpo">
-                <p>Registro: {{ \Illuminate\Support\Carbon::parse($restriction->recorded_at)->format('d/m/Y H:i') }}. {{ count($verified) }} conferência(s) registrada(s); alterações cadastrais exigem nova conferência.</p>
+                <p>Registro: {{ \Illuminate\Support\Carbon::parse($restriction->recorded_at)->format('d/m/Y H:i') }}. {{ \App\Support\Plural::de(count($verified), 'conferência registrada', 'conferências registradas') }}. Se o cadastro mudar, confira de novo.</p>
                 @if (!$active)
                     <p>Encerrada em {{ \Illuminate\Support\Carbon::parse($restriction->closed_at)->format('d/m/Y H:i') }}.</p>
                 @elseif ($restriction->blocked_type === null)

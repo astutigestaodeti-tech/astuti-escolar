@@ -67,7 +67,7 @@
     <p>Números da busca ativa para acompanhamento da rede. Eles mostram as triagens registradas até a data de referência; não são a frequência oficial, não abrem por si só um procedimento legal e não querem dizer que não há risco.</p>
     <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
     <p>Parâmetros e atributos na emissão. Pendências podem se sobrepor. Ausência de chamada ou marca não é falta; ausência de sinalização não comprova ausência de risco.</p>
-    <p>Protegido indica grupo abaixo do limiar de cinco ou proteção complementar contra dedução. Indisponível indica falta de base, corte não disponível ou ausência de triagens comparáveis. Nenhum desses estados equivale a zero. Sem ranking. Uso institucional restrito; não é relatório externo.</p>
+    <p><strong>Como ler:</strong> "Protegido" esconde números de grupos com menos de 5 alunos, para não identificar ninguém. "Indisponível" quer dizer que ainda não há dados para a data escolhida. Nenhum dos dois é zero.</p>
     @if (! $indicadores['disponivel'])
         <p role="status">Indisponível - corte fora da referência do ano letivo ou futuro.</p>
     @elseif ($indicadores['escolas'] === [])

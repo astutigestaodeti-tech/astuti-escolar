@@ -88,7 +88,7 @@
     <p>Compara o cadastro dos alunos da educação especial com as turmas de AEE na data de referência. Serve para acompanhamento: não prova que o atendimento foi feito nem dá direito a repasse.</p>
     <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
     <p>Unidade: vínculos, não pessoas distintas. Cadastro na emissão sem vigência histórica comprovada. Alocação tipo 5 comprova vínculo em turma AEE, não atendimento realizado, necessidade ou receita. Sem oferta comprovada no escopo não significa ausência de atendimento ou direito.</p>
-    <p>Protegido indica grupo abaixo do limiar de cinco ou proteção complementar contra dedução. Comparação curricular e oferta podem ser protegidas integralmente. Pendências podem se sobrepor. Indisponível indica falta de base ou corte não disponível. Nenhum desses estados equivale a zero. Sem ranking. Uso institucional restrito; não é relatório externo.</p>
+    <p><strong>Como ler:</strong> "Protegido" esconde números de grupos com menos de 5 alunos, para não identificar ninguém. "Indisponível" quer dizer que ainda não há dados para a data escolhida. Nenhum dos dois é zero. Um aluno pode ter mais de uma pendência.</p>
     @if (! $indicadores['disponivel'])
         <p role="status">Indisponível - corte fora da referência do ano letivo ou futuro.</p>
     @elseif ($indicadores['escolas'] === [])

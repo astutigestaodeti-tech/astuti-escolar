@@ -127,13 +127,13 @@
                     </tbody>
                 </table>
                 <p class="pi-signature">________________________________________<br>Responsável pela informação / assinatura</p>
-                <footer class="pi-print-footer">Impressão sem envio automático. Uso institucional restrito. {{ $emissao }} - {{ $emissor }}</footer>
+                <footer class="pi-print-footer">Emitido em {{ $emissao }} por {{ $emissor }}.</footer>
             </article>
         @endforeach
     @endif
 @endsection
 @section('documento-rodape')
     @if ($type === 'quadro')
-        <footer class="doc-rodape">Impressão sem envio automático. Uso institucional restrito. {{ $emissao }} - {{ $emissor }}</footer>
+        <footer class="doc-rodape">Emitido em {{ $emissao }} por {{ $emissor }}.</footer>
     @endif
 @endsection

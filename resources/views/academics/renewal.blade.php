@@ -37,7 +37,7 @@
         <section class="folha">
             <div class="folha-cabecalho"><h2>Resumo da renovação</h2></div>
             <div class="folha-corpo" role="status">
-                <p><strong>{{ $summary['renewed'] }} matrícula(s) renovada(s).</strong> {{ array_sum($summary['skipped']) }} ficaram de fora.</p>
+                <p><strong>{{ \App\Support\Plural::de($summary['renewed'], 'matrícula renovada', 'matrículas renovadas') }}.</strong> {{ \App\Support\Plural::de(array_sum($summary['skipped']), 'ficou de fora', 'ficaram de fora') }}.</p>
                 @if ($summary['skipped'] !== [])
                     <ul>@foreach ($summary['skipped'] as $reason => $count)<li>{{ $reasons[$reason] }}: {{ $count }}</li>@endforeach</ul>
                 @endif

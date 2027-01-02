@@ -384,7 +384,7 @@ class ConfirmedTransportImportTest extends TwoMunicipalityTestCase
 
         $emptyToken = $this->previa("RA;SITUACAO;LINHA;PONTO;ADAPTADO\n999000000001-6/SP;SIM;;;\n");
         $this->post($this->url().'/confirmar', ['lote' => $emptyToken])
-            ->assertRedirect($this->url())->assertSessionHas('status', '0 matrícula(s) atualizada(s) com auditoria.');
+            ->assertRedirect($this->url())->assertSessionHas('status', '0 matrículas atualizadas.');
 
         $stored = app(TenantContext::class)->runFor($this->municipioA, fn (): StudentEnrollment => StudentEnrollment::query()->findOrFail($this->enrollmentA));
         $this->assertSame('Linha 05', $stored->transport_route);

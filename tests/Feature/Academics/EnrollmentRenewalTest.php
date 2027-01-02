@@ -187,7 +187,7 @@ class EnrollmentRenewalTest extends TwoMunicipalityTestCase
             ->assertSessionHas('renewal_summary.skipped.unchecked', 1)
             ->assertSessionHas('renewal_summary.skipped.renewed', 1)
             ->assertSessionHas('renewal_summary.warnings.0.occupied', 2);
-        $this->get($this->url())->assertOk()->assertSee('Capacidade excedida')->assertSee('3 matrícula(s) renovada(s).');
+        $this->get($this->url())->assertOk()->assertSee('Capacidade excedida')->assertSee('3 matrículas renovadas.');
         $this->post($this->url(), $this->payload())->assertRedirect()
             ->assertSessionHas('renewal_summary.renewed', 0);
         $this->tenant(function (): void {

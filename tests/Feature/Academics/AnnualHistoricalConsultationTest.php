@@ -52,7 +52,7 @@ class AnnualHistoricalConsultationTest extends TwoMunicipalityTestCase
         $network = $this->get(self::PRESENCE.'?ano='.$past->id.'&periodo=1')->assertOk()
             ->assertSee('Ano concluído (consulta histórica)')->assertSee('Ano anterior não concluído')
             ->assertSee('Planejamento (não vigente)')->assertSee('Ano vigente')
-            ->assertSee('1 aluno(s) distinto(s) na rede.')
+            ->assertSee('1 aluno na rede.')
             ->assertDontSee('Aluno Fictício Histórico')->assertDontSee('Aluno Fictício Vigente');
         $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/sistema-presenca';
         $network->assertSee($url.'?periodo=1&amp;ano='.$past->id, false);

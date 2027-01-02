@@ -33,7 +33,7 @@
                                         {{ $row['class']->name }}
                                     @endif
                                 </strong>
-                                <p>{{ $row['class']->stage }} · {{ $row['total'] }} aluno(s) com matrícula ativa.
+                                <p>{{ $row['class']->stage }} · {{ \App\Support\Plural::de($row['total'], 'aluno matriculado', 'alunos matriculados') }}.
                                     @if ($eligible && $row['period'])
                                         {{ $row['period']->number }}º {{ $row['period']->kind }}: {{ $row['completed'] }} de {{ $row['eligible'] }} com parecer.
                                     @elseif ($eligible)
