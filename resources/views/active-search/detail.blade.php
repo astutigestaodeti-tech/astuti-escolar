@@ -66,7 +66,7 @@
                         <button type="submit" class="botao">Registrar contato</button>
                     </form>
                 @else
-                    <p>Nenhum responsável autorizado disponível. Confira os vínculos e as restrições com a equipe responsável.</p>
+                    <p>Nenhum responsável autorizado disponível. Confira os responsáveis e as restrições com a equipe responsável.</p>
                 @endif
             </div>
         </section>

@@ -73,7 +73,7 @@
                 <p class="texto-ajuda">
                     Integral: jornada informada de pelo menos 7 horas por dia. Quando não há horas, o turno cadastrado é usado provisoriamente.
                     @if ($data['baselineYear'] !== null)
-                        A coluna de novas matrículas compara com os registros do ano {{ $data['baselineYear'] }}. Uma matrícula é marcada como nova se não houver vínculo integral desse aluno no ano anterior.
+                        A coluna de novas matrículas compara com os registros do ano {{ $data['baselineYear'] }}. Uma matrícula é marcada como nova se o aluno não teve matrícula em tempo integral no ano anterior.
                     @else
                         Não existe ano letivo anterior cadastrado. Todas as matrículas integrais deste ano são tratadas como novas na comparação disponível.
                     @endif

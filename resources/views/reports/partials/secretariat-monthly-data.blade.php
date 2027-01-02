@@ -21,7 +21,7 @@
                 <div><dt>Entradas no mês</dt><dd>{{ $data['matriculas']['entries'] }}</dd></div>
                 <div><dt>Saídas no mês</dt><dd>{{ $data['matriculas']['exits'] }}</dd></div>
             </dl>
-            <p class="texto-ajuda">Entradas e saídas são vínculos de matrícula com data registrada, inclusive transferências entre escolas. Não representam necessariamente pessoas distintas.</p>
+            <p class="texto-ajuda">Entradas e saídas contam matrículas com data registrada, inclusive transferências entre escolas. Não representam necessariamente pessoas distintas.</p>
         </div>
         <div class="rolagem secretaria-rolagem"><table class="tabela secretaria-tabela">
             <thead><tr><th scope="col">Etapa / categoria do Censo</th><th scope="col">Matrículas</th></tr></thead>

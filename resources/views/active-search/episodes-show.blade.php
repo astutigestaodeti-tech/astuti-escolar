@@ -103,6 +103,6 @@
             </div>
         </section>
     @empty
-        <section class="folha"><div class="folha-corpo"><p>Nenhum episódio registrado neste vínculo.</p></div></section>
+        <section class="folha"><div class="folha-corpo"><p>Nenhum episódio registrado nesta matrícula.</p></div></section>
     @endforelse
 @endsection

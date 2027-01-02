@@ -1,6 +1,6 @@
 @extends('layouts.municipal')
 
-@section('title', 'Selecionar vínculo do boletim')
+@section('title', 'Escolher o aluno do boletim')
 @section('body-class', 'pagina-boletim')
 
 @push('head')
@@ -16,7 +16,7 @@
     <x-icon name="seta" :size="16" />
     <a href="{{ route('school.students.show', $studentParams) }}">Ficha do aluno</a>
     <x-icon name="seta" :size="16" />
-    <span aria-current="page">Selecionar vínculo do boletim</span>
+    <span aria-current="page">Escolher o aluno do boletim</span>
 @endsection
 
 @section('content')
@@ -25,7 +25,7 @@
             <p>{{ $student->full_name }} · {{ $school->name }}</p></div>
     </div>
     <section class="folha" aria-labelledby="titulo-selecao-boletim">
-        <div class="folha-cabecalho"><div><h2 id="titulo-selecao-boletim">Escolha o vínculo e o ano letivo</h2>
+        <div class="folha-cabecalho"><div><h2 id="titulo-selecao-boletim">Escolha a matrícula e o ano letivo</h2>
             <p>Referência: {{ $reference->label() }} · {{ $reference->year?->year ?? 'não definido' }}. A seleção evita abrir automaticamente um ano em planejamento.</p></div></div>
         <div class="folha-corpo politica-avaliacao-form">
             <form method="GET" action="{{ route('school.students.report-card.show', $studentParams) }}" class="notas-filtros">

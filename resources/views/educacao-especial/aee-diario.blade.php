@@ -25,7 +25,7 @@
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if ($errors->has('sessao_aee'))<div class="status-erro" role="alert">{{ $errors->first('sessao_aee') }}</div>@endif
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Agenda do dia</h2><p>Somente vínculos com oferta aplicável no dia. A agenda não comprova execução.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Agenda do dia</h2><p>Aparecem os estudantes com atendimento do AEE marcado para o dia.</p></div></div>
         <div class="folha-corpo apoio-corpo">
             <form method="GET" action="{{ route('school.aee.daily', $params) }}" class="apoio-form">
                 <label>Dia <input class="entrada" type="date" name="dia" value="{{ $day }}" required></label>
@@ -40,7 +40,7 @@
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>{{ $row['student'] }}</h2><p>Ano letivo {{ $row['year'] }}</p></div></div>
             <div class="folha-corpo apoio-corpo">
-                <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.aee.show', [...$row['params'], 'dia' => $day]) }}">Oferta e histórico do vínculo</a></div>
+                <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.aee.show', [...$row['params'], 'dia' => $day]) }}">Atendimento e histórico do estudante</a></div>
                 @foreach ($row['sessions'] as $session)
                     <article class="apoio-funcao">
                         <h3>Sessão prevista - {{ $session['time'] }}</h3>

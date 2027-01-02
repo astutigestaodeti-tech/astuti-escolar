@@ -15,16 +15,16 @@
         <div>
             <span class="contexto">Secretaria escolar</span>
             <h1>Matrículas {{ $transfers ? 'transferidas' : ($completed ? 'concluídas' : 'ativas') }} de {{ $school->name }}</h1>
-            <p>Relação de vínculos desta escola, com ano letivo e situação. Acesso restrito à sua conta.</p>
+            <p>Matrículas desta escola, com ano letivo e situação. Acesso restrito à sua conta.</p>
         </div>
         <div class="acoes-titulo">
-            <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }} - {{ $allYears ? 'todos os anos (vínculos)' : ($selectedYear ?? 'sem ano') }}</span>
+            <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }} - {{ $allYears ? 'todos os anos' : ($selectedYear ?? 'sem ano') }}</span>
             <x-imprimir-lista completa />
         </div>
     </div>
 
     @can('viewEnrollmentDiagnostics', [$school, $municipality])
-        <div class="nota"><x-icon name="info" /><div><a href="{{ route('school.enrollments.diagnostics', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Diagnóstico de matrículas</a>. Confira vínculos com inconsistências, sem alterar dados.</div></div>
+        <div class="nota"><x-icon name="info" /><div><a href="{{ route('school.enrollments.diagnostics', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Diagnóstico de matrículas</a>. Confira matrículos com inconsistências, sem alterar dados.</div></div>
     @endcan
 
     @can('deleteEnrollment', [$school, $municipality])
@@ -44,7 +44,7 @@
     @endif
 
     <section class="folha" aria-labelledby="titulo-matriculas">
-        <div class="folha-cabecalho"><div><h2 id="titulo-matriculas">Matrículas {{ $transfers ? 'transferidas' : ($completed ? 'concluídas' : 'ativas') }}</h2><p>Pesquise pelo nome para localizar um vínculo desta unidade.</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-matriculas">Matrículas {{ $transfers ? 'transferidas' : ($completed ? 'concluídas' : 'ativas') }}</h2><p>Pesquise pelo nome para localizar uma matrícula desta unidade.</p></div></div>
 
         @can('manageStudents', [$school, $municipality])
             <div class="folha-corpo">
@@ -57,7 +57,7 @@
             </div>
         @endcan
         <div class="folha-corpo">
-            <p class="texto-ajuda">Referência: {{ $allYears ? 'Todos os anos - contagem de vínculos, não de pessoas' : (($selectedYear ? $selectedYear.' - ' : '').$reference->label()) }}.</p>
+            <p class="texto-ajuda">Referência: {{ $allYears ? 'Todos os anos - conta matrículas, não pessoas' : (($selectedYear ? $selectedYear.' - ' : '').$reference->label()) }}.</p>
         </div>
         <form class="busca busca-matriculas" method="GET" action="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" role="search" data-pesquisa-viva="resultados-matriculas">
             @if ($transfers || $completed)<input type="hidden" name="situacao" value="{{ $transfers ? 'transferidas' : 'concluidas' }}">@endif
@@ -70,9 +70,9 @@
                 <label class="sr-only" for="ano-letivo-matricula">Ano letivo</label>
                 <select id="ano-letivo-matricula" name="ano_letivo">
                     @if (! $allYears && ! in_array($selectedYear, $availableYears, true))
-                        <option value="" selected>{{ $selectedYear === null ? 'Sem ano de referência' : 'Ano letivo '.$selectedYear.' (sem vínculos nesta situação)' }}</option>
+                        <option value="" selected>{{ $selectedYear === null ? 'Sem ano de referência' : 'Ano letivo '.$selectedYear.' (sem matrículas nesta situação)' }}</option>
                     @endif
-                    <option value="todos" @selected($allYears)>Todos os anos (vínculos)</option>
+                    <option value="todos" @selected($allYears)>Todos os anos</option>
                     @foreach ($availableYears as $year)
                         <option value="{{ $year }}" @selected($selectedYear === $year)>Ano letivo {{ $year }}</option>
                     @endforeach
@@ -139,5 +139,5 @@
         </div>
     </section>
 
-    <div class="nota"><x-icon name="escudo" /><div><strong>Histórico escolar preservado</strong><p>Transferências internas e encerramentos auditados podem ser feitos na ficha do aluno por pessoas autorizadas. Para retorno real, use o ingresso de aluno já cadastrado e crie outro vínculo. Utilize apenas dados fictícios.</p></div></div>
+    <div class="nota"><x-icon name="escudo" /><div><strong>Histórico escolar preservado</strong><p>Transferências internas e encerramentos auditados podem ser feitos na ficha do aluno por pessoas autorizadas. Para retorno real, use o ingresso de aluno já cadastrado e crie outra matrícula. Utilize apenas dados fictícios.</p></div></div>
 @endsection

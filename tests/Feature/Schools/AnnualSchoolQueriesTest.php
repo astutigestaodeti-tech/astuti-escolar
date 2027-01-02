@@ -107,7 +107,7 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
         $this->assertCount(2, $future->viewData('classes'));
         $this->assertFalse($future->viewData('classes')->contains('id', $this->ids['other']));
         $this->get($url.'/turmas?ano='.Str::uuid()->toString())->assertNotFound();
-        $this->get($url.'/matriculas')->assertOk()->assertSee('Todos os anos - contagem de vínculos, não de pessoas')
+        $this->get($url.'/matriculas')->assertOk()->assertSee('Todos os anos - conta matrículas, não pessoas')
             ->assertSee('Aluno fictício somente futuro')
             ->assertViewHas('allYears', true)
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 3 && $rows->contains('id', $this->ids[2027]['entry']) && $rows->contains('id', $this->ids[2028]['entry']) && $rows->pluck('student_id')->unique()->count() === 2);
@@ -116,7 +116,7 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 1 && $rows->first()->id === $this->ids[2027]['entry']);
         $this->get($url.'/matriculas?ano_letivo=2028')->assertOk()->assertSee('Planejamento (não vigente)')
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 2 && $rows->contains('id', $this->ids[2028]['entry']));
-        $this->get($url.'/matriculas?ano_letivo=todos')->assertOk()->assertSee('contagem de vínculos, não de pessoas')
+        $this->get($url.'/matriculas?ano_letivo=todos')->assertOk()->assertSee('conta matrículas, não pessoas')
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 3 && $rows->pluck('student_id')->unique()->count() === 2);
         $this->get($url.'/matriculas?ano_letivo=2099')->assertSessionHasErrors('ano_letivo');
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/matriculas')->assertForbidden();

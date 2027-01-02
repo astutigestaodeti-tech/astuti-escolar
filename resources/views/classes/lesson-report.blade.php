@@ -30,7 +30,7 @@
                 @endif
                 @forelse ($records as $record)
                     <article class="aula-relatorio-item">
-                        <h4>{{ $record->lesson_date->format('d/m/Y') }} | {{ $record->component?->name ?? 'Polivalente (sem componente)' }} | {{ $record->teacher_name ?? 'Professor sem vínculo na data' }}</h4>
+                        <h4>{{ $record->lesson_date->format('d/m/Y') }} | {{ $record->component?->name ?? 'Polivalente (sem componente)' }} | {{ $record->teacher_name ?? 'Sem professor na data' }}</h4>
                         <p class="aula-texto">{{ $record->content }}</p>
                         @if ($record->activity)<p class="aula-texto"><strong>Atividade:</strong> {{ $record->activity }}</p>@endif
                         @if ($record->bncc_codes !== [])<p><strong>BNCC:</strong> {{ implode(', ', $record->bncc_codes) }}</p>@endif

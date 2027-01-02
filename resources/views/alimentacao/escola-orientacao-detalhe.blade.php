@@ -19,7 +19,7 @@
     <div class="folha-cabecalho"><div><h2>{{ $states[$row->status] }}</h2></div></div>
     <div class="folha-corpo">
         <p><strong>Aluno:</strong> {{ $row->full_name }}</p>
-        <p><strong>Turma do vínculo:</strong> {{ $row->class_name ?? 'Não informada' }} / {{ $row->year }}</p>
+        <p><strong>Turma:</strong> {{ $row->class_name ?? 'Não informada' }} / {{ $row->year }}</p>
         <p><strong>Início:</strong> {{ \Illuminate\Support\Carbon::parse($row->valid_from)->format('d/m/Y') }}</p>
         <p><strong>Fim exclusivo:</strong> {{ $row->valid_until ? \Illuminate\Support\Carbon::parse($row->valid_until)->format('d/m/Y') : 'Sem fim registrado' }}</p>
         @if($row->status === 'pending')<p>Aguardando confirmação técnica. Não consta no quadro operacional da cozinha.</p>@endif
@@ -36,7 +36,7 @@
         <div class="folha-cabecalho"><div><h2>Encerrar orientação</h2><p>O encerramento é administrativo e não elimina o histórico. A cozinha deixa de receber orientações encerradas.</p></div></div>
         <div class="folha-corpo">
             @if($limit === null || $limit < $row->valid_from)
-                <p>Não há data final válida disponível. Confira a vigência do vínculo e do ano letivo.</p>
+                <p>Não há data final válida disponível. Confira as datas da matrícula e do ano letivo.</p>
             @else
                 <form method="POST" action="{{ route('school.meals.orientations.close', [...$params, 'orientacao' => $row->id]) }}" class="alimentacao-form">
                     @csrf

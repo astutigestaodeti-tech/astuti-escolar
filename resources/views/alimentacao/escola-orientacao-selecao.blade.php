@@ -6,17 +6,17 @@
 @php
     $params = ['municipio' => $municipality->slug, 'escola' => $school->id];
 @endphp
-@section('title', 'Selecionar vínculo escolar')
+@section('title', 'Escolher o aluno')
 @section('trilha')
 <a href="{{ route('school.meals.orientations.index', $params) }}">Orientações individuais</a>
-<x-icon name="seta" :size="16" /><span aria-current="page">Selecionar vínculo</span>
+<x-icon name="seta" :size="16" /><span aria-current="page">Escolher o aluno</span>
 @endsection
 @section('content')
-<div class="folha-titulo"><div><span class="contexto">{{ $school->name }}</span><h1>Selecionar vínculo escolar</h1><p>Confira aluno, turma e ano letivo antes de registrar a orientação.</p></div></div>
+<div class="folha-titulo"><div><span class="contexto">{{ $school->name }}</span><h1>Escolher o aluno</h1><p>Confira aluno, turma e ano letivo antes de registrar a orientação.</p></div></div>
 @if(session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
 @if($errors->any())<div class="erro" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <section class="folha">
-    <div class="folha-cabecalho"><div><h2>Alunos com vínculo disponível</h2></div></div>
+    <div class="folha-cabecalho"><div><h2>Alunos matriculados</h2></div></div>
     <form class="busca" method="POST" action="{{ route('school.meals.orientations.search', $params) }}" role="search" autocomplete="off">
         @csrf
         <div class="campo">
@@ -31,7 +31,7 @@
         @if($searched && $entries->count() > 50)<p>Mais de 50 resultados. Refine a pesquisa pelo nome.</p>@endif
     </div>
     @if($entries->isEmpty())
-        <div class="folha-corpo"><p>Nenhum vínculo encontrado.</p></div>
+        <div class="folha-corpo"><p>Nenhum aluno encontrado.</p></div>
     @else
         <div class="rolagem alimentacao-rolagem"><table class="tabela alimentacao-tabela">
             <thead><tr><th scope="col">Aluno</th><th scope="col">Turma</th><th scope="col">Ano</th><th scope="col">Ação</th></tr></thead>
@@ -41,7 +41,7 @@
                         <td><a class="botao secundario" href="{{ route('school.meals.orientations.create', [...$params, 'matricula' => $entry->id]) }}">Selecionar</a></td></tr>
                 @endforeach
             </tbody></table></div>
-        @unless($searched)<div class="folha-corpo">{{ $entries->links('pagination.astuti', ['rotulo' => 'Páginas dos vínculos']) }}</div>@endunless
+        @unless($searched)<div class="folha-corpo">{{ $entries->links('pagination.astuti', ['rotulo' => 'Páginas dos alunos']) }}</div>@endunless
     @endif
 </section>
 @endsection

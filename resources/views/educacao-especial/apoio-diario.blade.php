@@ -40,7 +40,7 @@
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>{{ $row['student'] }}</h2><p>Ano letivo {{ $row['year'] }}</p></div></div>
             <div class="folha-corpo apoio-corpo">
-                <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.support.show', [...$row['params'], 'dia' => $day]) }}">Gerenciar apoio deste vínculo</a></div>
+                <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.support.show', [...$row['params'], 'dia' => $day]) }}">Gerenciar apoio deste estudante</a></div>
                 @forelse ($row['functions'] as $function)
                     <article class="apoio-funcao">
                         <h3>{{ $function['label'] }}</h3>
