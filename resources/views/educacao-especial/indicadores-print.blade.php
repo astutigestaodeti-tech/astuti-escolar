@@ -1,6 +1,6 @@
 @extends('layouts.documento')
 
-@section('title', 'Indicadores protegidos de educação especial')
+@section('title', 'Indicadores da educação especial')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/equidade-vaar.css') }}?v={{ filemtime(public_path('css/equidade-vaar.css')) }}">

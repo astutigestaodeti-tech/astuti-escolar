@@ -150,7 +150,7 @@ final class PainelAlimentacaoTest extends TwoMunicipalityTestCase
     {
         $this->login('school_director', [self::ESCOLA_A1]);
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alimentacao/relatorio')
-            ->assertOk()->assertSee('Indicadores protegidos de alimentação escolar');
+            ->assertOk()->assertSee('Indicadores da alimentação escolar');
         $r = $this->get($this->escolaUrl(self::ESCOLA_A1))->assertOk()
             ->assertDontSee('Alfa Fictícia')->assertDontSee('Aluno Fictício Sigiloso');
         $dados = $r->viewData('consulta')['indicadores'];
@@ -171,18 +171,18 @@ final class PainelAlimentacaoTest extends TwoMunicipalityTestCase
     public function test_rede_projecao_protegida_sem_nomes_e_auditoria_minima(): void
     {
         $this->login('municipal_manager');
-        $this->get('/m/municipio-a/alimentacao/relatorio')->assertOk()->assertSee('Indicadores protegidos de alimentação escolar');
+        $this->get('/m/municipio-a/alimentacao/relatorio')->assertOk()->assertSee('Indicadores da alimentação escolar');
         $consultas = [];
         DB::listen(function ($query) use (&$consultas): void {
             $consultas[] = $query->sql;
         });
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertViewIs('alimentacao.indicadores')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Protegido - proteção complementar')->assertSee('não são prescrição da nutricionista')->assertDontSee('N02/N06')
-            ->assertSee('Calendário (dias de aula somados das escolas)')->assertSee('Sugestão de presentes')->assertSee('Porções e serviços registrados')
-            ->assertSee('Titularidade no corte (vínculos)')->assertSee('Modalidades curriculares no corte (vínculos)')
-            ->assertSee('Jornada curricular no corte (vínculos)')->assertSee('Cobertura de marcas no corte (vínculos)')
-            ->assertSee('Orientação alimentar: Indisponível - fonte estruturada não disponível')
+            ->assertViewIs('alimentacao.indicadores')->assertSee('Menos de 5')
+            ->assertSee('Oculto')->assertSee('não substituem a conferência da nutricionista')->assertDontSee('N02/N06')
+            ->assertSee('Dias de aula e registros da cozinha (soma das escolas)')->assertSee('Presentes sugeridos pela chamada')->assertSee('Refeições registradas pela cozinha')
+            ->assertSee('Matrículas que recebem alimentação na data')->assertSee('Matrículas por etapa na data')
+            ->assertSee('Jornada das matrículas na data')->assertSee('Chamada das matrículas na data')
+            ->assertSee('Orientação alimentar: Ainda não registrada no sistema')
             ->assertDontSee('Aluno Fictício Sigiloso')->assertDontSee('Observação Fictícia Sigilosa')->assertDontSee('Alergia fictícia a amendoim')
             ->assertDontSee('Instrução alimentar fictícia reservada')->assertDontSee('Amendoim');
         self::assertStringNotContainsString('student_health_alerts', strtolower(implode("\n", $consultas)));
@@ -201,7 +201,7 @@ final class PainelAlimentacaoTest extends TwoMunicipalityTestCase
         self::assertSame(['valor' => null, 'motivo' => 'grupo_pequeno'], $consulta['indicadores']['escolas'][1]['sugestao']['presencas_identificadas_pessoas_dia']);
         // Zeros operacionais são válidos. Verificar especificamente a
         // célula protegida, sem proibir os zeros legítimos de dias/slots.
-        self::assertMatchesRegularExpression('/<th scope="row">Curriculares elegíveis<\/th><td>Protegido - grupo pequeno<\/td>/u', $r->getContent());
+        self::assertMatchesRegularExpression('/<th scope="row">Em turma comum<\/th><td>Menos de 5<\/td>/u', $r->getContent());
         self::assertDoesNotMatchRegularExpression('/<th scope="row">(?:Curriculares elegíveis|Presenças identificadas \(pessoas-dia\)|Presentes identificados)<\/th><td>0<\/td>/u', $r->getContent());
         $log = $this->tenant(fn () => AuditLog::query()->where('action', 'school_meals.indicators.viewed')->sole());
         self::assertNull($log->before);
@@ -224,6 +224,6 @@ final class PainelAlimentacaoTest extends TwoMunicipalityTestCase
         self::assertSame(2, $this->auditorias());
         self::assertStringContainsString('margin:15mm 15mm 15mm 25mm;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
-        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Indisponível - corte fora da referência');
+        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Não há dados para esta data');
     }
 }

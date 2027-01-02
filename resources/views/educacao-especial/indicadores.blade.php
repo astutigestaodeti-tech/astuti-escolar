@@ -1,6 +1,6 @@
 @extends('layouts.municipal')
 
-@section('title', 'Indicadores protegidos de educação especial')
+@section('title', 'Indicadores da educação especial')
 @section('body-class', 'pagina-educacao-especial pagina-equidade-vaar')
 
 @push('head')
@@ -10,14 +10,14 @@
 @section('trilha')
     <a href="{{ $retorno }}">Escolas</a>
     <x-icon name="seta" :size="16" />
-    <span aria-current="page">Indicadores protegidos</span>
+    <span aria-current="page">Indicadores</span>
 @endsection
 
 @section('content')
     <div class="folha-titulo">
         <div>
             <span class="contexto">{{ $consulta['titulo_escopo'] }}</span>
-            <h1>Indicadores protegidos de educação especial</h1>
+            <h1>Indicadores da educação especial</h1>
             <p>Cadastro da educação especial e do AEE na rede, para acompanhamento. Não prova que o atendimento foi feito nem dá direito a repasse.</p>
         </div>
     </div>
