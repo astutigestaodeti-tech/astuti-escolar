@@ -19,7 +19,7 @@
 @section('content')
     <div class="folha-titulo">
         <div>
-            <span class="contexto">Qualidade dos vínculos</span>
+            <span class="contexto">Qualidade das matrículas</span>
             <h1>Diagnóstico de matrículas</h1>
             <p>{{ $school ? $school->name : 'Rede municipal' }}. Consulta de inconsistências e pendências, sem alterar cadastros.</p>
         </div>
@@ -60,11 +60,11 @@
                 </div>
                 <div class="formulario-acoes"><button class="botao" type="submit">Filtrar</button></div>
             </form>
-            <p class="texto-ajuda">Todo vínculo é considerado escolarização regular, inclusive sem turma. Não há classificação complementar explícita no catálogo atual. Datas ausentes não comprovam sobreposição; a fronteira de transferência com elo válido não é conflito.</p>
-            <p role="status">{{ $rows->total() }} vínculo(s) para conferência.</p>
+            <p class="texto-ajuda">Toda matrícula é considerada escolarização regular, inclusive sem turma. Matrícula sem data não conta como sobreposta. Transferência registrada entre duas escolas não é conflito.</p>
+            <p role="status">{{ \App\Support\Plural::de($rows->total(), 'matrícula', 'matrículas') }} para conferir.</p>
         </div>
         @if ($rows->isEmpty())
-            <div class="folha-corpo"><p>Nenhum vínculo encontrado para os filtros selecionados.</p></div>
+            <div class="folha-corpo"><p>Nenhuma matrícula com os filtros escolhidos.</p></div>
         @else
             <div class="rolagem">
                 <table class="tabela">

@@ -56,13 +56,13 @@
     @include('classes.partials.attendance-consolidated-data')
     @if($detail !== null)
         <section class="folha">
-            <div class="folha-cabecalho"><h2>Detalhe por vínculo autorizado</h2></div>
-            <div class="folha-corpo"><p>O percurso anual comprovado aparece separadamente, apenas como referência. Origem externa ou fronteira ambígua: a conferir.</p><a href="{{ route('school.classes.attendance-conference.index', [...$params, 'ano' => $year->id, 'mes' => $month?->format('Y-m')]) }}">Conferir chamadas e dias individualmente</a></div>
+            <div class="folha-cabecalho"><h2>Detalhe por matrícula</h2></div>
+            <div class="folha-corpo"><p>A frequência do ano aparece à parte, só como referência. Aluno vindo de outra escola, ou com data de entrada ou saída incerta, precisa de conferência.</p><a href="{{ route('school.classes.attendance-conference.index', [...$params, 'ano' => $year->id, 'mes' => $month?->format('Y-m')]) }}">Conferir chamadas e dias individualmente</a></div>
             <div class="rolagem"><table class="tabela consolidado-tabela">
                 <thead><tr><th scope="col">Aluno</th><th scope="col">P / F / J</th><th scope="col">Cobertura</th><th scope="col">Frequência registrada</th><th scope="col">Percurso anual</th></tr></thead>
                 <tbody>@forelse($detail['links'] as $link)
                     <tr><th scope="row">{{ $link['name'] }}</th><td>{{ $link['present'] }} / {{ $link['absent'] }} / {{ $link['justified'] }}</td><td>{{ $link['window_uncertain'] ? 'Janela a conferir' : $link['registered'].'/'.$link['expected'] }}</td><td>{{ $pct($link['frequency']) }}</td><td>@if($link['annual_path']['state'] === 'complete'){{ $link['annual_path']['present'] }}/{{ $link['annual_path']['marks'] }} ({{ $pct($link['annual_path']['percentage']) }}) | Origem: {{ $link['annual_path']['origin_present'] }}/{{ $link['annual_path']['origin_marks'] }}@else A conferir @endif</td></tr>
-                @empty<tr><td colspan="5">Sem vínculos no período.</td></tr>@endforelse</tbody>
+                @empty<tr><td colspan="5">Nenhuma matrícula no período.</td></tr>@endforelse</tbody>
             </table></div>
         </section>
     @endif

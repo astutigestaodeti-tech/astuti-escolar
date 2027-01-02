@@ -268,6 +268,7 @@ final class DailyAttendancePath
     {
         return $this->localMarks($year, $entries, $until)->map(fn (Collection $marks): object => (object) [
             'total' => $marks->count(), 'present' => $marks->where('status', 'present')->count(),
+            'justified' => $marks->where('status', 'justified')->count(),
         ]);
     }
 

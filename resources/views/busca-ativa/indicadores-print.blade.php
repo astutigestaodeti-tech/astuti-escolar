@@ -1,6 +1,6 @@
 @extends('layouts.documento')
 
-@section('title', 'Indicadores protegidos de busca ativa')
+@section('title', 'Indicadores da busca ativa')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/equidade-vaar.css') }}?v={{ filemtime(public_path('css/equidade-vaar.css')) }}">
@@ -12,13 +12,12 @@
     $identificacaoDocumento = [
         'Ano letivo' => $consulta['ano'],
         'Referência' => \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y'),
-        'Escopo' => $consulta['titulo_escopo'] ?? 'Rede municipal',
+        'Abrangência' => $consulta['titulo_escopo'] ?? 'Rede municipal',
     ];
 @endphp
 
 @section('content')
     <div class="equidade-indicadores-protegidos">
-        <p>Consulta institucional restrita.</p>
         @include('busca-ativa.indicadores-data')
     </div>
 @endsection

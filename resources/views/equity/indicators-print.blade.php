@@ -13,13 +13,12 @@
         'Ano letivo' => $anoIndicadores->year,
         'Referência' => \Illuminate\Support\Carbon::parse($referenciaIndicadores)->format('d/m/Y'),
         'Mês da frequência' => sprintf('%02d/%04d', $mesIndicadores, $anoIndicadores->year),
-        'Escopo' => $municipalManager ? 'Rede municipal' : 'Própria escola',
+        'Abrangência' => $municipalManager ? 'Rede municipal' : 'Própria escola',
     ];
 @endphp
 
 @section('content')
     <div class="equidade-indicadores-protegidos">
-        <p>Consulta institucional restrita.</p>
         @include('equity.indicators-data')
     </div>
 @endsection

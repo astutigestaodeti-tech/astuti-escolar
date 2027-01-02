@@ -8,13 +8,16 @@ use App\Academics\RenewalStage;
 use App\Academics\SchoolYearWriteGuard;
 use App\Academics\YearEndResults;
 use App\Audit\AuditTrail;
+use App\Models\Tenant\AcademicPeriod;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentFinalResult;
+use App\Support\Plural;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -86,6 +89,16 @@ class ClassYearEndController extends Controller
             // A sugestão é refeita dentro da transação. Nunca confiar no valor
             // enviado pelo navegador como se fosse decisão já aprovada.
             $calculated = $results->forClass($class);
+            // Auditoria de 02/01/2027 (AU-045): sem todos os períodos fechados não
+            // há informação acadêmica suficiente para confirmar resultado final.
+            // Auditoria de 02/01/2027 (AU-045): antes de o ano letivo começar não há
+            // informação acadêmica para confirmar resultado final.
+            $firstStart = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->min('starts_on');
+            if (! $calculated['allPeriodsClosed'] && ($firstStart === null || today()->lt(Carbon::parse($firstStart)))) {
+                throw ValidationException::withMessages(['result' => $firstStart === null
+                    ? 'Cadastre os períodos avaliativos do ano antes de confirmar resultados finais.'
+                    : 'Os resultados finais só podem ser confirmados depois do início das aulas, em '.Carbon::parse($firstStart)->format('d/m/Y').'.']);
+            }
             $entries = $calculated['records']->filter(fn (array $row): bool => $row['enrollment']->status === 'active');
             if (! $all) {
                 $entries = $entries->filter(fn (array $row): bool => $row['enrollment']->id === $data['enrollment']);
@@ -163,7 +176,7 @@ class ClassYearEndController extends Controller
         });
 
         return redirect()->route('school.classes.year-end.index', $this->routeParams($municipality->slug, $school->id, $class->id))
-            ->with('status', $changed === 0 ? 'Nenhum resultado pendente ou alterado.' : $changed.' resultado(s) confirmado(s) pela gestão da escola.');
+            ->with('status', $changed === 0 ? 'Nenhum resultado pendente ou alterado.' : Plural::de($changed, 'resultado confirmado', 'resultados confirmados').' pela gestão da escola.');
     }
 
     public function close(

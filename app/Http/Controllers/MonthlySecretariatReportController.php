@@ -15,12 +15,30 @@ use Illuminate\Validation\ValidationException;
 
 class MonthlySecretariatReportController extends Controller
 {
+    /**
+     * Auditoria de 02/01/2027 (AU-011): sem mês escolhido, abrir num mês que tenha
+     * calendário letivo. Em janeiro, antes das aulas, vale o último mês do ano que
+     * acabou de terminar.
+     */
+    private function defaultMonth(): string
+    {
+        $today = today();
+        $covering = SchoolYear::query()->whereDate('start_date', '<=', $today->copy()->endOfMonth())
+            ->whereDate('end_date', '>=', $today->copy()->startOfMonth())->exists();
+        if ($covering) {
+            return $today->format('Y-m');
+        }
+        $last = SchoolYear::query()->whereDate('start_date', '<=', $today)->orderByDesc('end_date')->first();
+
+        return $last?->end_date !== null && $last->end_date->lt($today) ? $last->end_date->format('Y-m') : $today->format('Y-m');
+    }
+
     public function index(Request $request, string $municipio, MonthlySecretariatReport $report): Response
     {
         $municipality = $request->attributes->get('astuti.municipality');
         Gate::authorize('viewNetworkPanel', [School::class, $municipality]);
         $input = $request->validate(['mes' => ['nullable', 'date_format:Y-m'], 'ano' => ['nullable', 'string', 'max:36'], 'imprimir' => ['nullable', 'boolean']]);
-        $month = Carbon::createFromFormat('!Y-m', $input['mes'] ?? today()->format('Y-m'));
+        $month = Carbon::createFromFormat('!Y-m', $input['mes'] ?? $this->defaultMonth());
         if ($month->gt(today())) {
             throw ValidationException::withMessages(['mes' => 'Selecione o mês atual ou um mês anterior.']);
         }

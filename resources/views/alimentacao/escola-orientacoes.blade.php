@@ -34,11 +34,11 @@
         <div class="folha-corpo"><p>Nenhuma orientação encontrada.</p></div>
     @else
         <div class="rolagem alimentacao-rolagem"><table class="tabela alimentacao-tabela">
-            <thead><tr><th scope="col">Aluno</th><th scope="col">Turma do vínculo / ano</th><th scope="col">Estado</th><th scope="col">Vigência</th><th scope="col">Consulta</th></tr></thead>
+            <thead><tr><th scope="col">Aluno</th><th scope="col">Turma / ano</th><th scope="col">Estado</th><th scope="col">Vigência</th><th scope="col">Consulta</th></tr></thead>
             <tbody>
             @foreach($rows as $row)
                 <tr><th scope="row">{{ $row->full_name }}</th><td>{{ $row->class_name ?? 'Não informada' }} / {{ $row->year }}</td>
-                    <td>{{ $states[$row->status] }}@if($row->status === 'confirmed' && $row->valid_from > $today)<small>Início futuro</small>@elseif($row->status === 'confirmed' && ($row->end_date === null || $row->end_date < $today || $row->ended_at !== null))<small>Confira a vigência do vínculo e do ano letivo</small>@endif</td>
+                    <td>{{ $states[$row->status] }}@if($row->status === 'confirmed' && $row->valid_from > $today)<small>Início futuro</small>@elseif($row->status === 'confirmed' && ($row->end_date === null || $row->end_date < $today || $row->ended_at !== null))<small>Confira as datas da matrícula e do ano letivo</small>@endif</td>
                     <td>{{ \Illuminate\Support\Carbon::parse($row->valid_from)->format('d/m/Y') }} a {{ $row->valid_until ? \Illuminate\Support\Carbon::parse($row->valid_until)->format('d/m/Y') : 'sem fim registrado' }}</td>
                     <td><a class="botao secundario" href="{{ route('school.meals.orientations.show', [...$params, 'orientacao' => $row->id]) }}">Consultar</a></td>
                 </tr>

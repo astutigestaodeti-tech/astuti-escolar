@@ -24,7 +24,7 @@
                             @else<a href="{{ route('school.attendance-conference.consolidated', ['municipio' => $municipality->slug, 'escola' => $row['id'], ...\Illuminate\Support\Arr::except($selection, ['escola_id', 'turma_id'])]) }}">{{ $row['name'] }}</a>@endif
                         </th><td>{{ $row['totals']['present'] }}</td><td>{{ $row['totals']['absent'] }}</td><td>{{ $row['totals']['justified'] }}</td><td>{{ $row['totals']['marks'] }}</td><td>{{ $row['totals']['registered'] }}/{{ $row['totals']['expected'] }} ({{ $pct($row['totals']['coverage']) }})</td><td>{{ $row['totals']['present'] }}/{{ $row['totals']['marks'] }} ({{ $pct($row['totals']['frequency']) }})</td></tr>
                     @empty
-                        <tr><td colspan="7">Nenhuma turma ou escola no recorte.</td></tr>
+                        <tr><td colspan="7">Nenhuma turma com os filtros escolhidos. Confira o ano letivo e a escola.</td></tr>
                     @endforelse
                 </tbody>
             </table>

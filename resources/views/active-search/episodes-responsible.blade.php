@@ -6,4 +6,4 @@
         @endif
     @endforeach
 </select></label>
-@if ($responsibles === [])<p class="apoio-pendencia">Nenhum responsável escolar disponível. Confira os papéis e escopos existentes.</p>@endif
+@if ($responsibles === [])<p class="apoio-pendencia">Nenhum responsável escolar disponível. Confira os perfis de acesso da equipe.</p>@endif

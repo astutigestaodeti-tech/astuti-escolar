@@ -465,6 +465,11 @@ class WaitlistTest extends TwoMunicipalityTestCase
         $this->assertSame(111, (int) $r->viewData('espera')['maternal_1']->maior);
         $this->assertSame(1, (int) $r->viewData('espera')['maternal_1']->acima_90);
 
+        // AU-010: convocação anterior ao registro de prazo aparece em categoria própria.
+        app(TenantContext::class)->runFor($this->municipioA, fn () => WaitlistRequest::query()->findOrFail($a)
+            ->forceFill(['status' => 'convocado'])->save());
+        $this->get($this->url().'/relatorios?ano=2027')->assertOk()->assertSee('1 sem prazo registrado')
+            ->assertSee('Confira esses pedidos na lista de espera');
         $this->get($this->url().'/relatorios?ano=2027&escola='.self::ESCOLA_A2)->assertOk()->assertViewHas('demanda', fn ($d) => $d->isEmpty());
         $this->get($this->url().'/relatorios?ano=2027&imprimir=1')->assertOk()->assertSee('data-documento-padrao', false)
             ->assertSee('Ano de ingresso');

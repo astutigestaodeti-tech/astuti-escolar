@@ -15,6 +15,7 @@
     $date = min(today()->toDateString(), $period->ends_on->toDateString());
     $display = fn ($value) => \App\Academics\AssessmentCalculation::display($value === null ? null : (float) $value, $policy, true);
     $enabled = $numeric && ($policy['instruments'] || $policy['parallel_recovery'] || $policy['final_recovery']);
+    $partialRecovery = $numeric && $policy['instruments'] && ($policy['partial_recovery'] ?? false);
 @endphp
 
 @section('trilha')
@@ -33,7 +34,7 @@
     @if ($errors->any())<div class="erro" role="alert"><ul>@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>@endif
 
     <section class="folha" aria-labelledby="titulo-resumo-complementar">
-        <div class="folha-cabecalho"><div><h2 id="titulo-resumo-complementar">{{ $enrollment->student->full_name }}</h2><p>Escala 0 a {{ $policy['maximum'] }} · {{ $policy['decimals'] }} casa(s) decimal(is) · {{ $period->closed_at ? 'Período fechado' : 'Período aberto' }}</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-resumo-complementar">{{ $enrollment->student->full_name }}</h2><p>Escala 0 a {{ $policy['maximum'] }} · {{ \App\Support\Plural::de($policy['decimals'], 'casa decimal', 'casas decimais') }} · {{ $period->closed_at ? 'Período fechado' : 'Período aberto' }}</p></div></div>
         <div class="folha-corpo">
             <dl class="boletim-identificacao">
                 <div><dt>Nota consolidada original</dt><dd>{{ $display($current['consolidated']) }}</dd></div>
@@ -43,7 +44,7 @@
                 <div><dt>Média anual antes da recuperação final</dt><dd>{{ $display($result['annualOriginal']) }}</dd></div>
                 <div><dt>Média anual calculada</dt><dd>{{ $display($result['mean']) }}</dd></div>
             </dl>
-            <p class="texto-ajuda">Instrumentos ativos com nota compõem a média ponderada; o inativo fica fora da média, com as notas guardadas. Sem nenhum lançamento de instrumento, vale a nota consolidada. Ausência não é zero. Recuperação não substitui uma nota original ausente. A última revisão de cada lançamento é vigente; as anteriores permanecem no histórico.</p>
+            <p class="texto-ajuda">Instrumentos ativos com nota compõem a média ponderada; o inativo fica fora da média, com as notas guardadas. Sem nenhum lançamento de instrumento, vale a nota consolidada. Ausência não é zero. A recuperação do período não substitui uma nota ausente; a de cada avaliação vale como segunda chamada para quem não compareceu. A última revisão de cada lançamento é vigente; as anteriores permanecem no histórico.</p>
             @if (! $enabled)<p class="texto-ajuda">A política da etapa não habilita lançamentos complementares.</p>@endif
             @include('academics.partials.launch-window')
             @if (! $canWrite)<p class="texto-ajuda">Consulta somente. O lançamento exige atribuição vigente ou direção/coordenação e ano aberto.</p>@endif
@@ -61,9 +62,19 @@
                         <p>Data: {{ $instrument->assessment_date->format('d/m/Y') }}. @php
                             $vigente = $latest->get('instrument:'.$instrument->id);
                         @endphp
-                        Nota vigente: {{ in_array($vigente?->student_status, ['nao_compareceu', 'dispensado'], true) ? \App\Models\Tenant\AssessmentAttempt::STUDENT_STATUSES[$vigente->student_status].' (fora da média)' : $display($vigente?->grade) }}.</p>
+                        Nota vigente: {{ in_array($vigente?->student_status, ['nao_compareceu', 'dispensado'], true) && ! ($partialRecovery && $vigente->student_status === 'nao_compareceu' && $latest->get('recovery:'.$instrument->id)?->grade !== null) ? \App\Models\Tenant\AssessmentAttempt::STUDENT_STATUSES[$vigente->student_status].' (fora da média)' : $display($vigente?->grade) }}.
+                        @if ($partialRecovery && $latest->get('recovery:'.$instrument->id)?->grade !== null)
+                            Recuperação: {{ $display($latest->get('recovery:'.$instrument->id)->grade) }}. Vale na média: {{ $display(app(\App\Academics\AssessmentCalculation::class)->instrumentGrade($latest, $instrument->id, $policy, $policy['recovery_rule'])) }}.
+                        @endif</p>
                         @if ($canWrite && $numeric && $policy['instruments'])
                             @include('academics.partials.supplemental-form', ['kind' => 'instrument', 'instrument' => $instrument, 'key' => 'nota-'.$instrument->id, 'label' => 'Registrar nota do instrumento'])
+                            @if ($partialRecovery && $vigente?->student_status !== 'dispensado')
+                                <details @if ($latest->has('recovery:'.$instrument->id)) open @endif>
+                                    <summary>Recuperação desta avaliação</summary>
+                                    <p class="texto-ajuda">{{ $policy['recovery_rule'] === 'average' ? 'Vale a média entre a nota da avaliação e a da recuperação.' : 'Vale a maior nota entre a avaliação e a recuperação.' }} Quem não compareceu fica com a nota da recuperação.</p>
+                                    @include('academics.partials.supplemental-form', ['kind' => 'instrument_recovery', 'instrument' => $instrument, 'key' => 'recuperacao-'.$instrument->id, 'label' => 'Registrar recuperação da avaliação'])
+                                </details>
+                            @endif
                             <details>
                                 <summary>Editar definição do instrumento</summary>
                                 @include('academics.partials.supplemental-form', ['kind' => 'instrument_definition', 'instrument' => $instrument, 'key' => 'editar-'.$instrument->id, 'label' => 'Salvar definição'])
@@ -109,7 +120,7 @@
         <div class="folha-cabecalho"><div><h2 id="titulo-tentativas">Histórico dos lançamentos</h2><p>As revisões anteriores não são apagadas. Vazio retira o lançamento do cálculo.</p></div></div>
         <div class="folha-corpo">
             @forelse ($attempts->sortByDesc('created_at') as $attempt)
-                <p><strong>{{ $attempt->kind === 'instrument' ? ($instruments->firstWhere('id', $attempt->assessment_instrument_id)?->name ?? 'Instrumento') : ($attempt->kind === 'parallel' ? 'Recuperação paralela' : 'Recuperação final') }}</strong>
+                <p><strong>{{ match ($attempt->kind) { 'instrument' => $instruments->firstWhere('id', $attempt->assessment_instrument_id)?->name ?? 'Instrumento', 'instrument_recovery' => 'Recuperação de '.($instruments->firstWhere('id', $attempt->assessment_instrument_id)?->name ?? 'avaliação'), 'parallel' => 'Recuperação paralela', default => 'Recuperação final' } }}</strong>
                     · revisão {{ $attempt->revision }} · {{ $attempt->assessment_date->format('d/m/Y') }} · {{ $display($attempt->grade) }}
                     @if ($latest->get($attempt->target_key)?->id === $attempt->id) (vigente) @endif
                     @if ($attempt->reason) · Correção justificada @endif

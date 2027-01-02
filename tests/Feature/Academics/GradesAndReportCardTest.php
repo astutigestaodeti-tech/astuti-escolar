@@ -37,6 +37,7 @@ use App\Models\User;
 use App\Security\Totp;
 use App\Services\EnrollmentMovementService;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -277,6 +278,23 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->postJson($url, [...$payload, 'version' => '1'])->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->post($url, [...$payload, 'version' => '1', 'reason' => 'Correção fictícia publicada'])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($report)->assertOk()->assertSee('Boletim publicado · versão 2')->assertSee('9,00');
+        // Conferência antes de publicar e impressão em lote da turma.
+        $this->get($url)->assertOk()->assertSee('Conferir os boletins antes de publicar')->assertSee('Imprimir os boletins desta versão');
+        $review = $this->get($url.'/conferir?periodo='.$period)->assertOk()->assertSee('Conferir boletins antes de publicar')
+            ->assertSee('Nada é gravado nesta tela')->assertSee('Total: 2 alunos')->getContent();
+        $this->assertStringContainsString('2 boletins com pendência', $review);
+        $this->assertStringContainsString('Sem chamada', $review);
+        [$v1, $v2] = $this->tenant(fn (): array => ReportCardPublication::query()->orderBy('version')->pluck('id')->all());
+        $batch = $this->get($url.'/'.$v2.'/imprimir')->assertOk()->assertSee('Boletins da turma')->assertSee('2 alunos')
+            ->assertSee('(vigente)')->assertSee('9,00')->assertSee('Imprimir / salvar PDF A4')->getContent();
+        $this->assertSame(2, substr_count($batch, 'class="boletim-lote-pagina"'));
+        $this->get($url.'/'.$v1.'/imprimir')->assertOk()->assertSee('(substituída)')->assertSee('8,50');
+        $this->assertSame(2, $this->tenant(fn (): int => AuditLog::query()->where('action', 'academic.report_card.batch_printed')->count()));
+        $this->get($url.'/'.Str::uuid().'/imprimir')->assertNotFound();
+        $this->login('school_secretary');
+        $this->get($url.'/'.$v2.'/imprimir')->assertForbidden();
+        $this->get($url.'/conferir?periodo='.$period)->assertForbidden();
+        $director = $this->login('school_director');
         $this->get($report.'?periodo='.$period.'&versao=1')->assertOk()->assertSee('Versão substituída')->assertSee('8,50');
         $this->postJson($url, [...$payload, 'version' => '1', 'reason' => 'Versão antiga repetida'])->assertUnprocessable()->assertJsonValidationErrors('version');
         $this->tenant(function () use ($old): void {
@@ -599,6 +617,94 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->assertSame(7.0, $mean());
         $this->assertSame(['normal', 'nao_compareceu', 'dispensado', 'normal'], $this->tenant(fn (): array => AssessmentAttempt::query()
             ->where('assessment_instrument_id', $instruments['Prova fictícia']->id)->orderBy('revision')->pluck('student_status')->all()));
+    }
+
+    public function test_recuperacao_de_cada_avaliacao_parcial_guarda_original_e_vale_como_segunda_chamada(): void
+    {
+        $this->tenant(fn () => SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]));
+        $period1 = $this->periodId();
+        $component = $this->componentId();
+        $url = $this->gradeUrl().'/complementares';
+        $scope = ['periodo' => $period1, 'componente' => $component, 'matricula' => $this->enrollmentId];
+        $this->login('municipal_manager', []);
+        $base = ['parallel_recovery' => '0', 'final_recovery' => '0', 'formula' => 'arithmetic', 'rounding' => 'none'];
+        // Sem instrumentos não há avaliação parcial para recuperar.
+        $this->postJson($this->policyUrl(), $this->policyPayload([...$base, 'instruments' => '0', 'partial_recovery' => '1', 'recovery_rule' => 'highest']))
+            ->assertUnprocessable()->assertJsonValidationErrors('partial_recovery');
+        $this->post($this->policyUrl(), $this->policyPayload([...$base, 'instruments' => '1', 'partial_recovery' => '1', 'recovery_rule' => 'highest']))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($this->policyUrl().'?grupo=early')->assertOk()->assertSee('Recuperação de cada avaliação parcial');
+        $policyId = fn (): string => $this->tenant(fn (): string => AssessmentPolicy::query()->where('stage_group', 'early')->orderByDesc('version')->first()->id);
+        $currentId = $policyId();
+        $this->assertTrue($this->tenant(fn (): bool => AssessmentPolicy::query()->findOrFail($currentId)->partial_recovery));
+        $scope += ['policy_id' => $currentId, 'data' => '2027-04-10'];
+
+        $this->login('teacher', [self::ESCOLA_A1], 'professora@escola.invalid');
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Prova fictícia', 'weight' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, [...$scope, 'kind' => 'instrument_definition', 'name' => 'Trabalho fictício', 'weight' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $instruments = $this->tenant(fn () => AssessmentInstrument::query()->get()->keyBy('name'));
+        $record = fn (array $fields) => $this->post($url, [...$scope, ...$fields])->assertRedirect()->assertSessionHasNoErrors();
+        $prova = ['instrument_id' => $instruments['Prova fictícia']->id];
+        $record(['kind' => 'instrument', ...$prova, 'grade' => '4,00', 'revision' => '0']);
+        $record(['kind' => 'instrument', 'instrument_id' => $instruments['Trabalho fictício']->id, 'grade' => '8,00', 'revision' => '0']);
+        $mean = fn (): float => $this->tenant(function () use ($component, $period1): float {
+            $class = SchoolClass::query()->findOrFail($this->classId);
+            $card = app(ReportCard::class)->build(School::query()->findOrFail(self::ESCOLA_A1), $class->schoolYear, StudentEnrollment::query()->findOrFail($this->enrollmentId));
+
+            return $card['rows']->firstWhere('component.id', $component)['marks'][$period1];
+        });
+        $this->assertSame(6.0, $mean());
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Recuperação desta avaliação')->assertSee('Registrar recuperação da avaliação');
+
+        // A recuperação não pode ser antes da avaliação; a nota original fica guardada.
+        $this->postJson($url, [...$scope, 'kind' => 'instrument_recovery', ...$prova, 'grade' => '9,00', 'revision' => '0', 'data' => '2027-04-09'])
+            ->assertUnprocessable()->assertJsonValidationErrors('data');
+        $this->postJson($url, [...$scope, 'kind' => 'instrument_recovery', 'grade' => '9,00', 'revision' => '0', 'data' => '2027-04-12'])
+            ->assertUnprocessable()->assertJsonValidationErrors('instrument_id');
+        $record(['kind' => 'instrument_recovery', ...$prova, 'grade' => '7,00', 'revision' => '0', 'data' => '2027-04-12']);
+        $this->assertSame(7.5, $mean());
+        $this->get($url.'?'.http_build_query($scope))->assertOk()->assertSee('Recuperação de Prova fictícia')->assertSee('Vale na média: 7');
+        // Nota menor na recuperação: vale a maior.
+        $record(['kind' => 'instrument_recovery', ...$prova, 'grade' => '2,00', 'revision' => '1', 'data' => '2027-04-12']);
+        $this->assertSame(6.0, $mean());
+        $record(['kind' => 'instrument_recovery', ...$prova, 'grade' => '9,00', 'revision' => '2', 'data' => '2027-04-12']);
+        $this->assertSame(8.5, $mean());
+        $this->assertSame('4.00', $this->tenant(fn () => AssessmentAttempt::query()->where('target_key', 'instrument:'.$instruments['Prova fictícia']->id)->sole()->grade));
+
+        // Quem não compareceu fica com a nota da recuperação (segunda chamada).
+        $record(['kind' => 'instrument', ...$prova, 'grade' => '', 'situacao' => 'nao_compareceu', 'revision' => '1']);
+        $this->assertSame(8.5, $mean());
+        // Dispensado não tem recuperação: a avaliação sai da média dele.
+        $record(['kind' => 'instrument', ...$prova, 'grade' => '', 'situacao' => 'dispensado', 'revision' => '2']);
+        $this->assertSame(8.0, $mean());
+        $this->postJson($url, [...$scope, 'kind' => 'instrument_recovery', ...$prova, 'grade' => '5,00', 'revision' => '3', 'data' => '2027-04-12'])
+            ->assertUnprocessable()->assertJsonValidationErrors('kind');
+        // Só o trabalho ainda mostra a recuperação; a prova do aluno dispensado não.
+        $this->assertSame(1, substr_count($this->get($url.'?'.http_build_query($scope))->assertOk()->getContent(), 'Registrar recuperação da avaliação'));
+
+        // Regra da média: (4 + 9) / 2 = 6,5 na prova, média do período 7,25.
+        $record(['kind' => 'instrument', ...$prova, 'grade' => '4,00', 'situacao' => 'normal', 'revision' => '3']);
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload([...$base, 'version' => '1', 'instruments' => '1', 'partial_recovery' => '1', 'recovery_rule' => 'average']))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(7.25, $mean());
+        // Desligada na política: a recuperação fica no histórico e sai do cálculo.
+        $this->post($this->policyUrl(), $this->policyPayload([...$base, 'version' => '2', 'instruments' => '1', 'partial_recovery' => '0', 'recovery_rule' => 'average']))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(6.0, $mean());
+        $this->assertSame(3, $this->tenant(fn (): int => AssessmentAttempt::query()->where('kind', 'instrument_recovery')->count()));
+        // O banco também recusa recuperação de avaliação com a política desligada.
+        $blocked = $policyId();
+        $this->tenant(function () use ($instruments, $blocked, $period1, $component): void {
+            $this->expectException(QueryException::class);
+            AssessmentAttempt::query()->create([
+                'id' => (string) Str::uuid(), 'school_class_id' => $this->classId, 'student_enrollment_id' => $this->enrollmentId,
+                'academic_period_id' => $period1, 'curricular_component_id' => $component, 'assessment_policy_id' => $blocked,
+                'assessment_instrument_id' => $instruments['Prova fictícia']->id, 'stage_group' => 'early', 'kind' => 'instrument_recovery',
+                'target_key' => 'recovery:'.$instruments['Prova fictícia']->id, 'revision' => 4, 'assessment_date' => '2027-04-12',
+                'grade' => '5.00', 'recorded_by' => (string) Str::uuid(), 'created_at' => now(),
+            ]);
+        });
     }
 
     public function test_politica_por_inep_calculo_unico_e_versoes_congeladas(): void
@@ -1053,6 +1159,52 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
 
         $this->login('school_secretary', [self::ESCOLA_A2]);
         $this->get($this->reportUrl($this->studentId))->assertForbidden();
+    }
+
+    public function test_falta_justificada_conta_como_a_politica_manda_no_boletim(): void
+    {
+        $this->tenant(function (): void {
+            SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]);
+            foreach (['2027-04-01' => 'present', '2027-04-02' => 'absent', '2027-04-03' => 'justified'] as $day => $status) {
+                $session = AttendanceSession::query()->create([
+                    'id' => (string) Str::uuid(), 'school_class_id' => $this->classId,
+                    'attendance_date' => $day, 'recorded_by' => $this->auditFixtureUser->id, 'recorded_at' => now(),
+                ]);
+                AttendanceMark::query()->create([
+                    'id' => (string) Str::uuid(), 'attendance_session_id' => $session->id,
+                    'student_id' => $this->studentId, 'status' => $status,
+                ]);
+            }
+        });
+        $frequency = function (): array {
+            $this->login('school_secretary');
+            $response = $this->get($this->reportUrl($this->studentId))->assertOk();
+
+            return [$response->viewData('data')['frequency'], $response->getContent()];
+        };
+        // Padrão de antes: a justificada conta como falta.
+        [$value, $html] = $frequency();
+        $this->assertSame(33.3, $value);
+        $this->assertStringContainsString('1 presença em 3 registros; 1 falta justificada contada como falta', $html);
+
+        $this->login('municipal_manager', []);
+        $this->get($this->policyUrl().'?grupo=early')->assertOk()->assertSee('Falta justificada na frequência')->assertSee('Fica fora da conta');
+        $this->postJson($this->policyUrl(), $this->policyPayload(['justified_absences' => 'desconta']))
+            ->assertUnprocessable()->assertJsonValidationErrors('justified_absences');
+        $this->post($this->policyUrl(), $this->policyPayload(['justified_absences' => 'presence']))->assertRedirect()->assertSessionHasNoErrors();
+        [$value, $html] = $frequency();
+        $this->assertSame(66.7, $value);
+        $this->assertStringContainsString('1 presença e 1 falta justificada contada como presença, em 3 registros', $html);
+
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload(['version' => '1', 'justified_absences' => 'excluded']))->assertRedirect()->assertSessionHasNoErrors();
+        [$value, $html] = $frequency();
+        $this->assertSame(50.0, $value);
+        $this->assertStringContainsString('1 presença em 2 registros; 1 falta justificada fora da conta', $html);
+        // As chamadas não mudam: a regra só muda a conta.
+        $this->assertSame(['present', 'absent', 'justified'], $this->tenant(fn (): array => AttendanceMark::query()
+            ->where('student_id', $this->studentId)->join('attendance_sessions as s', 's.id', '=', 'attendance_marks.attendance_session_id')
+            ->orderBy('s.attendance_date')->pluck('attendance_marks.status')->all()));
     }
 
     public function test_fechar_periodo_exige_2fa_recente_e_professor_nao_corrige(): void

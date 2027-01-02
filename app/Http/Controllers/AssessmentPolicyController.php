@@ -65,6 +65,8 @@ final class AssessmentPolicyController extends Controller
             'instruments' => ['required', 'boolean'],
             'parallel_recovery' => ['sometimes', 'required', 'boolean'],
             'final_recovery' => ['sometimes', 'required', 'boolean'],
+            'partial_recovery' => ['sometimes', 'required', 'boolean'],
+            'justified_absences' => ['sometimes', 'required', Rule::in(array_keys(AssessmentCalculation::JUSTIFIED_ABSENCES))],
             'recovery_rule' => ['sometimes', 'required', Rule::in(['highest', 'average'])],
             'recalculate' => ['nullable', 'boolean'],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -86,11 +88,16 @@ final class AssessmentPolicyController extends Controller
             'instruments' => (bool) $data['instruments'],
             'parallel_recovery' => (bool) ($data['parallel_recovery'] ?? false),
             'final_recovery' => (bool) ($data['final_recovery'] ?? false),
+            'partial_recovery' => (bool) ($data['partial_recovery'] ?? false),
+            'justified_absences' => $data['justified_absences'] ?? 'absence',
             'recovery_rule' => $data['recovery_rule'] ?? 'highest',
         ];
         if (! AssessmentCalculation::numeric($values)
-            && ($values['instruments'] || $values['parallel_recovery'] || $values['final_recovery'])) {
+            && ($values['instruments'] || $values['parallel_recovery'] || $values['final_recovery'] || $values['partial_recovery'])) {
             throw ValidationException::withMessages(['form' => 'Instrumentos e recuperação numéricos exigem avaliação numérica ou numérica com parecer.']);
+        }
+        if ($values['partial_recovery'] && ! $values['instruments']) {
+            throw ValidationException::withMessages(['partial_recovery' => 'A recuperação de cada avaliação parcial exige instrumentos com pesos.']);
         }
         $group = $data['stage_group'];
 

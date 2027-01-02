@@ -1,6 +1,6 @@
 <section id="jornada-comprovada" class="folha integral-secao integral-jornada-protegida" aria-labelledby="integral-jornada-titulo">
     <div class="folha-cabecalho">
-        <div><h2 id="integral-jornada-titulo">Jornada comprovada</h2><p>Oferta cadastrada e vínculos no corte, com proteção de divulgação. Não substitui o retrato legado.</p></div>
+        <div><h2 id="integral-jornada-titulo">Jornada comprovada</h2><p>Alunos por jornada cadastrada na data escolhida. Grupos pequenos ficam ocultos.</p></div>
     </div>
     <div class="folha-corpo">
         @if ($year)

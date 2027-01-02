@@ -29,7 +29,7 @@
     @endif
     @if ($dates !== null)
         <section class="folha">
-            <div class="folha-cabecalho"><h2>{{ count($rows) }} nova(s) ficha(s) conferida(s)</h2></div>
+            <div class="folha-cabecalho"><h2>{{ \App\Support\Plural::de(count($rows), 'ficha nova conferida', 'fichas novas conferidas') }}</h2></div>
             <div class="folha-corpo">
                 <p>{{ $role === 'education' ? 'Recebido em' : 'Enviado em' }} {{ \Carbon\Carbon::parse($dates['received_on'] ?? $dates['sent_on'])->format('d/m/Y') }}. @if ($dates['receipt_method']) Forma: {{ \App\PrimeiraInfancia\Intake::RECEIPT_METHODS[$dates['receipt_method']] }}. @endif</p>
                 <p>Data de corte: {{ \Carbon\Carbon::parse($dates['cutoff_date'])->format('d/m/Y') }}. Devolutiva até {{ \Carbon\Carbon::parse($dates['feedback_due'])->format('d/m/Y') }}.</p>

@@ -52,7 +52,7 @@
                     <p class="nota">Prazos deste período: chamada até {{ $period->attendance_due_on?->format('d/m/Y') ?? 'sem prazo' }}{{ $viewContent ? '; conteúdo até '.($period->content_due_on?->format('d/m/Y') ?? 'sem prazo') : '' }}. Depois do prazo, só a direção registra, com motivo.</p>
                 @endif
                 @if ($data['outsideAttendance'] > 0 || ($viewContent && $data['outsideContent'] > 0))
-                    <p class="nota">Registros em datas fora dos dias previstos neste período: {{ $data['outsideAttendance'] }} chamada(s){{ $viewContent ? ', '.$data['outsideContent'].' dia(s) com conteúdo' : '' }}. Não entram nos totais acima.</p>
+                    <p class="nota">Registros em datas fora dos dias previstos neste período: {{ \App\Support\Plural::de($data['outsideAttendance'], 'chamada', 'chamadas') }}{{ $viewContent ? ', '.\App\Support\Plural::de($data['outsideContent'], 'dia com conteúdo', 'dias com conteúdo') : '' }}. Não entram nos totais acima.</p>
                 @endif
                 <nav class="diario-atalhos" aria-label="Atalhos do diário">
                     <a class="botao" href="{{ route('school.classes.diary.report', [...$params, 'periodo' => $period->id]) }}">Relatório A4 do diário</a>

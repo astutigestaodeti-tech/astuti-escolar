@@ -12,6 +12,7 @@ use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
+use App\Support\Plural;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
@@ -320,7 +321,7 @@ class ConfirmedTransportImportController extends Controller
         }
 
         return redirect()->route('school.imports.transport.index', ['municipio' => $municipality->slug, 'escola' => $school->id])
-            ->with('status', $changed.' matrícula(s) atualizada(s) com auditoria.');
+            ->with('status', Plural::de($changed, 'matrícula atualizada', 'matrículas atualizadas').'.');
     }
 
     private function uploadUrl(Municipality $municipality, School $school): string

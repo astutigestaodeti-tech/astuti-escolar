@@ -1,6 +1,6 @@
 @extends('layouts.municipal')
 
-@section('title', 'Indicadores protegidos de alimentação escolar')
+@section('title', 'Indicadores da alimentação escolar')
 @section('body-class', 'pagina-alimentacao pagina-equidade-vaar')
 
 @push('head')
@@ -10,14 +10,14 @@
 @section('trilha')
     <a href="{{ $retorno }}">Relatório de alimentação</a>
     <x-icon name="seta" :size="16" />
-    <span aria-current="page">Indicadores protegidos</span>
+    <span aria-current="page">Indicadores</span>
 @endsection
 
 @section('content')
     <div class="folha-titulo">
         <div>
             <span class="contexto">{{ $consulta['titulo_escopo'] }}</span>
-            <h1>Indicadores protegidos de alimentação escolar</h1>
+            <h1>Indicadores da alimentação escolar</h1>
             <p>Registros da alimentação escolar na rede, para acompanhamento. Não representam o número de alunos que comeram.</p>
         </div>
     </div>
@@ -39,7 +39,7 @@
                     </label>
                     <button class="botao" type="submit">Consultar</button>
                 </form>
-                <p id="alimentacao-corte-ajuda" class="texto-ajuda">A data padrão é hoje. Calendário, sugestões e porções são apurados do início do ano letivo ao corte; titularidade, modalidades, jornada e cobertura de marcas referem-se ao corte. A proteção permanece em qualquer consulta.</p>
+                <p id="alimentacao-corte-ajuda" class="texto-ajuda">Data usada nesta consulta: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. A data padrão é hoje; quando o ano letivo escolhido já terminou, é o último dia dele. Calendário, sugestões e porções somam do início do ano letivo até a data escolhida. Matrículas, modalidades, jornada e chamadas são as da data escolhida. Grupos pequenos ficam ocultos em qualquer consulta.</p>
                 <div class="acoes-linha">
                     @if ($consulta['corte'] !== today()->toDateString())
                         <a class="botao secundario" href="{{ $url.'?'.http_build_query(['ano' => $consulta['ano_id'], 'corte' => today()->toDateString()]) }}">Consultar com a data de hoje</a>

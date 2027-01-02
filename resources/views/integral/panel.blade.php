@@ -73,7 +73,7 @@
                 <p class="texto-ajuda">
                     Integral: jornada informada de pelo menos 7 horas por dia. Quando não há horas, o turno cadastrado é usado provisoriamente.
                     @if ($data['baselineYear'] !== null)
-                        A coluna de novas matrículas compara com os registros do ano {{ $data['baselineYear'] }}. Uma matrícula é marcada como nova se não houver vínculo integral desse aluno no ano anterior.
+                        A coluna de novas matrículas compara com os registros do ano {{ $data['baselineYear'] }}. Uma matrícula é marcada como nova se o aluno não teve matrícula em tempo integral no ano anterior.
                     @else
                         Não existe ano letivo anterior cadastrado. Todas as matrículas integrais deste ano são tratadas como novas na comparação disponível.
                     @endif
@@ -161,7 +161,7 @@
                             @foreach ($data['classes'] as $item)
                                 <tr><td>{{ $item['school'] }}</td><th scope="row"><a href="{{ route('school.classes.show', [...$params, 'escola' => $item['school_id'], 'turma' => $item['id']]) }}">{{ $item['name'] }}</a></th>
                                     <td class="numero">{{ $item['hours'] === null ? 'Não informada' : number_format((float) $item['hours'], 1, ',', '.').' h' }}</td>
-                                    <td>{{ $item['inferred'] ? 'Integral inferida pelo turno' : ($item['mismatch'] ? 'Turno e horas divergem' : 'Conferida') }}</td></tr>
+                                    <td>{{ $item['inferred'] ? 'Integral deduzida pelo turno' : ($item['mismatch'] ? 'Turno e horas não batem' : 'Conferida') }}</td></tr>
                             @endforeach
                         </tbody>
                     </table>
@@ -174,7 +174,7 @@
                 <div><h2 id="integral-matriculas">Matrículas integrais</h2><p>Consulta nominal restrita à gestão autorizada para acompanhar cada matrícula.</p></div>
             </div>
             @if ($data['rows']->isEmpty())
-                <div class="folha-corpo"><p>Nenhuma matrícula integral ativa no recorte.</p></div>
+                <div class="folha-corpo"><p>Nenhum aluno em tempo integral com os filtros escolhidos.</p></div>
             @else
                 <div class="rolagem integral-rolagem">
                     <table class="tabela integral-tabela">

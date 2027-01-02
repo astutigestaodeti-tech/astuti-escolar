@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\AssessmentCalculation;
 use App\Academics\GradeAccess;
 use App\Academics\ReportCard;
 use App\Academics\ReportCardContent;
@@ -49,6 +50,63 @@ final class ReportCardPublicationController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    /** Matrículas que entram na publicação do período; a mesma regra da gravação. */
+    private function eligible(School $school, SchoolClass $class, AcademicPeriod $period, GradeAccess $access, bool $lock = false)
+    {
+        $query = StudentEnrollment::query()->where('school_id', $school->id)->where('school_class_id', $class->id)
+            ->where('school_year_id', $class->school_year_id)->where('status', 'active')
+            ->where(fn ($query) => $query->whereNull('started_at')->orWhereDate('started_at', '<=', $period->ends_on->toDateString()))
+            ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
+            ->orderBy('id');
+
+        return ($lock ? $query->lockForUpdate() : $query)->get()->load(['schoolClass', 'schoolYear', 'student'])
+            ->filter(fn (StudentEnrollment $entry): bool => $access->supportsReport($entry));
+    }
+
+    /**
+     * Conferência antes de publicar: o que cada boletim mostraria hoje, sem
+     * gravar nada. Aponta componente sem nota, nota abaixo da média e falta de
+     * chamada, para a direção corrigir antes.
+     */
+    public function review(Request $request, string $municipio, string $escola, string $turma, ReportCard $report, GradeAccess $access): Response
+    {
+        [$municipality, $school, $class] = $this->scope($request, $escola, $turma);
+        $data = $request->validate(['periodo' => ['required', 'uuid']]);
+        $period = AcademicPeriod::query()->where('school_year_id', $class->school_year_id)->findOrFail($data['periodo']);
+        $rows = $this->eligible($school, $class, $period, $access)->map(function (StudentEnrollment $entry) use ($school, $period, $report): array {
+            $card = $report->build($school, $entry->schoolYear, $entry, true, $period);
+            $numeric = AssessmentCalculation::numeric($card['policy']);
+            $components = $card['rows']->filter(fn (array $row): bool => $row['component']->active && ! $row['component']->is_optional);
+            $missing = $numeric ? $components->filter(fn (array $row): bool => $row['marks'][$period->id] === null)->map(fn (array $row): string => $row['component']->name)->values() : collect();
+            $below = $numeric ? $card['rows']->filter(fn (array $row): bool => $row['below'])->map(fn (array $row): string => $row['component']->name)->values() : collect();
+
+            return ['name' => $entry->student->full_name, 'missing' => $missing, 'below' => $below,
+                'frequency' => $card['frequency'], 'numeric' => $numeric];
+        })->sortBy(fn (array $row): string => mb_strtolower(Str::ascii($row['name'])))->values();
+
+        return response()->view('academics.report-publications-review', compact('municipality', 'school', 'class', 'period', 'rows'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Todos os boletins de uma versão publicada, um por folha A4, em ordem alfabética. */
+    public function print(Request $request, string $municipio, string $escola, string $turma, string $publicacao): Response
+    {
+        [$municipality, $school, $class] = $this->scope($request, $escola, $turma);
+        $publication = ReportCardPublication::query()->where('school_class_id', $class->id)->whereNotNull('sealed_at')
+            ->findOrFail($publicacao);
+        $period = AcademicPeriod::query()->findOrFail($publication->academic_period_id);
+        $snapshots = $publication->snapshots()->get()
+            ->sortBy(fn ($snapshot): string => mb_strtolower(Str::ascii((string) ($snapshot->content['student'] ?? ''))))->values();
+        $superseded = ReportCardPublication::query()->where('school_class_id', $class->id)
+            ->where('academic_period_id', $publication->academic_period_id)->whereNotNull('sealed_at')
+            ->where('version', '>', $publication->version)->exists();
+        app(AuditTrail::class)->record('tenant', 'academic.report_card.batch_printed', ReportCardPublication::class,
+            $publication->id, null, ['snapshot_count' => $snapshots->count(), 'version' => $publication->version]);
+
+        return response()->view('academics.report-card-batch', compact('municipality', 'school', 'class', 'publication', 'period', 'snapshots', 'superseded'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function store(Request $request, string $municipio, string $escola, string $turma, ReportCard $report, ReportCardContent $content, GradeAccess $access): RedirectResponse
     {
         [$municipality, $school, $class] = $this->scope($request, $escola, $turma);
@@ -80,12 +138,7 @@ final class ReportCardPublicationController extends Controller
                 throw ValidationException::withMessages(['reason' => 'Informe o motivo da nova versão, com pelo menos 10 caracteres.']);
             }
 
-            $entries = StudentEnrollment::query()->where('school_id', $school->id)->where('school_class_id', $class->id)
-                ->where('school_year_id', $class->school_year_id)->where('status', 'active')
-                ->where(fn ($query) => $query->whereNull('started_at')->orWhereDate('started_at', '<=', $period->ends_on->toDateString()))
-                ->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
-                ->orderBy('id')->lockForUpdate()->get()->load(['schoolClass', 'schoolYear', 'student'])
-                ->filter(fn (StudentEnrollment $entry): bool => $access->supportsReport($entry));
+            $entries = $this->eligible($school, $class, $period, $access, true);
             if ($entries->isEmpty()) {
                 throw ValidationException::withMessages(['periodo' => 'Não há matrículas ativas elegíveis neste período.']);
             }

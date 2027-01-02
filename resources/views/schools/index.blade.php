@@ -3,9 +3,7 @@
 @section('title', 'Escolas autorizadas')
 
 @section('trilha')
-    <span>{{ $municipality->legal_name }}</span>
-    <x-icon name="seta" :size="16" />
-    <span aria-current="page">Escolas</span>
+    <span aria-current="page">Escolas de {{ $municipality->legal_name }}</span>
 @endsection
 
 @section('content')
@@ -17,7 +15,7 @@
         </div>
         <div class="marcadores">
             @if ($schoolYear)
-                <span class="marcador">Ano letivo {{ $schoolYear->year }}</span>
+                <span class="marcador">Ano letivo {{ $schoolYear->year }} · {{ $yearReference->label() }}</span>
             @endif
             <span class="marcador"><x-icon name="escola" :size="16" /> {{ $schools->count() }} {{ $schools->count() === 1 ? 'unidade' : 'unidades' }}</span>
             <a class="botao secundario" href="{{ route('schools.index', ['municipio' => $municipality->slug, 'imprimir' => 1]) }}"><x-icon name="imprimir" :size="16" /> Imprimir lista (A4)</a>
@@ -25,7 +23,7 @@
     </div>
 
     @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
-        <div class="nota"><x-icon name="info" /><div><strong>Qualidade dos vínculos</strong><p><a href="{{ route('enrollments.diagnostics.network', ['municipio' => $municipality->slug]) }}">Diagnóstico de matrículas da rede</a>.</p></div></div>
+        <div class="nota"><x-icon name="info" /><div><strong>Qualidade das matrículas</strong><p><a href="{{ route('enrollments.diagnostics.network', ['municipio' => $municipality->slug]) }}">Diagnóstico de matrículas da rede</a>.</p></div></div>
         <div class="nota"><x-icon name="info" /><div><strong>Gestão da rede</strong><p>Consulte os indicadores consolidados de todas as escolas. <a href="{{ route('network.panel.index', ['municipio' => $municipality->slug]) }}">Abrir painel da rede</a>. <a href="{{ route('attendance-conference.network', ['municipio' => $municipality->slug]) }}">Conferência de chamadas da rede</a>. <a href="{{ route('justifications.network', ['municipio' => $municipality->slug]) }}">Justificativas de falta</a>.</p></div></div>
     @endcan
 

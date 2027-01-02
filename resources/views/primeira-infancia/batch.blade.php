@@ -3,7 +3,7 @@
 @section('title', 'Lote de encaminhamento')
 
 @section('content')
-    <div class="folha-titulo"><div><span class="contexto">Primeira infância</span><h1>Lote de {{ \Carbon\Carbon::parse($batch->reference_month)->format('m/Y') }}</h1><p>{{ $batch->quantity }} ficha(s) registrada(s).</p></div></div>
+    <div class="folha-titulo"><div><span class="contexto">Primeira infância</span><h1>Lote de {{ \Carbon\Carbon::parse($batch->reference_month)->format('m/Y') }}</h1><p>{{ \App\Support\Plural::de($batch->quantity, 'ficha registrada', 'fichas registradas') }}.</p></div></div>
     @if (session('status'))
         <div class="status-sucesso" role="status">{{ session('status') }}</div>
     @endif

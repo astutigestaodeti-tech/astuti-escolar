@@ -40,7 +40,7 @@
     </section>
     <section class="folha" aria-labelledby="titulo-filtro">
         <div class="folha-cabecalho"><div><h2 id="titulo-filtro">Período e busca</h2>
-            <p>{{ $total }} aluno(s) de 4 a 17 anos. Abaixo do mínimo: {{ $contagem[SistemaPresenca::ABAIXO] ?? 0 }}. Mês sem frequência: {{ $contagem[SistemaPresenca::SEM_CHAMADA] ?? 0 }}. Lançados: {{ $lancados }}. Revisar lançamento: {{ $revisar }}. Vínculo ou fronteira a conferir: {{ $contagem[SistemaPresenca::PENDENTE] ?? 0 }}.</p></div></div>
+            <p>{{ \App\Support\Plural::de($total, 'aluno', 'alunos') }} de 4 a 17 anos. Abaixo do mínimo: {{ $contagem[SistemaPresenca::ABAIXO] ?? 0 }}. Mês sem chamada: {{ $contagem[SistemaPresenca::SEM_CHAMADA] ?? 0 }}. Lançados: {{ $lancados }}. Lançamento a revisar: {{ $revisar }}. Matrícula a conferir: {{ $contagem[SistemaPresenca::PENDENTE] ?? 0 }}.</p></div></div>
         <form class="busca busca-matriculas" method="GET" action="{{ route('school.presence.index', $parametros) }}" role="search">
             <div class="filtro-ano">
                 <label class="sr-only" for="ano">Ano letivo</label>
@@ -78,7 +78,7 @@
     </section>
 
     <section class="folha presenca-lista" aria-labelledby="titulo-lista">
-        <div class="folha-cabecalho"><div><h2 id="titulo-lista">Frequência por aluno</h2><p>Percentual de presença em cada mês, sobre marcas efetivas desta escola dentro da vigência do vínculo. Mês sem registro ou com fronteira ambígua exige conferência.</p></div></div>
+        <div class="folha-cabecalho"><div><h2 id="titulo-lista">Frequência por aluno</h2><p>Percentual de presença em cada mês, sobre as chamadas lançadas nesta escola durante a matrícula. Mês sem chamada ou com data de entrada ou saída incerta exige conferência.</p></div></div>
         <div class="folha-corpo"><p class="texto-ajuda">@if (! $canMark) Consulta somente leitura. @endif Marcar lançado é controle manual local, não é recibo do MEC. Confira a frequência e eventuais pendências diretamente no Sistema Presença. Correção posterior da fonte sinaliza Revisar lançamento.</p></div>
         @error('source_hash')
             <div class="folha-corpo"><p class="status-erro" role="alert">{{ $message }}</p></div>
@@ -105,7 +105,7 @@
                                 <td>{{ $linha['minimo'] }}%</td>
                                 @foreach ([$mes1, $mes2] as $mes)
                                     @php($dados = $linha['meses'][$mes])
-                                    <td><strong>{{ $dados['pendente'] ? 'A conferir' : $pct($dados['percentual']) }}</strong>@if ($dados['aulas'] > 0 && ! $dados['pendente'])<br><span class="texto-suave">{{ $dados['faltas'] }} falta(s) em {{ $dados['aulas'] }}@if ($dados['justificadas'] > 0), {{ $dados['justificadas'] }} justificada(s)@endif</span>@endif</td>
+                                    <td><strong>{{ $dados['pendente'] ? 'A conferir' : $pct($dados['percentual']) }}</strong>@if ($dados['aulas'] > 0 && ! $dados['pendente'])<br><span class="texto-suave">{{ \App\Support\Plural::de($dados['faltas'], 'falta', 'faltas') }} em {{ $dados['aulas'] }}@if ($dados['justificadas'] > 0), {{ \App\Support\Plural::de($dados['justificadas'], 'justificada', 'justificadas') }}@endif</span>@endif</td>
                                 @endforeach
                                 <td>{{ SistemaPresenca::SITUACOES[$linha['situacao']] }}</td>
                                 <td>

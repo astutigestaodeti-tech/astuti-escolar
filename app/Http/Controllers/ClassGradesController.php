@@ -19,6 +19,7 @@ use App\Models\Tenant\School;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\StudentEnrollment;
 use App\Security\TwoFactorSession;
+use App\Support\Plural;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -238,6 +239,9 @@ class ClassGradesController extends Controller
                 $policy = $calculation->forEnrollment($policies, $classCode, $enrollments->get($enrollmentId));
                 $stage = AssessmentStage::forEnrollment($classCode, $enrollments->get($enrollmentId));
                 $closed = $windows[$stage ?? '']['closed'];
+                if ($windows[$stage ?? '']['not_started'] ?? false) {
+                    throw ValidationException::withMessages(['periodo' => $windows[$stage ?? '']['label']]);
+                }
                 if ($override !== $closed) {
                     throw ValidationException::withMessages(['periodo' => $override
                         ? 'Este período ainda está aberto. Use o lançamento normal.'
@@ -324,7 +328,7 @@ class ClassGradesController extends Controller
             'componente' => $data['componente'],
         ])->with('status', $changed === 0
             ? 'Nenhuma nota ou falta foi alterada.'
-            : $changed.' registro(s) atualizado(s) com auditoria.');
+            : Plural::de($changed, 'nota salva', 'notas salvas').'.');
     }
 
     private function authorizedClass(Request $request, string $schoolId, string $classId, GradeAccess $access): array

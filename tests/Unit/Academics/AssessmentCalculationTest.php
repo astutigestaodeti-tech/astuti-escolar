@@ -50,6 +50,21 @@ class AssessmentCalculationTest extends TestCase
         $this->assertSame(4.0, $service->substitute(8.0, 0.0, 'average'));
     }
 
+    public function test_falta_justificada_na_frequencia_segue_a_politica(): void
+    {
+        $totals = (object) ['total' => 20, 'present' => 15, 'justified' => 2];
+        $this->assertSame(75.0, AssessmentCalculation::attendance($totals, AssessmentCalculation::compatible()));
+        $this->assertSame(85.0, AssessmentCalculation::attendance($totals, ['justified_absences' => 'presence']));
+        $this->assertSame(83.3, AssessmentCalculation::attendance($totals, ['justified_absences' => 'excluded']));
+        // Só faltas justificadas fora da conta: não há frequência, e não é zero.
+        $this->assertNull(AssessmentCalculation::attendance((object) ['total' => 2, 'present' => 0, 'justified' => 2], ['justified_absences' => 'excluded']));
+        $this->assertNull(AssessmentCalculation::attendance(null, AssessmentCalculation::compatible()));
+        $this->assertSame('15 presenças em 20 registros; 2 faltas justificadas contadas como falta', AssessmentCalculation::attendanceNote(15, 2, 20, 'absence'));
+        $this->assertSame('15 presenças em 18 registros; 2 faltas justificadas fora da conta', AssessmentCalculation::attendanceNote(15, 2, 20, 'excluded'));
+        $this->assertSame('1 presença e 1 falta justificada contada como presença, em 3 registros', AssessmentCalculation::attendanceNote(1, 1, 3, 'presence'));
+        $this->assertSame('1 presença em 1 registro', AssessmentCalculation::attendanceNote(1, 0, 1, 'presence'));
+    }
+
     public function test_grupo_usa_apenas_codigos_inep_e_valida_nota_por_forma(): void
     {
         $entry = new StudentEnrollment(['inep_stage_code' => 19]);

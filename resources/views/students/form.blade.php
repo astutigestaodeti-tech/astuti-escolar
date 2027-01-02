@@ -57,7 +57,7 @@
 
             @if ($editando)
                 <p class="texto-ajuda">Você está editando a matrícula do ano letivo {{ $enrollment->schoolYear?->year ?? 'não informado' }}.
-                    <a href="{{ route('school.students.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Veja os outros vínculos na ficha.</a>
+                    <a href="{{ route('school.students.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Veja as outras matrículas na ficha.</a>
                 </p>
             @endif
 
@@ -115,11 +115,11 @@
                             @error('school_class_id') aria-invalid="true" aria-describedby="school_class_id-erro" @enderror>
                         <option value="">Sem turma definida</option>
                         @foreach ($classes as $class)
-                            <option value="{{ $class->id }}" @selected(old('school_class_id', $enrollment?->school_class_id) === $class->id)>{{ $class->name }} ({{ $class->schoolYear?->year ?? 'Ano não informado' }})</option>
+                            <option value="{{ $class->id }}" data-ano-letivo="{{ $class->school_year_id }}" @selected(old('school_class_id', $enrollment?->school_class_id) === $class->id)>{{ $class->name }} ({{ $class->schoolYear?->year ?? 'Ano não informado' }})</option>
                         @endforeach
                     </select>
                     @error('school_class_id')<p class="campo-erro" id="school_class_id-erro">{{ $message }}</p>@enderror
-                    <p class="texto-ajuda">A turma deve pertencer a esta escola e ao mesmo ano letivo da matrícula. Se ainda não foi definida, deixe em branco.</p>
+                    <p class="texto-ajuda" id="turma-ajuda" aria-live="polite">A lista mostra só as turmas do ano letivo escolhido. Se a turma ainda não foi definida, deixe em branco.</p>
                 </div>
 
                 <div class="formulario-campo largo">
@@ -347,6 +347,7 @@
     </section>
 
     <script type="module" src="{{ asset('js/student-postal-code.js') }}?v={{ filemtime(public_path('js/student-postal-code.js')) }}"></script>
+    <script type="module" src="{{ asset('js/turma-do-ano.js') }}?v={{ filemtime(public_path('js/turma-do-ano.js')) }}"></script>
 
     <div class="nota"><x-icon name="escudo" /><div><strong>Use apenas dados fictícios neste ambiente</strong><p>Documentos, laudos e dados de saúde não são cadastrados aqui.</p></div></div>
 @endsection

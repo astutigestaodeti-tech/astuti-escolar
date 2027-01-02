@@ -139,7 +139,7 @@
                                         <input class="entrada" type="text" inputmode="decimal" autocomplete="off" id="nota-{{ $enrollment->id }}"
                                                name="grades[{{ $enrollment->id }}][grade]" value="{{ $gradeValue }}"
                                                placeholder="0 a {{ $policy['maximum'] }}" maxlength="6" @disabled(! $canWrite)>
-                                        <small>0 a {{ $policy['maximum'] }} · {{ $policy['decimals'] }} casa(s) decimal(is)</small>
+                                        <small>0 a {{ $policy['maximum'] }} · {{ \App\Support\Plural::de($policy['decimals'], 'casa decimal', 'casas decimais') }}</small>
                                         @else
                                             <span>{{ $policy['form'] === 'concept' ? 'Conceito' : 'Parecer' }} (registro em etapa posterior)</span>
                                         @endif

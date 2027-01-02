@@ -17,7 +17,6 @@
         <h2>Rubrica versão {{ $version->version }}</h2>
         <p><strong>{{ $rotulo }}</strong></p>
         <p>O código 0 significa Não observado. Os códigos não são notas nem uma escala de desempenho.</p>
-        <p>Consulta institucional restrita.</p>
         @include('alfabetizacao.rubrica-niveis')
     </div>
 @endsection

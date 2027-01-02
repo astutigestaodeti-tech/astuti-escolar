@@ -121,7 +121,7 @@
         <section class="folha cartao" aria-labelledby="titulo-alunos">
             <span class="acao-icone"><x-icon name="alunos" /></span>
             <h2 id="titulo-alunos">Alunos</h2>
-            <p>Consulte os alunos com vínculo ativo nesta unidade escolar.</p>
+            <p>Consulte os alunos com matrícula ativa nesta escola.</p>
             <a class="botao secundario" style="margin-top:12px" href="{{ route('school.students.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Consultar alunos desta escola <x-icon name="seta" :size="16" /></a>
         </section>
 
@@ -135,7 +135,7 @@
         <section class="folha cartao" aria-labelledby="titulo-matriculas">
             <span class="acao-icone"><x-icon name="turmas" /></span>
             <h2 id="titulo-matriculas">Matrículas</h2>
-            <p>Consulte os vínculos ativos, anos letivos e datas de início desta escola.</p>
+            <p>Consulte as matrículas ativas, os anos letivos e datas de início desta escola.</p>
             <a class="botao secundario" style="margin-top:12px" href="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Consultar matrículas desta escola <x-icon name="seta" :size="16" /></a>
         </section>
         @can('viewEjaCompletion', [$school, $municipality])
@@ -200,7 +200,7 @@
             <section class="folha cartao" aria-labelledby="titulo-importar-alunos">
                 <span class="acao-icone"><x-icon name="alunos" /></span>
                 <h2 id="titulo-importar-alunos">Importar alunos</h2>
-                <p>Envie uma planilha, confira repetições e grave os vínculos com auditoria.</p>
+                <p>Envie uma planilha, confira repetições e grave as matrículas.</p>
                 <a class="botao secundario" style="margin-top:12px" href="{{ route('school.imports.students.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Importar alunos desta escola <x-icon name="seta" :size="16" /></a>
             </section>
             <section class="folha cartao" aria-labelledby="titulo-importar-transporte">

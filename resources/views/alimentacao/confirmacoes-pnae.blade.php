@@ -12,14 +12,14 @@
 <x-icon name="seta" :size="16" /><span aria-current="page">Confirmação técnica</span>
 @endsection
 @section('content')
-<div class="folha-titulo"><div><span class="contexto">Nutrição PNAE</span><h1>Fila de confirmação técnica</h1><p>Orientações pendentes no seu escopo de atuação. Confira individualmente os itens antes de confirmar.</p></div></div>
+<div class="folha-titulo"><div><span class="contexto">Nutrição PNAE</span><h1>Fila de confirmação técnica</h1><p>Orientações pendentes das escolas que você atende. Confira individualmente os itens antes de confirmar.</p></div></div>
 @if(session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
 @if($errors->any())<div class="erro" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <section class="folha">
     <div class="folha-cabecalho"><div><h2>Orientações pendentes</h2><p>A fila não substitui a avaliação profissional. Não há confirmação em lote.</p></div></div>
     <div class="folha-corpo">
         <form method="GET" class="alimentacao-form" action="{{ route('meals.confirmation.index', $params) }}">
-            <label>Escola <select class="entrada" name="escola"><option value="">Todas no seu escopo</option>
+            <label>Escola <select class="entrada" name="escola"><option value="">Todas as suas escolas</option>
                 @foreach($schools as $school)<option value="{{ $school->id }}" @selected(($filter['escola'] ?? '') === $school->id)>{{ $school->name }}</option>@endforeach
             </select></label>
             <button class="botao" type="submit">Consultar</button>

@@ -106,7 +106,7 @@ final class TranscriptAcademicSources
             'matrix' => $matrix === null ? null : $this->matrices->capture($matrix),
             'policy' => array_intersect_key($policy, array_flip([
                 'id', 'version', 'form', 'maximum', 'decimals', 'minimum', 'formula', 'weights', 'rounding',
-                'concepts', 'attendance_minimum', 'compatible', 'instruments', 'parallel_recovery', 'final_recovery', 'recovery_rule',
+                'concepts', 'attendance_minimum', 'compatible', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule', 'justified_absences',
             ])),
             'input_hash' => $record['input_hash'],
             'descriptive' => $descriptive,
@@ -117,7 +117,8 @@ final class TranscriptAcademicSources
     }
 
     /** Janelas inclusivas em todas as etapas. A cadeia é ordenada da origem ao destino. */
-    public function frequency(Collection $entries): array
+    /** A falta justificada entra como a política do ano manda (padrão: como falta). */
+    public function frequency(Collection $entries, array $policy = []): array
     {
         $daily = [];
         $warnings = [];
@@ -173,11 +174,12 @@ final class TranscriptAcademicSources
         }
         $total = count($daily);
         $present = count(array_filter($daily, fn (string $status): bool => $status === 'present'));
+        $justified = count(array_filter($daily, fn (string $status): bool => $status === 'justified'));
 
         return [
             'source' => 'chamada_diaria',
-            'frequency' => $warnings === [] && $total > 0 ? round(100 * $present / $total, 1) : null,
-            'recorded_days' => $total, 'present_days' => $present,
+            'frequency' => $warnings === [] ? AssessmentCalculation::attendance((object) ['total' => $total, 'present' => $present, 'justified' => $justified], $policy) : null,
+            'recorded_days' => $total, 'present_days' => $present, 'justified_days' => $justified,
             'warnings' => array_values(array_unique($warnings)),
         ];
     }

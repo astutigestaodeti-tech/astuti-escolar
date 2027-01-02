@@ -16,7 +16,7 @@
             $year = $rows->first()['class']->schoolYear;
         @endphp
         <section class="folha">
-            <div class="folha-cabecalho"><h2>Ano letivo {{ $year->year }}{{ $year->status === 'active' ? ' · Vigente' : '' }}</h2></div>
+            <div class="folha-cabecalho"><h2>Ano letivo {{ $year->year }} · {{ \App\Academics\SchoolYearReference::forYear($year)->label() }}</h2></div>
             <div class="folha-corpo">
                 @foreach ([true, false] as $eligible)
                     @php
@@ -33,7 +33,7 @@
                                         {{ $row['class']->name }}
                                     @endif
                                 </strong>
-                                <p>{{ $row['class']->stage }} · {{ $row['total'] }} aluno(s) com matrícula ativa.
+                                <p>{{ $row['class']->stage }} · {{ \App\Support\Plural::de($row['total'], 'aluno matriculado', 'alunos matriculados') }}.
                                     @if ($eligible && $row['period'])
                                         {{ $row['period']->number }}º {{ $row['period']->kind }}: {{ $row['completed'] }} de {{ $row['eligible'] }} com parecer.
                                     @elseif ($eligible)

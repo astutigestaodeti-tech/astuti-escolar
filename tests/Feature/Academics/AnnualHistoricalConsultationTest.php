@@ -50,9 +50,9 @@ class AnnualHistoricalConsultationTest extends TwoMunicipalityTestCase
         });
         $this->login('municipal_manager');
         $network = $this->get(self::PRESENCE.'?ano='.$past->id.'&periodo=1')->assertOk()
-            ->assertSee('Ano concluído (consulta histórica)')->assertSee('Ano anterior não concluído')
-            ->assertSee('Planejamento (não vigente)')->assertSee('Ano vigente')
-            ->assertSee('1 aluno(s) distinto(s) na rede.')
+            ->assertSee('Ano encerrado (consulta)')->assertSee('Calendário terminado, falta encerrar o ano')
+            ->assertSee('Em preparação, as aulas ainda não começaram')->assertSee('Ano em aulas')
+            ->assertSee('1 aluno na rede.')
             ->assertDontSee('Aluno Fictício Histórico')->assertDontSee('Aluno Fictício Vigente');
         $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/sistema-presenca';
         $network->assertSee($url.'?periodo=1&amp;ano='.$past->id, false);
@@ -70,7 +70,8 @@ class AnnualHistoricalConsultationTest extends TwoMunicipalityTestCase
         $this->dumpPage('presenca_escola_historica', $page);
         $this->get($url.'?ano='.$previous->id.'&periodo=1')->assertOk()->assertSee('Consulta somente leitura');
         $this->get($url.'?ano='.$planned->id.'&periodo=1')->assertOk()->assertSee('Consulta somente leitura');
-        $currentPage = $this->get($url.'?periodo=1')->assertOk()->assertSee('Aluno Fictício Vigente')
+        // O ano escolhido fica guardado; ao voltar ao ano de hoje, a tela mostra o vigente.
+        $currentPage = $this->get($url.'?ano='.$current->id.'&periodo=1')->assertOk()->assertSee('Aluno Fictício Vigente')
             ->assertSee('name="ano_letivo" value="'.$current->id.'"', false);
         $this->dumpPage('presenca_escola_vigente', $currentPage);
         $this->from($historic)->post($url, [

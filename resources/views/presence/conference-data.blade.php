@@ -22,7 +22,7 @@
     @forelse ($dados['escolas'] as $grupo)
         <section class="presenca-conferencia-escola" aria-labelledby="presenca-unidade-{{ $loop->iteration }}">
             <h3 id="presenca-unidade-{{ $loop->iteration }}">{{ $grupo['nome_escola'] }}</h3>
-            @forelse (collect($grupo['linhas'])->groupBy(fn ($linha) => $linha['turma'] ?? 'Turma não comprovada')->sortKeys(SORT_NATURAL | SORT_FLAG_CASE) as $turma => $linhas)
+            @forelse (collect($grupo['linhas'])->groupBy(fn ($linha) => $linha['turma'] ?? 'Sem turma registrada')->sortKeys(SORT_NATURAL | SORT_FLAG_CASE) as $turma => $linhas)
                 <div class="presenca-conferencia-turma">
                     <h4>Turma: {{ $turma }}</h4>
                     <div class="rolagem presenca-conferencia-rolagem" role="region" aria-label="Frequência de {{ $turma }}, {{ $grupo['nome_escola'] }}" tabindex="0">

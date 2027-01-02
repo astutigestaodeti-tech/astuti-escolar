@@ -121,8 +121,7 @@ class YearEndResults
             }
 
             $attendance = $marks->get($enrollment->id);
-            $total = (int) ($attendance?->total ?? 0);
-            $frequency = $total > 0 ? round(100 * (int) $attendance->present / $total, 1) : null;
+            $frequency = AssessmentCalculation::attendance($attendance, $policy);
 
             $reasons = [];
             if ($below !== []) {

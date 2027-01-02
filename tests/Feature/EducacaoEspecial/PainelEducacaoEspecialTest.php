@@ -131,8 +131,8 @@ final class PainelEducacaoEspecialTest extends TwoMunicipalityTestCase
     {
         $this->login('school_director', [self::ESCOLA_A1]);
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->alunoId)
-            ->assertOk()->assertSee('Indicadores protegidos de educação especial')
-            ->assertDontSee('Indicadores protegidos da rede');
+            ->assertOk()->assertSee('Indicadores da educação especial')
+            ->assertDontSee('Indicadores da rede');
         $r = $this->get($this->escolaUrl(self::ESCOLA_A1))->assertOk()
             ->assertDontSee('Alfa Fictícia')->assertDontSee('Aluno Fictício Sigiloso');
         $dados = $r->viewData('consulta')['indicadores'];
@@ -154,11 +154,11 @@ final class PainelEducacaoEspecialTest extends TwoMunicipalityTestCase
     {
         $this->login('municipal_manager');
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->alunoId)
-            ->assertOk()->assertSee('Indicadores protegidos de educação especial')->assertSee('Indicadores protegidos da rede');
+            ->assertOk()->assertSee('Indicadores da educação especial')->assertSee('Indicadores da rede');
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertViewIs('educacao-especial.indicadores')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Protegido - proteção complementar')->assertSee('Correspondência entre cadastro e AEE')->assertDontSee('S03')
-            ->assertSee('Universo de vínculos')->assertSee('Cadastro declarado na emissão')->assertSee('Comparação curricular')->assertSee('Oferta AEE no corte')
+            ->assertViewIs('educacao-especial.indicadores')->assertSee('Menos de 5')
+            ->assertSee('Oculto')->assertSee('Cadastro e Censo Escolar')->assertDontSee('S03')
+            ->assertSee('Matrículas contadas')->assertSee('Cadastro da educação especial')->assertSee('Cadastro e turma de AEE')->assertSee('Turmas de AEE na data')
             ->assertDontSee('Aluno Fictício Sigiloso')->assertDontSee('Transtorno do espectro autista (TEA)')->assertDontSee('Baixa visão')
             ->assertDontSee('Dislexia')->assertDontSee('Prova ampliada (fonte 18)')->assertDontSee('Tempo adicional');
         $consulta = $r->viewData('consulta');
@@ -193,6 +193,6 @@ final class PainelEducacaoEspecialTest extends TwoMunicipalityTestCase
         self::assertSame(2, $this->auditorias());
         self::assertStringContainsString('margin:15mm 15mm 15mm 25mm;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
-        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Indisponível - corte fora da referência');
+        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Não há dados para esta data');
     }
 }

@@ -37,7 +37,7 @@ final class TelaOrientacoesAlimentaresEscolaTest extends TwoMunicipalityTestCase
             $this->get(self::URL.'?estado=pending')->assertOk()->assertSee('Pendente Oculto')->assertDontSee('Ana Intermediária Silva');
             $this->get(self::URL.'/nova')->assertOk()->assertSee('Ana Outra Santos')->assertDontSee('Externo Oculto')->assertDontSee('Transferido Oculto')->assertDontSee('Excluido Oculto')->assertDontSee('Anterior Oculto');
             $this->post(self::URL.'/nova', ['nome' => 'Ana Outra'])->assertOk()->assertSee('Ana Outra Santos')->assertDontSee('Pedro Nome Oliveira');
-            $this->post(self::URL.'/nova', ['nome' => 'Externo Oculto'])->assertOk()->assertSee('Nenhum vínculo encontrado.');
+            $this->post(self::URL.'/nova', ['nome' => 'Externo Oculto'])->assertOk()->assertSee('Nenhum aluno encontrado.');
             $this->get($new)->assertOk()->assertSee('Item operacional novo')->assertDontSee('Item operacional antigo');
             $old = self::URL.'/'.$ids['Ana Intermediária Silva']['orientation'];
             $this->get($old)->assertOk()->assertSee('Item operacional antigo')->assertDontSee('Item operacional novo');
@@ -150,7 +150,7 @@ final class TelaOrientacoesAlimentaresEscolaTest extends TwoMunicipalityTestCase
                 ->assertRedirect(self::URL)->assertSessionMissing('_old_input');
             $this->assertSame(0, $this->countFor($entry));
             $this->post($new, [...$payload, 'itens' => []])->assertStatus(303)->assertSessionHasErrors('orientacao');
-            $this->post(self::URL.'/nova', ['nome' => $payload['nome']])->assertOk()->assertSee('Nenhum vínculo encontrado.');
+            $this->post(self::URL.'/nova', ['nome' => $payload['nome']])->assertOk()->assertSee('Nenhum aluno encontrado.');
             foreach (['nome', 'crn', 'documento'] as $key) {
                 $this->assertStringNotContainsString($payload[$key], serialize(session()->all()));
             }

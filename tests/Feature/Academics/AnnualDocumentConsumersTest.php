@@ -152,7 +152,7 @@ class AnnualDocumentConsumersTest extends TwoMunicipalityTestCase
         $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId.'/boletim';
 
         $this->get($url)->assertOk()->assertSee('Boletim parcial do ano letivo 2026')
-            ->assertDontSee('Escolha o vínculo e o ano letivo');
+            ->assertDontSee('Escolha a matrícula e o ano letivo');
     }
 
     public function test_tela_do_boletim_abre_o_ano_de_referencia_e_muda_somente_com_escolha_explicita(): void

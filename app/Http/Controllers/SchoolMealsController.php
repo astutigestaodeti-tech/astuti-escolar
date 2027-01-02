@@ -9,6 +9,7 @@ use App\Models\Tenant\SchoolMealMenu;
 use App\Models\Tenant\SchoolMealServing;
 use App\Models\Tenant\SchoolYear;
 use App\Models\User;
+use App\Support\Plural;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
@@ -155,7 +156,7 @@ class SchoolMealsController extends Controller
         });
 
         return redirect()->route('meals.menu', ['municipio' => $municipality->slug, 'ano' => $year->year,
-            'semana' => $to->toDateString()])->with('status', $copied.' item(ns) copiado(s) e auditado(s).');
+            'semana' => $to->toDateString()])->with('status', Plural::de($copied, 'item copiado', 'itens copiados').'.');
     }
 
     public function school(Request $request, string $municipio, string $escola, SchoolMeals $meals): Response

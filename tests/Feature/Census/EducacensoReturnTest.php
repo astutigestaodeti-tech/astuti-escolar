@@ -133,12 +133,12 @@ class EducacensoReturnTest extends TwoMunicipalityTestCase
             file_put_contents(rtrim($dump, '/').'/retorno_educacenso_conferir.html', preg_replace('/\.(css|js)\?v=\d+/', '.$1', $html));
         }
         $previa->assertOk()
-            ->assertSee('1 escola(s) da rede no arquivo')
-            ->assertSee('escola(s) de fora da rede foram ignoradas')
+            ->assertSee('1 escola da rede no arquivo')
+            ->assertSee('de fora da rede')
             ->assertSee('O nome no arquivo é diferente do cadastro.')
             ->assertSee('O aluno desta matrícula não conferiu com o cadastro.')
             ->assertSee('Pessoa PESSOA DESCONHECIDA')
-            ->assertSee('Gravar 4 código(s)');
+            ->assertSee('Gravar 4 códigos');
         $this->assertSame(0, $this->tenant(fn () => InepIdentifier::query()->count()));
 
         $token = session('educacenso_retorno')['token'];
@@ -163,7 +163,7 @@ class EducacensoReturnTest extends TwoMunicipalityTestCase
         $this->post(self::URL, ['token' => $token])->assertSessionHasErrors(['arquivo']);
 
         // Reenvio corrigido: os já gravados aparecem como iguais; só a Bia e a matrícula dela entram.
-        $this->enviar($this->arquivo())->assertOk()->assertSee('Gravar 2 código(s)');
+        $this->enviar($this->arquivo())->assertOk()->assertSee('Gravar 2 códigos');
     }
 
     public function test_codigo_diferente_ja_gravado_e_conflito_e_nunca_e_trocado(): void
@@ -201,7 +201,7 @@ class EducacensoReturnTest extends TwoMunicipalityTestCase
         $zip->open($caminho, ZipArchive::CREATE);
         $zip->addFromString('EXPORTACAO_2026.txt', $this->arquivo());
         $zip->close();
-        $this->enviar((string) file_get_contents($caminho), 'exportacao.zip')->assertOk()->assertSee('Gravar 6 código(s)');
+        $this->enviar((string) file_get_contents($caminho), 'exportacao.zip')->assertOk()->assertSee('Gravar 6 códigos');
         @unlink($caminho);
     }
 

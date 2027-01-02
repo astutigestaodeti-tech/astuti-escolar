@@ -14,9 +14,9 @@
         <div class="folha-corpo">
             @can('manageHealth', [$school, $municipality])
                 <div class="acoes-linha">
-                    <a class="botao secundario" href="{{ route('school.special-education.indicators', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Indicadores protegidos de educação especial</a>
+                    <a class="botao secundario" href="{{ route('school.special-education.indicators', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">Indicadores da educação especial</a>
                     @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
-                        <a class="botao secundario" href="{{ route('special-education.indicators', ['municipio' => $municipality->slug]) }}">Indicadores protegidos da rede</a>
+                        <a class="botao secundario" href="{{ route('special-education.indicators', ['municipio' => $municipality->slug]) }}">Indicadores da rede</a>
                     @endcan
                 </div>
             @endcan

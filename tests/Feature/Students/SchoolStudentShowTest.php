@@ -203,7 +203,7 @@ class SchoolStudentShowTest extends TwoMunicipalityTestCase
 
         $response = $this->actingAs($user)->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$studentId)
             ->assertOk()
-            ->assertSee('Histórico de vínculos nesta escola')
+            ->assertSee('Histórico de matrículas nesta escola')
             ->assertSee('Ano letivo 2027')
             ->assertSee('Ano letivo 2026')
             ->assertSee('Concluído')

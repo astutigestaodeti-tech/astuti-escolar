@@ -47,7 +47,7 @@
                 <p>Ano letivo sem calendário cadastrado.</p>
             @endif
             <p class="texto-ajuda">Cobertura: dias com chamada / dias letivos esperados até hoje{{ $class ? '' : ' (dias-turma)' }}. Hoje ainda pode receber chamada. Não ter chamada não é falta. A conferência não impede fechamento.</p>
-            <p class="texto-ajuda">Frequência registrada: P / (P + F + J), somente marcas efetivas no vínculo. J é falta justificada e permanece ausência. Registros em dia não letivo aparecem como exceção e não aumentam a cobertura. Não altera frequência oficial, resultado ou documentos emitidos.</p>
+            <p class="texto-ajuda">Frequência registrada: P / (P + F + J), somente as marcas lançadas na matrícula. J é falta justificada e permanece ausência. Registros em dia não letivo aparecem como exceção e não aumentam a cobertura. Não altera frequência oficial, resultado ou documentos emitidos.</p>
         </div>
     </section>
     <section class="folha">
@@ -103,15 +103,15 @@
             @endif
         </section>
         <section class="folha">
-            <div class="folha-cabecalho"><h2>Frequência registrada por vínculo</h2></div>
-            <div class="folha-corpo"><p class="texto-ajuda">O percurso anual considera apenas vínculos comprovados e marcas efetivas até hoje. Origem externa ou fronteira incerta exige conferência; os totais mensais acima não incluem contribuições de outras escolas.</p></div>
+            <div class="folha-cabecalho"><h2>Frequência registrada por matrícula</h2></div>
+            <div class="folha-corpo"><p class="texto-ajuda">A frequência do ano conta só as matrículas confirmadas e as chamadas lançadas até hoje. Aluno vindo de outra escola, ou com data de entrada ou saída incerta, precisa de conferência. Os totais mensais acima não incluem chamadas de outras escolas.</p></div>
             <div class="rolagem"><table class="tabela">
                 <thead><tr><th scope="col">Aluno</th><th scope="col">Cobertura</th><th scope="col">P / F / J</th><th scope="col">Frequência registrada</th><th scope="col">Referência da etapa</th><th scope="col">Percurso anual registrado</th></tr></thead>
                 <tbody>
                     @forelse ($detail['links'] as $link)
                         <tr><td>{{ $link['name'] }} @if ($canViewJustifications && isset($link['student_id']))<br><a href="{{ route('school.students.justifications.index', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $link['student_id']]) }}">Justificativas</a> @endif</td><td>{{ $link['window_uncertain'] ? 'Janela a conferir' : $link['registered'].'/'.$link['expected'] }}</td><td>{{ $link['present'] }} / {{ $link['absent'] }} / {{ $link['justified'] }}</td><td>{{ $percentage($link['frequency']) }}</td><td>{{ $percentage($link['minimum']) }} @if ($link['below_minimum'] === true) (abaixo da referência) @endif @if ($link['no_retention']) (sem retenção) @endif</td><td>@if ($link['annual_path']['state'] === 'complete') {{ $percentage($link['annual_path']['percentage']) }} ({{ $link['annual_path']['present'] }}/{{ $link['annual_path']['marks'] }}) @if ($link['annual_path']['origin_marks'] > 0)<br><span class="texto-suave">Origem: {{ $link['annual_path']['origin_present'] }}/{{ $link['annual_path']['origin_marks'] }}</span>@endif @else Não informado (percurso a conferir) @endif</td></tr>
                     @empty
-                        <tr><td colspan="6">Nenhum vínculo no intervalo.</td></tr>
+                        <tr><td colspan="6">Nenhuma matrícula no período escolhido.</td></tr>
                     @endforelse
                 </tbody>
             </table></div>

@@ -22,7 +22,7 @@
     @if (session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
     @if ($errors->has('sessao_aee'))<div class="status-erro" role="alert">{{ $errors->first('sessao_aee') }}</div>@endif
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Consultar agenda do vínculo</h2><p>Escolha a data. A agenda não cria resultados de sessões automaticamente.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Consultar agenda do estudante</h2><p>Escolha a data. A agenda não cria resultados de sessões automaticamente.</p></div></div>
         <div class="folha-corpo apoio-corpo">
             <form method="GET" action="{{ route('school.students.aee.show', $params) }}" class="apoio-form">
                 <label>Data de referência <input class="entrada" type="date" name="dia" value="{{ $day }}" required></label>
@@ -76,12 +76,12 @@
             </div>
         </section>
     @empty
-        <section class="folha"><div class="folha-corpo"><p>Nenhuma oferta registrada neste vínculo.</p></div></section>
+        <section class="folha"><div class="folha-corpo"><p>Nenhum atendimento do AEE registrado para este estudante.</p></div></section>
     @endforelse
     <section class="folha">
-        <div class="folha-cabecalho"><div><h2>Histórico das sessões do AEE</h2><p>Fatos registrados e suas revisões, não ocorrências inferidas. As versões anteriores não representam novas sessões.</p></div></div>
+        <div class="folha-cabecalho"><div><h2>Histórico das sessões do AEE</h2><p>Sessões registradas e suas correções. Uma correção não conta como nova sessão.</p></div></div>
         <div class="folha-corpo apoio-corpo">
-            <p>{{ $total }} versão(ões) registrada(s). Página {{ $currentPage }} de {{ $lastPage }}.</p>
+            <p>{{ \App\Support\Plural::de($total, 'versão registrada', 'versões registradas') }}.@if ($lastPage > 1) Página {{ $currentPage }} de {{ $lastPage }}.@endif</p>
             @forelse ($history as $record)
                 <article class="apoio-funcao">
                     <h3>{{ \Illuminate\Support\Carbon::parse($record['day'])->format('d/m/Y') }} | Versão da sessão {{ $record['revision'] }}</h3>

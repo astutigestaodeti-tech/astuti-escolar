@@ -29,7 +29,7 @@
     <section class="folha" aria-labelledby="titulo-situacao">
         <div class="folha-cabecalho">
             <div><h2 id="titulo-situacao">{{ $pronta ? 'Escola pronta para o arquivo' : 'Escola fora do arquivo, com '.$recusas.' recusas' }}</h2>
-                <p>Conferência local por escola, sem gerar ou enviar arquivo. O Inep ainda confere regras da sua base e vínculos externos.</p></div>
+                <p>Conferência local por escola, sem gerar ou enviar arquivo. O Inep ainda confere regras da sua base e dados de outras bases.</p></div>
         </div>
         <div class="folha-corpo">
             @if ($ensaio)

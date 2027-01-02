@@ -16,12 +16,11 @@
     $identificacaoDocumento = [
         'Ano letivo' => $jornada['ano'],
         'Referência' => \Illuminate\Support\Carbon::parse($jornada['corte'])->format('d/m/Y'),
-        'Escopo' => $school?->name ?? 'Rede municipal',
+        'Abrangência' => $school?->name ?? 'Rede municipal',
     ];
 @endphp
 
 @section('content')
-    <p>Consulta institucional restrita.</p>
     @include('integral.jornada-data')
     @include('integral.jornada-operacional')
 @endsection

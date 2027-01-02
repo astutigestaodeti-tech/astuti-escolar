@@ -178,7 +178,7 @@
         </section>
     @else
         <div class="nota historico-secao" role="note"><x-icon name="info" />
-            <p>A gestão municipal consulta o histórico. A secretaria da última escola prepara os registros; somente a direção da escola do último vínculo pode emitir. Outras escolas consultam somente seus próprios segmentos.</p>
+            <p>A gestão municipal consulta o histórico. A secretaria da última escola prepara os registros; somente a direção da escola da última matrícula pode emitir. Outras escolas consultam somente seus próprios segmentos.</p>
         </div>
     @endif
 

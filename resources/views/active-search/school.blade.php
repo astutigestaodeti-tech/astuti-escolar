@@ -15,7 +15,7 @@
         <div class="folha-cabecalho"><div><h2>Período de acompanhamento</h2><p>Uso restrito à equipe autorizada da unidade e à gestão municipal.</p></div></div>
         <div class="folha-corpo">
             @can('manageStudents', [$school, $municipality])
-                <p class="acoes-linha"><a class="botao secundario" href="{{ route('school.active-search.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores protegidos de busca ativa</a>
+                <p class="acoes-linha"><a class="botao secundario" href="{{ route('school.active-search.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores da busca ativa</a>
                     @if ($canManageCases && $year)<a class="botao secundario" href="{{ route('school.active-search.council', [...$params, 'ano' => $year->year]) }}"><x-icon name="imprimir" :size="16" /> Relação para o Conselho Tutelar (A4)</a>@endif</p>
             @endcan
             <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
@@ -39,7 +39,7 @@
     </section>
     @if ($year && $canManageCases && \Illuminate\Support\Facades\Gate::allows('manageStudents', [$school, $municipality]))
         <section class="folha">
-            <div class="folha-cabecalho"><div><h2>Episódios de busca ativa em andamento</h2><p>Acompanhamento operacional separado dos casos legados.</p></div></div>
+            <div class="folha-cabecalho"><div><h2>Episódios de busca ativa em andamento</h2><p>Acompanhamento separado dos casos antigos.</p></div></div>
             <div class="folha-corpo apoio-corpo">
                 @include('active-search.episodes-notice')
                 @if ($episodePage === null)

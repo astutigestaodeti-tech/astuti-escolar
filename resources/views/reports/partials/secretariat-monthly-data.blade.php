@@ -21,7 +21,7 @@
                 <div><dt>Entradas no mês</dt><dd>{{ $data['matriculas']['entries'] }}</dd></div>
                 <div><dt>Saídas no mês</dt><dd>{{ $data['matriculas']['exits'] }}</dd></div>
             </dl>
-            <p class="texto-ajuda">Entradas e saídas são vínculos de matrícula com data registrada, inclusive transferências entre escolas. Não representam necessariamente pessoas distintas.</p>
+            <p class="texto-ajuda">Entradas e saídas contam matrículas com data registrada, inclusive transferências entre escolas. Não representam necessariamente pessoas distintas.</p>
         </div>
         <div class="rolagem secretaria-rolagem"><table class="tabela secretaria-tabela">
             <thead><tr><th scope="col">Etapa / categoria do Censo</th><th scope="col">Matrículas</th></tr></thead>
@@ -79,9 +79,9 @@
                 <p><strong>Origem da base VAAF:</strong> ausente para o exercício {{ $data['census']['reference_year'] }}.
                     Valores de outro exercício ou da configuração geral, sem exercício e origem comprovados, não são utilizados nesta simulação.</p>
             @endif
-            <p><strong>Cobertura da simulação:</strong> {{ $data['census']['outside_simulation'] }} matrícula(s) fora da simulação por falta de turma ou etapa reconhecida.
+            <p><strong>Cobertura da simulação:</strong> {{ \App\Support\Plural::de($data['census']['outside_simulation'], 'matrícula ficou', 'matrículas ficaram') }} fora da simulação porque falta a turma ou a etapa.
                 @if ($data['census']['uncertain_shift'] > 0)
-                    {{ $data['census']['uncertain_shift'] }} matrícula(s) com jornada desconhecida e categoria provisória no cálculo atual, sem classificação confirmada.
+                    {{ \App\Support\Plural::de($data['census']['uncertain_shift'], 'matrícula está', 'matrículas estão') }} sem a jornada informada e entram provisoriamente no cálculo.
                     O total mantém a hipótese anterior de turno parcial (ou categoria EJA).
                 @endif
             </p>
@@ -92,7 +92,7 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>4. Tempo integral e Fundeb</h2><p>Realizado no cadastro do ano e metas registradas na emissão.</p></div></div>
         <div class="folha-corpo">
-            <p><strong>{{ $data['integral']['total'] }}</strong> matrículas integrais; {{ $data['integral']['inferred'] }} inferidas pelo turno, sem jornada informada; {{ $data['integral']['unclassified'] }} sem etapa classificada.</p>
+            <p><strong>{{ $data['integral']['total'] }}</strong> matrículas integrais; {{ $data['integral']['inferred'] }} deduzidas pelo turno, sem jornada informada; {{ $data['integral']['unclassified'] }} sem etapa classificada.</p>
         </div>
         <div class="rolagem secretaria-rolagem"><table class="tabela secretaria-tabela">
             <thead><tr><th scope="col">Etapa</th><th scope="col">Realizado</th><th scope="col">Meta</th><th scope="col">Faltam</th></tr></thead>
@@ -162,7 +162,7 @@
         <div class="folha-cabecalho"><div><h2>7. Lista de espera</h2><p>Pedidos para o ano letivo, sem dados das crianças ou responsáveis.</p></div></div>
         <div class="folha-corpo">
             <dl class="secretaria-indicadores">
-                <div><dt>Aguardando ou convocados no corte do mês</dt><dd>{{ $data['waitlist']['waiting'] }}</dd></div>
+                <div><dt>Aguardando ou convocados no fim do mês</dt><dd>{{ $data['waitlist']['waiting'] }}</dd></div>
                 <div><dt>Pedidos atendidos no mês</dt><dd>{{ $data['waitlist']['served'] }}</dd></div>
             </dl>
             <p class="texto-ajuda">Contagem de pedidos não arquivados, reconstruída pelo histórico de mudanças de situação. Um pedido atendido mais de uma vez no mês é contado uma única vez.</p>
@@ -172,7 +172,7 @@
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>8. Alfabetização</h2><p>Sondagens do 1º e 2º ano disponíveis na emissão, em quatro bimestres.</p></div></div>
         <div class="folha-corpo">
-            <p><strong>Escrita alfabética ao fim do 2º ano:</strong> {{ $percent($data['literacy']['second']['alphabetic_pct']) }} entre os avaliados no 4º bimestre. {{ $data['literacy']['second']['assessed'] }} avaliados de {{ $data['literacy']['second']['total'] }} matrículas no recorte.</p>
+            <p><strong>Escrita alfabética ao fim do 2º ano:</strong> {{ $percent($data['literacy']['second']['alphabetic_pct']) }} entre os avaliados no 4º bimestre. {{ $data['literacy']['second']['assessed'] }} avaliados de {{ $data['literacy']['second']['total'] }} matrículas do 2º ano.</p>
             <p class="texto-ajuda">Sondagem interna. Ausência de lançamento não equivale a dificuldade de alfabetização.</p>
         </div>
         <div class="rolagem secretaria-rolagem"><table class="tabela secretaria-tabela">

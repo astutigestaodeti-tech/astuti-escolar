@@ -60,7 +60,7 @@
         @if ($ano === null)
             <div class="vazio">Cadastre o ano letivo para apurar a frequência.</div>
         @else
-            <div class="folha-corpo"><p><strong>{{ $alunosUnicos }} aluno(s) distinto(s) na rede.</strong> Marcas apuradas por mês: @foreach ($totaisMes as $mes => $dados) {{ ucfirst(\App\Attendance\SistemaPresenca::NOMES_DOS_MESES[$mes]) }}: {{ $dados['presencas'] }}/{{ $dados['marcas'] }} presenças/marcas. @endforeach</p><p class="texto-ajuda">Soma de marcas válidas, sem duplicar a mesma data na fronteira. Pendências devem ser conferidas; não é percentual oficial de beneficiários.</p></div>
+            <div class="folha-corpo"><p><strong>{{ \App\Support\Plural::de($alunosUnicos, 'aluno', 'alunos') }} na rede.</strong> Presenças por mês: @foreach ($totaisMes as $mes => $dados) {{ ucfirst(\App\Attendance\SistemaPresenca::NOMES_DOS_MESES[$mes]) }}, {{ $dados['presencas'] }} de {{ $dados['marcas'] }} chamadas. @endforeach</p><p class="texto-ajuda">Cada dia de aula conta uma vez por aluno. Confira as pendências antes de enviar ao Presença: este número não é o percentual oficial.</p></div>
             <div class="rolagem">
                 <table class="tabela">
                     <thead><tr><th scope="col">Escola</th><th scope="col">Alunos de 4 a 17 anos</th><th scope="col">Abaixo do mínimo</th><th scope="col">Mês sem frequência</th><th scope="col">Vínculo a conferir</th><th scope="col">Marcados localmente</th><th scope="col">Revisar lançamento</th></tr></thead>

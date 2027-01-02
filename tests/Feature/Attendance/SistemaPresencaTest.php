@@ -118,9 +118,9 @@ class SistemaPresencaTest extends TwoMunicipalityTestCase
 
         $pagina = $this->get($this->url().'?periodo=1')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Ana Fictícia Souza')->assertSee('Pedro Fictício Lima')->assertDontSee('Bebê Fictício Rocha')
-            ->assertSee('2 aluno(s) de 4 a 17 anos. Abaixo do mínimo: 2.');
+            ->assertSee('2 alunos de 4 a 17 anos. Abaixo do mínimo: 2.');
         // Ana (8 anos, mínimo 75%): fevereiro 75%, março 40% com 1 justificada contando como falta.
-        $pagina->assertSee('75%')->assertSee('40%')->assertSee('3 falta(s) em 5, 1 justificada(s)');
+        $pagina->assertSee('75%')->assertSee('40%')->assertSee('3 faltas em 5, 1 justificada');
         // Pedro (5 anos, mínimo 60%): fevereiro 50% fica abaixo.
         $this->get($this->url().'?periodo=1&situacao=abaixo')->assertOk()->assertSee('Ana Fictícia Souza')->assertSee('Pedro Fictício Lima');
         $this->get($this->url().'?periodo=1&busca=pedro')->assertOk()->assertDontSee('Ana Fictícia Souza');
@@ -260,7 +260,7 @@ class SistemaPresencaTest extends TwoMunicipalityTestCase
         });
         $this->login('municipal_manager');
         $this->get('/m/municipio-a/sistema-presenca?periodo=1')->assertOk()
-            ->assertSee('2 aluno(s) distinto(s) na rede.')->assertDontSee('Ana Fictícia Souza');
+            ->assertSee('2 alunos na rede.')->assertDontSee('Ana Fictícia Souza');
         $this->login('school_secretary', [self::ESCOLA_A2]);
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/sistema-presenca?periodo=1')->assertOk()
             ->assertSee('A conferir')->assertDontSee('Pedro Fictício Lima');
@@ -281,7 +281,7 @@ class SistemaPresencaTest extends TwoMunicipalityTestCase
             $mark->session->update(['version' => 2, 'last_corrected_at' => now()]);
         });
         $this->get($this->url().'?periodo=1')->assertOk()
-            ->assertSee('Revisar lançamento')->assertSee('Confirmar revisão')->assertSee('não é recibo do MEC');
+            ->assertSee('Lançamento a revisar')->assertSee('Confirmar revisão')->assertSee('não é recibo do MEC');
         $this->post($this->url(), $payload)->assertRedirect();
         $this->get($this->url().'?periodo=1')->assertOk()->assertDontSee('Confirmar revisão')->assertSee('Lançado em');
         $this->post($this->url(), $payload)->assertRedirect();
