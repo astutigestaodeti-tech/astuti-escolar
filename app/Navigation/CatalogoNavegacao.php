@@ -85,6 +85,8 @@ final class CatalogoNavegacao
         ['Visão e pendências', 'schools.show', 'Visão da escola', 'escola', 'ver', 'painel unidade'],
         ['Visão e pendências', 'school.pendencies.index', 'Pendências', 'escola', 'gerir', 'cadastro incompleto'],
         ['Alunos e matrículas', 'school.students.index', 'Alunos', 'escola', 'ver', 'ficha estudante consultar aluno declaração histórico'],
+        // AU-026 e AU-027: os documentos escolares mais procurados com nome próprio na pesquisa.
+        ['Alunos e matrículas', 'school.students.index', 'Histórico escolar (escolher aluno)', 'escola', 'ver', 'histórico escolar documento anos anteriores transcrição', null, true],
         ['Alunos e matrículas', 'school.movements.index', 'Movimentação de alunos', 'escola', 'gerir', 'transferência abandono entrada saída conclusão fechamento do mês'],
         ['Alunos e matrículas', 'school.students.create', 'Novo aluno', 'escola', 'gerir', 'cadastro matrícula'],
         ['Alunos e matrículas', 'school.certificates.index', 'Certificados de conclusão', 'escola', 'gerir', 'certificado diploma conclusão declaração etapa'],
@@ -98,6 +100,7 @@ final class CatalogoNavegacao
         ['Alunos e matrículas', 'school.imports.students.index', 'Importar alunos', 'escola', 'gerir', 'planilha importação'],
         ['Turmas e diário', 'school.opinions.index', 'Pareceres por turma', 'escola', 'pareceres', 'parecer relatório descritivo avaliação descritiva educação infantil prazo janela lançamento', 'janelas'],
         ['Turmas e diário', 'school.classes.index', 'Turmas', 'escola', 'ver', 'chamada diário notas boletim conselho grade semanal aulas ministradas frequência mensal'],
+        ['Turmas e diário', 'school.classes.index', 'Boletim escolar (escolher turma)', 'escola', 'ver', 'boletim escolar notas bimestre publicação impressão', null, true],
         ['Turmas e diário', 'school.classes.create', 'Nova turma', 'escola', 'gerir', 'cadastro'],
         ['Turmas e diário', 'school.calendar.index', 'Calendário', 'escola', 'ver', 'dias letivos feriados'],
         ['Turmas e diário', 'school.absences.index', 'Alertas de faltas', 'escola', 'gerir', 'frequência ausência'],

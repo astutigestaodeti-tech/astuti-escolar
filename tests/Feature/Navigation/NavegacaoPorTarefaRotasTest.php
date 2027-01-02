@@ -66,6 +66,19 @@ final class NavegacaoPorTarefaRotasTest extends TestCase
         }
     }
 
+    public function test_historico_escolar_e_boletim_tem_entrada_propria_na_pesquisa(): void
+    {
+        // Auditoria de 02/01/2027 (AU-026, AU-027).
+        foreach (['historico escolar' => 'Histórico escolar', 'boletim escolar' => 'Boletim escolar'] as $busca => $titulo) {
+            $achados = array_filter(CatalogoNavegacao::ITENS, function (array $item) use ($busca): bool {
+                $texto = CatalogoNavegacao::normalizar($item[2].' '.$item[5]);
+
+                return array_reduce(explode(' ', $busca), fn (bool $ok, string $palavra): bool => $ok && str_contains($texto, $palavra), true);
+            });
+            $this->assertContains(true, array_map(fn (array $item): bool => str_starts_with($item[2], $titulo), $achados), $busca);
+        }
+    }
+
     public function test_busca_normaliza_acentos(): void
     {
         $this->assertSame('matriculas frequencia educacao', CatalogoNavegacao::normalizar('MATRÍCULAS Frequência Educação'));
