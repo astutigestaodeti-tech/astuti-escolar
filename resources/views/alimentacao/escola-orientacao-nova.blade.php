@@ -18,7 +18,7 @@
 <section class="folha">
     <div class="folha-cabecalho"><div><h2>Vínculo selecionado</h2></div></div>
     <div class="folha-corpo"><p><strong>Aluno:</strong> {{ $entry->full_name }}</p><p><strong>Turma:</strong> {{ $entry->class_name ?? 'Não informada' }} / {{ $entry->year }}</p>
-        <div class="alimentacao-links"><a class="botao secundario" href="{{ route('school.meals.orientations.select', $params) }}">Escolher outro vínculo</a></div>
+        <div class="alimentacao-links"><a class="botao secundario" href="{{ route('school.meals.orientations.select', $params) }}">Escolher outro aluno</a></div>
     </div>
 </section>
 <section class="folha">

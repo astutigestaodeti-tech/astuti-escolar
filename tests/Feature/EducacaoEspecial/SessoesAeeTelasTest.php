@@ -26,7 +26,7 @@ final class SessoesAeeTelasTest extends TwoMunicipalityTestCase
             $before = $this->tenantPei(fn (Connection $db): array => $this->curricularSnapshot($db));
             $this->get('/m/municipio-a/escolas/'.$f['school'].'/alunos/'.$f['student'])->assertOk()->assertSee('Oferta e sessões do AEE');
             $this->get('/m/municipio-a/escolas/'.$f['school'])->assertOk()->assertSee('Sessões diárias do AEE');
-            $this->get($url)->assertOk()->assertSee('Nenhuma oferta registrada neste vínculo.')->assertSee('Registrar oferta')
+            $this->get($url)->assertOk()->assertSee('Nenhum atendimento do AEE registrado para este estudante.')->assertSee('Registrar oferta')
                 ->assertSee('Não registre CID, diagnóstico, laudo, medicação, terapia ou texto clínico.')
                 ->assertSee('A falta de oferta ou sessão do AEE não bloqueia matrícula, frequência nem atendimento.')
                 ->assertSee('Professor AEE Fictício')->assertDontSee('Professor Externo Fictício')->assertDontSee('Auxiliar Fictício');

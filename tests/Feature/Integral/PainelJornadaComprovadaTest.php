@@ -115,7 +115,7 @@ final class PainelJornadaComprovadaTest extends TwoMunicipalityTestCase
         self::assertSame(6, $dados['escolas'][0]['etapas']['fundamental_iniciais']['integral_comprovado']['valor']);
         self::assertSame(['Divergência fictícia'], array_column($dados['operacional'], 'turma'));
         $secao = $this->secao($r->getContent());
-        self::assertStringContainsString('Dados desta escola protegidos (menos de 5 pessoas ou proteção complementar)', $secao);
+        self::assertStringContainsString('Números desta escola ocultos: menos de 5 alunos no grupo.', $secao);
         self::assertStringContainsString('Confira o turno, a jornada diária informada e os horários do Censo', $secao);
         self::assertStringNotContainsString('Aluno Fictício Sigiloso', $secao);
         self::assertStringNotContainsString('Integral regular', $secao);
@@ -163,7 +163,7 @@ final class PainelJornadaComprovadaTest extends TwoMunicipalityTestCase
         $xpath = new DOMXPath($doc);
         $linhas = $xpath->query('//table[caption="Zeta Fictícia"]/tbody/tr');
         self::assertCount(1, $linhas);
-        self::assertStringContainsString('Dados desta escola protegidos', $linhas->item(0)->textContent);
+        self::assertStringContainsString('Números desta escola ocultos', $linhas->item(0)->textContent);
         self::assertStringContainsString('margin:15mm 15mm 15mm 25mm;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertSame(1, $this->tenant(fn (): int => AuditLog::query()->where('action', 'integral.panel.viewed')->count()));
@@ -183,7 +183,7 @@ final class PainelJornadaComprovadaTest extends TwoMunicipalityTestCase
         $r = $this->get($url.'2027-05-26')->assertOk();
         self::assertFalse($r->viewData('jornada')['operacional_disponivel']);
         self::assertSame([], $r->viewData('jornada')['operacional']);
-        $r = $this->get($url.'2027-01-31')->assertOk()->assertSee('Indisponível para a referência selecionada.');
+        $r = $this->get($url.'2027-01-31')->assertOk()->assertSee('Não há dados para esta data.');
         self::assertFalse($r->viewData('jornada')['disponivel']);
         self::assertSame([], $r->viewData('jornada')['escolas']);
     }

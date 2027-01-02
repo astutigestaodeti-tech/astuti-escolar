@@ -42,7 +42,7 @@
 
                 <p>
                     A escola consulta somente cadastros sociais de
-                    estudantes com vínculo ativo na própria unidade.
+                    estudantes com matrícula ativa na própria escola.
                     O NIS é apresentado exclusivamente de forma mascarada.
                 </p>
             @else

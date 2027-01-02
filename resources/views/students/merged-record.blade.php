@@ -9,7 +9,7 @@
         <div class="folha-corpo">
             @if ($student->merged_into_id !== null)
                 <p role="status"><strong>Unificado em</strong>
-                    @if ($keptUrl !== null)<a href="{{ $keptUrl }}">{{ $kept->full_name }}</a>@else cadastro mantido (sem vínculo ativo nesta unidade). @endif
+                    @if ($keptUrl !== null)<a href="{{ $keptUrl }}">{{ $kept->full_name }}</a>@else cadastro mantido (sem matrícula ativa nesta escola). @endif
                 </p>
                 <p>O cadastro original foi preservado. A edição e a emissão de novos registros devem ocorrer no cadastro mantido.</p>
             @endif

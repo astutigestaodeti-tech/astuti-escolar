@@ -57,7 +57,7 @@
 
             @if ($editando)
                 <p class="texto-ajuda">Você está editando a matrícula do ano letivo {{ $enrollment->schoolYear?->year ?? 'não informado' }}.
-                    <a href="{{ route('school.students.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Veja os outros vínculos na ficha.</a>
+                    <a href="{{ route('school.students.show', ['municipio' => $municipality->slug, 'escola' => $school->id, 'aluno' => $student->id]) }}">Veja as outras matrículas na ficha.</a>
                 </p>
             @endif
 

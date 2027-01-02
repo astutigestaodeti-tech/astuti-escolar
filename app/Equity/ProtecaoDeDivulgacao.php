@@ -372,7 +372,7 @@ final class ProtecaoDeDivulgacao
 
     public const ESTADOS_TEMPO_INTEGRAL = [
         'integral_comprovado' => 'Integral comprovado', 'parcial_comprovado' => 'Parcial comprovado',
-        'inferido' => 'Inferido', 'desconhecido' => 'Desconhecido', 'divergente' => 'Divergente',
+        'inferido' => 'Deduzido', 'desconhecido' => 'Sem informação', 'divergente' => 'Diferente',
     ];
 
     /**

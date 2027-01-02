@@ -31,7 +31,7 @@
         <div class="folha-cabecalho"><div><h2>Versão vigente</h2><p>Um rascunho ou uma publicação futura não interrompe a vigência anterior antes da data de início.</p></div></div>
         <div class="folha-corpo pei-corpo">
             @if ($vigente === null)
-                <p role="status">Não há versão vigente para este vínculo.</p>
+                <p role="status">Ainda não há plano vigente para este estudante.</p>
             @else
                 @include('educacao-especial.plano-dados', ['versao' => $vigente])
                 @if ($vigente['review_due_on'] < $today)
@@ -77,7 +77,7 @@
                         <label>Início previsto <input class="entrada" name="inicio" type="date" min="{{ $startDate }}" value="{{ max($startDate, $cabeca['valid_from'] ?? $startDate) }}" required></label>
                         <label>Periodicidade de revisão (dias) <input class="entrada" name="periodicidade" type="number" min="1" max="365" step="1" value="{{ $cabeca['review_interval_days'] ?? 30 }}" required></label>
                     </div>
-                    <p class="pei-nota">A data de revisão prevista será calculada a partir do início. Para tornar vigente, escolha hoje ou data futura dentro do vínculo e do ano letivo. A publicação futura passa a valer somente na data prevista.</p>
+                    <p class="pei-nota">A data de revisão prevista será calculada a partir do início. Para tornar vigente, escolha hoje ou data futura dentro da matrícula e do ano letivo. A publicação futura passa a valer somente na data prevista.</p>
                     @foreach ($texts as $field => $label)
                         <label>{{ $label }} <input class="entrada" name="{{ $field }}" type="text" minlength="3" maxlength="500" value="{{ $cabeca[$field] ?? '' }}" required></label>
                     @endforeach
@@ -102,7 +102,7 @@
     @else
         <section class="folha">
             <div class="folha-cabecalho"><div><h2>Nova versão indisponível</h2></div></div>
-            <div class="folha-corpo"><p>Não é possível criar ou tornar vigente um planejamento neste vínculo ou ano letivo. A ausência de plano não impede atendimento.</p></div>
+            <div class="folha-corpo"><p>Não é possível criar ou tornar vigente um planejamento nesta matrícula ou neste ano letivo. A ausência de plano não impede atendimento.</p></div>
         </section>
     @endif
     @if ($canDraft && ($cabeca['status'] ?? null) === 'draft')

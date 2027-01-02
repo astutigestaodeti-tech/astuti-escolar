@@ -90,7 +90,7 @@
             <p class="diario-relatorio-legenda">Aulas dadas são as chamadas feitas enquanto o aluno estava na turma, inclusive reposições fora do calendário ({{ $data['outsideAttendance'] }} fora dos dias previstos). Dia sem marcação não conta como falta.</p>
             <p>{{ $data['sessions'] }} chamadas registradas no período.</p>
             <table class="diario-relatorio-tabela diario-frequencia-individual">
-                <caption class="sr-only">Frequência de cada aluno durante o vínculo na turma</caption>
+                <caption class="sr-only">Frequência de cada aluno durante a matrícula na turma</caption>
                 <thead><tr><th scope="col" class="diario-grade-numero">Nº</th><th scope="col">Aluno</th><th scope="col">Aulas dadas</th><th scope="col">Presenças</th><th scope="col">Faltas</th><th scope="col">Faltas justificadas</th><th scope="col">Sem marcação</th></tr></thead>
                 <tbody>
                     @forelse ($data['students'] as $index => $student)
@@ -109,7 +109,7 @@
                     <thead><tr><th scope="col">Data</th><th scope="col">Componente curricular</th><th scope="col">Professor(a)</th><th scope="col">Conteúdo ministrado</th><th scope="col">BNCC</th></tr></thead>
                     <tbody>
                         @forelse ($data['lessons'] as $lesson)
-                            <tr><th scope="row">{{ $lesson['date'] }}</th><td>{{ $lesson['component'] }}</td><td>{{ $lesson['teacher'] ?? 'Sem vínculo na data' }}</td><td>{{ $lesson['content'] }}</td><td>{{ $lesson['bncc'] ?: 'Não informada' }}</td></tr>
+                            <tr><th scope="row">{{ $lesson['date'] }}</th><td>{{ $lesson['component'] }}</td><td>{{ $lesson['teacher'] ?? 'Sem professor na data' }}</td><td>{{ $lesson['content'] }}</td><td>{{ $lesson['bncc'] ?: 'Não informada' }}</td></tr>
                         @empty
                             <tr><td colspan="5">Nenhum conteúdo registrado{{ $componentName ? ' para este componente' : '' }}.</td></tr>
                         @endforelse

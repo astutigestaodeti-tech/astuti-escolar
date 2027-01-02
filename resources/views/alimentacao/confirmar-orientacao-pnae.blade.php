@@ -12,7 +12,7 @@
 <x-icon name="seta" :size="16" /><span aria-current="page">Conferir orientação</span>
 @endsection
 @section('content')
-<div class="folha-titulo"><div><span class="contexto">Nutrição PNAE</span><h1>Confirmar orientação alimentar</h1><p>Confira o vínculo, os itens e a base documental. Não registre conteúdo clínico nesta tela.</p></div></div>
+<div class="folha-titulo"><div><span class="contexto">Nutrição PNAE</span><h1>Confirmar orientação alimentar</h1><p>Confira o aluno, os itens e a base documental. Não registre conteúdo clínico nesta tela.</p></div></div>
 @if(session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
 @if($errors->any())<div class="erro" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <section class="folha">

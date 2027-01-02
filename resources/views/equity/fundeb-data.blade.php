@@ -32,8 +32,8 @@
         if ($celula['valor'] === null) {
             return match ($celula['motivo']) {
                 'indisponivel', 'base_nao_comprovada' => 'Desconhecido',
-                'grupo_pequeno' => 'Protegido - grupo pequeno',
-                default => 'Protegido - proteção complementar',
+                'grupo_pequeno' => 'Protegido - menos de 5',
+                default => 'Protegido - oculto',
             };
         }
 
@@ -42,10 +42,10 @@
 @endphp
 <div class="equidade-bloco-indicador">
     <p><strong>{{ $fundeb['rotulo'] }}</strong></p>
-    <p>Exercício {{ $fundeb['exercicio'] }}. Referência do Censo: {{ \Illuminate\Support\Carbon::parse($fundeb['referencia'])->format('d/m/Y') }}. Atributos cadastrais na emissão: {{ \Illuminate\Support\Carbon::parse($fundeb['atributos_na_emissao'])->format('d/m/Y') }}.</p>
+    <p>Exercício {{ $fundeb['exercicio'] }}. Referência do Censo: {{ \Illuminate\Support\Carbon::parse($fundeb['referencia'])->format('d/m/Y') }}. Cadastro dos alunos conferido em {{ \Illuminate\Support\Carbon::parse($fundeb['atributos_na_emissao'])->format('d/m/Y') }}.</p>
     <h3>Fontes oficiais do exercício</h3>
     @if ($fundeb['fontes'] === [])
-        <p>Fontes desconhecidas para este exercício.</p>
+        <p class="aviso-vazio">As fontes oficiais deste exercício ainda não foram cadastradas.</p>
     @else
         <ul>
             @foreach ($fundeb['fontes'] as $fonte)
@@ -64,7 +64,7 @@
         <p role="status">Desconhecido: referência, classificação ou ano letivo indisponível para a simulação completa. Não representa zero.</p>
     @endif
     <h3>Matrículas ponderadas VAAF e VAAT</h3>
-    <p>Grupos menores que cinco e parcelas complementares aparecem como Protegido, com o motivo. Os totais ponderados são protegidos quando as ponderações permitiriam recuperar um segmento. A rede só publica valores redundantes com as escolas divulgadas.</p>
+    <p><strong>Como ler:</strong> grupos com menos de 5 alunos aparecem como "Protegido", para não identificar ninguém. Um total também fica protegido quando daria para descobrir um grupo pequeno pela conta.</p>
     @if ($fundeb['rede'] !== null)
         @php($unidadesFundeb = [['nome_escola' => 'Rede municipal', ...$fundeb['rede']], ...$fundeb['escolas']])
         <div class="rolagem equidade-rolagem">
@@ -99,7 +99,7 @@
             @endif
             <div class="rolagem equidade-rolagem">
                 <table class="equidade-tabela-projetada">
-                    <caption>Pendências para correção em {{ $unidade['nome_escola'] }} (matrículas fora da soma)</caption>
+                    <caption>Pendências para correção em {{ $unidade['nome_escola'] }} (matrículas que ficaram fora da soma)</caption>
                     <thead><tr><th scope="col">Orientação</th><th scope="col">Matrículas</th></tr></thead>
                     <tbody>
                         @foreach ($motivosFundeb as $motivo => $orientacao)
@@ -110,6 +110,6 @@
             </div>
         @endforeach
     @else
-        <p>Não há universo letivo cadastrado para este exercício. A soma é desconhecida.</p>
+        <p class="aviso-vazio">Não há matrículas cadastradas para este exercício, então não há soma.</p>
     @endif
 </div>

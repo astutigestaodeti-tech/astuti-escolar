@@ -1,28 +1,28 @@
 @php
     $titulosIndicadores = [
-        'universo' => 'Universo temporal',
+        'universo' => 'Alunos da rede',
         'frequencia' => 'Frequência mensal',
         'desempenho' => 'Notas e resultados confirmados',
-        'cobertura' => 'Cobertura de atributos',
+        'cobertura' => 'Cadastro preenchido',
     ];
     $dimensoesIndicadores = ['raca' => 'Cor/raça', 'sexo' => 'Sexo', 'zona' => 'Zona de residência',
-        'deficiencia' => 'Educação especial', 'raca_agregada_ppi' => 'Recorte agregado PPI'];
+        'deficiencia' => 'Educação especial', 'raca_agregada_ppi' => 'Pretos, pardos e indígenas juntos'];
     $categoriasIndicadores = ['branca' => 'Branca', 'preta' => 'Preta', 'parda' => 'Parda',
         'amarela' => 'Amarela', 'indigena' => 'Indígena', 'nao_declarada' => 'Não declarada',
         'nao_declarado' => 'Não declarado', 'sem_informacao' => 'Sem informação',
         'female' => 'Feminino', 'male' => 'Masculino', 'urban' => 'Urbana', 'rural' => 'Rural',
         'sim' => 'Com condição registrada', 'nao' => 'Sem condição registrada',
         'informado' => 'Informado', 'ppi' => 'Preta + parda + indígena'];
-    $motivosIndicadores = ['grupo_pequeno' => 'Grupo pequeno', 'supressao_complementar' => 'Proteção complementar',
-        'base_nao_comprovada' => 'Base não comprovada', 'pendencia' => 'Pendência', 'indisponivel' => 'Indisponível'];
+    $motivosIndicadores = ['grupo_pequeno' => 'Menos de 5', 'supressao_complementar' => 'Oculto',
+        'base_nao_comprovada' => 'Sem dados', 'pendencia' => 'A conferir', 'indisponivel' => 'Sem dados'];
     $valorIndicador = static function (?array $celula, string $formato = 'contagem') use ($motivosIndicadores): string {
         $motivo = $celula['motivo'] ?? null;
         $valor = $celula['valor'] ?? null;
         if ($motivo === 'sem_chamadas') {
-            return 'Sem chamadas registradas no mês';
+            return 'Sem chamada no mês';
         }
         if ($motivo !== null || (! is_int($valor) && ! is_float($valor))) {
-            return 'Protegido - '.($motivosIndicadores[$motivo] ?? 'Base não comprovada');
+            return $motivosIndicadores[$motivo] ?? 'Sem dados';
         }
 
         return match ($formato) {
@@ -34,9 +34,9 @@
 @endphp
 
 <div class="equidade-dados-projetados">
-    <p><strong>Atributos na emissão, não é indicador oficial.</strong> Os atributos cadastrais não são uma fotografia histórica da data de referência.</p>
+    <p><strong>Não é indicador oficial.</strong> Cor/raça, sexo, zona e educação especial vêm do cadastro de hoje, não de como estavam na data escolhida.</p>
     <p>Ano letivo {{ $anoIndicadores->year }}. Referência: {{ \Illuminate\Support\Carbon::parse($referenciaIndicadores)->format('d/m/Y') }}. Frequência: mês {{ $mesIndicadores }} do ano selecionado.</p>
-    <p>Protegido indica grupo com menos de cinco pessoas distintas, proteção complementar contra dedução, base não comprovada ou pendência. Os resultados protegidos não equivalem a zero. Não há ranking.</p>
+    <p class="legenda-indicadores"><strong>Como ler:</strong> "Menos de 5" e "Oculto" escondem números de grupos pequenos, para não identificar os alunos. "Sem dados" e "A conferir" não são zero. Cada aluno conta uma vez.</p>
     @foreach ($titulosIndicadores as $tipo => $tituloIndicador)
         @php
             $projecao = $indicadores[$tipo];
@@ -49,17 +49,17 @@
         <article class="equidade-bloco-indicador">
             <h3>{{ $tituloIndicador }}</h3>
             @if ($tipo === 'frequencia')
-                <p>Frequência calculada sobre dias com chamada e cobertura comprovada, não sobre participação no Saeb. Sem chamadas registradas no mês não significa frequência zero.</p>
+                <p>Frequência dos dias com chamada no mês. Mês sem chamada não quer dizer frequência zero.</p>
             @elseif ($tipo === 'desempenho')
-                <p>Médias de notas registradas e taxas de decisões finais confirmadas. Não equivalem a resultados oficiais.</p>
+                <p>Médias das notas lançadas e resultados finais já confirmados pela escola. Não são os resultados oficiais.</p>
             @elseif ($tipo === 'cobertura')
-                <p>Informado em educação especial significa presença de registro estruturado, mesmo vazio; sem informação não significa ausência de deficiência.</p>
+                <p>"Informado" quer dizer que o campo da educação especial foi preenchido, mesmo que sem deficiência. "Sem informação" não quer dizer que o aluno não tem deficiência.</p>
             @endif
             @if (! $projecao['disponivel'])
-                <p>Indisponível para a referência selecionada. Não representa zero.</p>
+                <p class="aviso-vazio">Não há dados para esta data. Escolha uma data dentro do ano letivo, até hoje.</p>
             @else
                 @if (isset($projecao['rede']))
-                    <p><strong>Total de pessoas distintas da rede:</strong> {{ $valorIndicador($projecao['rede']) }}.</p>
+                    <p><strong>Total de alunos da rede:</strong> {{ $valorIndicador($projecao['rede']) }}.</p>
                 @endif
                 @forelse ($projecao['escolas'] as $unidade)
                     <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $tituloIndicador }} - {{ $unidade['nome_escola'] }}">
@@ -68,7 +68,7 @@
                             <thead>
                                 <tr>
                                     <th scope="col">Grupo</th>
-                                    <th scope="col">Pessoas distintas</th>
+                                    <th scope="col" class="numero">Alunos</th>
                                     @foreach ($colunas as [$rotulo, $formato])
                                         <th scope="col">{{ $rotulo }}</th>
                                     @endforeach
@@ -79,9 +79,9 @@
                                     <tr>
                                         <td colspan="{{ 2 + count($colunas) }}">
                                             @if (in_array($unidade['total']['motivo'], ['grupo_pequeno', 'supressao_complementar'], true))
-                                                Dados desta escola protegidos (menos de 5 pessoas ou proteção complementar)
+                                                Números desta escola ocultos: menos de 5 alunos no grupo.
                                             @else
-                                                Dados desta escola protegidos (base não comprovada)
+                                                Ainda não há dados desta escola para a data escolhida.
                                             @endif
                                         </td>
                                     </tr>
@@ -114,7 +114,7 @@
                         </table>
                     </div>
                 @empty
-                    <p>Não há escolas disponíveis para esta consulta.</p>
+                    <p class="aviso-vazio">Nenhuma escola ativa para mostrar. Confira o cadastro em Escolas.</p>
                 @endforelse
             @endif
         </article>

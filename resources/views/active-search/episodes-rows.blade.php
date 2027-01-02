@@ -8,7 +8,7 @@
             @if ($row['overdue']) <strong class="episodio-prazo-vencido">Prazo vencido</strong>@endif
         </p>
         @if ($row['transferred'])<p class="apoio-pendencia">Transferência registrada - sem resolução automática.</p>@endif
-        <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.episodes.show', $row['params']) }}">Consultar histórico do vínculo</a></div>
+        <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.students.episodes.show', $row['params']) }}">Consultar histórico da matrícula</a></div>
     </article>
 @empty
     <p>Nenhum episódio em andamento nesta página e ano letivo.</p>

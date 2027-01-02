@@ -12,7 +12,7 @@
     <div class="folha-titulo">
         <div><span class="contexto">Direção e gestão autorizada</span><h1>Correções administrativas de matrículas</h1><p>{{ $school->name }}. Apenas para erro comprovado, com justificativa e segundo fator recente.</p></div>
     </div>
-    <div class="nota"><x-icon name="info" /><div><strong>Retorno real não é correção</strong><p>Depois de saída da rede, abandono ou transferência, <a href="{{ route('school.enrollments.ingress.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">matricule o aluno já cadastrado</a> criando novo vínculo. A restauração abaixo corrige somente arquivamento indevido de matrícula ativa.</p>@if ($canCorrectDeath)<p>Óbito lançado por erro: a direção encerra o registro como corrigido, sem reativá-lo. A data anterior e a auditoria permanecem.</p>@endif</div></div>
+    <div class="nota"><x-icon name="info" /><div><strong>Retorno real não é correção</strong><p>Depois de saída da rede, abandono ou transferência, <a href="{{ route('school.enrollments.ingress.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}">matricule o aluno já cadastrado</a> criando uma nova matrícula. A restauração abaixo corrige somente arquivamento indevido de matrícula ativa.</p>@if ($canCorrectDeath)<p>Óbito lançado por erro: a direção encerra o registro como corrigido, sem reativá-lo. A data anterior e a auditoria permanecem.</p>@endif</div></div>
     @if (session('status'))
         <div class="status-sucesso" role="status"><x-icon name="info" :size="18" /> {{ session('status') }}</div>
     @endif
@@ -54,7 +54,7 @@
                         </div>
                         <label class="confirmacao">
                             <input type="checkbox" name="confirmar" value="1" required>
-                            <span>Conferi o erro administrativo e confirmo {{ $archived ? 'a restauração técnica da matrícula original' : 'a correção do óbito, sem reativar o vínculo' }}.</span>
+                            <span>Conferi o erro administrativo e confirmo {{ $archived ? 'a restauração técnica da matrícula original' : 'a correção do óbito, sem reativar a matrícula' }}.</span>
                         </label>
                         <div class="formulario-acoes"><button class="botao" type="submit">{{ $archived ? 'Restaurar matrícula' : 'Corrigir óbito lançado por erro' }}</button></div>
                     </form>

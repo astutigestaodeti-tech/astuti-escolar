@@ -44,7 +44,7 @@
     <h3>Estabelecimentos de ensino por ano</h3>
     <div class="rolagem historico-v2-rolagem">
         <table class="historico-v2-escolas" aria-label="Estabelecimentos de ensino por ano">
-            <thead><tr><th scope="col">Ano</th><th scope="col">Série / etapa</th><th scope="col">Escola</th><th scope="col">Município/UF</th><th scope="col">Período do vínculo</th></tr></thead>
+            <thead><tr><th scope="col">Ano</th><th scope="col">Série / etapa</th><th scope="col">Escola</th><th scope="col">Município/UF</th><th scope="col">Período da matrícula</th></tr></thead>
             <tbody>
                 @foreach ($printedYears as $year)
                     @foreach ($year['segments'] ?? [$year] as $segment)
