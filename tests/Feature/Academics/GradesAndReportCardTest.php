@@ -278,6 +278,23 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->postJson($url, [...$payload, 'version' => '1'])->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->post($url, [...$payload, 'version' => '1', 'reason' => 'Correção fictícia publicada'])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($report)->assertOk()->assertSee('Boletim publicado · versão 2')->assertSee('9,00');
+        // Conferência antes de publicar e impressão em lote da turma.
+        $this->get($url)->assertOk()->assertSee('Conferir os boletins antes de publicar')->assertSee('Imprimir os boletins desta versão');
+        $review = $this->get($url.'/conferir?periodo='.$period)->assertOk()->assertSee('Conferir boletins antes de publicar')
+            ->assertSee('Nada é gravado nesta tela')->assertSee('Total: 2 alunos')->getContent();
+        $this->assertStringContainsString('2 boletins com pendência', $review);
+        $this->assertStringContainsString('Sem chamada', $review);
+        [$v1, $v2] = $this->tenant(fn (): array => ReportCardPublication::query()->orderBy('version')->pluck('id')->all());
+        $batch = $this->get($url.'/'.$v2.'/imprimir')->assertOk()->assertSee('Boletins da turma')->assertSee('2 alunos')
+            ->assertSee('(vigente)')->assertSee('9,00')->assertSee('Imprimir / salvar PDF A4')->getContent();
+        $this->assertSame(2, substr_count($batch, 'class="boletim-lote-pagina"'));
+        $this->get($url.'/'.$v1.'/imprimir')->assertOk()->assertSee('(substituída)')->assertSee('8,50');
+        $this->assertSame(2, $this->tenant(fn (): int => AuditLog::query()->where('action', 'academic.report_card.batch_printed')->count()));
+        $this->get($url.'/'.Str::uuid().'/imprimir')->assertNotFound();
+        $this->login('school_secretary');
+        $this->get($url.'/'.$v2.'/imprimir')->assertForbidden();
+        $this->get($url.'/conferir?periodo='.$period)->assertForbidden();
+        $director = $this->login('school_director');
         $this->get($report.'?periodo='.$period.'&versao=1')->assertOk()->assertSee('Versão substituída')->assertSee('8,50');
         $this->postJson($url, [...$payload, 'version' => '1', 'reason' => 'Versão antiga repetida'])->assertUnprocessable()->assertJsonValidationErrors('version');
         $this->tenant(function () use ($old): void {
