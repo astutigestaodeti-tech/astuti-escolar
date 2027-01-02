@@ -43,7 +43,15 @@
             @if (app(\App\Academics\GradeAccess::class)->isSchoolDirector(auth()->user(), $municipality, $school))
                 <a class="botao secundario" href="{{ route('school.classes.report-publications.index', $parametrosTurma) }}">Publicação de boletins</a>
             @endif
-            <a class="botao" href="{{ route('school.classes.attendance.index', $parametrosTurma) }}">{{ $todaySessionExists ? 'Corrigir chamada de hoje' : 'Fazer chamada de hoje' }}</a>
+            @php
+                $anoDaTurma = $class->schoolYear;
+                $hojeNoAno = $anoDaTurma?->start_date !== null && $anoDaTurma?->end_date !== null && today()->betweenIncluded($anoDaTurma->start_date, $anoDaTurma->end_date) && $anoDaTurma->status !== 'completed';
+            @endphp
+            @if ($hojeNoAno || $todaySessionExists)
+                <a class="botao" href="{{ route('school.classes.attendance.index', $parametrosTurma) }}">{{ $todaySessionExists ? 'Corrigir chamada de hoje' : 'Fazer chamada de hoje' }}</a>
+            @else
+                <span class="marcador" role="note">{{ $anoDaTurma?->start_date !== null && today()->lt($anoDaTurma->start_date) ? 'Aulas começam em '.$anoDaTurma->start_date->format('d/m/Y') : 'Ano letivo da turma terminou'.($anoDaTurma?->end_date ? ' em '.$anoDaTurma->end_date->format('d/m/Y') : '') }}</span>
+            @endif
             <a class="botao secundario" href="{{ route('school.classes.attendance.monthly', $parametrosTurma) }}">Relatório do mês</a>
             @if (! app(\App\Academics\GradeAccess::class)->isMunicipalManager(auth()->user(), $municipality) && (app(\App\Academics\PedagogicalAccess::class)->directs(auth()->user(), $municipality, $school) || app(\App\Academics\GradeAccess::class)->isAssignedTeacher(auth()->user(), $municipality, $school, $class)))
                 <a class="botao secundario" href="{{ route('pedagogical.council.index', $parametrosTurma) }}">Conselho de classe</a>

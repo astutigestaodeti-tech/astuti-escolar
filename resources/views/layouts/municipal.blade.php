@@ -128,6 +128,9 @@
                     <span class="municipio-aberto-nome">{{ $nomeCurto }}</span>
                     <span class="municipio-aberto-orgao">Secretaria de Educação</span>
                 </span>
+                @if (in_array($municipality->slug, config('tenancy.demonstration_slugs', []), true))
+                    <span class="selo-demonstracao" role="note" title="Município fictício, com dados de demonstração">Demonstração</span>
+                @endif
                 <span class="sr-only">: {{ $municipality->legal_name }}, Secretaria Municipal de Educação</span>
             </a>
 
@@ -179,10 +182,18 @@
                 @else
                     {{-- Separador só entre dois itens, no mesmo desenho das trilhas das telas. --}}
                     @php
-                        $trilha = array_values(array_filter([$navegacao['escola'] ?? null, $navegacao['grupo'] ?? null]));
+                        $trilha = array_values(array_filter([
+                            ($navegacao['escola'] ?? null) === null ? null : ['texto' => $navegacao['escola'], 'url' => $navegacao['escolaUrl'] ?? null],
+                            // Grupo sem outra tela para abrir não entra: seria texto sem destino.
+                            ($navegacao['grupoUrl'] ?? null) === null ? null : ['texto' => $navegacao['grupo'], 'url' => $navegacao['grupoUrl']],
+                        ]));
                     @endphp
                     @foreach ($trilha as $parte)
-                        <span>{{ $parte }}</span>
+                        @if ($parte['url'])
+                            <a href="{{ $parte['url'] }}">{{ $parte['texto'] }}</a>
+                        @else
+                            <span>{{ $parte['texto'] }}</span>
+                        @endif
                         <x-icon name="seta" :size="16" />
                     @endforeach
                     <span aria-current="page">{{ $navegacao['ativo'] ?? $nomeCurto }}</span>

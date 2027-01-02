@@ -97,7 +97,11 @@ class StudentRegistrationClassTest extends TwoMunicipalityTestCase
         $this->get($this->url('/novo'))
             ->assertOk()
             ->assertSee('RA do aluno')
-            ->assertSee('Turma da matrícula');
+            ->assertSee('Turma da matrícula')
+            // Auditoria de 02/01/2027: a lista de turmas segue o ano escolhido.
+            ->assertSee('data-ano-letivo="', false)
+            ->assertSee('js/turma-do-ano.js', false)
+            ->assertSee('A lista mostra só as turmas do ano letivo escolhido.');
 
         $this->post($this->url(), $this->dados())->assertRedirect();
 

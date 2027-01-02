@@ -64,7 +64,7 @@
                         <tr>
                             <th scope="row"><a href="{{ route('academic.school-years.index', ['municipio' => $municipality->slug, 'ano' => $item->id]) }}">{{ $item->year }}</a></th>
                             <td>{{ $item->start_date->format('d/m/Y') }} a {{ $item->end_date->format('d/m/Y') }}</td>
-                            <td>{{ ['planned' => 'Planejado', 'active' => 'Em andamento', 'completed' => 'Concluído'][$item->status] ?? $item->status }}</td>
+                            <td>{{ \App\Academics\SchoolYearReference::forYear($item)->label() }}</td>
                             <td>
                                 @if ($item->status === 'planned')
                                     <form method="POST" action="{{ route('academic.school-years.open', ['municipio' => $municipality->slug, 'ano' => $item->id]) }}">
@@ -91,7 +91,7 @@
         <section class="folha">
             <div class="folha-cabecalho">
                 <div><h2>Prévia de {{ $year->year }}</h2><p>Atualizada ao abrir esta página. O servidor recalcula bloqueios e avisos no envio.</p></div>
-                <span class="etiqueta neutra">{{ ['planned' => 'Planejado', 'active' => 'Em andamento', 'completed' => 'Concluído'][$year->status] ?? $year->status }}</span>
+                <span class="etiqueta neutra">{{ \App\Academics\SchoolYearReference::forYear($year)->label() }}</span>
             </div>
             <div class="folha-corpo">
                 @error('ano')

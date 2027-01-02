@@ -614,6 +614,10 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
     Route::post('/escolas/{escola}/turmas/{turma}/publicacoes-boletim', [ReportCardPublicationController::class, 'store'])
         ->whereUuid('escola')->whereUuid('turma')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)
         ->name('school.classes.report-publications.store');
+    Route::get('/escolas/{escola}/turmas/{turma}/publicacoes-boletim/conferir', [ReportCardPublicationController::class, 'review'])
+        ->whereUuid('escola')->whereUuid('turma')->name('school.classes.report-publications.review');
+    Route::get('/escolas/{escola}/turmas/{turma}/publicacoes-boletim/{publicacao}/imprimir', [ReportCardPublicationController::class, 'print'])
+        ->whereUuid('escola')->whereUuid('turma')->whereUuid('publicacao')->name('school.classes.report-publications.print');
     Route::get('/escolas/{escola}/turmas/{turma}/resultado-final', [ClassYearEndController::class, 'index'])
         ->whereUuid('escola')->whereUuid('turma')->name('school.classes.year-end.index');
     Route::post('/escolas/{escola}/turmas/{turma}/resultado-final/confirmar', [ClassYearEndController::class, 'confirm'])

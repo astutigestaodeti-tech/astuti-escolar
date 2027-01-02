@@ -10,7 +10,7 @@
         <div class="folha-cabecalho"><h2>Anos letivos</h2></div>
         <div class="folha-corpo">
             @forelse ($years as $year)
-                <p><a href="{{ route($destination, ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">{{ $year->year }}</a> · {{ match ($year->status) { 'active' => 'Aberto', 'planned' => 'Planejado', 'completed' => 'Encerrado', default => 'Outro estado' } }}</p>
+                <p><a href="{{ route($destination, ['municipio' => $municipality->slug, 'ano' => $year->id]) }}">{{ $year->year }}</a> · {{ \App\Academics\SchoolYearReference::forYear($year)->label() }}</p>
             @empty
                 <p>Nenhum ano letivo cadastrado. <a href="{{ route('academic.school-years.index', ['municipio' => $municipality->slug]) }}">Consultar anos letivos</a>.</p>
             @endforelse

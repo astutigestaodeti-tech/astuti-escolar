@@ -7,11 +7,19 @@ use App\Models\Tenant\AssessmentAttempt;
 use App\Models\Tenant\AssessmentInstrument;
 use App\Models\Tenant\AssessmentPolicy;
 use App\Models\Tenant\StudentEnrollment;
+use App\Support\Plural;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 final class AssessmentCalculation
 {
+    /** Como a falta justificada entra na frequência do resultado final e do boletim. */
+    public const JUSTIFIED_ABSENCES = [
+        'absence' => 'Conta como falta',
+        'presence' => 'Conta como presença',
+        'excluded' => 'Fica fora da conta',
+    ];
+
     public static function compatible(?string $group = null): array
     {
         return [
@@ -23,6 +31,7 @@ final class AssessmentCalculation
             'formula' => 'arithmetic', 'weights' => [], 'rounding' => 'tenth',
             'concepts' => [], 'instruments' => false,
             'parallel_recovery' => false, 'final_recovery' => false, 'partial_recovery' => false, 'recovery_rule' => 'highest',
+            'justified_absences' => 'absence',
         ];
     }
 
@@ -262,6 +271,40 @@ final class AssessmentCalculation
             $instruments->whereIn('id', $used)->sortBy('id')->map(fn ($instrument) => [$instrument->id, $instrument->weight, $instrument->assessment_date->toDateString(), ...($instrument->active === false ? ['inativo'] : [])])->values()->all(),
             $attempts->sortBy('id')->pluck('id')->values()->all(),
         ], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Frequência em porcentagem com uma casa, a partir dos totais de chamada
+     * (total, present, justified). A falta justificada entra como a política
+     * manda; sem chamada que conte, não há frequência.
+     */
+    public static function attendance(?object $totals, array $policy): ?float
+    {
+        $total = (int) ($totals?->total ?? 0);
+        $present = (int) ($totals?->present ?? 0);
+        $justified = (int) ($totals?->justified ?? 0);
+        [$counted, $base] = match ($policy['justified_absences'] ?? 'absence') {
+            'presence' => [$present + $justified, $total],
+            'excluded' => [$present, $total - $justified],
+            default => [$present, $total],
+        };
+
+        return $base > 0 ? round(100 * $counted / $base, 1) : null;
+    }
+
+    /** Frase curta que explica a conta, para o boletim. */
+    public static function attendanceNote(int $present, int $justified, int $sessions, ?string $rule): string
+    {
+        $presencas = Plural::de($present, 'presença', 'presenças');
+        $justificadas = Plural::de($justified, 'falta justificada', 'faltas justificadas');
+        $contada = $justified === 1 ? 'contada' : 'contadas';
+
+        return match (true) {
+            $justified === 0 => $presencas.' em '.Plural::de($sessions, 'registro', 'registros'),
+            $rule === 'presence' => $presencas.' e '.$justificadas.' '.$contada.' como presença, em '.Plural::de($sessions, 'registro', 'registros'),
+            $rule === 'excluded' => $presencas.' em '.Plural::de($sessions - $justified, 'registro', 'registros').'; '.$justificadas.' fora da conta',
+            default => $presencas.' em '.Plural::de($sessions, 'registro', 'registros').'; '.$justificadas.' '.$contada.' como falta',
+        };
     }
 
     public static function display(?float $value, array $policy, bool $mean = false): string

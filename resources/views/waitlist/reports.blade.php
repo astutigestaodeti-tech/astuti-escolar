@@ -113,7 +113,10 @@
 
         <section aria-labelledby="rel-convocacoes">
             <h2 id="rel-convocacoes">Convocações em aberto</h2>
-            <p>{{ (int) ($convocacoes->total ?? 0) }} {{ (int) ($convocacoes->total ?? 0) === 1 ? 'família convocada aguarda' : 'famílias convocadas aguardam' }} comparecimento: {{ (int) ($convocacoes->no_prazo ?? 0) }} no prazo e <strong>{{ (int) ($convocacoes->vencidas ?? 0) }} com prazo vencido</strong>.</p>
+            <p>{{ (int) ($convocacoes->total ?? 0) }} {{ (int) ($convocacoes->total ?? 0) === 1 ? 'família convocada aguarda' : 'famílias convocadas aguardam' }} comparecimento: {{ (int) ($convocacoes->no_prazo ?? 0) }} no prazo{{ (int) ($convocacoes->sem_prazo ?? 0) > 0 ? ', '.(int) $convocacoes->sem_prazo.' sem prazo registrado' : '' }} e <strong>{{ (int) ($convocacoes->vencidas ?? 0) }} com prazo vencido</strong>.</p>
+            @if ((int) ($convocacoes->sem_prazo ?? 0) > 0)
+                <p class="texto-ajuda">Convocação sem prazo registrado foi feita antes de o sistema guardar o prazo, ou veio de importação. Confira esses pedidos na lista de espera.</p>
+            @endif
         </section>
 
         <section aria-labelledby="rel-desistencias">

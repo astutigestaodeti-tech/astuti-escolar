@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\AnnualSchoolCounts;
 use App\Academics\GradeAccess;
 use App\Academics\SchoolYearReference;
 use App\Attendance\ActiveSearchAlerts;
@@ -11,15 +12,13 @@ use App\Auth\WaitlistAccess;
 use App\Models\Platform\Membership;
 use App\Models\Platform\Municipality;
 use App\Models\Tenant\School;
-use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\StaffMember;
-use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Multiprofessional\TeamAccess;
 use App\Schools\TodayAtSchool;
 use App\Students\RegistrationPendencies;
-use Illuminate\Database\Eloquent\Builder;
+use App\Students\StudentSelection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -33,32 +32,24 @@ class SchoolController extends Controller
 
         $visibleSchoolIds = $access->visibleSchoolIds($request->user(), $municipality);
 
-        // Turmas do ano letivo em curso: o mais recente que nao foi encerrado.
-        $year = SchoolYear::query()->where('status', '!=', 'completed')->orderByDesc('year')->first();
-
-        // Aluno com matricula ativa conta uma vez, mesmo com vinculos em dois anos.
-        $activeStudents = Student::query()
-            ->selectRaw('COUNT(*)')
-            ->whereHas('enrollments', function (Builder $enrollments): void {
-                $enrollments->whereColumn('student_enrollments.school_id', 'schools.id')
-                    ->where('student_enrollments.status', 'active');
-            });
-
-        $classes = SchoolClass::query()
-            ->selectRaw('COUNT(*)')
-            ->whereColumn('school_classes.school_id', 'schools.id')
-            ->where('school_classes.status', '!=', 'completed')
-            ->when($year !== null, fn (Builder $query) => $query->where('school_classes.school_year_id', $year->id));
+        // Mesmo ano de referência e mesma contagem do painel da rede (auditoria de
+        // 02/01/2027: 127 aqui contra 115 no painel). Aluno conta uma vez por escola.
+        $reference = SchoolYearReference::navigation(SchoolYear::query()->orderByDesc('year')->get());
+        $year = $reference->year;
 
         $query = School::query()->where('status', 'active')
-            ->select('id', 'name', 'inep_code', 'latitude', 'longitude', ...School::ADDRESS_FIELDS)
-            ->addSelect(['active_students_count' => $activeStudents, 'classes_count' => $classes]);
+            ->select('id', 'name', 'inep_code', 'latitude', 'longitude', ...School::ADDRESS_FIELDS);
 
         if ($visibleSchoolIds !== null) {
             $query->whereIn('id', $visibleSchoolIds);
         }
 
         $schools = $query->orderBy('name')->get();
+        $counts = app(AnnualSchoolCounts::class)->forSchools($schools->pluck('id'), $year);
+        foreach ($schools as $unit) {
+            $unit->setAttribute('active_students_count', $counts[$unit->id]['students']);
+            $unit->setAttribute('classes_count', $counts[$unit->id]['classes']);
+        }
         if ($request->boolean('imprimir')) {
             // Lista das escolas para ofícios e licitações: endereço, INEP, direção, alunos e turmas.
             $directors = StaffMember::query()->where('role', 'director')->where('status', 'active')
@@ -84,6 +75,7 @@ class SchoolController extends Controller
             'schools' => $schools,
             'todayRows' => $todayRows,
             'schoolYear' => $year,
+            'yearReference' => $reference,
             // Com uma unica Prefeitura (o caso do VPS), nao ha tela anterior
             // a esta: o botao voltar levaria de novo a selecao de rede.
             'ocultarVoltar' => $this->municipalityCount($request, $access) <= 1,
@@ -107,8 +99,9 @@ class SchoolController extends Controller
         Gate::authorize('view', [$school, $municipality]);
 
         // Resumo do transporte: quantos alunos com matrícula ativa usam o transporte escolar.
-        $transportUsers = StudentEnrollment::query()->where('school_id', $school->id)
-            ->where('status', 'active')->where('transport_status', 'active')->distinct()->count('student_id');
+        // Uma matrícula por aluno (a do ano de referência), como na lista de alunos.
+        $transportUsers = StudentEnrollment::query()->whereIn('id', StudentSelection::currentIds($school))
+            ->where('transport_status', 'active')->distinct()->count('student_id');
 
         // O total da busca ativa só é calculado e exibido para quem pode gerir alunos.
         $todayReference = SchoolYearReference::current();

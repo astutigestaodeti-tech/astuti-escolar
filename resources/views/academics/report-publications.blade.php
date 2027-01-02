@@ -31,13 +31,14 @@
                 <div class="politica-avaliacao-form">
                     <h3>{{ $period->number }}º {{ $period->kind }} · {{ $period->closed_at ? 'Fechado' : 'Aberto' }}</h3>
                     @forelse ($versions as $version)
-                        <p>Versão {{ $version->version }} · {{ $version->published_at->format('d/m/Y H:i') }} · {{ \App\Support\Plural::de($version->snapshots_count, 'boletim', 'boletins') }} · {{ $version->id === $latest->id ? 'Vigente' : 'Substituída' }}.</p>
+                        <p>Versão {{ $version->version }} · {{ $version->published_at->format('d/m/Y H:i') }} · {{ \App\Support\Plural::de($version->snapshots_count, 'boletim', 'boletins') }} · {{ $version->id === $latest->id ? 'Vigente' : 'Substituída' }}. <a href="{{ route('school.classes.report-publications.print', [...$params, 'publicacao' => $version->id]) }}">Imprimir os boletins desta versão</a></p>
                         @if ($version->id === $latest->id && $attendanceReview->contains($version->id))<p class="texto-ajuda" role="note">A revisar: frequência diária corrigida. Confira e publique nova versão com motivo.</p>@endif
                         @if ($version->id === $latest->id && $allocationReview->contains($version->id))<p class="texto-ajuda" role="note">A revisar: alocação de turma alterada. Confira a matrícula antes de nova publicação.</p>@endif
                         @if ($version->reason)<p class="parecer-texto">Motivo: {{ $version->reason }}</p>@endif
                     @empty
                         <p>Ainda não publicado.</p>
                     @endforelse
+                    <p><a href="{{ route('school.classes.report-publications.review', [...$params, 'periodo' => $period->id]) }}">Conferir os boletins antes de publicar</a></p>
                     @if ($period->closed_at)
                         <form method="POST" action="{{ route('school.classes.report-publications.store', $params) }}" class="politica-avaliacao-form">
                             @csrf

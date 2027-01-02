@@ -53,9 +53,6 @@ class SchoolStudentController extends Controller
         $search = trim((string) ($validated['busca'] ?? ''));
         $transport = (string) ($validated['transporte'] ?? '');
 
-        $activeHere = function ($enrollments) use ($school): void {
-            StudentSelection::activeHere($enrollments, $school);
-        };
         $query = StudentSelection::query($school);
         $teamFilter = $validated['equipe'] ?? null;
         if ($teamFilter !== null) {
@@ -82,15 +79,15 @@ class SchoolStudentController extends Controller
         }
 
         // Contagem por situação do transporte, sempre sobre a busca atual.
+        // Uma matrícula por aluno (a do ano de referência): as situações somam o total.
         $transportCounts = (clone $query)->join('student_enrollments as transporte_matricula', function ($join) use ($school): void {
             $join->on('transporte_matricula.student_id', '=', 'students.id')
-                ->where('transporte_matricula.school_id', $school->id)
-                ->where('transporte_matricula.status', 'active')
-                ->whereNull('transporte_matricula.deleted_at');
+                ->whereNull('transporte_matricula.deleted_at')
+                ->whereIn('transporte_matricula.id', StudentSelection::currentIds($school));
         })->selectRaw("coalesce(transporte_matricula.transport_status, 'sem_informacao') as situacao, count(distinct students.id) as total")
             ->groupBy('situacao')->pluck('total', 'situacao')->map(fn ($total): int => (int) $total)->all();
-        $transportCounts['adaptado'] = (clone $query)->whereHas('enrollments', function (Builder $enrollments) use ($activeHere): void {
-            $activeHere($enrollments);
+        $transportCounts['adaptado'] = (clone $query)->whereHas('enrollments', function (Builder $enrollments) use ($school): void {
+            StudentSelection::currentHere($enrollments, $school);
             $enrollments->where('transport_adapted_vehicle', true);
         })->count();
 

@@ -273,6 +273,16 @@ class SchoolAttendanceTest extends TwoMunicipalityTestCase
         $this->assertSame('[REDACTED]', $audit->after['correction_reason']);
     }
 
+    public function test_data_fora_do_ano_sem_chamada_nao_mostra_ninguem_presente(): void
+    {
+        // Auditoria de 02/01/2027 (AU-009): a tela marcava todos como presentes.
+        $this->student('Aluno Fictício Fora do Ano');
+        $this->login('school_director');
+        $page = $this->get($this->url().'?data=2027-01-20')->assertOk()->assertSee('Data fora do ano letivo')
+            ->assertSee('Chamada não registrada')->assertSee('chamada registrada em 20/01/2027');
+        $this->assertStringNotContainsString('value="present" checked', $page->getContent());
+    }
+
     public function test_data_passada_sem_chamada_nao_cria_registro_retroativo(): void
     {
         $this->login('school_director');

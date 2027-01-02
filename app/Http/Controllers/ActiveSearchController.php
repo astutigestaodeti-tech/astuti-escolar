@@ -127,7 +127,10 @@ class ActiveSearchController extends Controller
         $school = School::query()->where('status', 'active')->findOrFail($escola);
         $canManageCases = app(AttendanceCommunication::class)->roles($request->user(), $municipality, $school) !== [];
         if (! $canManageCases && app(GradeAccess::class)->isMunicipalManager($request->user(), $municipality)) {
-            return redirect()->route('active-search.network', ['municipio' => $municipio, 'ano' => $request->query('ano')]);
+            // Auditoria de 02/01/2027 (AU-007): a lista com nomes fica com a escola;
+            // a gestão municipal vê os números dela, sem nomes, e é avisada disso.
+            return redirect()->route('active-search.network', ['municipio' => $municipio, 'ano' => $request->query('ano'), 'escola' => $school->id])
+                ->with('aviso_busca_ativa', $school->name);
         }
         abort_unless($canManageCases || app(AttendanceConferenceAccess::class)->school($request->user(), $municipality, $school), 403);
         $years = SchoolYear::query()->orderByDesc('year')->get();
@@ -168,7 +171,8 @@ class ActiveSearchController extends Controller
         $access = app(GradeAccess::class);
         if ($access->isMunicipalManager($request->user(), $municipality)
             && ! app(AttendanceConferenceAccess::class)->nominal($request->user(), $municipality, $school, $class)) {
-            return redirect()->route('active-search.network', ['municipio' => $municipio, 'ano' => $class->schoolYear->year]);
+            return redirect()->route('active-search.network', ['municipio' => $municipio, 'ano' => $class->schoolYear->year, 'escola' => $school->id])
+                ->with('aviso_busca_ativa', $school->name.' - '.$class->name);
         }
         abort_unless($access->isManagement($request->user(), $municipality, $school)
             || app(AttendanceConferenceAccess::class)->nominal($request->user(), $municipality, $school, $class), 403);

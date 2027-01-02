@@ -8,8 +8,10 @@
 @endpush
 
 @section('trilha')
-    <span>Sistema Presença</span>
-    <x-icon name="seta" :size="16" />
+    @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
+        <a href="{{ route('presence.network', ['municipio' => $municipality->slug]) }}">Sistema Presença</a>
+        <x-icon name="seta" :size="16" />
+    @endcan
     <span aria-current="page">Conferência</span>
 @endsection
 
