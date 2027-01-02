@@ -71,6 +71,13 @@
                     <label class="rotulo" for="frequencia-minima">Frequência mínima (%)
                         <input class="entrada" id="frequencia-minima" name="attendance_minimum" type="number" min="0" max="100" step="0.01" required value="{{ old('attendance_minimum', $policy['attendance_minimum']) }}">
                     </label>
+                    <label class="rotulo" for="faltas-justificadas">Falta justificada na frequência
+                        <select class="entrada" id="faltas-justificadas" name="justified_absences">
+                            @foreach (\App\Academics\AssessmentCalculation::JUSTIFIED_ABSENCES as $valor => $rotulo)
+                                <option value="{{ $valor }}" @selected(old('justified_absences', $policy['justified_absences'] ?? 'absence') === $valor)>{{ $rotulo }}</option>
+                            @endforeach
+                        </select>
+                    </label>
                     <label class="rotulo" for="formula">Fórmula da média
                         <select class="entrada" id="formula" name="formula">
                             <option value="arithmetic" @selected(old('formula', $policy['formula']) === 'arithmetic')>Aritmética</option>

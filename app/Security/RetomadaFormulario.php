@@ -17,7 +17,7 @@ final class RetomadaFormulario
     // Somente estes formulários têm autorização expressa para reenviar
     // o conteúdo acadêmico. Os demais da lista LGPD permanecem sem input.
     private const CAMPOS = [
-        'academic.assessment-policy.store' => ['stage_group', 'version', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts_text', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule', 'recalculate', 'reason'],
+        'academic.assessment-policy.store' => ['stage_group', 'version', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts_text', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule', 'justified_absences', 'recalculate', 'reason'],
         'school.classes.grades.store' => ['school_year_id', 'periodo', 'componente', 'grades', 'reason'],
         'school.classes.grades.correct' => ['school_year_id', 'periodo', 'componente', 'grades', 'reason'],
         'school.classes.opinions.store' => ['matricula', 'periodo', 'action', 'policy_version', 'revision', 'opinion', 'reason', 'sem_parecer'],

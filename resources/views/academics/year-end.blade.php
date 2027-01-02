@@ -109,7 +109,7 @@
                                     <span>Sem finalidade de promoção</span>
                                 @else
                                 @unless ($row['policy']['compatible'])
-                                    <small>Versão {{ $row['policy']['version'] }} · escala {{ $row['policy']['maximum'] }} · média mínima {{ \App\Academics\AssessmentCalculation::display($row['policy']['minimum'], $row['policy'], true) }} · frequência mínima {{ $row['policy']['attendance_minimum'] }}%</small>
+                                    <small>Versão {{ $row['policy']['version'] }} · escala {{ $row['policy']['maximum'] }} · média mínima {{ \App\Academics\AssessmentCalculation::display($row['policy']['minimum'], $row['policy'], true) }} · frequência mínima {{ $row['policy']['attendance_minimum'] }}%@if (($row['policy']['justified_absences'] ?? 'absence') !== 'absence') · falta justificada {{ mb_strtolower(\App\Academics\AssessmentCalculation::JUSTIFIED_ABSENCES[$row['policy']['justified_absences']]) }}@endif</small>
                                 @endunless
                                 <ul class="fechamento-medias">
                                     @foreach ($data['components'] as $component)

@@ -89,7 +89,7 @@
             </div>
         @endif
         <div class="folha-corpo">
-            <p><strong>Frequência registrada:</strong> {{ $content['frequency'] === null ? 'Ainda não há chamadas registradas.' : number_format($content['frequency'], 1, ',', '.').'% ('.$content['present'].' presenças em '.$content['sessions'].' registros)' }}</p>
+            <p><strong>Frequência registrada:</strong> {{ $content['frequency'] === null ? 'Ainda não há chamadas registradas.' : number_format($content['frequency'], 1, ',', '.').'% ('.\App\Academics\AssessmentCalculation::attendanceNote($content['present'], $content['justified'] ?? 0, $content['sessions'], $content['justified_absences'] ?? null).')' }}</p>
             <p class="boletim-rodape">Publicado pela direção em {{ $publication->published_at->format('d/m/Y H:i') }}. Uso interno e da família.</p>
         </div>
 

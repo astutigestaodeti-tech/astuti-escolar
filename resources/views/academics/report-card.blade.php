@@ -117,7 +117,7 @@
                     @if ($data['frequency'] === null)
                         Ainda não há chamadas registradas.
                     @else
-                        {{ number_format($data['frequency'], 1, ',', '.') }}% ({{ $data['present'] }} presenças em {{ $data['sessions'] }} registros)
+                        {{ number_format($data['frequency'], 1, ',', '.') }}% ({{ \App\Academics\AssessmentCalculation::attendanceNote($data['present'], $data['justified'] ?? 0, $data['sessions'], $data['policy']['justified_absences'] ?? null) }})
                     @endif
                 </p>
                 @if ($data['openPeriods']->isNotEmpty())

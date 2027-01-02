@@ -115,7 +115,7 @@ class AuditTrail
         ClassYearClosure::class => ['school_class_id', 'closed_at', 'closed_by', 'close_reason', 'reopened_at', 'reopened_by', 'reopen_reason'],
         StudentFinalResult::class => ['id', 'school_class_id', 'student_enrollment_id', 'suggested_result', 'result', 'override_reason', 'confirmed_by', 'confirmed_at', 'assessment_policy_id', 'assessment_input_hash', 'assessment_needs_review'],
         ReportCardPublication::class => ['id', 'school_class_id', 'academic_period_id', 'version', 'published_by', 'published_at', 'reason_changed', 'snapshot_count'],
-        AssessmentPolicy::class => ['school_year_id', 'stage_group', 'version', 'compatible', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule', 'recalculated', 'recalculated_components', 'reason_changed', 'created_by'],
+        AssessmentPolicy::class => ['school_year_id', 'stage_group', 'version', 'compatible', 'form', 'maximum', 'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding', 'concepts', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule', 'justified_absences', 'recalculated', 'recalculated_components', 'reason_changed', 'created_by'],
         AcademicYearParameter::class => ['school_year_id', 'secretary_can_record_grades', 'updated_by'],
         AcademicPeriod::class => ['id', 'school_year_id', 'kind', 'number', 'starts_on', 'ends_on', 'closed_at', 'closed_by', 'close_reason'],
         CurriculumMatrix::class => ['school_year_id', 'inep_stage_code', 'version'],

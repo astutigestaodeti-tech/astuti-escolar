@@ -15,7 +15,7 @@ class AssessmentPolicy extends TenantModel
     protected $fillable = [
         'id', 'school_year_id', 'stage_group', 'version', 'compatible', 'form', 'maximum',
         'decimals', 'minimum', 'attendance_minimum', 'formula', 'weights', 'rounding',
-        'concepts', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule', 'recalculated', 'reason', 'created_by', 'created_at',
+        'concepts', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule', 'justified_absences', 'recalculated', 'reason', 'created_by', 'created_at',
     ];
 
     protected function casts(): array

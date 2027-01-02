@@ -1144,6 +1144,52 @@ class GradesAndReportCardTest extends TwoMunicipalityTestCase
         $this->get($this->reportUrl($this->studentId))->assertForbidden();
     }
 
+    public function test_falta_justificada_conta_como_a_politica_manda_no_boletim(): void
+    {
+        $this->tenant(function (): void {
+            SchoolClassCensus::query()->create(['school_class_id' => $this->classId, 'inep_stage_code' => 16]);
+            foreach (['2027-04-01' => 'present', '2027-04-02' => 'absent', '2027-04-03' => 'justified'] as $day => $status) {
+                $session = AttendanceSession::query()->create([
+                    'id' => (string) Str::uuid(), 'school_class_id' => $this->classId,
+                    'attendance_date' => $day, 'recorded_by' => $this->auditFixtureUser->id, 'recorded_at' => now(),
+                ]);
+                AttendanceMark::query()->create([
+                    'id' => (string) Str::uuid(), 'attendance_session_id' => $session->id,
+                    'student_id' => $this->studentId, 'status' => $status,
+                ]);
+            }
+        });
+        $frequency = function (): array {
+            $this->login('school_secretary');
+            $response = $this->get($this->reportUrl($this->studentId))->assertOk();
+
+            return [$response->viewData('data')['frequency'], $response->getContent()];
+        };
+        // Padrão de antes: a justificada conta como falta.
+        [$value, $html] = $frequency();
+        $this->assertSame(33.3, $value);
+        $this->assertStringContainsString('1 presença em 3 registros; 1 falta justificada contada como falta', $html);
+
+        $this->login('municipal_manager', []);
+        $this->get($this->policyUrl().'?grupo=early')->assertOk()->assertSee('Falta justificada na frequência')->assertSee('Fica fora da conta');
+        $this->postJson($this->policyUrl(), $this->policyPayload(['justified_absences' => 'desconta']))
+            ->assertUnprocessable()->assertJsonValidationErrors('justified_absences');
+        $this->post($this->policyUrl(), $this->policyPayload(['justified_absences' => 'presence']))->assertRedirect()->assertSessionHasNoErrors();
+        [$value, $html] = $frequency();
+        $this->assertSame(66.7, $value);
+        $this->assertStringContainsString('1 presença e 1 falta justificada contada como presença, em 3 registros', $html);
+
+        $this->login('municipal_manager', []);
+        $this->post($this->policyUrl(), $this->policyPayload(['version' => '1', 'justified_absences' => 'excluded']))->assertRedirect()->assertSessionHasNoErrors();
+        [$value, $html] = $frequency();
+        $this->assertSame(50.0, $value);
+        $this->assertStringContainsString('1 presença em 2 registros; 1 falta justificada fora da conta', $html);
+        // As chamadas não mudam: a regra só muda a conta.
+        $this->assertSame(['present', 'absent', 'justified'], $this->tenant(fn (): array => AttendanceMark::query()
+            ->where('student_id', $this->studentId)->join('attendance_sessions as s', 's.id', '=', 'attendance_marks.attendance_session_id')
+            ->orderBy('s.attendance_date')->pluck('attendance_marks.status')->all()));
+    }
+
     public function test_fechar_periodo_exige_2fa_recente_e_professor_nao_corrige(): void
     {
         $periodId = $this->periodId();
