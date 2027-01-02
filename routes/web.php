@@ -119,6 +119,7 @@ use App\Http\Controllers\StudentSpecialEducationController;
 use App\Http\Controllers\SupplementalAssessmentController;
 use App\Http\Controllers\TceIndicadoresController;
 use App\Http\Controllers\TeacherDeviceController;
+use App\Http\Controllers\TranscriptStandardNoteController;
 use App\Http\Controllers\TransportCensusController;
 use App\Http\Controllers\UserAdministrationController;
 use App\Http\Controllers\VacancyMapController;
@@ -185,6 +186,13 @@ Route::prefix('/m/{municipio}')->middleware(['auth', RequireLoginTwoFactor::clas
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.complete');
     Route::post('/anos-letivos/{ano}/reabrir', [SchoolYearLifecycleController::class, 'reopen'])
         ->whereUuid('ano')->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('academic.school-years.reopen');
+
+    // E05: observações padrão do histórico escolar, escritas pela Secretaria.
+    Route::get('/historico-escolar/observacoes-padrao', [TranscriptStandardNoteController::class, 'index'])->name('transcripts.standard-notes.index');
+    Route::post('/historico-escolar/observacoes-padrao', [TranscriptStandardNoteController::class, 'store'])
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('transcripts.standard-notes.store');
+    Route::post('/historico-escolar/observacoes-padrao/{nota}', [TranscriptStandardNoteController::class, 'update'])->whereUuid('nota')
+        ->middleware(RequireConfirmedTwoFactor::class.':'.RequireConfirmedTwoFactor::RECENT)->name('transcripts.standard-notes.update');
 
     // E16: consulta da auditoria, só para a gestão municipal.
     Route::get('/auditoria', [AuditConsultationController::class, 'index'])

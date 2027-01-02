@@ -84,3 +84,9 @@
     .pagina-historico-emitido .historico-modelo-v1 .historico-tabela th:nth-child(6){width:12%}
     .pagina-historico-emitido .historico-modelo-v1 .historico-tabela td,.pagina-historico-emitido .historico-modelo-v1 .historico-tabela th{overflow-wrap:break-word;word-break:normal!important}
 }
+/* E05: opções da emissão (quem assina, observações padrão, anos com retenção). */
+.historico-opcoes{border:1px solid var(--borda,#d6dbe1);border-radius:8px;padding:10px 14px;margin:0 0 12px}
+.historico-opcoes legend{font-weight:600;padding:0 4px}
+.historico-opcao{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.historico-opcao input{margin-top:3px;flex:none}
+@media print{.historico-opcoes,.historico-opcao{display:none}}

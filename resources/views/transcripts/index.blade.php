@@ -167,6 +167,7 @@
                     <form method="POST" action="{{ route('school.students.transcripts.issue', $params) }}">
                         @csrf
                         <input type="hidden" name="operation_id" value="{{ old('operation_id', (string) \Illuminate\Support\Str::uuid()) }}">
+                        @include('transcripts.issue-options', ['suffix' => 'nova'])
                         <label class="rotulo" for="observacoes-historico">Observações adicionais (opcional)
                             <textarea class="entrada" id="observacoes-historico" name="observations" rows="3" maxlength="2000">{{ old('observations') }}</textarea>
                         </label>

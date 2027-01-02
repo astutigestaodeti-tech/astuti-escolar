@@ -32,6 +32,7 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
 use App\Models\Tenant\StudentPriorSchoolYear;
+use App\Models\Tenant\TranscriptStandardNote;
 use App\Security\Totp;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Events\QueryExecuted;
@@ -1346,11 +1347,12 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
             StaffMember::query()->where('school_id', self::ESCOLA_A1)->get()->each(fn (StaffMember $staff) => $staff->update(['full_name' => 'Signatário Fictício Novo']));
         });
         $page = $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()
-            ->assertSee('Secretaria Fictícia Original')->assertSee('Diretora Fictícia Original')->assertSee('Secretário Fictício Original')
-            ->assertDontSee('Signatário Fictício Novo');
+            ->assertSee('Secretaria Fictícia Original')->assertSee('Diretora Fictícia Original')->assertSee('Secretário Fictício Original');
         $html = $page->getContent();
         $paper = substr($html, strpos($html, '<section class="folha historico-papel'));
         $paper = substr($paper, 0, strpos($paper, '</section>'));
+        // O formulário de retificação lista o quadro atual; a via guarda o de antes.
+        $this->assertStringNotContainsString('Signatário Fictício Novo', $paper);
         $this->assertStringNotContainsString('Secretaria Fictícia Nova', $paper);
         $this->assertStringNotContainsString('Escola Fictícia Nova', $paper);
     }
@@ -1609,5 +1611,88 @@ class SchoolTranscriptTest extends TwoMunicipalityTestCase
         $this->get($this->url(self::ESCOLA_A2).$document)->assertNotFound();
         $this->post($this->url(self::ESCOLA_A2).$document.'/revogar', $writes[$document.'/revogar'])->assertNotFound();
         $this->get($url)->assertForbidden();
+    }
+
+    public function test_e05_observacoes_padrao_da_secretaria_e_quem_assina_na_emissao(): void
+    {
+        $this->login('school_director');
+        $this->get('/m/municipio-a/historico-escolar/observacoes-padrao')->assertForbidden();
+
+        $this->login('municipal_manager', []);
+        $this->get('/m/municipio-a/historico-escolar/observacoes-padrao')->assertOk()->assertSee('Nenhuma observação padrão ainda.');
+        $this->post('/m/municipio-a/historico-escolar/observacoes-padrao', ['title' => 'Recuperação', 'body' => 'Estudos de recuperação realizados ao longo do ano, conforme a política fictícia.', 'position' => 1])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/m/municipio-a/historico-escolar/observacoes-padrao', ['title' => 'Antiga', 'body' => 'Texto fictício que será desativado antes da emissão.'])->assertRedirect();
+        [$boa, $antiga] = $this->tenant(fn (): array => [
+            TranscriptStandardNote::query()->where('title', 'Recuperação')->sole()->id,
+            TranscriptStandardNote::query()->where('title', 'Antiga')->sole()->id,
+        ]);
+        $this->post('/m/municipio-a/historico-escolar/observacoes-padrao/'.$antiga, ['title' => 'Antiga', 'body' => 'Texto fictício que será desativado antes da emissão.'])->assertRedirect();
+        $this->get('/m/municipio-a/historico-escolar/observacoes-padrao')->assertOk()->assertSee('Desativada')->assertSee('Total: 2');
+        $this->assertSame(2, $this->tenant(fn (): int => AuditLog::query()->where('action', 'school_transcript.standard_note.created')->count()));
+
+        [$primeira, $segunda] = $this->tenant(function (): array {
+            $ids = [];
+            foreach (['Diretora Fictícia Um', 'Diretor Fictício Dois'] as $name) {
+                $ids[] = StaffMember::query()->create(['id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1, 'full_name' => $name, 'role' => 'director', 'status' => 'active'])->id;
+            }
+
+            return $ids;
+        });
+
+        $this->login('school_director');
+        $this->get($this->url())->assertOk()->assertSee('Quem assina')->assertSee('Diretor Fictício Dois')
+            ->assertSee('Estudos de recuperação realizados')->assertDontSee('será desativado');
+        $this->post($this->url().'/emitir', ['operation_id' => (string) Str::uuid(), 'standard_notes' => [$antiga]])
+            ->assertSessionHasErrors('standard_notes');
+        $this->post($this->url().'/emitir', ['operation_id' => (string) Str::uuid(), 'signers' => ['director' => (string) Str::uuid()]])
+            ->assertSessionHasErrors('signers.director');
+
+        $this->post($this->url().'/emitir', [
+            'operation_id' => (string) Str::uuid(), 'observations' => 'Texto livre fictício.',
+            'standard_notes' => [$boa], 'signers' => ['director' => $segunda, 'secretary' => 'none'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $issued = $this->tenant(fn (): array => IssuedDocument::query()->where('kind', 'school_transcript')->sole()->toArray());
+        $snapshot = $issued['transcript_snapshot'];
+        $this->assertSame(['Estudos de recuperação realizados ao longo do ano, conforme a política fictícia.'], $snapshot['standard_observations']);
+        $this->assertSame('Diretor Fictício Dois', $snapshot['institution']['signatories'][0]['name']);
+        $this->assertNull($snapshot['institution']['signatories'][1]['name']);
+        $this->assertSame(TranscriptFingerprint::fromSnapshot($snapshot), $issued['transcript_sha256']);
+
+        // A Secretaria muda o texto depois: a via emitida não muda.
+        $this->tenant(fn () => TranscriptStandardNote::query()->findOrFail($boa)->update(['body' => 'Texto novo fictício da Secretaria.']));
+        $html = $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()->getContent();
+        $paper = substr($html, strpos($html, '<section class="folha historico-papel'));
+        $paper = substr($paper, 0, strpos($paper, '</section>'));
+        $this->assertStringContainsString('Estudos de recuperação realizados', $paper);
+        $this->assertStringContainsString('Texto livre fictício.', $paper);
+        $this->assertStringContainsString('Diretor Fictício Dois', $paper);
+        $this->assertStringNotContainsString('Diretora Fictícia Um', $paper);
+        $this->assertStringNotContainsString('Texto novo fictício', $paper);
+        $this->assertNotSame($primeira, $segunda);
+    }
+
+    public function test_e05_opcao_de_nao_listar_anos_com_retencao_avisa_na_via(): void
+    {
+        $this->login('school_director');
+        $this->post($this->url().'/anteriores', $this->prior(2025, ['result' => 'Retido']))->assertRedirect();
+        $this->confirmPrior($this->tenant(fn (): string => StudentPriorSchoolYear::query()->sole()->id));
+        $this->get($this->url())->assertOk()->assertSee('Não listar os anos com retenção');
+
+        $this->post($this->url().'/emitir', ['operation_id' => (string) Str::uuid(), 'omit_retained' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $issued = $this->tenant(fn (): array => IssuedDocument::query()->where('kind', 'school_transcript')->sole()->toArray());
+        $this->assertSame([2026], array_column($issued['transcript_snapshot']['years'], 'year'));
+        $this->assertTrue($issued['transcript_snapshot']['retained_years_omitted']);
+        $this->get($this->url().'/documentos/'.$issued['id'])->assertOk()
+            ->assertSee('Esta via não lista os anos com retenção')->assertDontSee('Escola Externa Fictícia')
+            ->assertSee('Não listar os anos com retenção'); // a retificação mostra a mesma opção
+
+        // A retificação guarda a opção anterior como padrão e pode voltar a listar.
+        $this->post($this->url().'/documentos/'.$issued['id'].'/retificar', [
+            'operation_id' => (string) Str::uuid(), 'reason' => 'Retificação fictícia para listar todos os anos.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $nova = $this->tenant(fn (): array => IssuedDocument::query()->where('kind', 'school_transcript')->whereNotNull('previous_transcript_id')->sole()->toArray());
+        $this->assertSame([2025, 2026], array_column($nova['transcript_snapshot']['years'], 'year'));
+        $this->assertFalse($nova['transcript_snapshot']['retained_years_omitted']);
     }
 }

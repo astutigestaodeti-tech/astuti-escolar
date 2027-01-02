@@ -40,6 +40,7 @@ final class CatalogoNavegacao
         ['Secretaria da rede', 'movements.network', 'Movimentação de alunos da rede', 'rede', 'rede', 'transferência abandono entrada saída conclusão fechamento do mês'],
         ['Secretaria da rede', 'staff.allocation.network', 'Quadro de servidores e lotação', 'rede', 'rede', 'professores lotação turmas sem professor recursos humanos vínculo'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
+        ['Secretaria da rede', 'transcripts.standard-notes.index', 'Observações padrão do histórico', 'rede', 'rede', 'histórico escolar texto padrão observação emissão'],
         ['Secretaria da rede', 'audit.index', 'Consulta da auditoria', 'rede', 'rede', 'log registro operações quem fez histórico de alterações rastro'],
         ['Secretaria da rede', 'accounts.index', 'Usuários e permissões', 'ambos', 'contas', 'contas acesso papéis perfis senha login professor diretor secretária'],
         ['Secretaria da rede', 'students.merges.index', 'Unificação de alunos', 'rede', 'rede', 'duplicidade cadastros repetidos desfazer unificação'],
