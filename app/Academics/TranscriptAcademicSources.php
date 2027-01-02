@@ -106,7 +106,7 @@ final class TranscriptAcademicSources
             'matrix' => $matrix === null ? null : $this->matrices->capture($matrix),
             'policy' => array_intersect_key($policy, array_flip([
                 'id', 'version', 'form', 'maximum', 'decimals', 'minimum', 'formula', 'weights', 'rounding',
-                'concepts', 'attendance_minimum', 'compatible', 'instruments', 'parallel_recovery', 'final_recovery', 'recovery_rule',
+                'concepts', 'attendance_minimum', 'compatible', 'instruments', 'parallel_recovery', 'final_recovery', 'partial_recovery', 'recovery_rule',
             ])),
             'input_hash' => $record['input_hash'],
             'descriptive' => $descriptive,

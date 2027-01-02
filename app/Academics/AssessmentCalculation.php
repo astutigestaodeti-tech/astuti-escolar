@@ -22,7 +22,7 @@ final class AssessmentCalculation
             'attendance_minimum' => max(0, min(100, (float) config('academics.minimum_attendance', 75))),
             'formula' => 'arithmetic', 'weights' => [], 'rounding' => 'tenth',
             'concepts' => [], 'instruments' => false,
-            'parallel_recovery' => false, 'final_recovery' => false, 'recovery_rule' => 'highest',
+            'parallel_recovery' => false, 'final_recovery' => false, 'partial_recovery' => false, 'recovery_rule' => 'highest',
         ];
     }
 
@@ -174,6 +174,30 @@ final class AssessmentCalculation
         return $rule === 'average' ? ($original + $recovery) / 2 : max($original, $recovery);
     }
 
+    /**
+     * Nota vigente de uma avaliação parcial, já com a recuperação dela quando a
+     * política liga. Quem não compareceu faz a recuperação como segunda chamada e
+     * fica com essa nota; dispensado não tem recuperação; sem recuperação, vale a
+     * nota original. Nada é gravado.
+     */
+    public function instrumentGrade(Collection $latest, string $instrumentId, array $policy, string $rule): ?float
+    {
+        $attempt = $latest->get('instrument:'.$instrumentId);
+        $original = $attempt?->grade === null ? null : (float) $attempt->grade;
+        if (! ($policy['partial_recovery'] ?? false) || $attempt?->student_status === 'dispensado') {
+            return $original;
+        }
+        $recovery = $latest->get('recovery:'.$instrumentId)?->grade;
+        if ($recovery === null) {
+            return $original;
+        }
+        if ($original === null) {
+            return $attempt?->student_status === 'nao_compareceu' ? (float) $recovery : null;
+        }
+
+        return $this->substitute($original, (float) $recovery, $rule);
+    }
+
     /** Valores originais separados das médias efetivas. Nenhuma gravação. */
     public function componentResult(Collection $entries, Collection $periods, array $policy, Collection $instruments, Collection $attempts, bool $final): array
     {
@@ -194,7 +218,7 @@ final class AssessmentCalculation
                 $weight = 0.0;
                 // Instrumento inativo sai da média; as notas continuam no histórico.
                 foreach ($instruments->where('academic_period_id', $period->id)->filter(fn ($instrument): bool => $instrument->active !== false) as $instrument) {
-                    $grade = $latest->get('instrument:'.$instrument->id)?->grade;
+                    $grade = $this->instrumentGrade($latest, $instrument->id, $policy, $rule);
                     if ($grade !== null) {
                         $sum += (float) $grade * (float) $instrument->weight;
                         $weight += (float) $instrument->weight;

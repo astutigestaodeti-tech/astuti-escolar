@@ -1,5 +1,9 @@
 @php
-    $target = $instrument ? 'instrument:'.$instrument->id : $kind;
+    $target = match (true) {
+        $instrument === null => $kind,
+        $kind === 'instrument_recovery' => 'recovery:'.$instrument->id,
+        default => 'instrument:'.$instrument->id,
+    };
     $previous = $latest->get($target);
 @endphp
 <form method="POST" action="{{ $action }}" class="politica-avaliacao-form">
@@ -48,7 +52,7 @@
             <input type="hidden" name="data" value="{{ $instrument->assessment_date->toDateString() }}">
         @else
             <label class="rotulo" for="data-{{ $key }}">Data
-                <input class="entrada" type="date" id="data-{{ $key }}" name="data" min="{{ $period->starts_on->toDateString() }}" max="{{ $date }}" value="{{ $instrument?->assessment_date?->toDateString() ?? $date }}" required>
+                <input class="entrada" type="date" id="data-{{ $key }}" name="data" min="{{ $kind === 'instrument_recovery' ? $instrument->assessment_date->toDateString() : $period->starts_on->toDateString() }}" max="{{ $date }}" value="{{ $kind === 'instrument_recovery' ? ($previous?->assessment_date?->toDateString() ?? $date) : ($instrument?->assessment_date?->toDateString() ?? $date) }}" required>
             </label>
         @endif
     </div>
