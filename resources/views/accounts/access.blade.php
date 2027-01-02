@@ -20,5 +20,5 @@
         <input class="entrada" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required maxlength="128">
         <button class="botao" type="submit">Salvar senha</button>
     </form>
-    <p class="acesso-rodape">Depois de salvar, entre com o e-mail e a nova senha. {{ $primeiro ? 'No primeiro acesso o sistema pede para ativar o segundo fator no celular.' : 'O segundo fator continua o mesmo.' }}</p>
+    <p class="acesso-rodape">Depois de salvar, entre com o e-mail e a nova senha. @if (\App\Security\SegundoFator::exigido()){{ $primeiro ? 'No primeiro acesso o sistema pede para ativar o segundo fator no celular.' : 'O segundo fator continua o mesmo.' }}@endif</p>
 @endsection

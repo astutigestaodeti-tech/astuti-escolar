@@ -64,7 +64,7 @@
         @else
             <div class="rolagem">
                 <table class="tabela lista-numerada">
-                    <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Papéis e escolas</th><th scope="col">Segundo fator</th><th scope="col" class="so-tela">Ações</th></tr></thead>
+                    <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Papéis e escolas</th>@if (\App\Security\SegundoFator::exigido())<th scope="col">Segundo fator</th>@endif<th scope="col" class="so-tela">Ações</th></tr></thead>
                     <tbody>
                         @foreach ($contas as $linha)
                             <tr>
@@ -77,7 +77,7 @@
                                         </div>
                                     @endforeach
                                 </td>
-                                <td>{{ $linha->user->two_factor_confirmed_at ? 'Ativado' : 'Não ativado' }}</td>
+                                @if (\App\Security\SegundoFator::exigido())<td>{{ $linha->user->two_factor_confirmed_at ? 'Ativado' : 'Não ativado' }}</td>@endif
                                 <td class="so-tela"><a href="{{ route('accounts.edit', [...$base, 'usuario' => $linha->user->id]) }}">Abrir</a></td>
                             </tr>
                         @endforeach

@@ -6,6 +6,7 @@ use App\Audit\AuditTrail;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Security\DevelopmentAdminAccess;
+use App\Security\SegundoFator;
 use App\Security\Totp;
 use App\Security\TwoFactorResetSession;
 use App\Security\TwoFactorSession;
@@ -104,6 +105,10 @@ class LoginController extends Controller
             $request->session()->regenerateToken();
             report($exception);
             abort(503, 'Acesso temporariamente indisponível. Tente novamente mais tarde.');
+        }
+
+        if (! SegundoFator::exigido()) {
+            return redirect()->intended('/');
         }
 
         if ($resetSetup) {

@@ -17,6 +17,7 @@ use App\Models\Tenant\School;
 use App\Models\User;
 use App\Multiprofessional\TeamAccess;
 use App\PrimeiraInfancia\Access;
+use App\Security\SegundoFator;
 use App\Security\TwoFactorSession;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
@@ -150,7 +151,7 @@ final class CatalogoNavegacao
         ['Indicadores', 'school.active-search.indicators', 'Indicadores de busca ativa', 'escola', 'gerir', 'evasão'],
         ['Indicadores', 'school.special-education.indicators', 'Indicadores de educação especial', 'escola', 'saude', 'aee inclusão'],
         ['Indicadores', 'school.meals.indicators', 'Indicadores de alimentação', 'escola', 'gerir', 'pnae'],
-        ['Conta', 'two-factor.settings', 'Segurança da conta', 'ambos', 'conta', '2fa senha segundo fator'],
+        ['Conta', 'two-factor.settings', 'Segurança da conta', 'ambos', 'segundoFator', '2fa senha segundo fator'],
         ['Conta', 'logout', 'Sair', 'ambos', 'conta', 'encerrar sessão'],
     ];
 
@@ -317,6 +318,7 @@ final class CatalogoNavegacao
             'equipe' => app(TeamAccess::class)->isTeam($actor, $municipality),
             'nutri' => $nutrition, 'tecnica' => $technical, 'tecnicaOuRede' => $technical || $network,
             'rt' => $rt, 'cozinha' => $kitchen !== [], 'agente' => app(AgentAccess::class)->allows($actor), 'conta' => true,
+            'segundoFator' => SegundoFator::exigido(),
         ];
         $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network, $somenteContadores, $has, $coord, $visible, $school): array {
             $gerir = $gate->allows('manageStudents', [$s, $municipality]);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Security\SegundoFator;
 use App\Security\TwoFactorResetSession;
 use Closure;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ final class EnforceTwoFactorResetSession
                     ? response()->json(['message' => 'Sessão encerrada. Entre novamente.'], 401)
                     : redirect()->route('login');
             }
-            if ($user->two_factor_confirmed_at === null
+            if (SegundoFator::exigido() && $user->two_factor_confirmed_at === null
                 && ! $request->routeIs('two-factor.settings', 'two-factor.begin', 'two-factor.confirm', 'two-factor.challenge', 'logout')) {
                 return $request->expectsJson()
                     ? response()->json(['message' => 'Configure novamente o segundo fator.'], 403)
