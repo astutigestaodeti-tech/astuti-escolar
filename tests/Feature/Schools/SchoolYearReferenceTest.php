@@ -245,6 +245,14 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
         $this->assertSame($this->ids[2027]['year'], $this->get($urls[1])->assertOk()->viewData('year')->id);
     }
 
+    public function test_pareceres_nao_chamam_dois_anos_de_vigentes(): void
+    {
+        // Auditoria de 02/01/2027 (AU-014).
+        $this->login('school_director');
+        $page = $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/pareceres')->assertOk()->assertDontSee('· Vigente');
+        $this->assertLessThanOrEqual(1, substr_count($page->getContent(), 'Ano em aulas'));
+    }
+
     public function test_a02_sem_referencia_nao_agrega_e_ano_concluido_explicito_permanece_consultavel(): void
     {
         $this->tenant(function (): void {
