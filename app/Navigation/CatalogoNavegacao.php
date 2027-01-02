@@ -40,7 +40,7 @@ final class CatalogoNavegacao
         ['Secretaria da rede', 'movements.network', 'Movimentação de alunos da rede', 'rede', 'rede', 'transferência abandono entrada saída conclusão fechamento do mês'],
         ['Secretaria da rede', 'staff.allocation.network', 'Quadro de servidores e lotação', 'rede', 'rede', 'professores lotação turmas sem professor recursos humanos vínculo'],
         ['Secretaria da rede', 'institution.edit', 'Dados da Prefeitura', 'rede', 'rede', 'cadastro município timbre'],
-        ['Secretaria da rede', 'accounts.index', 'Usuários e permissões', 'rede', 'rede', 'contas acesso papéis perfis senha login professor diretor secretária'],
+        ['Secretaria da rede', 'accounts.index', 'Usuários e permissões', 'ambos', 'contas', 'contas acesso papéis perfis senha login professor diretor secretária'],
         ['Secretaria da rede', 'students.merges.index', 'Unificação de alunos', 'rede', 'rede', 'duplicidade cadastros repetidos desfazer unificação'],
         ['Secretaria da rede', 'enrollments.diagnostics.network', 'Diagnóstico de matrículas da rede', 'rede', 'rede', 'distorção idade série'],
         ['Pedagógico', 'pedagogical.network', 'Gestão pedagógica', 'rede', 'rede', 'indicadores pedagógicos'],
@@ -319,6 +319,7 @@ final class CatalogoNavegacao
             'nutri' => $nutrition, 'tecnica' => $technical, 'tecnicaOuRede' => $technical || $network,
             'rt' => $rt, 'cozinha' => $kitchen !== [], 'agente' => app(AgentAccess::class)->allows($actor), 'conta' => true,
             'segundoFator' => SegundoFator::exigido(),
+            'contas' => $network || $has('school_director'),
         ];
         $flags = function (School $s) use ($actor, $municipality, $gate, $exportIds, $rt, $kitchen, $network, $somenteContadores, $has, $coord, $visible, $school): array {
             $gerir = $gate->allows('manageStudents', [$s, $municipality]);

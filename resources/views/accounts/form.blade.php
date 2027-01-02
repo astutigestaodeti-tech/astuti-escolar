@@ -32,7 +32,11 @@
         <div class="folha-cabecalho"><div><h2>Dados da conta</h2></div></div>
         <div class="folha-corpo">
             <label class="rotulo" for="nome">Nome completo</label>
-            <input class="entrada" id="nome" name="nome" maxlength="160" required value="{{ old('nome', $conta?->name) }}" @disabled(! $exclusiva)>
+            <input class="entrada" id="nome" name="nome" maxlength="160" required value="{{ old('nome', $conta?->name) }}" @disabled(! $exclusiva || ! $cuida)>
+            @if ($exclusiva && ! $cuida)
+                <input type="hidden" name="nome" value="{{ $conta->name }}">
+                <p class="texto-ajuda">Esta conta tem papéis fora das suas escolas. O nome é trocado pela Secretaria de Educação.</p>
+            @endif
             @unless ($exclusiva)
                 <input type="hidden" name="nome" value="{{ $conta->name }}">
                 <p class="texto-ajuda">Esta conta também é usada em outra Prefeitura. O nome e a senha são trocados pela equipe técnica.</p>
@@ -46,7 +50,10 @@
 
         <div class="folha-cabecalho"><div><h2>Papéis</h2><p>Marque os papéis desta pessoa. Nos papéis por escola, escolha as escolas que ela enxerga.</p></div></div>
         <div class="folha-corpo">
-            @foreach (\App\Accounts\PapeisDeAcesso::ATRIBUIVEIS as $papel => [$rotulo, $alcance, $orientacao])
+            @unless ($autoridade['rede'])
+                <p class="texto-ajuda">Você cuida dos papéis de secretaria, coordenação e professor nas escolas que dirige. Os outros papéis e escolas ficam com a Secretaria de Educação.</p>
+            @endunless
+            @foreach (collect(\App\Accounts\PapeisDeAcesso::ATRIBUIVEIS)->only($autoridade['papeis']) as $papel => [$rotulo, $alcance, $orientacao])
                 @php
                     $atual = $papeisAtuais[$papel] ?? null;
                     $marcado = old("papeis.$papel.ativo", $atual['ativo'] ?? false);
@@ -68,9 +75,17 @@
                     @endif
                 </fieldset>
             @endforeach
-            @foreach (collect($papeisAtuais)->except(array_keys(\App\Accounts\PapeisDeAcesso::ATRIBUIVEIS)) as $outro)
-                <p class="texto-ajuda"><strong>{{ $outro['rotulo'] }}</strong>{{ $outro['ativo'] ? '' : ' (inativo)' }}: concedido pela equipe técnica.</p>
+            @foreach (collect($papeisAtuais)->except($autoridade['papeis']) as $outro)
+                <p class="texto-ajuda"><strong>{{ $outro['rotulo'] }}</strong>{{ $outro['ativo'] ? '' : ' (inativo)' }}: {{ isset(\App\Accounts\PapeisDeAcesso::SOMENTE_CONSULTA[$outro['papel']]) ? 'concedido pela equipe técnica' : 'cuidado pela Secretaria de Educação' }}.</p>
             @endforeach
+            @unless ($autoridade['rede'])
+                @foreach (collect($papeisAtuais)->only($autoridade['papeis']) as $meu)
+                    @php $outrasEscolas = collect($meu['escolas'])->diff($autoridade['escolas'])->map(fn ($id) => $todasEscolas->firstWhere('id', $id)?->name ?? 'escola inativa'); @endphp
+                    @if ($outrasEscolas->isNotEmpty())
+                        <p class="texto-ajuda">{{ $meu['rotulo'] }} também em {{ $outrasEscolas->sort()->implode(', ') }}: fica com a Secretaria de Educação.</p>
+                    @endif
+                @endforeach
+            @endunless
             <div class="formulario-acoes"><button class="botao primario" type="submit">Salvar conta</button></div>
         </div>
     </form>
@@ -82,6 +97,8 @@
             <div class="folha-corpo">
                 @if ($conta->id === auth()->id())
                     <p class="texto-ajuda">Para a sua própria conta, peça o link a outra pessoa da gestão municipal.</p>
+                @elseif (! $cuida)
+                    <p class="texto-ajuda">Esta conta tem papéis fora das suas escolas. O link é gerado pela Secretaria de Educação.</p>
                 @elseif (! $exclusiva)
                     <p class="texto-ajuda">Esta conta também é usada em outra Prefeitura. O link é gerado pela equipe técnica.</p>
                 @else
