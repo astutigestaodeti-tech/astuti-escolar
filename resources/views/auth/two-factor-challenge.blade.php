@@ -20,6 +20,8 @@
                 <p class="seguranca-passo" role="status">{{ $reason }}</p>
             @endif
             <p>Digite o código de 6 dígitos do seu aplicativo autenticador ou um código de recuperação ainda não utilizado.</p>
+            {{-- O navegador pode continuar conectado com outra conta: mostrar qual espera o código. --}}
+            <p class="seguranca-conta">Conta: <strong>{{ auth()->user()->email }}</strong>. Se não for esta, use Sair da conta e entre de novo.</p>
 
             @if ($errors->any())
                 <div class="erro" role="alert"><x-icon name="alerta" :size="18" /><span>{{ $errors->first() }}</span></div>

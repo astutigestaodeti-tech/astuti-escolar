@@ -34,7 +34,8 @@ class TwoFactorReadAccessTest extends TwoMunicipalityTestCase
         $this->actingAs($user)->get('/')->assertRedirect(route('two-factor.challenge'));
         $this->get('/m/municipio-a/escolas')->assertRedirect(route('two-factor.challenge'));
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos')->assertRedirect(route('two-factor.challenge'));
-        $this->get('/seguranca/segundo-fator/desafio')->assertOk();
+        // 02/01/2027: o navegador seguia conectado com outra conta e o código era recusado.
+        $this->get('/seguranca/segundo-fator/desafio')->assertOk()->assertSee('Conta: <strong>consulta-pendente@example.invalid</strong>', false);
         $this->get('/seguranca/segundo-fator')->assertOk();
 
         $this->assertFalse(app(TenantContext::class)->hasActive());

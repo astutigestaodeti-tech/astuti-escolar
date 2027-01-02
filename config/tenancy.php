@@ -35,6 +35,4 @@ if (config('app.env') === 'production') {
 return [
     'connections' => $connections,
     'deployed_db_key' => env('ASTUTI_MUNICIPALITY_DB_KEY'),
-    // Redes fictícias de demonstração: o cabeçalho mostra o aviso permanente.
-    'demonstration_slugs' => array_values(array_filter(array_map('trim', explode(',', (string) env('ASTUTI_DEMONSTRACAO_REDES', 'monte-sereno'))))),
 ];
