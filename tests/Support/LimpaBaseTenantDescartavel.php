@@ -60,6 +60,10 @@ trait LimpaBaseTenantDescartavel
             DB::connection('tenant')->table('student_prior_school_years')->delete();
         }
 
+        if (Schema::connection('tenant')->hasTable('transcript_standard_notes')) {
+            DB::connection('tenant')->statement('TRUNCATE TABLE transcript_standard_notes');
+        }
+
         // Histórico emitido é imutável. TRUNCATE só nestas bases descartáveis.
         if (Schema::connection('tenant')->hasColumn('issued_documents', 'transcript_version')) {
             DB::connection('tenant')->statement('TRUNCATE TABLE issued_documents');

@@ -9,6 +9,7 @@ use App\Attendance\AttendanceReview;
 use App\Audit\AuditTrail;
 use App\Documents\TranscriptFingerprint;
 use App\Documents\TranscriptInstitution;
+use App\Documents\TranscriptIssueOptions;
 use App\Documents\VerificationCode;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\School;
@@ -59,6 +60,9 @@ class SchoolTranscriptController extends Controller
             'allocationReview' => $allocationReview,
             'canPrepare' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id),
             'canIssue' => $lastSchool && $this->canWrite($request, $municipality->id, $school->id, true),
+            'signers' => TranscriptIssueOptions::signers($school),
+            'standardNotes' => TranscriptIssueOptions::activeNotes(),
+            'hasRetained' => collect($data['years'])->contains(fn (array $year): bool => TranscriptIssueOptions::retained($year)),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -279,9 +283,10 @@ class SchoolTranscriptController extends Controller
         ]);
         $reason = $documento === null ? null : trim($input['reason']);
         $input['operation_id'] = strtolower($input['operation_id']);
+        $options = TranscriptIssueOptions::fromRequest($request, $school);
 
         $document = DB::connection('tenant')->transaction(function () use (
-            $request, $student, $school, $municipality, $builder, $input, $documento, $reason,
+            $request, $student, $school, $municipality, $builder, $input, $documento, $reason, $options,
         ): IssuedDocument {
             // Serializa reenvios inclusive quando a chave é usada fora do escopo.
             DB::connection('tenant')->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['school_transcript:'.$input['operation_id']]);
@@ -292,7 +297,8 @@ class SchoolTranscriptController extends Controller
                 abort_unless($existing->kind === 'school_transcript' && $existing->student_id === $student->id
                     && $existing->school_id === $school->id && $existing->issued_by === $request->user()->id, 403);
                 if ($existing->previous_transcript_id !== $documento || $existing->transcript_revision_reason !== $reason
-                    || $existing->transcript_snapshot['observations'] !== trim((string) ($input['observations'] ?? ''))) {
+                    || $existing->transcript_snapshot['observations'] !== trim((string) ($input['observations'] ?? ''))
+                    || ! TranscriptIssueOptions::same($existing->transcript_snapshot['issue_options'] ?? TranscriptIssueOptions::DEFAULTS, $options)) {
                     throw ValidationException::withMessages(['operation_id' => 'Esta chave de emissão já foi usada com outros dados. Reabra o formulário.']);
                 }
 
@@ -323,6 +329,13 @@ class SchoolTranscriptController extends Controller
                 throw ValidationException::withMessages(['observations' => 'Não há anos concluídos ou anteriores e vínculo emissor elegível no Ensino Fundamental ou EJA.']);
             }
 
+            $years = $history['years'];
+            if ($options['omit_retained']) {
+                $years = array_values(array_filter($years, fn (array $year): bool => ! TranscriptIssueOptions::retained($year)));
+                if ($years === []) {
+                    throw ValidationException::withMessages(['omit_retained' => 'Sem os anos com retenção não sobra ano para listar. Desmarque a opção.']);
+                }
+            }
             $snapshot = [
                 'header' => [
                     'municipality' => $municipality->legal_name,
@@ -336,13 +349,16 @@ class SchoolTranscriptController extends Controller
                     // O schema atual não registra INEP do aluno: nunca inventar.
                     'student_inep' => $student->inep_code ?? null,
                 ],
-                'institution' => TranscriptInstitution::capture($school, $municipality->slug),
+                'institution' => TranscriptIssueOptions::applySigners(TranscriptInstitution::capture($school, $municipality->slug), $options['signers']),
                 'template_version' => TranscriptInstitution::TEMPLATE_VERSION,
-                'years' => $history['years'],
+                'years' => $years,
                 'in_progress' => $history['inProgress'],
                 'in_progress_rows' => $history['inProgressRows'],
                 'title' => 'Histórico escolar - Ensino Fundamental e EJA',
                 'observations' => trim((string) ($input['observations'] ?? '')),
+                'standard_observations' => TranscriptIssueOptions::noteTexts($options['standard_note_ids']),
+                'retained_years_omitted' => $options['omit_retained'] && count($years) !== count($history['years']),
+                'issue_options' => $options,
             ];
             $fingerprint = TranscriptFingerprint::fromSnapshot($snapshot);
 
@@ -414,8 +430,14 @@ class SchoolTranscriptController extends Controller
             'transcript_version' => $document->versionNumber(),
         ]);
 
+        $signers = $canRectify ? TranscriptIssueOptions::signers($school) : [];
+        $standardNotes = $canRectify ? TranscriptIssueOptions::activeNotes() : collect();
+        $hasRetained = $canRectify && ($document->transcript_snapshot['retained_years_omitted'] ?? false
+            || collect($document->transcript_snapshot['years'])->contains(fn (array $year): bool => TranscriptIssueOptions::retained($year)));
+
         return response()->view($view, compact(
             'municipality', 'school', 'student', 'document', 'verificationUrl', 'qrSvg', 'canRevoke', 'canRectify',
+            'signers', 'standardNotes', 'hasRetained',
         ))->header('Cache-Control', 'private, no-store');
     }
 

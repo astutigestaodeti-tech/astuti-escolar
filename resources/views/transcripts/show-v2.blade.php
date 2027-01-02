@@ -86,8 +86,9 @@
             @if ($snapshot['in_progress'] !== [] && ! isset($snapshot['in_progress_rows']))
                 <p><strong>Ano em curso:</strong> {{ implode(', ', $snapshot['in_progress']) }}. Não compõe o resultado final acima.</p>
             @endif
-            @if ($snapshot['observations'] !== '')
-                <div class="historico-observacoes"><strong>Observações:</strong><p>{{ $snapshot['observations'] }}</p></div>
+            @php($observacoes = array_values(array_filter([...($snapshot['standard_observations'] ?? []), ($snapshot['retained_years_omitted'] ?? false) ? \App\Documents\TranscriptIssueOptions::OMITTED_RETAINED_NOTE : null, $snapshot['observations']], fn ($texto) => $texto !== null && $texto !== '')))
+            @if ($observacoes !== [])
+                <div class="historico-observacoes"><strong>Observações:</strong>@foreach ($observacoes as $texto)<p>{{ $texto }}</p>@endforeach</div>
             @endif
             <div class="historico-v2-fecho">
             <div class="historico-assinaturas">
@@ -133,6 +134,7 @@
                     <label class="rotulo" for="motivo-retificacao">Motivo obrigatório da retificação
                         <textarea class="entrada" id="motivo-retificacao" name="reason" rows="2" minlength="10" maxlength="500" required>{{ old('reason') }}</textarea>
                     </label>
+                    @include('transcripts.issue-options', ['suffix' => 'retificacao', 'defaults' => $snapshot['issue_options'] ?? null])
                     <label class="rotulo" for="observacoes-retificacao">Observações da nova via (opcional)
                         <textarea class="entrada" id="observacoes-retificacao" name="observations" rows="3" maxlength="2000">{{ old('observations', $snapshot['observations']) }}</textarea>
                     </label>
