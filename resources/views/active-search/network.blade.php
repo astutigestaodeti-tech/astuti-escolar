@@ -13,7 +13,7 @@
         <div class="folha-cabecalho"><div><h2>Ano letivo</h2><p>Selecione o período de acompanhamento.</p></div></div>
         <div class="folha-corpo">
             @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
-                <p><a class="botao secundario" href="{{ route('active-search.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores protegidos de busca ativa</a></p>
+                <p><a class="botao secundario" href="{{ route('active-search.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores da busca ativa</a></p>
             @endcan
             <p class="texto-ajuda">Referência: {{ ($year ? $year->year.' - ' : '').$reference->label() }}.</p>
             <form method="GET" action="{{ route('active-search.network', $params) }}" class="busca-ativa-form">

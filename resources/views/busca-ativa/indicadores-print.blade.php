@@ -1,6 +1,6 @@
 @extends('layouts.documento')
 
-@section('title', 'Indicadores protegidos de busca ativa')
+@section('title', 'Indicadores da busca ativa')
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/equidade-vaar.css') }}?v={{ filemtime(public_path('css/equidade-vaar.css')) }}">

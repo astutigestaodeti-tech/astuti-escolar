@@ -1,103 +1,102 @@
 @php
     $indicadores = $consulta['indicadores'];
     $motivos = [
-        'grupo_pequeno' => 'Protegido - grupo pequeno',
-        'supressao_complementar' => 'Protegido - proteção complementar',
-        'base_nao_comprovada' => 'Indisponível - base não comprovada',
-        'corte_indisponivel' => 'Indisponível - corte fora da referência',
-        'sem_escolas_no_escopo' => 'Indisponível - sem escolas no escopo',
+        'grupo_pequeno' => 'Menos de 5',
+        'supressao_complementar' => 'Oculto',
+        'base_nao_comprovada' => 'Sem dados',
+        'corte_indisponivel' => 'Data fora do ano',
+        'sem_escolas_no_escopo' => 'Sem escolas',
     ];
     $valorProtegido = static function (array $celula, bool $percentual = false) use ($motivos): string {
         if ($celula['motivo'] !== null || (! is_int($celula['valor']) && ! is_float($celula['valor']))) {
-            return $motivos[$celula['motivo']] ?? 'Indisponível - base não comprovada';
+            return $motivos[$celula['motivo']] ?? 'Sem dados';
         }
 
         return $percentual ? number_format($celula['valor'], 1, ',', '.').'%' : number_format($celula['valor'], 0, ',', '.');
     };
     $grupos = [
-        'universo' => ['Universo de vínculos', [
-            'elegiveis' => 'Elegíveis', 'curriculares' => 'Curriculares', 'aee' => 'AEE',
-            'indeterminados' => 'Indeterminados', 'fora_escopo' => 'Fora do escopo',
+        'universo' => ['Matrículas contadas', [
+            'elegiveis' => 'Matrículas da data', 'curriculares' => 'Em turma comum', 'aee' => 'Em turma de AEE',
+            'indeterminados' => 'A conferir', 'fora_escopo' => 'De outras escolas (não entram)',
         ], [
-            'alocacao_ou_janela_nao_comprovada' => 'Alocação ou janela não comprovada',
-            'tipo_nao_comprovado' => 'Tipo não comprovado',
-            'conflito_de_vinculos_curriculares' => 'Conflito de vínculos curriculares',
+            'alocacao_ou_janela_nao_comprovada' => 'Turma ou período sem registro',
+            'tipo_nao_comprovado' => 'Tipo de turma sem registro',
+            'conflito_de_vinculos_curriculares' => 'Aluno em duas turmas comuns',
         ]],
-        'cadastro' => ['Cadastro declarado na emissão', [
-            'declarados' => 'Declarados', 'sem_informacao' => 'Sem informação',
-            'inconsistentes' => 'Inconsistentes', 'cobertura_pct' => 'Cobertura do cadastro (%)',
+        'cadastro' => ['Cadastro da educação especial', [
+            'declarados' => 'Com cadastro preenchido', 'sem_informacao' => 'Sem informação',
+            'inconsistentes' => 'Com dados que não batem', 'cobertura_pct' => 'Cadastro preenchido (%)',
         ], [
-            'cadastro_ausente' => 'Cadastro ausente',
-            'lista_estruturada_invalida_ou_duplicada' => 'Lista estruturada inválida ou duplicada',
-            'situacao_aee_invalida' => 'Situação AEE inválida',
-            'situacao_aee_desconhecida' => 'Situação AEE desconhecida',
-            'apoio_desconhecido' => 'Apoio desconhecido',
-            'participacao_sem_escola_declarada' => 'Participação sem escola declarada',
-            'dados_aee_sem_situacao_participa' => 'Dados AEE sem participação declarada',
-            'registro_vazio_sem_negativa_confirmada' => 'Registro vazio sem negativa confirmada',
+            'cadastro_ausente' => 'Sem cadastro',
+            'lista_estruturada_invalida_ou_duplicada' => 'Lista de deficiências repetida ou inválida',
+            'situacao_aee_invalida' => 'Situação no AEE inválida',
+            'situacao_aee_desconhecida' => 'Situação no AEE sem informação',
+            'apoio_desconhecido' => 'Apoio sem informação',
+            'participacao_sem_escola_declarada' => 'Participa do AEE sem escola informada',
+            'dados_aee_sem_situacao_participa' => 'Dados do AEE sem participação marcada',
+            'registro_vazio_sem_negativa_confirmada' => 'Cadastro em branco sem confirmação de que não há',
         ]],
-        'comparacao_curricular' => ['Comparação curricular', [
-            'publico_declarado_com_oferta_comprovada' => 'Público declarado com oferta comprovada',
-            'publico_declarado_sem_oferta_comprovada' => 'Público declarado sem oferta comprovada no escopo',
-            'oferta_comprovada_sem_publico_declarado' => 'Oferta comprovada sem público declarado',
-            'publico_e_oferta_indeterminados' => 'Público e oferta indeterminados',
-            'participacao_declarada_com_oferta_comprovada' => 'Participação declarada com oferta comprovada',
-            'participacao_declarada_sem_oferta_comprovada' => 'Participação declarada sem oferta comprovada no escopo',
-            'oferta_comprovada_sem_participacao_declarada' => 'Oferta comprovada sem participação declarada',
+        'comparacao_curricular' => ['Cadastro e turma de AEE', [
+            'publico_declarado_com_oferta_comprovada' => 'Público da educação especial com turma de AEE',
+            'publico_declarado_sem_oferta_comprovada' => 'Público da educação especial sem turma de AEE',
+            'oferta_comprovada_sem_publico_declarado' => 'Em turma de AEE sem cadastro da educação especial',
+            'publico_e_oferta_indeterminados' => 'A conferir',
+            'participacao_declarada_com_oferta_comprovada' => 'Marcado como participante e em turma de AEE',
+            'participacao_declarada_sem_oferta_comprovada' => 'Marcado como participante sem turma de AEE',
+            'oferta_comprovada_sem_participacao_declarada' => 'Em turma de AEE sem participação marcada',
         ], [
-            'oferta_aee_nao_comprovada_no_escopo' => 'Oferta AEE não comprovada no escopo',
-            'aee_sem_publico_declarado' => 'AEE sem público declarado',
-            'participacao_sem_alocacao_tipo_5_no_escopo' => 'Participação sem alocação tipo 5 no escopo',
-            'situacao_aee_nao_confere_com_oferta' => 'Situação AEE não confere com oferta',
+            'oferta_aee_nao_comprovada_no_escopo' => 'Sem turma de AEE registrada',
+            'aee_sem_publico_declarado' => 'Turma de AEE sem cadastro da educação especial',
+            'participacao_sem_alocacao_tipo_5_no_escopo' => 'Participante sem turma de AEE',
+            'situacao_aee_nao_confere_com_oferta' => 'Situação no AEE diferente da turma',
         ]],
-        'oferta' => ['Oferta AEE no corte', [
-            'vinculos_tipo_5_comprovados' => 'Vínculos tipo 5 comprovados',
-            'com_publico_declarado' => 'Com público declarado',
-            'sem_publico_declarado' => 'Sem público declarado',
+        'oferta' => ['Turmas de AEE na data', [
+            'vinculos_tipo_5_comprovados' => 'Matrículas em turma de AEE',
+            'com_publico_declarado' => 'Com cadastro da educação especial',
+            'sem_publico_declarado' => 'Sem cadastro da educação especial',
         ], [
-            'aee_sem_publico_declarado' => 'AEE sem público declarado',
-            'aee_sem_curricular_comprovado_no_escopo' => 'AEE sem curricular comprovado no escopo',
-            'aee_multiplo_no_escopo' => 'Múltiplos vínculos AEE no escopo',
-            'aee_sem_participacao_declarada' => 'AEE sem participação declarada',
-            'escola_ofertante_diverge_da_declarada' => 'Escola ofertante diverge da declarada',
+            'aee_sem_publico_declarado' => 'Turma de AEE sem cadastro da educação especial',
+            'aee_sem_curricular_comprovado_no_escopo' => 'Em AEE sem turma comum',
+            'aee_multiplo_no_escopo' => 'Em mais de uma turma de AEE',
+            'aee_sem_participacao_declarada' => 'Em AEE sem participação marcada',
+            'escola_ofertante_diverge_da_declarada' => 'AEE em escola diferente da informada',
         ]],
-        'fontes_temporais' => ['Fontes temporais', [], [
-            'escola_declarada_fora_do_escopo' => 'Escola declarada fora do escopo',
-            'escola_declarada_sem_oferta_correspondente' => 'Escola declarada sem oferta correspondente',
-            'inicio_aee_desconhecido' => 'Início AEE desconhecido',
-            'inicio_aee_posterior_ao_corte' => 'Início AEE posterior ao corte',
-            'cadastro_sem_vigencia_historica' => 'Cadastro sem vigência histórica',
-            'registro_temporal_nao_comprovado' => 'Registro temporal não comprovado',
-            'cadastro_registrado_ou_alterado_apos_corte' => 'Cadastro registrado ou alterado após corte',
-            'atividade_global_sem_vigencia_por_oferta' => 'Atividade global sem vigência por oferta',
-            'classe_especial_atributo_na_emissao' => 'Classe especial: atributo na emissão',
+        'fontes_temporais' => ['Datas do cadastro', [], [
+            'escola_declarada_fora_do_escopo' => 'Escola do AEE fora desta consulta',
+            'escola_declarada_sem_oferta_correspondente' => 'Escola do AEE sem turma correspondente',
+            'inicio_aee_desconhecido' => 'Início do AEE sem data',
+            'inicio_aee_posterior_ao_corte' => 'AEE começa depois da data escolhida',
+            'cadastro_sem_vigencia_historica' => 'Cadastro sem data de início',
+            'registro_temporal_nao_comprovado' => 'Data do registro sem comprovação',
+            'cadastro_registrado_ou_alterado_apos_corte' => 'Cadastro feito ou mudado depois da data',
+            'atividade_global_sem_vigencia_por_oferta' => 'Atividade do AEE sem período',
+            'classe_especial_atributo_na_emissao' => 'Classe especial conferida só na emissão',
         ]],
-        'mapeamento' => ['Correspondência entre cadastro e AEE', [], [
-            'registro_30_17_29_desconhecidos' => 'Registro 30: campos 17 e 29 desconhecidos',
-            'registro_30_17_2_publico_nao_declarado' => 'Registro 30: público não declarado',
-            'categoria_sem_mapeamento_estruturado_v6' => 'Categoria sem mapeamento estruturado V6',
-            'registro_30_17_desconhecido' => 'Registro 30: campo 17 desconhecido',
-            'registro_30_29_desconhecido' => 'Registro 30: campo 29 desconhecido',
-            'registro_30_49_negativa_nao_comprovada' => 'Registro 30: negativa não comprovada',
-            'registro_30_recurso_incompativel_v6_provisorio' => 'Registro 30: incompatibilidade provisória V6',
-            'registro_60_10_20_atividade_nao_comprovada' => 'Registro 60: atividade não comprovada',
+        'mapeamento' => ['Cadastro e Censo Escolar', [], [
+            'registro_30_17_29_desconhecidos' => 'Censo (registro 30): campos 17 e 29 sem informação',
+            'registro_30_17_2_publico_nao_declarado' => 'Censo (registro 30): público da educação especial não marcado',
+            'categoria_sem_mapeamento_estruturado_v6' => 'Categoria sem correspondência no Censo',
+            'registro_30_17_desconhecido' => 'Censo (registro 30): campo 17 sem informação',
+            'registro_30_29_desconhecido' => 'Censo (registro 30): campo 29 sem informação',
+            'registro_30_49_negativa_nao_comprovada' => 'Censo (registro 30): falta confirmar que não há recurso',
+            'registro_30_recurso_incompativel_v6_provisorio' => 'Censo (registro 30): recurso que não combina, a conferir',
+            'registro_60_10_20_atividade_nao_comprovada' => 'Censo (registro 60): atividade sem registro',
         ]],
     ];
 @endphp
 <div class="equidade-dados-projetados">
     <p>Compara o cadastro dos alunos da educação especial com as turmas de AEE na data de referência. Serve para acompanhamento: não prova que o atendimento foi feito nem dá direito a repasse.</p>
-    <p>Ano letivo {{ $consulta['ano'] }}. Referência: {{ \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y') }}. {{ $consulta['titulo_escopo'] }}.</p>
-    <p>Unidade: vínculos, não pessoas distintas. Cadastro na emissão sem vigência histórica comprovada. Alocação tipo 5 comprova vínculo em turma AEE, não atendimento realizado, necessidade ou receita. Sem oferta comprovada no escopo não significa ausência de atendimento ou direito.</p>
-    <p><strong>Como ler:</strong> "Protegido" esconde números de grupos com menos de 5 alunos, para não identificar ninguém. "Indisponível" quer dizer que ainda não há dados para a data escolhida. Nenhum dos dois é zero. Um aluno pode ter mais de uma pendência.</p>
+    <p>Os números contam matrículas, não pessoas: um aluno com duas matrículas conta duas vezes. Estar em turma de AEE não prova o atendimento, e estar sem turma de AEE não tira o direito ao atendimento.</p>
+    <p class="legenda-indicadores"><strong>Como ler:</strong> "Menos de 5" e "Oculto" escondem números de grupos pequenos, para não identificar os alunos. "Sem dados" e os outros avisos não são zero: ainda não há registro para a data escolhida. Um aluno pode ter mais de uma pendência.</p>
     @if (! $indicadores['disponivel'])
-        <p role="status">Indisponível - corte fora da referência do ano letivo ou futuro.</p>
+        <p role="status" class="aviso-vazio">Não há dados para esta data. Escolha uma data dentro do ano letivo, até hoje.</p>
     @elseif ($indicadores['escolas'] === [])
-        <p role="status">Indisponível - nenhuma escola no escopo autorizado.</p>
+        <p role="status" class="aviso-vazio">Nenhuma escola ativa para mostrar. Confira o cadastro em Escolas.</p>
     @else
         @php
             $unidades = $indicadores['escolas'];
             if (isset($indicadores['rede'])) {
-                array_unshift($unidades, ['nome_escola' => 'Rede municipal (escolas ativas)', ...$indicadores['rede']]);
+                array_unshift($unidades, ['nome_escola' => 'Rede municipal (todas as escolas)', ...$indicadores['rede']]);
             }
         @endphp
         @foreach ($unidades as $unidade)
@@ -107,12 +106,12 @@
                     <div class="rolagem equidade-rolagem" tabindex="0" role="region" aria-label="{{ $unidade['nome_escola'] }} - {{ $titulo }}">
                         <table class="equidade-tabela-projetada">
                             <caption>{{ $titulo }}</caption>
-                            <thead><tr><th scope="col">Indicador</th><th scope="col">Valor protegido</th></tr></thead>
+                            <thead><tr><th scope="col">Indicador</th><th scope="col" class="numero">Quantidade</th></tr></thead>
                             <tbody>
                                 @foreach ($campos as $campo => $rotulo)
                                     <tr><th scope="row">{{ $rotulo }}</th><td>{{ $valorProtegido($unidade[$grupo][$campo], $campo === 'cobertura_pct') }}</td></tr>
                                 @endforeach
-                                <tr><th colspan="2" scope="rowgroup">Pendências de evidência</th></tr>
+                                <tr><th colspan="2" scope="rowgroup">O que falta conferir</th></tr>
                                 @foreach ($pendencias as $campo => $rotulo)
                                     <tr><th scope="row">{{ $rotulo }}</th><td>{{ $valorProtegido($unidade[$grupo]['pendencias'][$campo]) }}</td></tr>
                                 @endforeach

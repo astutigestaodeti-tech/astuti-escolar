@@ -128,7 +128,7 @@ final class PainelBuscaAtivaTest extends TwoMunicipalityTestCase
     {
         $this->login('school_director', [self::ESCOLA_A1]);
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/busca-ativa')
-            ->assertOk()->assertSee('Indicadores protegidos de busca ativa');
+            ->assertOk()->assertSee('Indicadores da busca ativa');
         $r = $this->get($this->escolaUrl(self::ESCOLA_A1))->assertOk()
             ->assertDontSee('Alfa Fictícia')->assertDontSee('Aluno Fictício Sigiloso');
         $dados = $r->viewData('consulta')['indicadores'];
@@ -149,11 +149,11 @@ final class PainelBuscaAtivaTest extends TwoMunicipalityTestCase
     public function test_rede_projecao_protegida_sem_nomes_e_auditoria_minima(): void
     {
         $this->login('municipal_manager');
-        $this->get('/m/municipio-a/busca-ativa')->assertOk()->assertSee('Indicadores protegidos de busca ativa');
+        $this->get('/m/municipio-a/busca-ativa')->assertOk()->assertSee('Indicadores da busca ativa');
         $r = $this->get(self::URL)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertViewIs('busca-ativa.indicadores')->assertSee('Protegido - grupo pequeno')
-            ->assertSee('Protegido - proteção complementar')->assertSee('não são a frequência oficial')->assertDontSee('B04')
-            ->assertSee('Triagens: legado versus atual')->assertSee('Titularidade de casos')->assertSee('Documentos e trilhas de entrega')
+            ->assertViewIs('busca-ativa.indicadores')->assertSee('Menos de 5')
+            ->assertSee('Oculto')->assertSee('Não são a frequência oficial')->assertDontSee('B04')
+            ->assertSee('Triagem antiga e triagem atual')->assertSee('Responsável pelos casos')->assertSee('Documentos e entregas')
             ->assertDontSee('Aluno Fictício Sigiloso')->assertDontSee('Observação Fictícia Sigilosa');
         $consulta = $r->viewData('consulta');
         self::assertSame('2027-07-15', $consulta['corte']);
@@ -183,6 +183,6 @@ final class PainelBuscaAtivaTest extends TwoMunicipalityTestCase
         self::assertSame(2, $this->auditorias());
         self::assertStringContainsString('margin:15mm 15mm 15mm 25mm;', file_get_contents(public_path('css/documento-padrao.css')));
         self::assertStringContainsString('size:A4 landscape;', file_get_contents(public_path('css/documento-padrao.css')));
-        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Indisponível - corte fora da referência');
+        $this->get(self::URL.'?corte=2027-07-16')->assertOk()->assertSee('Não há dados para esta data');
     }
 }

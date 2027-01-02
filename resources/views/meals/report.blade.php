@@ -21,11 +21,11 @@ $brl = fn ($n) => 'R$ '.number_format((float) $n, 2, ',', '.');
 <p class="texto-ajuda">Referência: {{ $month }}. O sistema conta apenas dias com pelo menos uma refeição servida em quantidade positiva.</p>
 @if ($school)
     @can('manageStudents', [$school, $municipality])
-        <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.meals.indicators', [...$params, 'escola' => $school->id, 'ano' => $year?->id]) }}">Indicadores protegidos de alimentação escolar</a></div>
+        <div class="acoes-linha"><a class="botao secundario" href="{{ route('school.meals.indicators', [...$params, 'escola' => $school->id, 'ano' => $year?->id]) }}">Indicadores da alimentação escolar</a></div>
     @endcan
 @else
     @can('viewNetworkPanel', [\App\Models\Tenant\School::class, $municipality])
-        <div class="acoes-linha"><a class="botao secundario" href="{{ route('meals.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores protegidos de alimentação escolar</a></div>
+        <div class="acoes-linha"><a class="botao secundario" href="{{ route('meals.indicators', [...$params, 'ano' => $year?->id]) }}">Indicadores da alimentação escolar</a></div>
     @endcan
 @endif
 </div></section>

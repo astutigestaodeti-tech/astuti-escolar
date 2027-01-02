@@ -1,6 +1,6 @@
 @extends('layouts.municipal')
 
-@section('title', 'Indicadores protegidos de alimentação escolar')
+@section('title', 'Indicadores da alimentação escolar')
 @section('body-class', 'pagina-alimentacao pagina-equidade-vaar')
 
 @push('head')
@@ -10,14 +10,14 @@
 @section('trilha')
     <a href="{{ $retorno }}">Relatório de alimentação</a>
     <x-icon name="seta" :size="16" />
-    <span aria-current="page">Indicadores protegidos</span>
+    <span aria-current="page">Indicadores</span>
 @endsection
 
 @section('content')
     <div class="folha-titulo">
         <div>
             <span class="contexto">{{ $consulta['titulo_escopo'] }}</span>
-            <h1>Indicadores protegidos de alimentação escolar</h1>
+            <h1>Indicadores da alimentação escolar</h1>
             <p>Registros da alimentação escolar na rede, para acompanhamento. Não representam o número de alunos que comeram.</p>
         </div>
     </div>
