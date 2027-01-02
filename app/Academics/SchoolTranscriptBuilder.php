@@ -247,7 +247,7 @@ class SchoolTranscriptBuilder
                         if (collect($row['segments'])->every(fn (array $segment): bool => array_key_exists('components', $segment))) {
                             // A fronteira dupla usa os mesmos avisos impeditivos
                             // da frequência diária, sem mudar as regras de emissão.
-                            $frequency = $this->sources->frequency($ordered);
+                            $frequency = $this->sources->frequency($ordered, $row['segments'][count($segments) - 1]['policy'] ?? []);
                             $warnings[$year] = array_merge($warnings[$year] ?? [], $frequency['warnings']);
                             unset($frequency['warnings']);
                             $row['frequency'] = $frequency['frequency'];

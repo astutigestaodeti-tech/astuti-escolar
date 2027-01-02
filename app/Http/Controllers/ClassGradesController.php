@@ -239,6 +239,9 @@ class ClassGradesController extends Controller
                 $policy = $calculation->forEnrollment($policies, $classCode, $enrollments->get($enrollmentId));
                 $stage = AssessmentStage::forEnrollment($classCode, $enrollments->get($enrollmentId));
                 $closed = $windows[$stage ?? '']['closed'];
+                if ($windows[$stage ?? '']['not_started'] ?? false) {
+                    throw ValidationException::withMessages(['periodo' => $windows[$stage ?? '']['label']]);
+                }
                 if ($override !== $closed) {
                     throw ValidationException::withMessages(['periodo' => $override
                         ? 'Este período ainda está aberto. Use o lançamento normal.'

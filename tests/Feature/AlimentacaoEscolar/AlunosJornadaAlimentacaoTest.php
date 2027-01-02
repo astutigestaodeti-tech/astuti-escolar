@@ -105,7 +105,7 @@ final class AlunosJornadaAlimentacaoTest extends TwoMunicipalityTestCase
             $this->entrarCardapio($director);
             $url = $this->urlExecucaoEscola().'?ano=2027&data=2027-03-01&categoria=3';
             $local = $this->get($url)->assertOk()->assertSee('Alunos esperados:')->assertSee('Jornada integral comprovada')
-                ->assertSee('Cobertura de chamadas no corte:')->assertDontSee($name)->assertDontSee($first->id)->assertDontSee($first->student_id);
+                ->assertSee('Chamadas feitas até a data:')->assertDontSee($name)->assertDontSee($first->id)->assertDontSee($first->student_id);
             $masked = $local->viewData('alunosJornada')[self::ESCOLA_A1][3];
             $this->assertSame(18, $masked['total']['valor']);
             $this->assertSame(7, $masked['integral']['valor']);

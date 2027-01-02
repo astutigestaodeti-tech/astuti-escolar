@@ -76,7 +76,7 @@
                         <label class="rotulo">Período<select class="entrada" name="periodo" required>@foreach ($periods as $option)<option value="{{ $option->id }}" @selected($selectedPeriod?->id === $option->id)>{{ $option->number }}º {{ $option->kind }}</option>@endforeach</select></label>
                         <label class="rotulo">Etapa<select class="entrada" name="etapa">@foreach ($stages as $key => $label)<option value="{{ $key }}" @selected(($selectedStage ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                     </div>
-                    <div class="formulario-acoes"><button class="botao secundario" type="submit">Selecionar escopo</button></div>
+                    <div class="formulario-acoes"><button class="botao secundario" type="submit">Abrir esta janela</button></div>
                 </form>
                 @if ($selectedPeriod)
                     <form method="POST" class="politica-avaliacao-form" action="{{ route('academic.launch-windows.store', $params) }}">

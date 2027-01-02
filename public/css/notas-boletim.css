@@ -92,3 +92,7 @@
 @media print {
     .pagina-boletim .boletim-nota-externa { break-inside:avoid; }
 }
+
+/* Boletins da turma em lote: cada aluno começa numa folha nova. */
+.pagina-boletim .boletim-lote-pagina+.boletim-lote-pagina{break-before:page;page-break-before:always}
+@media screen{.pagina-boletim .boletim-lote-pagina+.boletim-lote-pagina{margin-top:32px;padding-top:24px;border-top:2px dashed var(--linha)}}

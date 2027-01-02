@@ -81,7 +81,8 @@ class ReportCard
             'policy' => $policy,
             'sessions' => $sessions,
             'present' => $present,
-            'frequency' => $sessions > 0 ? round(100 * $present / $sessions, 1) : null,
+            'justified' => (int) ($frequency?->justified ?? 0),
+            'frequency' => AssessmentCalculation::attendance($frequency, $policy),
             'openPeriods' => $periods->filter(fn (AcademicPeriod $period): bool => $period->closed_at === null),
         ];
     }

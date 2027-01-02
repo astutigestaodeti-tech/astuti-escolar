@@ -43,12 +43,19 @@ final readonly class SchoolYearReference
         if ($selected !== null) {
             $year = $years->firstWhere($byNumber ? 'year' : 'id', $selected);
             abort_if($year === null || ($fixed !== null && $year->id !== $fixed->id), 404, self::UNAVAILABLE_MESSAGE);
+            self::remember($year);
 
             return self::forYear($year);
         }
 
         if ($fixed !== null) {
             return self::forYear($fixed);
+        }
+
+        // O ano escolhido em outra tela continua valendo durante a navegação.
+        $remembered = self::remembered();
+        if ($remembered !== null && ($year = $years->firstWhere('id', $remembered)) !== null) {
+            return self::forYear($year);
         }
 
         $reference = self::current();
@@ -86,13 +93,37 @@ final readonly class SchoolYearReference
         return $end !== null && $end < $today ? $end : $today;
     }
 
+    private const SESSION_KEY = 'astuti.ano_referencia';
+
+    private static function remember(SchoolYear $year): void
+    {
+        $request = request();
+        if ($request->hasSession()) {
+            $request->session()->put(self::SESSION_KEY, $year->id);
+        }
+    }
+
+    private static function remembered(): ?string
+    {
+        $request = request();
+
+        return $request->hasSession() ? $request->session()->get(self::SESSION_KEY) : null;
+    }
+
+    /** Referência de leitura desta tela: o ano escolhido na navegação ou a regra de hoje. */
+    public static function navigation(Collection $years): self
+    {
+        return self::select($years);
+    }
+
     public static function forYear(?SchoolYear $year, ?Carbon $day = null): self
     {
         $day ??= today();
         $type = match (true) {
             $year === null => self::NONE,
             $year->status === 'completed' => self::COMPLETED,
-            $year->status === 'planned', $year->start_date->gt($day) => self::PLANNING,
+            $year->status === 'planned', $year->start_date === null, $year->start_date->gt($day) => self::PLANNING,
+            $year->end_date === null => self::CURRENT,
             $day->betweenIncluded($year->start_date, $year->end_date) => self::CURRENT,
             default => self::PREVIOUS,
         };
@@ -103,10 +134,10 @@ final readonly class SchoolYearReference
     public function label(): string
     {
         return match ($this->type) {
-            self::CURRENT => 'Ano vigente',
-            self::PREVIOUS => 'Ano anterior não concluído',
-            self::PLANNING => 'Planejamento (não vigente)',
-            self::COMPLETED => 'Ano concluído (consulta histórica)',
+            self::CURRENT => 'Ano em aulas',
+            self::PREVIOUS => 'Calendário terminado, falta encerrar o ano',
+            self::PLANNING => 'Em preparação, as aulas ainda não começaram',
+            self::COMPLETED => 'Ano encerrado (consulta)',
             self::NONE => 'Sem ano de referência',
         };
     }

@@ -20,7 +20,7 @@
         'etapa_divergente' => 'Confira se a etapa individual é compatível com a turma.',
         'sem_jornada' => 'Informe a jornada diária da turma.',
         'dependencia_nao_comprovada' => 'Confira a dependência administrativa da escola no Censo.',
-        'fora_escopo_municipal' => 'Confira a dependência e a modalidade: fora do escopo municipal desta simulação.',
+        'fora_escopo_municipal' => 'Confira a dependência e a modalidade: não entra na conta da rede municipal.',
         'tipo_fora_escopo' => 'Confira o tipo de turma: não integra a escolarização ou o AEE deste cálculo.',
         'segmento_sem_fator' => 'Confira a etapa e a publicação de fatores para o exercício.',
         'vinculo_ambiguo' => 'Confira matrículas de escolarização concorrentes.',

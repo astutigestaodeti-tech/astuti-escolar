@@ -2,7 +2,7 @@
     <div class="folha-cabecalho">
         <div>
             <h2 id="titulo-indicadores-equidade">Indicadores de equidade</h2>
-            <p>{{ $manager ? 'Rede municipal' : 'Própria escola: '.$school->name }}. Atributos na emissão, não é indicador oficial.</p>
+            <p>{{ $manager ? 'Rede municipal' : 'Própria escola: '.$school->name }}. Dados do cadastro de hoje. Não é indicador oficial.</p>
         </div>
     </div>
     <div class="folha-corpo">
@@ -45,7 +45,7 @@
                         && (! $universoProjetado['disponivel'] || $semTotaisVisiveis);
                 @endphp
                 @if ($sugerirHoje)
-                    <p role="status">O universo na data do Censo está protegido ou indisponível. Você pode consultar a data de hoje, mantendo o ano letivo escolhido. A proteção continua valendo.</p>
+                    <p role="status">Os números na data do Censo estão ocultos ou ainda não existem. Você pode consultar a data de hoje, mantendo o ano letivo escolhido. A proteção continua valendo.</p>
                 @endif
                 <div class="acoes-linha">
                     @if ($sugerirHoje)
@@ -55,7 +55,7 @@
                 </div>
                 @include('equity.indicators-data')
             @else
-                <p>Consulte os indicadores para visualizar universo, frequência mensal, notas e resultados confirmados e cobertura de atributos.</p>
+                <p>Consulte os indicadores para ver alunos da rede, frequência mensal, notas e resultados confirmados e cadastro preenchido.</p>
             @endif
         @else
             <p>Nenhum ano letivo cadastrado para consultar os indicadores.</p>

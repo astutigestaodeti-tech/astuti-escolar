@@ -71,6 +71,13 @@
                     <label class="rotulo" for="frequencia-minima">Frequência mínima (%)
                         <input class="entrada" id="frequencia-minima" name="attendance_minimum" type="number" min="0" max="100" step="0.01" required value="{{ old('attendance_minimum', $policy['attendance_minimum']) }}">
                     </label>
+                    <label class="rotulo" for="faltas-justificadas">Falta justificada na frequência
+                        <select class="entrada" id="faltas-justificadas" name="justified_absences">
+                            @foreach (\App\Academics\AssessmentCalculation::JUSTIFIED_ABSENCES as $valor => $rotulo)
+                                <option value="{{ $valor }}" @selected(old('justified_absences', $policy['justified_absences'] ?? 'absence') === $valor)>{{ $rotulo }}</option>
+                            @endforeach
+                        </select>
+                    </label>
                     <label class="rotulo" for="formula">Fórmula da média
                         <select class="entrada" id="formula" name="formula">
                             <option value="arithmetic" @selected(old('formula', $policy['formula']) === 'arithmetic')>Aritmética</option>
@@ -90,11 +97,11 @@
                             <option value="1" @selected(old('instruments', $policy['instruments']))>Instrumentos com pesos</option>
                         </select>
                     </label>
-                    @foreach (['parallel_recovery' => 'Recuperação paralela (por período)', 'final_recovery' => 'Recuperação final (anual)'] as $field => $label)
+                    @foreach (['partial_recovery' => 'Recuperação de cada avaliação parcial', 'parallel_recovery' => 'Recuperação paralela (por período)', 'final_recovery' => 'Recuperação final (anual)'] as $field => $label)
                         <label class="rotulo" for="{{ $field }}">{{ $label }}
                             <select class="entrada" id="{{ $field }}" name="{{ $field }}">
-                                <option value="0" @selected(! old($field, $policy[$field]))>Desligada</option>
-                                <option value="1" @selected(old($field, $policy[$field]))>Ligada</option>
+                                <option value="0" @selected(! old($field, $policy[$field] ?? false))>Desligada</option>
+                                <option value="1" @selected(old($field, $policy[$field] ?? false))>Ligada</option>
                             </select>
                         </label>
                     @endforeach

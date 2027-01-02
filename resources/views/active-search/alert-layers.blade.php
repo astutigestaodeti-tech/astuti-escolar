@@ -15,7 +15,7 @@
     @if($annual['maximum_possible'] !== null)
         <p>Máximo possível nas marcas e dias restantes: {{ number_format($annual['maximum_possible'], 2, ',', '.') }}%; presenças ainda necessárias: {{ $annual['needed_remaining'] }}.</p>
     @endif
-    @if($annual['pending'])<p>Apuração anual a conferir: trajetória, calendário ou mínimo não comprovado. Limite eventualmente exibido é referência do calendário do destino, não conclusão legal.</p>@endif
+    @if($annual['pending'])<p>Frequência do ano a conferir: falta matrícula, calendário ou dias letivos. O limite mostrado vem do calendário da escola atual e não é decisão legal.</p>@endif
     @if($annual['annual_unreachable'])<p>Mesmo com presença nos dias restantes, o recorte de marcas conhecido não alcançaria o mínimo. Confira a cobertura antes de concluir.</p>@endif
     @if($annual['no_retention'])<p>Educação infantil: acompanhamento sem retenção.</p>@endif
 @endif

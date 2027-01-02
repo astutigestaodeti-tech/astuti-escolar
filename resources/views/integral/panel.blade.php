@@ -161,7 +161,7 @@
                             @foreach ($data['classes'] as $item)
                                 <tr><td>{{ $item['school'] }}</td><th scope="row"><a href="{{ route('school.classes.show', [...$params, 'escola' => $item['school_id'], 'turma' => $item['id']]) }}">{{ $item['name'] }}</a></th>
                                     <td class="numero">{{ $item['hours'] === null ? 'Não informada' : number_format((float) $item['hours'], 1, ',', '.').' h' }}</td>
-                                    <td>{{ $item['inferred'] ? 'Integral inferida pelo turno' : ($item['mismatch'] ? 'Turno e horas divergem' : 'Conferida') }}</td></tr>
+                                    <td>{{ $item['inferred'] ? 'Integral deduzida pelo turno' : ($item['mismatch'] ? 'Turno e horas não batem' : 'Conferida') }}</td></tr>
                             @endforeach
                         </tbody>
                     </table>

@@ -57,7 +57,7 @@
     @if($detail !== null)
         <section class="folha">
             <div class="folha-cabecalho"><h2>Detalhe por matrícula</h2></div>
-            <div class="folha-corpo"><p>O percurso anual comprovado aparece separadamente, apenas como referência. Origem externa ou fronteira ambígua: a conferir.</p><a href="{{ route('school.classes.attendance-conference.index', [...$params, 'ano' => $year->id, 'mes' => $month?->format('Y-m')]) }}">Conferir chamadas e dias individualmente</a></div>
+            <div class="folha-corpo"><p>A frequência do ano aparece à parte, só como referência. Aluno vindo de outra escola, ou com data de entrada ou saída incerta, precisa de conferência.</p><a href="{{ route('school.classes.attendance-conference.index', [...$params, 'ano' => $year->id, 'mes' => $month?->format('Y-m')]) }}">Conferir chamadas e dias individualmente</a></div>
             <div class="rolagem"><table class="tabela consolidado-tabela">
                 <thead><tr><th scope="col">Aluno</th><th scope="col">P / F / J</th><th scope="col">Cobertura</th><th scope="col">Frequência registrada</th><th scope="col">Percurso anual</th></tr></thead>
                 <tbody>@forelse($detail['links'] as $link)

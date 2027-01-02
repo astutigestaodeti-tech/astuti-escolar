@@ -3,12 +3,12 @@
 @elseif (($grupo['total']['motivo'] ?? null) === 'protegido')
     <p>Alunos esperados: agregado protegido.</p>
 @else
-    <p>Fonte de alunos esperados indisponível.</p>
+    <p>Ainda não há matrículas para contar os alunos esperados.</p>
 @endif
 @if ($categoriaAlunos === 6)
-    <p>Participação AEE comprovada na unidade ofertante, sem somar à matrícula curricular. Jornada curricular da origem, não duração ou presença no AEE.</p>
+    <p>Alunos do AEE na escola que oferece o atendimento, sem somar à matrícula da turma comum. A jornada é a da turma comum.</p>
 @else
-    <p>Titularidade curricular no corte, não presença ou consumo.</p>
+    <p>Alunos matriculados na data. Não mostra quem comeu.</p>
 @endif
 <dl class="execucao-quantidades">
     @foreach (['parcial' => 'Jornada parcial comprovada', 'integral' => 'Jornada integral comprovada', 'indeterminada' => 'Jornada indeterminada'] as $campo => $rotulo)
@@ -16,9 +16,9 @@
     @endforeach
 </dl>
 @if ($categoriaAlunos !== 6)
-    <p><strong>Cobertura de chamadas no corte:</strong> somente marcas admissíveis em dia letivo comprovado, não presença.</p>
+    <p><strong>Chamadas feitas até a data:</strong> só conta dia letivo com chamada lançada.</p>
     <dl class="execucao-quantidades">
-        @foreach (['com_marca' => 'Com marca admissível', 'sem_marca' => 'Sem marca admissível'] as $campo => $rotulo)
+        @foreach (['com_marca' => 'Com chamada lançada', 'sem_marca' => 'Sem chamada lançada'] as $campo => $rotulo)
             <div><dt>{{ $rotulo }}</dt><dd>{{ $grupo[$campo]['valor'] ?? (($grupo[$campo]['motivo'] ?? null) === 'protegido' ? 'Protegido' : 'Indisponível') }}</dd></div>
         @endforeach
     </dl>

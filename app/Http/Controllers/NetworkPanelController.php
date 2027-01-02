@@ -46,7 +46,7 @@ class NetworkPanelController extends Controller
         $order = $validated['ordenar'] ?? 'alertas';
         $years = SchoolYear::query()->orderByDesc('year')->get();
         $todayReference = SchoolYearReference::current();
-        $reference = isset($validated['ano']) ? SchoolYearReference::select($years, $validated['ano']) : $todayReference;
+        $reference = SchoolYearReference::select($years, $validated['ano'] ?? null);
         $year = $reference->year;
         $todayYear = $todayReference->year;
         $offering = app(WaitlistAccess::class)->offeringSchoolIds();

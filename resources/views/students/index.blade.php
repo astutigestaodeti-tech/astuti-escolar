@@ -18,7 +18,7 @@
             <p>Consulta de alunos com matrícula ativa nesta escola. A lista respeita as permissões da sua conta.</p>
         </div>
         <div class="acoes-titulo">
-            <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $students->total() }} {{ $students->total() === 1 ? 'aluno' : 'alunos' }}</span>
+            <span class="marcador" id="contagem-alunos" data-lista-acompanha><x-icon name="alunos" :size="16" /> {{ $students->total() }} {{ $students->total() === 1 ? 'aluno' : 'alunos' }}</span>
             <x-imprimir-lista completa />
             @if ($canManage)
                 <a class="botao secundario" href="{{ route('school.census.students.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}"><x-icon name="conferir" :size="16" /> Alunos no Censo</a>

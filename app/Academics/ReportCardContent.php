@@ -77,6 +77,7 @@ final class ReportCardContent
             'formula' => $policy['formula'], 'periods' => $periods, 'rows' => $rows, 'opinions' => $descriptive,
             'external' => $this->external($data['externalTransfers']),
             'frequency' => $data['frequency'], 'present' => $data['present'], 'sessions' => $data['sessions'],
+            'justified' => $data['justified'], 'justified_absences' => $data['policy']['justified_absences'] ?? 'absence',
         ];
     }
 

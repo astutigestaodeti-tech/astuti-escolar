@@ -98,7 +98,7 @@ final class SupplementalAssessmentController extends Controller
         $data = $request->validate([
             'periodo' => ['required', 'uuid'], 'componente' => ['required', 'uuid'], 'matricula' => ['required', 'uuid'],
             'policy_id' => ['required', 'uuid'],
-            'kind' => ['required', Rule::in(['instrument_definition', 'instrument', 'parallel', 'final'])],
+            'kind' => ['required', Rule::in(['instrument_definition', 'instrument', 'instrument_recovery', 'parallel', 'final'])],
             'instrument_id' => ['nullable', 'uuid'],
             'name' => ['required_if:kind,instrument_definition', 'nullable', 'string', 'max:120'],
             'weight' => ['required_if:kind,instrument_definition', 'nullable', 'numeric', 'decimal:0,2', 'between:0.01,1000'],
@@ -139,6 +139,7 @@ final class SupplementalAssessmentController extends Controller
             }
             $enabled = match ($kind) {
                 'instrument', 'instrument_definition' => $policy['instruments'],
+                'instrument_recovery' => $policy['instruments'] && ($policy['partial_recovery'] ?? false),
                 'parallel' => $policy['parallel_recovery'],
                 'final' => $policy['final_recovery'] && $periods->last()?->id === $period->id,
             };
@@ -177,11 +178,18 @@ final class SupplementalAssessmentController extends Controller
 
                 return;
             }
-            if (($kind === 'instrument') !== ($instrument !== null)) {
+            if (in_array($kind, ['instrument', 'instrument_recovery'], true) !== ($instrument !== null)) {
                 throw ValidationException::withMessages(['instrument_id' => 'Selecione o instrumento da turma, etapa, período e componente.']);
             }
-            if ($instrument !== null && $date->toDateString() !== $instrument->assessment_date->toDateString()) {
+            if ($kind === 'instrument' && $date->toDateString() !== $instrument->assessment_date->toDateString()) {
                 throw ValidationException::withMessages(['data' => 'Use a data cadastrada no instrumento.']);
+            }
+            if ($kind === 'instrument_recovery' && $date->lt($instrument->assessment_date)) {
+                throw ValidationException::withMessages(['data' => 'A recuperação precisa ser no dia da avaliação ou depois.']);
+            }
+            if ($kind === 'instrument_recovery' && AssessmentAttempt::query()->where('student_enrollment_id', $enrollment->id)
+                ->where('target_key', 'instrument:'.$instrument->id)->orderByDesc('revision')->value('student_status') === 'dispensado') {
+                throw ValidationException::withMessages(['kind' => 'Aluno dispensado desta avaliação não tem recuperação.']);
             }
             $raw = ($data['grade'] ?? null) === '' ? null : ($data['grade'] ?? null);
             $status = $kind === 'instrument' ? ($data['situacao'] ?? 'normal') : null;
@@ -193,7 +201,11 @@ final class SupplementalAssessmentController extends Controller
             if (! $calculation->validGrade($raw, $policy)) {
                 throw ValidationException::withMessages(['grade' => 'Nota incompatível com a escala e precisão da etapa.']);
             }
-            $target = $instrument === null ? $kind : 'instrument:'.$instrument->id;
+            $target = match (true) {
+                $instrument === null => $kind,
+                $kind === 'instrument_recovery' => 'recovery:'.$instrument->id,
+                default => 'instrument:'.$instrument->id,
+            };
             $previous = AssessmentAttempt::query()->where('student_enrollment_id', $enrollment->id)
                 ->where('academic_period_id', $period->id)->where('curricular_component_id', $component->id)
                 ->where('target_key', $target)->orderByDesc('revision')->first();

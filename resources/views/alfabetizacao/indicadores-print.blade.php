@@ -12,7 +12,7 @@
     $identificacaoDocumento = [
         'Ano letivo' => $consulta['ano'],
         'Data de referência' => \Illuminate\Support\Carbon::parse($consulta['corte'])->format('d/m/Y'),
-        'Escopo' => $consulta['titulo_escopo'] ?? 'Rede municipal',
+        'Abrangência' => $consulta['titulo_escopo'] ?? 'Rede municipal',
     ];
 @endphp
 

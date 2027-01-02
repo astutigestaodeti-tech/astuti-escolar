@@ -17,3 +17,4 @@
     .pagina-busca-ativa.impressao-declaracao .declaracao-papel { break-inside: auto; }
     .pagina-busca-ativa.impressao-declaracao tr { break-inside: avoid; }
 }
+.busca-ativa-tabela tr.linha-destaque>*{background:var(--ouro-claro)}

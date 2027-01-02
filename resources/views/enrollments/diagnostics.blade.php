@@ -60,7 +60,7 @@
                 </div>
                 <div class="formulario-acoes"><button class="botao" type="submit">Filtrar</button></div>
             </form>
-            <p class="texto-ajuda">Toda matrícula é considerada escolarização regular, inclusive sem turma. Não há classificação complementar explícita no catálogo atual. Datas ausentes não comprovam sobreposição; a fronteira de transferência com elo válido não é conflito.</p>
+            <p class="texto-ajuda">Toda matrícula é considerada escolarização regular, inclusive sem turma. Matrícula sem data não conta como sobreposta. Transferência registrada entre duas escolas não é conflito.</p>
             <p role="status">{{ \App\Support\Plural::de($rows->total(), 'matrícula', 'matrículas') }} para conferir.</p>
         </div>
         @if ($rows->isEmpty())

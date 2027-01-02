@@ -62,7 +62,7 @@
             </div>
         </section>
     @empty
-        <section class="folha"><div class="folha-corpo"><p>Nenhuma matrícula disponível para correção neste escopo.</p></div></section>
+        <section class="folha"><div class="folha-corpo"><p>Nenhuma matrícula para corrigir nesta escola.</p></div></section>
     @endforelse
     {{ $entries->links('pagination.astuti', ['rotulo' => 'Páginas de correções administrativas']) }}
 @endsection
