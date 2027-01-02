@@ -24,10 +24,19 @@ main() {
     set -Eeuo pipefail
     umask 022
 
-    erro() { printf '\nERRO: %s\n' "$*" >&2; exit 1; }
-    passo() { printf '\n===== %s =====\n' "$*"; }
-
-    local raiz antes depois ambiente versao_php codigo
+    local raiz antes='' depois ambiente versao_php codigo etapa='desconhecido'
+    # Registro de cada execucao para o console do Agente (AU-036 a AU-038):
+    # so a data, o resultado, o codigo fixo da etapa e as versoes (sha).
+    registrar() {
+        local atual
+        atual="$(git rev-parse HEAD 2>/dev/null || true)"
+        [[ -d storage/app ]] || return 0
+        printf '{"epoch":%s,"resultado":"%s","codigo":"%s","antes":"%s","versao":"%s"}\n' \
+            "$(date +%s)" "$1" "$etapa" "$antes" "$atual" >> storage/app/atualizacoes.jsonl 2>/dev/null || true
+    }
+    erro() { printf '\nERRO: %s\n' "$*" >&2; registrar falha; exit 1; }
+    passo() { etapa="$1"; shift; printf '\n===== %s =====\n' "$*"; }
+    trap 'registrar falha' ERR
     raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
     cd "$raiz"
 
@@ -36,12 +45,12 @@ main() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || erro 'rode dentro da pasta do projeto astuti-escolar.'
     [[ -f .env ]] || erro 'arquivo .env nao encontrado. Esta pasta ainda nao foi instalada.'
 
-    passo 'CONFERINDO O AMBIENTE'
+    passo ambiente 'CONFERINDO O AMBIENTE'
     ambiente="$(grep -E '^APP_ENV=' .env | tail -1 | cut -d= -f2- | tr -d '"'"'"' \r')"
     [[ "$ambiente" == local ]] || erro "esta pasta esta com APP_ENV=${ambiente:-vazio}. Este script e so para a VPS de desenvolvimento (APP_ENV=local)."
     printf 'Ambiente de desenvolvimento confirmado.\n'
 
-    passo 'CONFERINDO ALTERACOES LOCAIS'
+    passo alteracoes_locais 'CONFERINDO ALTERACOES LOCAIS'
     if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
         git status --short --untracked-files=no >&2
         erro 'ha arquivos do projeto alterados nesta pasta. Nada foi atualizado; mande esta lista para o Claude.'
@@ -49,7 +58,7 @@ main() {
     [[ "$(git branch --show-current)" == main ]] || erro "a pasta esta no ramo '$(git branch --show-current)', e nao na main. Nada foi atualizado."
     printf 'Nenhuma alteracao manual.\n'
 
-    passo 'BAIXANDO A VERSAO APROVADA (main)'
+    passo download 'BAIXANDO A VERSAO APROVADA (main)'
     antes="$(git rev-parse HEAD)"
     git fetch origin main || erro 'nao foi possivel baixar do GitHub. Confira a internet da VPS (o GitHub ja ficou inalcancavel por um endereco).'
     git merge --ff-only origin/main || erro 'a main local divergiu da do GitHub. Nada foi alterado; mande esta mensagem para o Claude.'
@@ -59,7 +68,7 @@ main() {
         printf 'Ja estava na versao mais recente; conferindo o restante assim mesmo.\n'
     fi
 
-    passo 'DEPENDENCIAS'
+    passo dependencias 'DEPENDENCIAS'
     if [[ ! -d vendor ]] || ! git diff --quiet "$antes" "$depois" -- composer.json composer.lock; then
         composer install --no-interaction --prefer-dist || erro 'falha no composer install.'
     else
@@ -71,15 +80,15 @@ main() {
         printf 'Interface: sem mudancas.\n'
     fi
 
-    passo 'ESTRUTURA DOS BANCOS (migrations)'
+    passo migrations 'ESTRUTURA DOS BANCOS (migrations)'
     # Idempotente: aplica so o que falta e mantem a senha da conta ficticia.
     php artisan astuti:demo-preparar || erro 'falha ao atualizar a estrutura. Nada mais foi feito; mande a mensagem acima para o Claude.'
     php artisan view:clear >/dev/null
 
-    passo 'CADASTROS DE ALUNOS REPETIDOS (so conferencia, nada e alterado)'
+    passo migrations 'CADASTROS DE ALUNOS REPETIDOS (so conferencia, nada e alterado)'
     php artisan astuti:alunos-repetidos || printf 'Aviso: a conferencia de repetidos nao rodou; o sistema segue normal.\n'
 
-    passo 'PERMISSOES DO SITE (pode pedir a sua senha do Debian)'
+    passo permissoes 'PERMISSOES DO SITE (pode pedir a sua senha do Debian)'
     sudo chgrp -R www-data app bootstrap config database lang public resources routes vendor storage
     sudo chmod -R g+rX app bootstrap config database lang public resources routes vendor
     sudo chmod -R g+rwX storage bootstrap/cache
@@ -90,7 +99,7 @@ main() {
     sudo -u www-data test -w storage/logs || erro 'o site (www-data) nao consegue gravar em storage/logs.'
     printf 'Permissoes conferidas.\n'
 
-    passo 'CONFERINDO O SITE'
+    passo site 'CONFERINDO O SITE'
     codigo="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 http://127.0.0.1/login || true)"
     [[ "$codigo" == 200 ]] || erro "a tela de login respondeu ${codigo:-sem resposta}. Veja as ultimas linhas de storage/logs/laravel.log e mande para o Claude."
     printf 'Tela de login respondendo (200).\n'
@@ -101,6 +110,7 @@ main() {
     printf '%s\n' "$depois" > "$versao_tmp"
     chmod 644 "$versao_tmp"
     mv -f -- "$versao_tmp" storage/app/versao.txt
+    registrar ok
 
     printf '\nPronto. Versao %s publicada na VPS de desenvolvimento.\n' "$(git rev-parse --short HEAD)"
     printf 'Endereco: %s\n' "$(grep -E '^APP_URL=' .env | tail -1 | cut -d= -f2- | tr -d '"'"'"' \r')"

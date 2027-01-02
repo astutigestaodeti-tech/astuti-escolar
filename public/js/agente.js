@@ -31,7 +31,7 @@
                 content.innerHTML = data.html;
                 previous = data.html;
             }
-            status.textContent = !data.available ? 'Monitoramento indisponível.' : data.stale ? 'Coleta desatualizada.' : 'Consulta atualizada.';
+            status.textContent = !data.available ? 'Versão instalada não identificada.' : 'Consulta atualizada.';
         } catch {
             status.textContent = 'Falha ao consultar. O histórico exibido não representa necessariamente o estado atual.';
         } finally {

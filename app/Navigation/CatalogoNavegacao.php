@@ -81,7 +81,8 @@ final class CatalogoNavegacao
         ['Alimentação escolar', 'meals.catalog.index', 'Catálogo de orientações', 'ambos', 'rt', 'restrições catálogo'],
         ['Alimentação escolar', 'meals.execution.index', 'Execução das refeições - rede', 'ambos', 'tecnica', 'porções produção refeições', 'refeicoes'],
         ['Alimentação escolar', 'meals.operational.units', 'Unidades da cozinha escolar', 'ambos', 'cozinha', 'escolher escola trocar unidade'],
-        ['Console técnico', 'developer.agent.index', 'Agente', 'rede', 'agente', 'console técnico'],
+        // AU-036: o console técnico não entra no menu dos clientes; abre pela busca e pela versão no rodapé.
+        ['Console técnico', 'developer.agent.index', 'Agente', 'rede', 'agente', 'console técnico versão atualização implantação', null, true],
         ['Visão e pendências', 'schools.show', 'Visão da escola', 'escola', 'ver', 'painel unidade'],
         ['Visão e pendências', 'school.pendencies.index', 'Pendências', 'escola', 'gerir', 'cadastro incompleto'],
         ['Alunos e matrículas', 'school.students.index', 'Alunos', 'escola', 'ver', 'ficha estudante consultar aluno declaração histórico'],

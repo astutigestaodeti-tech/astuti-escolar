@@ -160,8 +160,13 @@ class AnnualDocumentConsumersTest extends TwoMunicipalityTestCase
         $this->loginDirector();
         $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/alunos/'.$this->studentId.'/boletim';
 
-        $this->get($url)->assertOk()->assertSee('Boletim parcial do ano letivo 2026')
-            ->assertSee('2027 · 4º Ano A')->assertSee('name="matricula"', false);
+        $html = $this->get($url)->assertOk()->assertSee('Boletim parcial do ano letivo 2026')
+            ->assertSee('2027 · 4º Ano A')->assertSee('name="matricula"', false)->getContent();
+        // AU-042: o seletor de ano fica no alto, junto de Voltar e Imprimir, e marca o ano de referência.
+        $acoes = substr($html, (int) strpos($html, 'documento-acoes'), (int) strpos($html, '</nav>', (int) strpos($html, 'documento-acoes')) - (int) strpos($html, 'documento-acoes'));
+        $this->assertStringContainsString('id="boletim-ano"', $acoes);
+        $this->assertStringContainsString('2027 · 4º Ano A', $acoes);
+        $this->assertMatchesRegularExpression('/2026 · [^<]*\(ano de referência\)/u', $acoes);
         $this->get($url.'?matricula='.$this->plannedEnrollmentId)->assertOk()
             ->assertSee('Boletim parcial do ano letivo 2027')->assertSee('4º Ano A');
     }
