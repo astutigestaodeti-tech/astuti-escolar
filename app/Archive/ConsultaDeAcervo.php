@@ -38,8 +38,18 @@ final class ConsultaDeAcervo
         $pessoa = Student::query()->whereKey($aluno)->whereHas('enrollments', fn ($q) => $q->where('school_id', $escola)->where('status', 'active'))
             ->when($travar, fn ($q) => $q->sharedLock())->first();
         abort_unless($pessoa !== null, 404);
+        // Auditoria de 02/01/2027 (AU-006): o vínculo do ano anterior continua
+        // ativo até o fechamento do ano, então o aluno pode ter duas matrículas
+        // ativas nesta escola. Vale a do ano letivo mais recente, como no
+        // recebimento (RecebimentoDeOriginal).
+        $ano = StudentEnrollment::query()->where('student_enrollments.school_id', $escola)
+            ->where('student_enrollments.student_id', $aluno)->where('student_enrollments.status', 'active')
+            ->join('school_years', 'school_years.id', '=', 'student_enrollments.school_year_id')
+            ->max('school_years.year');
+        abort_unless($ano !== null, 404);
         $vinculos = StudentEnrollment::query()->where('school_id', $escola)->where('student_id', $aluno)
-            ->where('status', 'active')->orderBy('id')->when($travar, fn ($q) => $q->sharedLock())->limit(2)->get(['id']);
+            ->where('status', 'active')->whereHas('schoolYear', fn ($q) => $q->where('year', $ano))
+            ->orderBy('id')->when($travar, fn ($q) => $q->sharedLock())->limit(2)->get(['id']);
         abort_unless($vinculos->count() === 1, 404);
 
         return [$municipio, $unidade, $pessoa, $user];

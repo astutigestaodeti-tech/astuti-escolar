@@ -8,6 +8,9 @@
 @section('content')
     <div class="folha-titulo"><div><span class="contexto">Secretaria Municipal de Educação</span><h1>Busca ativa da rede</h1><p>Acompanhamento de casos de risco de abandono e retornos à escola.</p></div></div>
     @if(session('status'))<div class="status-sucesso" role="status">{{ session('status') }}</div>@endif
+    @if(session('aviso_busca_ativa'))
+        <div class="aviso-demo" role="status">A busca ativa com o nome de cada aluno de {{ session('aviso_busca_ativa') }} fica com a direção e a secretaria da escola. Aqui a gestão municipal vê os números da escola, sem nomes, destacados na tabela abaixo.</div>
+    @endif
     @if($errors->any())<div class="erro" role="alert">{{ $errors->first() }}</div>@endif
     <section class="folha">
         <div class="folha-cabecalho"><div><h2>Ano letivo</h2><p>Selecione o período de acompanhamento.</p></div></div>
@@ -58,7 +61,7 @@
                 <thead><tr><th scope="col">Escola</th><th scope="col">Alerta pedagógico</th><th scope="col">Risco de não atingir o mínimo anual</th><th scope="col">Gatilho legal</th><th scope="col">Ofícios enviados</th><th scope="col">Recibos</th><th scope="col">Casos em acompanhamento</th><th scope="col">Retornos no mês</th><th scope="col">Tempo médio até o retorno</th></tr></thead>
                 <tbody>
                 @foreach($rows as $row)
-                    <tr><th scope="row">{{ $row['school']->name }}</th><td>{{ $row['pedagogical'] }}</td><td>{{ $row['annual_risk'] }}</td><td>{{ $row['legal'] }}</td><td>{{ $row['sent'] }}</td><td>{{ $row['received'] }}</td><td>{{ $row['open'] }}</td><td>{{ $row['returns'] }}</td><td>{{ $row['average'] === null ? 'Sem retorno' : number_format($row['average'], 1, ',', '.').' dias' }}</td></tr>
+                    <tr @if(request()->query('escola') === $row['school']->id) class="linha-destaque" aria-current="true" @endif><th scope="row">{{ $row['school']->name }}</th><td>{{ $row['pedagogical'] }}</td><td>{{ $row['annual_risk'] }}</td><td>{{ $row['legal'] }}</td><td>{{ $row['sent'] }}</td><td>{{ $row['received'] }}</td><td>{{ $row['open'] }}</td><td>{{ $row['returns'] }}</td><td>{{ $row['average'] === null ? 'Sem retorno' : number_format($row['average'], 1, ',', '.').' dias' }}</td></tr>
                 @endforeach
                 <tr><th scope="row">Total</th><td>{{ $rows->sum('pedagogical') }}</td><td>{{ $rows->sum('annual_risk') }}</td><td>{{ $rows->sum('legal') }}</td><td>{{ $rows->sum('sent') }}</td><td>{{ $rows->sum('received') }}</td><td>{{ $rows->sum('open') }}</td><td>{{ $rows->sum('returns') }}</td><td>{{ $networkAverage === null ? 'Sem retorno' : number_format($networkAverage, 1, ',', '.').' dias' }}</td></tr>
                 </tbody>

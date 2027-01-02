@@ -482,7 +482,14 @@ final class CatalogoNavegacao
         $contadoresUrl = $temContadores ? route($school === null ? 'navigation.counts' : 'school.navigation.counts',
             $school === null ? $params : [...$params, 'escola' => $school->id], absolute: false) : null;
 
+        // Trilha de navegação: a escola leva à página da escola; o grupo, à primeira
+        // tela dele (auditoria de 02/01/2027: os itens da trilha não eram links).
+        $schoolUrl = $school === null ? null : route('schools.show', [...$params, 'escola' => $school->id]);
+        $groupUrl = $activeGroup === null ? null
+            : collect($menu[$activeGroup] ?? [])->first(fn (array $item): bool => ! $item['ativo'] && ! $item['post'])['url'] ?? null;
+
         return ['menu' => $menu, 'busca' => $search, 'escola' => $school?->name, 'trocarEscola' => $trocarEscola,
-            'ativo' => $active, 'grupo' => $activeGroup, 'contadoresUrl' => $contadoresUrl];
+            'ativo' => $active, 'grupo' => $activeGroup, 'contadoresUrl' => $contadoresUrl,
+            'escolaUrl' => $schoolUrl, 'grupoUrl' => $groupUrl];
     }
 }

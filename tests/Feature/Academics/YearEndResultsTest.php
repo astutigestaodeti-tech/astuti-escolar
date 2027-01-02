@@ -209,6 +209,18 @@ class YearEndResultsTest extends TwoMunicipalityTestCase
         });
     }
 
+    public function test_resultado_final_nao_e_confirmado_antes_do_inicio_das_aulas(): void
+    {
+        // Auditoria de 02/01/2027 (AU-045): antes das aulas a confirmação era aceita.
+        $this->travelTo(Carbon::parse('2027-01-10 10:00:00'));
+        $this->login('school_director');
+        $this->post($this->base().'/resultado-final/confirmar', ['all' => '1'])->assertSessionHasErrors('result');
+        $this->post($this->base().'/resultado-final/confirmar', [
+            'enrollment' => $this->enrollments['alice'], 'result' => 'aprovado',
+        ])->assertSessionHasErrors('result');
+        $this->assertSame(0, $this->tenant(fn (): int => StudentFinalResult::query()->count()));
+    }
+
     public function test_sugestoes_usam_medias_frequencia_e_nunca_gravam_decisao_automatica(): void
     {
         $this->login('school_secretary');

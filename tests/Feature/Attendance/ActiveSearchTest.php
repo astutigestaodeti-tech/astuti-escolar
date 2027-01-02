@@ -127,6 +127,10 @@ class ActiveSearchTest extends TwoMunicipalityTestCase
         $this->post('/m/municipio-a/busca-ativa/parametros', $data)->assertRedirect();
         $this->assertSame(7, $this->tenant(fn (): int => ActiveSearchParameter::query()->sole()->consecutive_days));
         $this->get('/m/municipio-a/busca-ativa')->assertOk()->assertDontSee('Estudante Fictício Busca Ativa');
+        // AU-007: o atalho da escola leva ao painel da rede avisando o motivo e destacando a escola.
+        $this->get($this->schoolUrl())->assertRedirect()->assertSessionHas('aviso_busca_ativa');
+        $this->followingRedirects()->get($this->schoolUrl())->assertOk()->assertSee('fica com a direção e a secretaria da escola')
+            ->assertSee('class="linha-destaque"', false)->assertDontSee('Estudante Fictício Busca Ativa');
     }
 
     public function test_caso_contato_documento_verificavel_e_revogacao(): void

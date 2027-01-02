@@ -8,6 +8,7 @@ use App\Models\Tenant\AuditLog;
 use App\Models\Tenant\ClassTeacherAssignment;
 use App\Models\Tenant\CurricularComponent;
 use App\Models\Tenant\DescriptiveAssessment;
+use App\Models\Tenant\GradeEntry;
 use App\Models\Tenant\SchoolClass;
 use App\Models\Tenant\SchoolClassCensus;
 use App\Models\Tenant\SchoolYear;
@@ -204,6 +205,29 @@ final class AssessmentLaunchWindowsTest extends TwoMunicipalityTestCase
         $this->postJson($this->configUrl(), $this->payload())->assertForbidden();
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/avaliacoes/anos/'.$this->yearId.'/janelas')->assertForbidden();
         $this->postJson('/m/municipio-b/avaliacoes/anos/'.$this->yearId.'/janelas', $this->payload())->assertForbidden();
+    }
+
+    public function test_sem_janela_nao_ha_lancamento_antes_de_o_ano_comecar(): void
+    {
+        // Auditoria de 02/01/2027 (AU-043): sem janela configurada, o servidor
+        // aceitava notas do 1º bimestre antes do início das aulas.
+        $this->enablePolicy();
+        [$period, $starts] = $this->tenant(function (): array {
+            $first = AcademicPeriod::query()->where('school_year_id', $this->yearId)->where('number', 1)->sole();
+
+            return [$first->id, $first->starts_on->toDateString()];
+        });
+        $this->travelTo(Carbon::parse($starts.' 09:00:00')->subDays(30));
+        $component = $this->tenant(fn (): string => CurricularComponent::query()->where('code', 'matematica')->sole()->id);
+        $grade = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/turmas/'.$this->classId.'/notas';
+        $gradeData = ['periodo' => $period, 'componente' => $component, 'grades' => [$this->enrollmentId => ['grade' => '8']]];
+        $this->login('school_director');
+        $this->get($grade.'?periodo='.$period.'&componente='.$component)->assertOk()
+            ->assertSee('Lançamento bloqueado: as aulas do ano letivo começam em '.Carbon::parse($starts)->format('d/m/Y'));
+        $this->postJson($grade, $gradeData)->assertUnprocessable()->assertJsonValidationErrors('periodo');
+        $this->postJson($grade.'/corrigir', [...$gradeData, 'reason' => 'Tentativa fictícia antes das aulas'])
+            ->assertUnprocessable()->assertJsonValidationErrors('periodo');
+        $this->assertSame(0, $this->tenant(fn (): int => GradeEntry::query()->count()));
     }
 
     public function test_lancamentos_compartilham_janela_e_fechamento_manual(): void

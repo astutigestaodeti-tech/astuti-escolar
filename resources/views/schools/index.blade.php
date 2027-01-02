@@ -3,9 +3,7 @@
 @section('title', 'Escolas autorizadas')
 
 @section('trilha')
-    <span>{{ $municipality->legal_name }}</span>
-    <x-icon name="seta" :size="16" />
-    <span aria-current="page">Escolas</span>
+    <span aria-current="page">Escolas de {{ $municipality->legal_name }}</span>
 @endsection
 
 @section('content')
@@ -17,7 +15,7 @@
         </div>
         <div class="marcadores">
             @if ($schoolYear)
-                <span class="marcador">Ano letivo {{ $schoolYear->year }}</span>
+                <span class="marcador">Ano letivo {{ $schoolYear->year }} · {{ $yearReference->label() }}</span>
             @endif
             <span class="marcador"><x-icon name="escola" :size="16" /> {{ $schools->count() }} {{ $schools->count() === 1 ? 'unidade' : 'unidades' }}</span>
             <a class="botao secundario" href="{{ route('schools.index', ['municipio' => $municipality->slug, 'imprimir' => 1]) }}"><x-icon name="imprimir" :size="16" /> Imprimir lista (A4)</a>

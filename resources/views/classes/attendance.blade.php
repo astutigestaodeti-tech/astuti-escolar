@@ -63,6 +63,9 @@
             <div class="folha-corpo"><div class="nota chamada-aviso" role="status">O prazo para lançar a chamada deste período terminou. Somente a direção pode registrar, com motivo e segundo fator recente.</div></div>
         @endif
 
+        @if (! $canSubmit && $session === null && ! $historical)
+            <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Não há chamada registrada em {{ $date->format('d/m/Y') }}. Os alunos abaixo aparecem sem presença nem falta.</div></div>
+        @endif
         @if ($historical && $session === null)
             <div class="folha-corpo"><div class="nota chamada-aviso" role="status">Não existe chamada registrada em {{ $date->format('d/m/Y') }}. Correções de dias anteriores só são permitidas sobre chamadas já feitas.</div></div>
         @elseif ($historical && ! $canManage)
@@ -90,7 +93,8 @@
                     <div class="chamada-lista">
                         @foreach ($students as $student)
                             @php
-                                $currentStatus = old('presencas.'.$student->id.'.situacao', $marks->get($student->id)?->status ?? 'present');
+                                // Sem chamada gravada e sem poder lançar: nada marcado (não é presença).
+                                $currentStatus = old('presencas.'.$student->id.'.situacao', $marks->get($student->id)?->status ?? ($canSubmit ? 'present' : null));
                                 $currentObservation = $canViewAttendanceObservation ? old('presencas.'.$student->id.'.observacao', $marks->get($student->id)?->observation ?? '') : '';
                             @endphp
                             <article class="chamada-aluno">
@@ -104,6 +108,9 @@
                                         </details>
                                     @endforeach
                                 </div>
+                                @if (! $canSubmit && $currentStatus === null)
+                                    <p class="chamada-sem-registro">Chamada não registrada</p>
+                                @else
                                 <fieldset class="chamada-opcoes" @disabled(! $canSubmit)>
                                     <legend class="sr-only">Presença de {{ $student->full_name }}</legend>
                                     <label class="chamada-opcao">
@@ -125,6 +132,7 @@
                                     </div>
                                     @endif
                                 </fieldset>
+                                @endif
                             </article>
                         @endforeach
                     </div>

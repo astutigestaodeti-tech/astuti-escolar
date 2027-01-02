@@ -42,7 +42,15 @@ class SchoolCalendarController extends Controller
 
         $entries = $year === null ? collect() : $calendar->entries($year->id, $school->id);
         $plannedDays = $year === null ? 0 : $calendar->plannedDays($year, $entries);
-        $month = Carbon::parse(($validated['mes'] ?? ($year?->year ?? today()->year).'-02').'-01');
+        // Mês padrão: o de hoje quando cai dentro do ano; antes do início, o primeiro
+        // mês; depois do fim, o último (e não fevereiro do ano, como antes).
+        $defaultMonth = match (true) {
+            $year?->start_date === null || $year?->end_date === null => ($year?->year ?? today()->year).'-02',
+            today()->lt($year->start_date) => $year->start_date->format('Y-m'),
+            today()->gt($year->end_date) => $year->end_date->format('Y-m'),
+            default => today()->format('Y-m'),
+        };
+        $month = Carbon::parse(($validated['mes'] ?? $defaultMonth).'-01');
         $cursor = $month->copy()->startOfMonth()->startOfWeek(Carbon::MONDAY);
         $end = $month->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
         $days = [];

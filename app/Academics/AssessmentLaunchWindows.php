@@ -49,18 +49,31 @@ final class AssessmentLaunchWindows
 
     public static function state(AcademicPeriod $period, ?string $opens, ?string $closes, string $today): array
     {
-        $closed = $period->closed_at !== null || ($opens !== null && ($today < $opens || $today > $closes));
+        // Auditoria de 02/01/2027 (AU-043): sem janela configurada, não há
+        // lançamento, nem excepcional, antes de o ano letivo começar (o primeiro
+        // período do ano ainda não começou).
+        $yearStart = $opens === null && $period->closed_at === null ? self::yearStart($period) : null;
+        $notStarted = $yearStart !== null && $today < $yearStart;
+        $closed = $period->closed_at !== null || $notStarted || ($opens !== null && ($today < $opens || $today > $closes));
         $format = fn (string $date): string => Carbon::parse($date, 'America/Sao_Paulo')->format('d/m');
         $label = match (true) {
             $period->closed_at !== null => 'Lançamento encerrado em '.$period->closed_at->copy()->timezone('America/Sao_Paulo')->format('d/m').'; ajuste só excepcional.',
+            $notStarted => 'Lançamento bloqueado: as aulas do ano letivo começam em '.Carbon::parse($yearStart)->format('d/m/Y').'.',
             $opens === null => null,
             $today < $opens => 'Lançamento abre em '.$format($opens).'; ajuste só excepcional.',
             $today > $closes => 'Lançamento encerrado em '.$format($closes).'; ajuste só excepcional.',
             default => 'Lançamento aberto até '.$format($closes).'.',
         };
 
-        return ['closed' => $closed, 'label' => $label, 'warning' => ! $closed && $closes !== null
+        return ['closed' => $closed, 'not_started' => $notStarted, 'label' => $label, 'warning' => ! $closed && $closes !== null
             && $closes <= Carbon::parse($today, 'America/Sao_Paulo')->addDays(3)->toDateString()];
+    }
+
+    private static function yearStart(AcademicPeriod $period): ?string
+    {
+        $first = AcademicPeriod::query()->where('school_year_id', $period->school_year_id)->min('starts_on');
+
+        return $first === null ? null : Carbon::parse($first)->toDateString();
     }
 
     public function save(Request $request, Municipality $municipality, string $yearId, array $data): void

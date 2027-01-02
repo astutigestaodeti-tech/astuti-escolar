@@ -8,8 +8,6 @@
 @endpush
 
 @section('trilha')
-    <span>Console técnico</span>
-    <x-icon name="seta" :size="16" />
     <span aria-current="page">Agente</span>
 @endsection
 
