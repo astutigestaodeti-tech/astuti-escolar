@@ -3,9 +3,13 @@
 namespace Tests\Feature\Documents;
 
 use App\Models\Tenant\IssuedDocument;
+use App\Models\Tenant\SchoolClass;
+use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
+use App\Models\Tenant\StudentEnrollment;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Tests\Support\CertificadoTelasFixtures;
 use Tests\Support\TwoMunicipalityTestCase;
 
@@ -49,6 +53,35 @@ final class CompletionCertificateTest extends TwoMunicipalityTestCase
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/matriculas/ficha-em-branco')->assertOk()
             ->assertSee('Assinatura do responsável')->assertSee('Assinatura da escola')->assertSee('documento-retrato')
             ->assertDontSee('Estudante Fictício Certificado')->assertDontSee('Nome Fictício Alterado')->assertDontSee($student);
+    }
+
+    public function test_lista_tem_um_aluno_por_linha_busca_filtros_e_total(): void
+    {
+        // Auditoria de 02/01/2027: a lista repetia o aluno (uma linha por matrícula),
+        // sem busca, filtros nem total.
+        $this->travelTo(Carbon::parse('2027-12-18 15:00:00'));
+        [$student] = $this->certificadoFixture(false, '8º Ano A');
+        app(TenantContext::class)->runFor($this->municipioA, function () use ($student): void {
+            $year = SchoolYear::query()->create(['id' => (string) Str::uuid(), 'year' => 2026,
+                'start_date' => '2026-02-01', 'end_date' => '2026-12-18', 'status' => 'completed']);
+            $class = SchoolClass::query()->create(['id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $year->id, 'name' => '7º Ano A', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'completed']);
+            StudentEnrollment::query()->create(['id' => (string) Str::uuid(), 'student_id' => $student, 'school_id' => self::ESCOLA_A1,
+                'school_year_id' => $year->id, 'school_class_id' => $class->id, 'status' => 'completed']);
+        });
+        $this->certificadoFixture(false, '9º Ano B');
+        app(TenantContext::class)->runFor($this->municipioA, fn () => Student::query()->whereKeyNot($student)->get()->each(fn (Student $item) => $item->forceFill(['full_name' => 'Conceição Fictícia Araújo'])->save()));
+        $this->entrarCertificado();
+        $url = '/m/municipio-a/escolas/'.self::ESCOLA_A1.'/certificados';
+
+        $page = $this->get($url)->assertOk()->assertSee('Certificados de conclusão')->assertSee('Total: 2 alunos')
+            ->assertSee('data-pesquisa-viva="resultados-certificados"', false);
+        $this->assertSame(1, substr_count($page->getContent(), '>Estudante Fictício Certificado<'));
+        $this->assertSame('8º Ano A', $page->viewData('students')->first(fn ($item) => $item->id === $student)->enrollments->first()->schoolClass->name);
+        $this->get($url.'?busca=conceicao')->assertOk()->assertSee('Conceição Fictícia Araújo')->assertDontSee('>Estudante Fictício Certificado<', false)->assertSee('Total: 1 aluno');
+        $year2026 = app(TenantContext::class)->runFor($this->municipioA, fn (): string => SchoolYear::query()->where('year', 2026)->value('id'));
+        $this->get($url.'?ano='.$year2026)->assertOk()->assertSee('7º Ano A')->assertSee('Total: 1 aluno')->assertDontSee('Conceição Fictícia Araújo');
+        $this->get($url.'?ano='.Str::uuid())->assertNotFound();
     }
 
     public function test_escopo_e_papel_sao_exigidos(): void

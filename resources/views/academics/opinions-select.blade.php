@@ -16,7 +16,7 @@
             $year = $rows->first()['class']->schoolYear;
         @endphp
         <section class="folha">
-            <div class="folha-cabecalho"><h2>Ano letivo {{ $year->year }}{{ $year->status === 'active' ? ' · Vigente' : '' }}</h2></div>
+            <div class="folha-cabecalho"><h2>Ano letivo {{ $year->year }} · {{ \App\Academics\SchoolYearReference::forYear($year)->label() }}</h2></div>
             <div class="folha-corpo">
                 @foreach ([true, false] as $eligible)
                     @php

@@ -160,14 +160,17 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
     {
         $this->login('municipal_manager', []);
         foreach ($this->urls() as $url) {
-            $default = $this->get($url)->assertOk()->assertSee('Ano vigente');
+            // Sem escolha guardada na navegação, vale a regra de hoje.
+            $this->flushSession();
+            $this->login('municipal_manager', []);
+            $default = $this->get($url)->assertOk()->assertSee('Ano em aulas');
             $this->assertSame($this->ids[2027]['year'], $default->viewData('year')->id, $url);
             $number = str_ends_with($url, '/busca-ativa');
             $future = $this->get($url.'?ano='.($number ? '2028' : $this->ids[2028]['year']))
-                ->assertOk()->assertSee('Planejamento (não vigente)');
+                ->assertOk()->assertSee('Em preparação, as aulas ainda não começaram');
             $this->assertSame($this->ids[2028]['year'], $future->viewData('year')->id, $url);
             if (str_ends_with($url, '/conferencia-chamadas') || str_ends_with($url, '/frequencia-consolidada')) {
-                $current = $this->get($url.'?mes=2027-04')->assertOk()->viewData('totals');
+                $current = $this->get($url.'?ano='.$this->ids[2027]['year'].'&mes=2027-04')->assertOk()->viewData('totals');
                 $this->assertSame(4, $current['marks']);
                 $this->assertSame(3, $current['present']);
                 $this->assertSame(0, $future->viewData('totals')['marks']);
@@ -182,6 +185,8 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
             }
         }
         $school = '/m/municipio-a/escolas/'.self::ESCOLA_A1;
+        $this->flushSession();
+        $this->login('municipal_manager', []);
         $report = $this->get($school.'/apuracao-aulas')->assertOk()->viewData('data');
         $this->assertSame([$this->ids[2027]['class']], array_column($report['classes'], 'class_id'));
         $report = $this->get($school.'/apuracao-aulas?ano='.$this->ids[2028]['year'])->assertOk()->viewData('data');
@@ -189,8 +194,10 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
         $this->get($school.'/turmas/'.$this->ids[2027]['class'].'/apuracao-aulas?ano='.$this->ids[2028]['year'])->assertNotFound();
         $this->get($school.'/turmas/'.$this->ids[2027]['class'].'/conferencia-chamadas?ano='.$this->ids[2028]['year'])->assertNotFound();
         $this->get($school.'/turmas/'.$this->ids[2027]['class'].'/frequencia-consolidada?ano='.$this->ids[2028]['year'])->assertNotFound();
-        $this->get('/m/municipio-a/painel-da-rede')->assertOk()->assertSee('Ano vigente');
-        $this->get($school)->assertOk()->assertSee('Ano vigente');
+        $this->flushSession();
+        $this->login('municipal_manager', []);
+        $this->get('/m/municipio-a/painel-da-rede')->assertOk()->assertSee('Ano em aulas');
+        $this->get($school)->assertOk()->assertSee('Ano em aulas');
         $this->travelTo(Carbon::parse('2028-04-19 10:00:00'));
         $this->tenant(fn () => $this->mark($this->ids[2028]['class'], $this->ids['student'],
             ['2028-04-03', '2028-04-04', '2028-04-05', '2028-04-06'], ['present', 'absent', 'absent', 'absent']));
@@ -198,13 +205,20 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
         $url = $school.'/frequencia-consolidada';
         $this->get($url)->assertOk()->assertSee('Frequência registrada: 1/4 (25,0%)');
         $this->get($url.'?ano='.$this->ids[2027]['year'].'&mes=2027-04')->assertOk()->assertSee('Frequência registrada: 3/4 (75,0%)')
-            ->assertSee('Ano anterior não concluído');
+            ->assertSee('Calendário terminado, falta encerrar o ano');
         $this->get($url.'?ano='.$this->ids[2027]['year'].'&mes=2027-04&imprimir=1')->assertOk()->assertSee('Ano letivo 2027');
         $this->get($url.'?ano='.$this->ids[2027]['year'].'&mes=2028-04')->assertStatus(422);
+        $this->flushSession();
         $this->login('school_director');
-        $this->get($school.'/alertas-faltas?ano='.$this->ids[2027]['year'])->assertOk()->assertSee('Ano anterior não concluído');
-        $this->get($school.'/busca-ativa')->assertOk()->assertSee('Ano vigente')->assertSee('25,00%');
-        $this->get($school.'/busca-ativa?ano=2027')->assertOk()->assertSee('Ano anterior não concluído');
+        $this->get($school.'/busca-ativa')->assertOk()->assertSee('Ano em aulas')->assertSee('25,00%');
+        $this->get($school.'/alertas-faltas?ano='.$this->ids[2027]['year'])->assertOk()->assertSee('Calendário terminado, falta encerrar o ano');
+        // O ano escolhido nos alertas passa a valer na busca ativa.
+        $this->get($school.'/busca-ativa')->assertOk()->assertSee('Calendário terminado, falta encerrar o ano');
+        $this->get($school.'/busca-ativa?ano=2028')->assertOk();
+        $this->flushSession();
+        $this->login('school_director');
+        $this->get($school.'/busca-ativa')->assertOk()->assertSee('Ano em aulas')->assertSee('25,00%');
+        $this->get($school.'/busca-ativa?ano=2027')->assertOk()->assertSee('Calendário terminado, falta encerrar o ano');
         $this->get($school.'/busca-ativa?ano=2099')->assertSessionHasErrors('ano');
         $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A2.'/calendario')->assertForbidden();
         $this->get('/m/municipio-a/conferencia-chamadas')->assertForbidden();
@@ -213,6 +227,30 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
             'data' => '2028-04-19', 'presencas' => [$this->ids['student'] => ['situacao' => 'present']],
         ])->assertSessionHasErrors('data');
         $this->assertSame($before, $this->tenant(fn () => AttendanceMark::query()->count()));
+    }
+
+    public function test_ano_escolhido_acompanha_a_navegacao_entre_telas(): void
+    {
+        // Auditoria de 02/01/2027: cada tela abria num ano. A escolha agora vale nas outras.
+        $this->login('municipal_manager', []);
+        $urls = $this->urls();
+        $this->get($urls[0].'?ano='.$this->ids[2028]['year'])->assertOk();
+        foreach (array_slice($urls, 1) as $url) {
+            if (str_ends_with($url, '/busca-ativa')) {
+                continue;
+            }
+            $this->assertSame($this->ids[2028]['year'], $this->get($url)->assertOk()->viewData('year')->id, $url);
+        }
+        $this->get($urls[0].'?ano='.$this->ids[2027]['year'])->assertOk();
+        $this->assertSame($this->ids[2027]['year'], $this->get($urls[1])->assertOk()->viewData('year')->id);
+    }
+
+    public function test_pareceres_nao_chamam_dois_anos_de_vigentes(): void
+    {
+        // Auditoria de 02/01/2027 (AU-014).
+        $this->login('school_director');
+        $page = $this->get('/m/municipio-a/escolas/'.self::ESCOLA_A1.'/pareceres')->assertOk()->assertDontSee('· Vigente');
+        $this->assertLessThanOrEqual(1, substr_count($page->getContent(), 'Ano em aulas'));
     }
 
     public function test_a02_sem_referencia_nao_agrega_e_ano_concluido_explicito_permanece_consultavel(): void
@@ -224,13 +262,15 @@ class SchoolYearReferenceTest extends TwoMunicipalityTestCase
         });
         $this->login('municipal_manager', []);
         foreach ($this->urls() as $url) {
+            $this->flushSession();
+            $this->login('municipal_manager', []);
             $response = $this->get($url)->assertOk()->assertSee('Sem ano de referência');
             $this->assertNull($response->viewData('year'), $url);
             if (str_ends_with($url, '/conferencia-chamadas') || str_ends_with($url, '/frequencia-consolidada')) {
                 $this->assertSame(0, $response->viewData('totals')['marks']);
             }
             $this->get($url.'?ano='.(str_ends_with($url, '/busca-ativa') ? '2027' : $this->ids[2027]['year']))
-                ->assertOk()->assertSee('Ano concluído (consulta histórica)');
+                ->assertOk()->assertSee('Ano encerrado (consulta)');
         }
     }
 

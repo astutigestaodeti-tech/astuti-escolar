@@ -18,7 +18,7 @@
             <p>Matrículas desta escola, com ano letivo e situação. Acesso restrito à sua conta.</p>
         </div>
         <div class="acoes-titulo">
-            <span class="marcador"><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }} - {{ $allYears ? 'todos os anos' : ($selectedYear ?? 'sem ano') }}</span>
+            <span class="marcador" id="contagem-matriculas" data-lista-acompanha><x-icon name="alunos" :size="16" /> {{ $enrollments->total() }} {{ $enrollments->total() === 1 ? 'matrícula' : 'matrículas' }} - {{ $allYears ? 'todos os anos' : ($selectedYear ?? 'sem ano') }}</span>
             <x-imprimir-lista completa />
         </div>
     </div>
@@ -57,7 +57,7 @@
             </div>
         @endcan
         <div class="folha-corpo">
-            <p class="texto-ajuda">Referência: {{ $allYears ? 'Todos os anos - conta matrículas, não pessoas' : (($selectedYear ? $selectedYear.' - ' : '').$reference->label()) }}.</p>
+            <p class="texto-ajuda" id="referencia-matriculas" data-lista-acompanha>Referência: {{ $allYears ? 'Todos os anos - conta matrículas, não pessoas' : (($selectedYear ? $selectedYear.' - ' : '').$reference->label()) }}.</p>
         </div>
         <form class="busca busca-matriculas" method="GET" action="{{ route('school.enrollments.index', ['municipio' => $municipality->slug, 'escola' => $school->id]) }}" role="search" data-pesquisa-viva="resultados-matriculas">
             @if ($transfers || $completed)<input type="hidden" name="situacao" value="{{ $transfers ? 'transferidas' : 'concluidas' }}">@endif

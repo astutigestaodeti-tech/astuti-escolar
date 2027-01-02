@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Academics\SchoolYearReference;
 use App\Audit\AuditTrail;
 use App\Documents\SchoolDeclarationSnapshot;
 use App\Documents\VerificationCode;
 use App\Models\Tenant\ClassYearClosure;
 use App\Models\Tenant\IssuedDocument;
 use App\Models\Tenant\School;
+use App\Models\Tenant\SchoolYear;
 use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
@@ -31,7 +33,9 @@ final class EnrollmentDeclarationController extends Controller
         abort_unless(is_string($kind) && isset(IssuedDocument::DECLARATIONS[$kind]), 404);
         $enrollments = $student->enrollments()->where('school_id', $school->id)
             ->whereIn('status', $this->statuses($kind))
-            ->with(['schoolYear', 'schoolClass'])->orderByDesc('created_at')->get();
+            ->with(['schoolYear', 'schoolClass'])->get()
+            // AU-013: ordenar pelo ano letivo, não pela data do registro.
+            ->sortByDesc(fn (StudentEnrollment $entry): int => (int) ($entry->schoolYear?->year ?? 0))->values();
         $selected = $request->query('matricula');
         if ($kind === 'completion_declaration') {
             $confirmed = StudentFinalResult::query()->whereIn('student_enrollment_id', $enrollments->pluck('id'))
@@ -40,6 +44,11 @@ final class EnrollmentDeclarationController extends Controller
                 ->whereNotNull('closed_at')->where('closed_at', '<=', now())->pluck('school_class_id');
             $enrollments = $enrollments->filter(fn (StudentEnrollment $entry): bool => $closed->contains($entry->school_class_id)
                 && $confirmed->get($entry->id)?->school_class_id === $entry->school_class_id)->values();
+        }
+        // AU-013: sem escolha, abre na matrícula do ano de referência.
+        if ($selected === null && $enrollments->isNotEmpty()) {
+            $reference = SchoolYearReference::select(SchoolYear::query()->orderByDesc('year')->get())->year;
+            $selected = ($enrollments->first(fn (StudentEnrollment $entry): bool => $entry->school_year_id === $reference?->id) ?? $enrollments->first())->id;
         }
         $hasActiveEnrollment = $student->enrollments()->where('school_id', $school->id)->where('status', 'active')->exists();
         $documents = IssuedDocument::query()->where('school_id', $school->id)->where('student_id', $student->id)

@@ -62,6 +62,12 @@
                 if (!nova) return falhou();
                 if (controle !== atual) return;
                 regiao.replaceWith(document.importNode(nova, true));
+                // Contagens e referências fora da tabela (cabeçalho, "Referência: ...")
+                // acompanham o filtro: cada uma com id e data-lista-acompanha.
+                for (const antigo of document.querySelectorAll('[data-lista-acompanha][id]')) {
+                    const novo = documento.getElementById(antigo.id);
+                    if (novo) antigo.replaceWith(document.importNode(novo, true));
+                }
                 window.history.replaceState(null, '', url);
                 const resumo = nova.dataset.resumo;
                 if (resumo) anunciar(resumo);
@@ -74,10 +80,13 @@
             espera = window.setTimeout(atualizar, ESPERA_MS);
         };
         formulario.querySelectorAll('input[type="search"], input[type="text"]').forEach((campo) => campo.addEventListener('input', agendar));
-        formulario.querySelectorAll('select').forEach((campo) => campo.addEventListener('change', () => {
+        // Delegado no formulário: um filtro trocado pela própria lista (por exemplo,
+        // as turmas do ano escolhido) continua atualizando a busca.
+        formulario.addEventListener('change', (evento) => {
+            if (!(evento.target instanceof HTMLSelectElement)) return;
             window.clearTimeout(espera);
             atualizar();
-        }));
+        });
         formulario.addEventListener('submit', (evento) => {
             evento.preventDefault();
             window.clearTimeout(espera);

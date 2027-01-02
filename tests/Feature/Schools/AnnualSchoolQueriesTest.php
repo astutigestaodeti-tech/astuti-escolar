@@ -101,9 +101,9 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
     {
         $this->login('school_director');
         $url = $this->schoolUrl();
-        $current = $this->get($url.'/turmas')->assertOk()->assertSee('Ano vigente');
+        $current = $this->get($url.'/turmas')->assertOk()->assertSee('Ano em aulas');
         $this->assertSame([$this->ids[2027]['class']], $current->viewData('classes')->pluck('id')->all());
-        $future = $this->get($url.'/turmas?ano='.$this->ids[2028]['year'])->assertOk()->assertSee('Planejamento (não vigente)');
+        $future = $this->get($url.'/turmas?ano='.$this->ids[2028]['year'])->assertOk()->assertSee('Em preparação, as aulas ainda não começaram');
         $this->assertCount(2, $future->viewData('classes'));
         $this->assertFalse($future->viewData('classes')->contains('id', $this->ids['other']));
         $this->get($url.'/turmas?ano='.Str::uuid()->toString())->assertNotFound();
@@ -111,10 +111,10 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
             ->assertSee('Aluno fictício somente futuro')
             ->assertViewHas('allYears', true)
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 3 && $rows->contains('id', $this->ids[2027]['entry']) && $rows->contains('id', $this->ids[2028]['entry']) && $rows->pluck('student_id')->unique()->count() === 2);
-        $this->get($url.'/matriculas?ano_letivo=2027')->assertOk()->assertSee('Ano vigente')
+        $this->get($url.'/matriculas?ano_letivo=2027')->assertOk()->assertSee('Ano em aulas')
             ->assertDontSee('Aluno fictício somente futuro')
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 1 && $rows->first()->id === $this->ids[2027]['entry']);
-        $this->get($url.'/matriculas?ano_letivo=2028')->assertOk()->assertSee('Planejamento (não vigente)')
+        $this->get($url.'/matriculas?ano_letivo=2028')->assertOk()->assertSee('Em preparação, as aulas ainda não começaram')
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 2 && $rows->contains('id', $this->ids[2028]['entry']));
         $this->get($url.'/matriculas?ano_letivo=todos')->assertOk()->assertSee('conta matrículas, não pessoas')
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 3 && $rows->pluck('student_id')->unique()->count() === 2);
@@ -125,9 +125,9 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
             StudentEnrollment::query()->findOrFail($this->ids[2027]['entry'])->update(['status' => 'completed', 'ended_at' => '2027-04-19']);
         });
         $this->get($url.'/turmas')->assertOk()->assertViewHas('classes', fn ($rows): bool => $rows->count() === 2);
-        $this->get($url.'/turmas?ano='.$this->ids[2027]['year'])->assertOk()->assertSee('Ano concluído (consulta histórica)')
+        $this->get($url.'/turmas?ano='.$this->ids[2027]['year'])->assertOk()->assertSee('Ano encerrado (consulta)')
             ->assertViewHas('classes', fn ($rows): bool => $rows->pluck('id')->all() === [$this->ids[2027]['class']]);
-        $this->get($url.'/matriculas?situacao=concluidas&ano_letivo=2027')->assertOk()->assertSee('Ano concluído (consulta histórica)')
+        $this->get($url.'/matriculas?situacao=concluidas&ano_letivo=2027')->assertOk()->assertSee('Ano encerrado (consulta)')
             ->assertViewHas('enrollments', fn ($rows): bool => $rows->total() === 1 && $rows->first()->id === $this->ids[2027]['entry']);
     }
 
@@ -158,6 +158,8 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
                 $year->update(['status' => 'completed']);
             }
         });
+        $this->flushSession();
+        $this->login('municipal_manager', []);
         $none = $this->get($url)->assertOk()->assertSee('Sem ano de referência');
         foreach (['students', 'enrollments', 'classes', 'transport', 'without_route'] as $key) {
             $this->assertSame(0, $none->viewData('totals')[$key]);
@@ -172,6 +174,8 @@ class AnnualSchoolQueriesTest extends TwoMunicipalityTestCase
         $this->get($base.'/turmas')->assertOk()->assertViewHas('rows', fn ($rows): bool => count($rows) === 1 && $rows[0]['turma']->id === $this->ids[2027]['class']);
         $this->get($base.'/turmas?ano='.$this->ids[2028]['year'])->assertOk()->assertSee('Consulta de outro ano')
             ->assertViewHas('rows', fn ($rows): bool => count($rows) === 2);
+        $this->flushSession();
+        $this->login('school_secretary');
         $this->get($base.'/alunos')->assertOk()->assertViewHas('rows', fn ($rows): bool => count($rows) === 1 && $rows[0]['matricula']->id === $this->ids[2027]['entry']);
         $this->get($base.'/alunos?ano='.$this->ids[2028]['year'])->assertOk()
             ->assertViewHas('rows', fn ($rows): bool => count($rows) === 2);

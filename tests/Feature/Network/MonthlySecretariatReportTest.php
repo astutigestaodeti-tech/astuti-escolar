@@ -216,6 +216,17 @@ class MonthlySecretariatReportTest extends TwoMunicipalityTestCase
         $this->get('/m/municipio-a/relatorio-mensal-secretaria?mes=2026-04')->assertOk()->assertSee('Ano letivo não cadastrado');
     }
 
+    public function test_sem_mes_escolhido_abre_no_ultimo_mes_letivo_quando_janeiro_nao_tem_aulas(): void
+    {
+        // Auditoria de 02/01/2027 (AU-011).
+        $this->travelTo(Carbon::parse('2028-01-10 10:00:00'));
+        $this->login('municipal_manager');
+        $this->assertSame('2027-12', $this->get('/m/municipio-a/relatorio-mensal-secretaria')->assertOk()->viewData('month')->format('Y-m'));
+        $this->travelTo(Carbon::parse('2027-05-15 14:00:00'));
+        $this->login('municipal_manager');
+        $this->assertSame('2027-05', $this->get('/m/municipio-a/relatorio-mensal-secretaria')->assertOk()->viewData('month')->format('Y-m'));
+    }
+
     public function test_numero_de_consultas_nao_cresce_com_matriculas_na_mesma_escola(): void
     {
         $this->tenant(function (): void {

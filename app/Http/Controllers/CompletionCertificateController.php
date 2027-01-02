@@ -19,6 +19,7 @@ use App\Models\Tenant\Student;
 use App\Models\Tenant\StudentEnrollment;
 use App\Models\Tenant\StudentFinalResult;
 use App\Security\TwoFactorSession;
+use App\Students\StudentSearch;
 use App\Support\Qr\VerificationQrCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,11 +53,40 @@ final class CompletionCertificateController extends Controller
     public function index(Request $request, string $municipio, string $escola): Response
     {
         [$municipality, $school] = $this->scope($request, $escola);
-        $entries = StudentEnrollment::query()->where('school_id', $school->id)
-            ->whereIn('status', ['active', 'completed'])->whereHas('student', fn ($query) => $query->whereNull('deleted_at'))
-            ->with(['student', 'schoolClass', 'schoolYear'])->orderBy('id')->paginate(30);
+        $filters = $request->validate([
+            'busca' => ['nullable', 'string', 'max:120'],
+            'ano' => ['nullable', 'uuid'],
+            'turma' => ['nullable', 'uuid'],
+        ]);
+        $search = trim((string) ($filters['busca'] ?? ''));
+        $years = SchoolYear::query()->whereIn('id', StudentEnrollment::query()->where('school_id', $school->id)
+            ->whereIn('status', ['active', 'completed'])->select('school_year_id'))->orderByDesc('year')->get();
+        $year = isset($filters['ano']) ? $years->firstWhere('id', $filters['ano']) : null;
+        abort_if(isset($filters['ano']) && $year === null, 404);
+        $classes = $year === null ? collect() : SchoolClass::query()->where('school_id', $school->id)
+            ->where('school_year_id', $year->id)->orderBy('name')->get(['id', 'name']);
+        $class = isset($filters['turma']) ? $classes->firstWhere('id', $filters['turma']) : null;
+        abort_if(isset($filters['turma']) && $class === null, 404);
 
-        return response()->view('documents.certificates-index', compact('municipality', 'school', 'entries'))->header('Cache-Control', 'private, no-store');
+        // Um aluno por linha (antes havia uma linha por matrícula): a matrícula
+        // mostrada é a mais recente que atende aos filtros.
+        $matching = function ($query) use ($school, $year, $class): void {
+            $query->where('student_enrollments.school_id', $school->id)->whereIn('student_enrollments.status', ['active', 'completed'])
+                ->when($year !== null, fn ($q) => $q->where('student_enrollments.school_year_id', $year->id))
+                ->when($class !== null, fn ($q) => $q->where('student_enrollments.school_class_id', $class->id));
+        };
+        $students = Student::query()->whereNull('deleted_at')->whereHas('enrollments', $matching);
+        if ($search !== '') {
+            StudentSearch::apply($students, $search);
+        }
+        $students = $students->with(['enrollments' => fn ($query) => $query->tap($matching)
+            ->join('school_years as ano_certificado', 'ano_certificado.id', '=', 'student_enrollments.school_year_id')
+            ->orderByDesc('ano_certificado.year')->select('student_enrollments.*')->with(['schoolClass', 'schoolYear'])])
+            ->orderBy('full_name')->orderBy('id')
+            ->paginate($request->boolean('imprimir') ? 1000 : 25)->withQueryString();
+
+        return response()->view('documents.certificates-index', compact('municipality', 'school', 'students', 'search', 'years', 'year', 'classes', 'class'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function create(Request $request, string $municipio, string $escola, string $aluno): Response

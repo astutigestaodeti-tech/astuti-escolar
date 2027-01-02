@@ -60,7 +60,7 @@ final class WaitlistReportController extends Controller
             ->groupBy('p.stage')->get()->keyBy('etapa');
 
         $convocacoes = (clone $base)->where('p.status', 'convocado')
-            ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE p.call_deadline < ?) AS vencidas, COUNT(*) FILTER (WHERE p.call_deadline >= ?) AS no_prazo', [$hoje, $hoje])
+            ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE p.call_deadline < ?) AS vencidas, COUNT(*) FILTER (WHERE p.call_deadline >= ?) AS no_prazo, COUNT(*) FILTER (WHERE p.call_deadline IS NULL) AS sem_prazo', [$hoje, $hoje])
             ->first();
 
         // Motivo da última mudança para "desistiu" de cada pedido desistente.

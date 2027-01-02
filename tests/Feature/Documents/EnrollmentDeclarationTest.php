@@ -88,6 +88,24 @@ class EnrollmentDeclarationTest extends TwoMunicipalityTestCase
         $this->assertSame('Ana C. S.', VerificationCode::abbreviate('Ana Clara Souza'));
     }
 
+    public function test_formulario_abre_na_matricula_do_ano_de_referencia(): void
+    {
+        // Auditoria de 02/01/2027 (AU-013): a matrícula de 2026, criada depois no
+        // banco, aparecia escolhida no lugar da de 2027.
+        $this->travelTo(Carbon::parse('2027-03-10 10:00:00'));
+        $old = $this->inMunicipality(function (): string {
+            $year = SchoolYear::query()->create(['id' => (string) Str::uuid(), 'year' => 2026, 'start_date' => '2026-02-01', 'end_date' => '2026-12-18', 'status' => 'active']);
+            $class = SchoolClass::query()->create(['id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1, 'school_year_id' => $year->id, 'name' => '2º Ano B', 'stage' => 'Ensino Fundamental', 'modality' => 'Regular', 'shift' => 'Manhã', 'status' => 'active']);
+
+            return StudentEnrollment::query()->create(['id' => (string) Str::uuid(), 'school_id' => self::ESCOLA_A1, 'student_id' => $this->studentId, 'school_year_id' => $year->id, 'school_class_id' => $class->id, 'status' => 'active'])->id;
+        });
+        $this->user('school_secretary', [self::ESCOLA_A1]);
+        $page = $this->get($this->baseUrl().'/nova')->assertOk()->getContent();
+        $this->assertStringContainsString('<option value="'.$this->enrollmentId.'" selected', $page);
+        $this->assertStringNotContainsString('<option value="'.$old.'" selected', $page);
+        $this->assertLessThan(strpos($page, '<option value="'.$old.'"'), strpos($page, '<option value="'.$this->enrollmentId.'"'));
+    }
+
     public function test_gestao_emite_documento_com_snapshot_e_auditoria_mascarada(): void
     {
         $this->user('school_secretary', [self::ESCOLA_A1]);

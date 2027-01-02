@@ -99,7 +99,7 @@
                         <option value="">Selecione o ano letivo</option>
                         @foreach ($years as $year)
                             <option value="{{ $year->id }}" @selected(old('school_year_id', $class?->school_year_id) === $year->id)>
-                                {{ $year->year }} - {{ match ($year->status) {'active' => 'Em andamento', 'planned' => 'Planejado', default => 'Encerrado'} }}
+                                {{ $year->year }} - {{ \App\Academics\SchoolYearReference::forYear($year)->label() }}
                             </option>
                         @endforeach
                     </select>
