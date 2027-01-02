@@ -128,9 +128,6 @@
                     <span class="municipio-aberto-nome">{{ $nomeCurto }}</span>
                     <span class="municipio-aberto-orgao">Secretaria de Educação</span>
                 </span>
-                @if (in_array($municipality->slug, config('tenancy.demonstration_slugs', []), true))
-                    <span class="selo-demonstracao" role="note" title="Município fictício, com dados de demonstração">Demonstração</span>
-                @endif
                 <span class="sr-only">: {{ $municipality->legal_name }}, Secretaria Municipal de Educação</span>
             </a>
 
